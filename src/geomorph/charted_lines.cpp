@@ -9,6 +9,7 @@
 
 #include "chart_reader.h"
 #include "geomorph/ring_topology.h"
+#include "geomorph/water_faces.h"
 #include "predicates.h"
 #include "tin_field.h"
 
@@ -43,12 +44,35 @@ double crossingAt(Point a, Point b, Point p, Point q)
   const double sp = side(p);
   const double sq = side(q);
   const double t = sp == sq ? 0.5 : sp / (sp - sq);
-  return (1.0 - t) * along(p) + t * along(q);
+  return std::clamp((1.0 - t) * along(p) + t * along(q), 0.0, 1.0);
+}
+
+// The segment p-q is met by the way from a to b elsewhere than at a or b alone.
+bool meets(Point a, Point b, Point p, Point q)
+{
+  const auto within = [&](Point r) { return r != a && r != b && segmentsTouch(a, b, r, r); };
+  const bool along =
+      orient2d(a, b, p) == 0 && orient2d(a, b, q) == 0 && segmentsTouch(p, q, a, a) && segmentsTouch(p, q, b, b);
+  return segProperlyCross(a, b, p, q) || within(p) || within(q) || along;
+}
+
+AreaIndex landOf(const SparseChart &chart)
+{
+  std::vector<AreaIndex::Edge> edges;
+  for (std::size_t area = 0; area < chart.land.size(); ++area)
+  {
+    for (const Segment &s : chart.land[area].boundary)
+    {
+      edges.push_back({s.a, s.b, static_cast<int>(area)});
+    }
+  }
+  return AreaIndex(edges);
 }
 
 } // namespace
 
-ChartedLines::ChartedLines(const SparseChart &chart, const TinField &base)
+ChartedLines::ChartedLines(const SparseChart &chart, const TinField &base, const TinField &surface)
+    : land_(landOf(chart))
 {
   for (const ConstraintSegment &c : base.ct.constrained)
   {
@@ -66,6 +90,32 @@ ChartedLines::ChartedLines(const SparseChart &chart, const TinField &base)
     }
   }
   index_.build(lines_);
+  addSides(surface);
+}
+
+void ChartedLines::addSides(const TinField &surface)
+{
+  const std::vector<std::array<double, 3>> depths = cornerDepths(surface);
+  std::map<std::pair<int, int>, std::pair<double, double>> known; // a side has the same depths in both triangles, but
+  for (std::size_t f = 0; f < depths.size(); ++f)                 // beside a coast
+  {
+    const Triangle &t = surface.ct.mesh.triangles[f];
+    const std::array<int, 3> v{t.a, t.b, t.c};
+    for (std::size_t k = 0; k < 3; ++k)
+    {
+      const std::size_t next = (k + 1) % 3;
+      const auto twin = known.find({v[next], v[k]});
+      if (twin != known.end() && twin->second == std::pair{depths[f][next], depths[f][k]})
+      {
+        continue;
+      }
+      known.emplace(std::pair{v[k], v[next]}, std::pair{depths[f][k], depths[f][next]});
+      sides_.emplace_back(surface.ct.mesh.vertices[static_cast<std::size_t>(v[k])],
+                          surface.ct.mesh.vertices[static_cast<std::size_t>(v[next])]);
+      sideDepth_.emplace_back(depths[f][k], depths[f][next]);
+    }
+  }
+  sideIndex_.build(sides_);
 }
 
 bool ChartedLines::clear(Point a, Point b) const
@@ -76,7 +126,7 @@ bool ChartedLines::clear(Point a, Point b) const
 bool ChartedLines::goesDown(Point a, Point b, double level) const
 {
   return !index_.anyAlong(a, b, [&](std::size_t i)
-                          { return depth_[i] <= level && segProperlyCross(a, b, lines_[i].first, lines_[i].second); });
+                          { return depth_[i] <= level && meets(a, b, lines_[i].first, lines_[i].second); });
 }
 
 bool ChartedLines::descends(Point a, Point b, double level) const
@@ -101,12 +151,34 @@ bool ChartedLines::descends(Point a, Point b, double level) const
   std::transform(met.begin(), met.end(), std::back_inserter(way),
                  [&](const auto &m) { return std::pair{m.second, depth_[m.first]}; });
   std::sort(way.begin(), way.end());
-  return std::adjacent_find(way.begin(), way.end(), [](const auto &first, const auto &second)
+  return std::adjacent_find(way.begin(), way.end(), [kSame](const auto &first, const auto &second)
                             { return second.first > first.first + kSame && second.second <= first.second; }) ==
          way.end();
 }
 
-bool ChartedLines::staysWet(Point a, Point b) const { return goesDown(a, b, kShore); }
+bool ChartedLines::holds(Point a, Point b, double least) const
+{
+  return std::isinf(least) ||
+         !sideIndex_.anyAlong(a, b,
+                              [&](std::size_t i)
+                              {
+                                const auto [p, q] = sides_[i];
+                                if (!segmentsTouch(a, b, p, q))
+                                {
+                                  return false;
+                                }
+                                const double t = crossingAt(p, q, a, b);
+                                return (1.0 - t) * sideDepth_[i].first + t * sideDepth_[i].second < least;
+                              });
+}
+
+bool ChartedLines::keepsOffCoast(Point a, Point b) const { return goesDown(a, b, kShore); }
+
+// A third of the way is a place that no edge of land touches if none is met on the way.
+bool ChartedLines::staysWet(Point a, Point b) const
+{
+  return keepsOffCoast(a, b) && (land_.empty() || a == b || !land_.holdsCentroid(a, b, b));
+}
 
 double ChartedLines::distance(const std::array<double, 2> &p) const
 {

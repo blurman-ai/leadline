@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -40,12 +41,14 @@ struct Mesh
 {
   const TinField &base;
   Dcel dcel;
-  std::vector<double> rank;            // of the line on which a vertex lies; kNoBank for a sounding
-  std::vector<char> support;           // a depth that nobody measured
-  std::vector<int> bank;               // per vertex: charted line on which it lies, the same number all along it
-  std::vector<int> whole;              // of every face: the same with the water on the edge of the chart
-  std::set<std::pair<int, int>> frame; // vertex and `whole` of the water that the edge of the chart cuts there
-  std::vector<int> part;               // of every face: water that no line of the chart divides, or -1 off the water
+  std::vector<double> rank;               // of the line on which a vertex lies; kNoBank for a sounding
+  std::set<std::pair<int, double>> meets; // vertex of a coast and level of the isobath that it closes there
+  std::vector<char> support;              // a depth that nobody measured
+  std::vector<int> bank;                  // per vertex: charted line on which it lies, the same number all along it
+  std::vector<int> whole;                 // of every face: the same with the water on the edge of the chart
+  std::set<std::pair<int, int>> frame;    // vertex and `whole` of the water that the edge of the chart cuts there
+  std::vector<int> part;                  // of every face: water that no line of the chart divides, or -1 off the water
+  std::vector<char> island;               // per vertex: on the coast of an island that stands wholly in one such water
 };
 
 std::vector<double> ranksOf(const TinField &base)
@@ -59,6 +62,80 @@ std::vector<double> ranksOf(const TinField &base)
     }
   }
   return rank;
+}
+
+// Vertices of a coast and the level of an isobath that comes to it there.
+std::set<std::pair<int, double>> meetingsOf(const TinField &base, const std::vector<double> &rank)
+{
+  std::set<std::pair<int, double>> out;
+  for (const ConstraintSegment &c : base.ct.constrained)
+  {
+    const double level = std::max(base.depth[idx(c.u)], base.depth[idx(c.v)]);
+    for (const int v : {c.u, c.v})
+    {
+      if (!c.wall && rank[idx(v)] == kShore)
+      {
+        out.insert({v, level});
+      }
+    }
+  }
+  return out;
+}
+
+struct Coast
+{
+  const TinField &base;
+  std::map<int, std::vector<int>> beside;
+  std::set<std::pair<int, double>> meetings;
+
+  // The vertices from `at` by way of `next` up to where the same isobath comes to the coast again; none if that is
+  // farther than `most`.
+  [[nodiscard]] std::vector<int> stretchTo(std::pair<int, double> at, int next, double most) const
+  {
+    std::vector<int> out;
+    int before = at.first;
+    double left = most - step(before, next);
+    while (left >= 0.0 && meetings.count({next, at.second}) == 0 && beside.at(next).size() == 2)
+    {
+      out.push_back(next);
+      const std::vector<int> &two = beside.at(next);
+      before = std::exchange(next, two[0] == before ? two[1] : two[0]);
+      left -= step(before, next);
+    }
+    return left >= 0.0 && meetings.count({next, at.second}) != 0 ? out : std::vector<int>();
+  }
+
+  [[nodiscard]] double step(int a, int b) const
+  {
+    return dist(base.ct.mesh.vertices[idx(a)], base.ct.mesh.vertices[idx(b)]);
+  }
+};
+
+// An isobath that ends on a quay and goes on at its other end is closed by that quay if it is shorter than any line
+// drawn here (`most`).
+std::set<std::pair<int, double>> closedByCoast(const TinField &base, const std::vector<double> &rank, double most)
+{
+  Coast coast{base, {}, meetingsOf(base, rank)};
+  for (const ConstraintSegment &c : base.ct.constrained)
+  {
+    if (c.wall)
+    {
+      coast.beside[c.u].push_back(c.v);
+      coast.beside[c.v].push_back(c.u);
+    }
+  }
+  std::set<std::pair<int, double>> out = coast.meetings;
+  for (const std::pair<int, double> &at : coast.meetings)
+  {
+    for (const int next : coast.beside[at.first])
+    {
+      for (const int v : coast.stretchTo(at, next, most))
+      {
+        out.insert({v, at.second});
+      }
+    }
+  }
+  return out;
 }
 
 std::vector<char> supportsOf(const SparseChart &chart, const Dcel &dcel)
@@ -188,15 +265,65 @@ std::set<std::pair<int, int>> frameOf(const Dcel &dcel, const std::vector<int> &
   return out;
 }
 
-Mesh meshOf(const SparseChart &chart, const TinField &base, const std::vector<char> &offLand)
+struct Extent
 {
-  Mesh out{base, buildDcel(base.ct), ranksOf(base), {}, {}, {}, {}, {}};
+  Point low{std::numeric_limits<std::int64_t>::max(), std::numeric_limits<std::int64_t>::max()};
+  Point high{std::numeric_limits<std::int64_t>::min(), std::numeric_limits<std::int64_t>::min()};
+
+  void add(Point p)
+  {
+    low = {std::min(low.x, p.x), std::min(low.y, p.y)};
+    high = {std::max(high.x, p.x), std::max(high.y, p.y)};
+  }
+
+  [[nodiscard]] bool surrounds(const Extent &o) const
+  {
+    return low.x < o.low.x && low.y < o.low.y && high.x > o.high.x && high.y > o.high.y;
+  }
+};
+
+// A coast with the same water all around it, which reaches farther on every side.
+std::vector<char> islandsOf(const Mesh &mesh)
+{
+  std::map<int, Extent> waters;
+  std::map<int, Extent> coasts;
+  std::map<int, std::set<int>> beside; // waters of a coast
+  for (std::size_t f = 0; f < mesh.part.size(); ++f)
+  {
+    for (int he = 3 * static_cast<int>(f); mesh.part[f] >= 0 && he < 3 * static_cast<int>(f) + 3; ++he)
+    {
+      const int v = mesh.dcel.halfEdges[idx(he)].origin;
+      waters[mesh.part[f]].add(mesh.dcel.vertices[idx(v)]);
+      if (mesh.rank[idx(v)] == kShore)
+      {
+        coasts[mesh.bank[idx(v)]].add(mesh.dcel.vertices[idx(v)]);
+        beside[mesh.bank[idx(v)]].insert(mesh.part[f]);
+      }
+    }
+  }
+  std::vector<char> out(mesh.rank.size(), 0);
+  for (std::size_t v = 0; v < out.size(); ++v)
+  {
+    const auto near = beside.find(mesh.bank[v]);
+    out[v] = mesh.rank[v] == kShore && near != beside.end() && near->second.size() == 1 &&
+                     waters[*near->second.begin()].surrounds(coasts[mesh.bank[v]])
+                 ? 1
+                 : 0;
+  }
+  return out;
+}
+
+Mesh meshOf(const SparseChart &chart, const TinField &base, const std::vector<char> &offLand, double most)
+{
+  Mesh out{base, buildDcel(base.ct), ranksOf(base), {}, {}, {}, {}, {}, {}, {}};
   const std::vector<char> water = surveyedWater(chart, base, out.dcel, offLand);
+  out.meets = closedByCoast(base, out.rank, most);
   out.support = supportsOf(chart, out.dcel);
   out.bank = banksAt(base, out.rank);
   out.whole = partsOf(out.dcel, offLand);
   out.part = partsOf(out.dcel, water);
   out.frame = frameOf(out.dcel, out.whole, water);
+  out.island = islandsOf(out);
   return out;
 }
 
@@ -212,7 +339,7 @@ struct Reach
 using Queue = std::priority_queue<Reach, std::vector<Reach>, std::greater<>>;
 
 // A charted depth is not shallower than that (S-57 CATZOC A1).
-double surely(double depth) { return depth - (0.5 + 0.01 * std::abs(depth)); }
+double surely(double depth) { return std::isinf(depth) ? depth : depth - (0.5 + 0.01 * std::abs(depth)); }
 
 double passOf(const DrainNode &node) { return node.width > 0.0 ? kShore : node.depth; }
 
@@ -249,12 +376,35 @@ void spread(FlatDrain &drain, Queue &queue)
   }
 }
 
+// Whether more depths are charted below the level than above it: then an island there stands in deeper water.
+bool liesBelow(const Mesh &mesh, const std::vector<int> &faces, double level)
+{
+  std::set<int> corners;
+  for (const int f : faces)
+  {
+    const Triangle &t = mesh.base.ct.mesh.triangles[idx(f)];
+    corners.insert({t.a, t.b, t.c});
+  }
+  std::ptrdiff_t below = 0;
+  for (const int v : corners)
+  {
+    const bool told = mesh.rank[idx(v)] != kShore && mesh.support[idx(v)] == 0;
+    const double depth = mesh.base.depth[idx(v)];
+    below += told && depth > level ? 1 : 0;
+    below -= told && depth < level ? 1 : 0;
+  }
+  return below > 0;
+}
+
 // One part of the water between banks of one rank.
 class LevelDrain
 {
 public:
-  LevelDrain(const Mesh &mesh, const std::vector<int> &faces, double rank, const DrainRules &rules)
-      : mesh_(mesh), faces_(faces), rank_(rank), rules_(rules)
+  // `least`: of the lines whose corners are heads here, the level itself or that of the coast.
+  LevelDrain(const Mesh &mesh, const std::vector<int> &faces, std::pair<double, double> leastAndRank,
+             const DrainRules &rules)
+      : mesh_(mesh), faces_(faces), least_(leastAndRank.first), rank_(leastAndRank.second),
+        below_(liesBelow(mesh, faces, rank_)), rules_(rules)
   {
   }
 
@@ -266,11 +416,13 @@ public:
       return {};
     }
     out_.level = rank_;
+    out_.least = rules_.least;
+    cutLinks();
     const std::vector<char> banked = besideBanks();
     for (std::size_t i = 0; i < out_.nodes.size(); ++i)
     {
       const bool open = vertex_[i] >= 0 && (out_.nodes[i].ends || banked[i] == 0);
-      const std::optional<double> rest = rules_.outlet(out_.nodes[i].at, out_.nodes[i].bank);
+      const std::optional<double> rest = rules_.outlet(out_.nodes[i]);
       if (rest || open)
       {
         start(static_cast<int>(i), rest.value_or(0.0));
@@ -282,7 +434,12 @@ public:
   }
 
 private:
-  [[nodiscard]] bool isBank(int v) const { return mesh_.rank[idx(v)] == rank_; }
+  // An island is a bank of the water around it, however deep that is.
+  [[nodiscard]] bool isBank(int v) const
+  {
+    return mesh_.rank[idx(v)] == rank_ || mesh_.meets.count({v, rank_}) != 0 || (below_ && mesh_.island[idx(v)] != 0);
+  }
+
   [[nodiscard]] bool isDeeper(int v) const
   {
     const double line = mesh_.rank[idx(v)];
@@ -320,6 +477,7 @@ private:
       node.width = dist(node.a, node.b);
       node.depth = vertex < 0 ? std::numeric_limits<double>::quiet_NaN() : mesh_.base.depth[idx(vertex)];
       node.banks = vertex < 0 ? std::array{mesh_.bank[idx(span[0])], mesh_.bank[idx(span[1])]} : node.banks;
+      node.told = vertex < 0 ? rank_ : node.depth;
       node.bank = bankOf(vertex);
       node.ends = ends(vertex, span);
       out_.nodes.push_back(node);
@@ -330,12 +488,28 @@ private:
   }
 
   // Land smaller than a triangle does not take its whole face away.
+  void cutLinks()
+  {
+    for (std::size_t a = 0; a < out_.links.size(); ++a)
+    {
+      const auto cut = [&](int b) { return a < idx(b) && !rules_.wet(out_.nodes[a], out_.nodes[idx(b)]); };
+      std::vector<int> gone;
+      std::copy_if(out_.links[a].begin(), out_.links[a].end(), std::back_inserter(gone), cut);
+      for (const int b : gone)
+      {
+        remove(out_.links[a], b);
+        remove(out_.links[idx(b)], static_cast<int>(a));
+      }
+    }
+  }
+
+  static void remove(std::vector<int> &from, int what)
+  {
+    from.erase(std::remove(from.begin(), from.end(), what), from.end());
+  }
+
   void link(int a, int b)
   {
-    if (!rules_.wet(out_.nodes[idx(a)].at, out_.nodes[idx(b)].at))
-    {
-      return;
-    }
     out_.links[idx(a)].push_back(b);
     out_.links[idx(b)].push_back(a);
   }
@@ -362,7 +536,7 @@ private:
         corner = apexOf(mesh_.dcel, he);
       }
     }
-    if (banks == 3 && bridges.size() == 1 && isHead(f) && !isCut(corner))
+    if (banks == 3 && bridges.size() == 1 && isHead(f) && !isCut(corner) && mesh_.rank[idx(corner)] >= least_)
     {
       out_.heads.push_back({mesh_.dcel.vertices[idx(corner)], bridges.front()});
     }
@@ -465,7 +639,9 @@ private:
 
   const Mesh &mesh_;
   const std::vector<int> &faces_;
+  double least_;
   double rank_;
+  bool below_; // the water lies on the deeper side of the line
   const DrainRules &rules_;
   FlatDrain out_;
   std::vector<int> vertex_; // per node: the mesh vertex, -1 on a bridge
@@ -474,6 +650,7 @@ private:
   Queue queue_;
 };
 
+// The levels that bank this water.
 std::set<double> banksOf(const Mesh &mesh, const std::vector<int> &faces)
 {
   std::set<double> out;
@@ -487,6 +664,32 @@ std::set<double> banksOf(const Mesh &mesh, const std::vector<int> &faces)
     }
   }
   return out;
+}
+
+bool hasOnlyIslands(const Mesh &mesh, const std::vector<int> &faces)
+{
+  return std::all_of(faces.begin(), faces.end(),
+                     [&](int f)
+                     {
+                       const Triangle &t = mesh.base.ct.mesh.triangles[idx(f)];
+                       const std::array<int, 3> v{t.a, t.b, t.c};
+                       return std::all_of(v.begin(), v.end(), [&](int i)
+                                          { return mesh.rank[idx(i)] != kShore || mesh.island[idx(i)] != 0; });
+                     });
+}
+
+std::vector<std::vector<int>> facesByPart(const Mesh &mesh)
+{
+  std::vector<std::vector<int>> parts;
+  for (std::size_t f = 0; f < mesh.part.size(); ++f)
+  {
+    if (mesh.part[f] >= 0)
+    {
+      parts.resize(std::max(parts.size(), idx(mesh.part[f]) + 1));
+      parts[idx(mesh.part[f])].push_back(static_cast<int>(f));
+    }
+  }
+  return parts;
 }
 
 } // namespace
@@ -505,22 +708,22 @@ void FlatDrain::leadTo(const std::vector<int> &line)
 std::vector<FlatDrain> flatDrains(const SparseChart &chart, const TinField &base, const std::vector<char> &offLand,
                                   const DrainRules &rules)
 {
-  const Mesh mesh = meshOf(chart, base, offLand);
-  std::vector<std::vector<int>> parts;
-  for (std::size_t f = 0; f < mesh.part.size(); ++f)
-  {
-    if (mesh.part[f] >= 0)
-    {
-      parts.resize(std::max(parts.size(), idx(mesh.part[f]) + 1));
-      parts[idx(mesh.part[f])].push_back(static_cast<int>(f));
-    }
-  }
+  const Mesh mesh = meshOf(chart, base, offLand, rules.least);
   std::vector<FlatDrain> out;
-  for (const std::vector<int> &faces : parts)
+  for (const std::vector<int> &faces : facesByPart(mesh))
   {
-    for (const double rank : banksOf(mesh, faces))
+    const std::set<double> banks = banksOf(mesh, faces);
+    // Islands alone are banks of the first isobath: the same water does not drain twice.
+    const bool joined = banks.size() > 1 && *banks.begin() == kShore && hasOnlyIslands(mesh, faces) &&
+                        liesBelow(mesh, faces, *std::next(banks.begin()));
+    const double first = joined ? *std::next(banks.begin()) : kNoBank;
+    for (const double rank : banks)
     {
-      FlatDrain drain = LevelDrain(mesh, faces, rank, rules).build();
+      if (rank == kShore && first != kNoBank)
+      {
+        continue;
+      }
+      FlatDrain drain = LevelDrain(mesh, faces, {rank == first ? kShore : rank, rank}, rules).build();
       if (!drain.heads.empty())
       {
         out.push_back(std::move(drain));

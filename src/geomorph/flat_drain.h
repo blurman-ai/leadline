@@ -25,6 +25,7 @@ struct DrainNode
   double width = 0.0;               // of a bridge, its length; 0 at a vertex
   double depth = 0.0;               // charted; NaN on a bridge
   std::array<int, 2> banks{-1, -1}; // numbers of the lines that a bridge joins
+  double told = 0.0;                // charted here: the depth of a vertex, the level of the lines that a bridge joins
   double bank = 0.0; // what the bottom here is surely not above: level of the drain, of a deeper isobath, a sounding
   int next = -1;     // towards the outlet, -1 at one
   double way = std::numeric_limits<double>::infinity();   // length to the outlet
@@ -44,6 +45,7 @@ struct DrainHead
 struct FlatDrain
 {
   double level = 0.0; // of the lines; minus infinity for coast and quays
+  double least = 0.0; // as in the rules
   std::vector<DrainNode> nodes;
   std::vector<DrainHead> heads;
   std::vector<std::vector<int>> links; // per node: where water can go from there
@@ -52,17 +54,18 @@ struct FlatDrain
   void leadTo(const std::vector<int> &line);
 };
 
-// An outlet known to the caller, for a place between banks at `level`: length still to go from there, or nothing.
-using OutletAt = std::function<std::optional<double>(Point, double level)>;
+// An outlet known to the caller: length still to go to it from a place, or nothing.
+using OutletAt = std::function<std::optional<double>(const DrainNode &)>;
 
-// Whether the straight way between two places keeps off the land.
-using WetBetween = std::function<bool(Point, Point)>;
+// Whether water can go straight from one place to the other: not over land, nor over what is shallower than both.
+using WetBetween = std::function<bool(const DrainNode &, const DrainNode &)>;
 
 // What the caller knows of the water.
 struct DrainRules
 {
   OutletAt outlet;
   WetBetween wet;
+  double least = 0.0; // length of the shortest line drawn
 };
 
 // Drains of all parts of the chart, the shallowest level first (Favalli & Pareschi 2004, DEST: flat triangles, their

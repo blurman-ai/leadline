@@ -1,8 +1,10 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -20,7 +22,6 @@
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
 #include "geomorph/water_faces.h"
-#include "predicates.h"
 #include "stage4.h"
 #include "test_harness.h"
 
@@ -95,6 +96,12 @@ SparseChart bayWithArm(double step = 50.0)
   return chart;
 }
 
+std::vector<Segment> rhombus(Point at, std::int64_t half)
+{
+  return lineSegments(
+      {{at.x - half, at.y}, {at.x, at.y + half}, {at.x + half, at.y}, {at.x, at.y - half}, {at.x - half, at.y}});
+}
+
 std::vector<ThalwegLine> linesOf(const SparseChart &chart)
 {
   return findThalwegs(chart, buildMeshFromChart(chart).tin, {});
@@ -107,19 +114,95 @@ std::vector<IsobathPair> channelsOf(const SparseChart &chart)
   return findIsobathPairs(chart, params);
 }
 
-bool crosses(const std::vector<ThalwegLine> &lines, const std::vector<Segment> &wall)
+// Strictly inside a closed line, all coordinates times `by`; even-odd, exact.
+bool isInside(Point p, const std::vector<Segment> &ring, std::int64_t by)
 {
-  return std::any_of(lines.begin(), lines.end(),
-                     [&](const ThalwegLine &l)
-                     {
-                       const std::vector<Segment> own = lineSegments(l.line);
-                       return std::any_of(own.begin(), own.end(),
-                                          [&](const Segment &s)
-                                          {
-                                            return std::any_of(wall.begin(), wall.end(), [&](const Segment &w)
-                                                               { return segProperlyCross(s.a, s.b, w.a, w.b); });
-                                          });
-                     });
+  bool odd = false;
+  for (const Segment &s : ring)
+  {
+    const Point a{s.a.x * by, s.a.y * by};
+    const Point b{s.b.x * by, s.b.y * by};
+    const std::int64_t turn = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+    const bool inBox = std::min(a.x, b.x) <= p.x && p.x <= std::max(a.x, b.x) && std::min(a.y, b.y) <= p.y &&
+                       p.y <= std::max(a.y, b.y);
+    if (turn == 0 && inBox)
+    {
+      return false;
+    }
+    odd = odd != ((a.y > p.y) != (b.y > p.y) && (turn > 0) == (b.y > a.y));
+  }
+  return odd;
+}
+
+// Some place of the lines lies strictly inside a closed line. Tells it from the places themselves, not from crossed
+// edges: a way in and out at two vertices crosses none.
+bool runsInside(const std::vector<ThalwegLine> &lines, const std::vector<Segment> &ring)
+{
+  constexpr std::int64_t kParts = 64;
+  for (const ThalwegLine &l : lines)
+  {
+    for (std::size_t i = 1; i < l.line.size(); ++i)
+    {
+      const Point a = l.line[i - 1];
+      const Point b = l.line[i];
+      for (std::int64_t k = 0; k <= kParts; ++k)
+      {
+        if (isInside({a.x * (kParts - k) + b.x * k, a.y * (kParts - k) + b.y * k}, ring, kParts))
+        {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+// Every line ends on a vertex of the line it joins, and no stretch is laid twice or there and back.
+bool isOneNet(const std::vector<ThalwegLine> &lines)
+{
+  std::set<std::array<std::int64_t, 4>> steps;
+  for (const ThalwegLine &l : lines)
+  {
+    if (l.joins >= 0)
+    {
+      const std::vector<Point> &other = lines[static_cast<std::size_t>(l.joins)].line;
+      if (std::find(other.begin(), other.end(), l.line.back()) == other.end())
+      {
+        return false;
+      }
+    }
+    std::set<std::pair<std::int64_t, std::int64_t>> places;
+    for (std::size_t i = 0; i < l.line.size(); ++i)
+    {
+      const Point b = l.line[i];
+      const Point a = l.line[i == 0 ? 0 : i - 1];
+      const bool forth = std::make_pair(a.x, a.y) < std::make_pair(b.x, b.y);
+      const std::array<std::int64_t, 4> step =
+          forth ? std::array<std::int64_t, 4>{a.x, a.y, b.x, b.y} : std::array<std::int64_t, 4>{b.x, b.y, a.x, a.y};
+      if (!places.emplace(b.x, b.y).second || (i > 0 && !steps.insert(step).second))
+      {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// The stretches of a line do not meet but at the vertex between two of them.
+bool meetsItself(const ThalwegLine &l)
+{
+  const std::vector<Segment> own = lineSegments(l.line);
+  for (std::size_t i = 0; i < own.size(); ++i)
+  {
+    for (std::size_t j = i + 2; j < own.size(); ++j)
+    {
+      if (segmentsTouch(own[i].a, own[i].b, own[j].a, own[j].b))
+      {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 std::vector<Segment> square(std::int64_t x, std::int64_t y, std::int64_t half)
@@ -174,8 +257,8 @@ std::size_t countOf(const std::vector<ThalwegLine> &lines, ThalwegRank rank)
 DrainRules anyWater()
 {
   DrainRules rules;
-  rules.outlet = [](Point, double) { return std::optional<double>(); };
-  rules.wet = [](Point, Point) { return true; };
+  rules.outlet = [](const DrainNode &) { return std::optional<double>(); };
+  rules.wet = [](const DrainNode &, const DrainNode &) { return true; };
   return rules;
 }
 
@@ -237,7 +320,7 @@ LL_TEST(thalweg_keeps_off_land_without_a_coast)
   SparseChart chart = bay();
   chart.land.push_back({square(2300, 0, 60)});
   const std::vector<ThalwegLine> lines = linesOf(chart);
-  CHECK(!crosses(lines, chart.land.front().boundary));
+  CHECK(!runsInside(lines, chart.land.front().boundary));
 }
 
 LL_TEST(thalweg_of_a_channel_is_the_line_of_its_bed_and_the_only_one)
@@ -272,7 +355,7 @@ LL_TEST(thalweg_of_a_channel_goes_around_a_bank)
   const std::vector<IsobathPair> pairs = channelsOf(chart);
   const std::vector<ThalwegLine> lines = findThalwegs(chart, buildMeshFromChart(chart).tin, pairs);
   REQUIRE(!lines.empty());
-  CHECK(!crosses(lines, chart.contours.back().segments));
+  CHECK(!runsInside(lines, chart.contours.back().segments));
   const ThalwegLine &l = lines.front();
   CHECK(l.rank == ThalwegRank::Channel);
   CHECK(std::min(l.line.front().x, l.line.back().x) < 1000);
@@ -414,13 +497,13 @@ LL_TEST(thalweg_does_not_climb_over_a_shoal_on_its_way_into_a_channel)
   chart.contours.push_back({7.0, square(shoal.x, shoal.y, 18)});
   chart.soundings.push_back({shoal, 6.0});
   const TinField base = buildMeshFromChart(chart).tin;
-  const ChartedLines charted(chart, base);
+  const ChartedLines charted(chart, base, base);
   const ChannelNet net(charted, ChartedFaces(base, offLand(chart, base)), pairs);
   REQUIRE(net.lines().size() == 1);
   const Point from{2000, middleAt(2000) + 56};
-  const auto to = net.from(from, kBank);
+  const auto to = net.from(from, kBank, kBank - 0.55);
   CHECK(!to ||
-        !crosses({ThalwegLine{ThalwegRank::Main, {from, net.at(*to)}, {}, {}, -1}}, chart.contours.back().segments));
+        !runsInside({ThalwegLine{ThalwegRank::Main, {from, net.at(*to)}, {}, {}, -1}}, chart.contours.back().segments));
   CHECK(!charted.descends(from, {2000, middleAt(2000)}, kBank)); // over the shoal: 7 m twice
   CHECK(charted.descends(from, {2000, shoal.y + 4}, kBank));
   CHECK(!charted.descends(from, {2000, shoal.y + 4}, 7.0));
@@ -433,8 +516,9 @@ LL_TEST(thalweg_drain_ends_on_a_deeper_isobath_and_does_not_run_along_it)
   const TinField base = buildMeshFromChart(chart).tin;
   DrainRules rules = anyWater();
   // The farther from the axis, the farther is the outlet: along the isobath it would be nearer.
-  rules.outlet = [](Point p, double) -> std::optional<double>
-  { return p.x == 2600 ? std::optional<double>(1000.0 + 2.0 * static_cast<double>(std::abs(p.y))) : std::nullopt; };
+  rules.outlet = [](const DrainNode &n) -> std::optional<double> {
+    return n.at.x == 2600 ? std::optional<double>(1000.0 + 2.0 * static_cast<double>(std::abs(n.at.y))) : std::nullopt;
+  };
   const std::vector<FlatDrain> drains = flatDrains(chart, base, offLand(chart, base), rules);
   REQUIRE(!drains.empty());
   std::size_t met = 0;
@@ -520,4 +604,102 @@ LL_TEST(thalweg_of_a_channel_goes_down_at_one_end_only)
   const std::vector<Point> &deep = lines[0].line;
   const auto meets = [&](Point p) { return std::find(deep.begin(), deep.end(), p) != deep.end() ? 1 : 0; };
   CHECK(meets(lines[1].line.front()) + meets(lines[1].line.back()) == 1);
+}
+
+LL_TEST(thalweg_goes_around_an_island_and_does_not_enter_it_at_its_corners)
+{
+  for (const std::int64_t x : {900, 987, 1000, 1025})
+  {
+    for (const std::int64_t y : {-21, 0, 6, 40})
+    {
+      SparseChart chart = bay();
+      chart.land.push_back({rhombus({x, y}, 30)});
+      const std::vector<ThalwegLine> lines = linesOf(chart);
+      CHECK(!runsInside(lines, chart.land.front().boundary));
+      const auto whole = std::count_if(lines.begin(), lines.end(), [](const ThalwegLine &l)
+                                       { return l.line.front().x <= 100 && l.line.back().x >= 3000; });
+      CHECK(whole == 1);
+    }
+  }
+}
+
+LL_TEST(thalweg_branch_ends_on_a_vertex_of_the_line_it_joins)
+{
+  // An island where the arm opens moves both lines off the axis.
+  for (std::int64_t x = 900; x <= 1100; x += 25)
+  {
+    for (std::int64_t y = -60; y <= 100; y += 20)
+    {
+      SparseChart chart = bayWithArm();
+      chart.land.push_back({rhombus({x, y}, 25)});
+      const std::vector<ThalwegLine> lines = linesOf(chart);
+      CHECK(isOneNet(lines));
+      CHECK(!runsInside(lines, chart.land.front().boundary));
+    }
+  }
+}
+
+LL_TEST(thalweg_of_a_channel_that_goes_on_between_shallower_banks_is_laid_once)
+{
+  // Two 5 m isobaths end half way, the 3 m ones around them go on.
+  SparseChart chart;
+  for (const std::int64_t side : {-1, 1})
+  {
+    std::vector<Point> deep;
+    std::vector<Point> wall;
+    for (std::int64_t x = 0; x <= kLength; x += 40)
+    {
+      wall.push_back({x, middleAt(x) + side * 90});
+      if (x <= kLength / 2)
+      {
+        deep.push_back({x, middleAt(x) + side * kHalf});
+      }
+    }
+    chart.contours.push_back({kBank, lineSegments(deep)});
+    chart.contours.push_back({3.0, lineSegments(wall)});
+    for (std::int64_t x = 200; x < kLength; x += 400)
+    {
+      chart.soundings.push_back({{x, middleAt(x) + side * 360}, 1.0});
+    }
+  }
+  for (std::int64_t x = 200; x < kLength; x += 400)
+  {
+    chart.soundings.push_back({{x, middleAt(x) + 7}, x < kLength / 2 ? 9.0 : 4.0});
+  }
+  const std::vector<ThalwegLine> lines = findThalwegs(chart, buildMeshFromChart(chart).tin, channelsOf(chart));
+  REQUIRE(countOf(lines, ThalwegRank::Channel) == 2);
+  CHECK(lines[1].joins == 0);
+  CHECK(isOneNet(lines));
+  CHECK(!meetsItself(lines[0]) && !meetsItself(lines[1]));
+}
+
+LL_TEST(thalweg_does_not_climb_over_depths_on_its_way_into_a_channel)
+{
+  // Soundings of 5.5 m beside the bed, no isobath around them: from 9 m the way over them goes up.
+  SparseChart chart = channel(false);
+  const std::vector<IsobathPair> pairs = channelsOf(chart);
+  for (std::int64_t x = 1500; x <= 2500; x += 10)
+  {
+    chart.soundings.push_back({{x, middleAt(x) + 30}, 5.5});
+  }
+  const TinField base = buildMeshFromChart(chart).tin;
+  const ChartedLines charted(chart, base, base);
+  const ChannelNet net(charted, ChartedFaces(base, offLand(chart, base)), pairs);
+  const Point from{2000, middleAt(2000) + 45};
+  CHECK(net.from(from, kBank, 4.9).has_value());
+  CHECK(!net.from(from, kBank, 8.4).has_value());
+}
+
+LL_TEST(thalweg_passes_a_quay_that_closes_a_gap_in_the_isobath)
+{
+  SparseChart chart = bay();
+  chart.contours.front().segments = lineSegments(dense({{2000, 2000}, {2000, 100}, {1012, 100}}));
+  const std::vector<Segment> rest =
+      lineSegments(dense({{1000, 100}, {100, 100}, {0, 0}, {100, -100}, {2000, -100}, {2000, -2000}}));
+  chart.contours.front().segments.insert(chart.contours.front().segments.end(), rest.begin(), rest.end());
+  chart.walls.push_back({{{1000, 100}, {1006, 100}, {1012, 100}}});
+  const std::vector<ThalwegLine> lines = linesOf(chart);
+  REQUIRE(lines.size() == 1);
+  CHECK(lines[0].line.front().x <= 100);
+  CHECK(lines[0].line.back().x >= 3000);
 }

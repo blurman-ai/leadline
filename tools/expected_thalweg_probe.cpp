@@ -1,6 +1,8 @@
 // #118 expected_thalweg_probe: the lines of the product output `<out>.iso.thalwegs` without building the surface.
 //
-// usage: expected_thalweg_probe --chart <file.chart> --out <lines.txt>
+// usage: expected_thalweg_probe --chart <file.chart> --out <lines.txt> [--tin <tin.txt>]
+// --tin: the chart triangulation as charted, for tools/check_thalwegs.py: counts, then "x y depth", then corners,
+// then the sides that lie on charted lines, "u v coast".
 
 #include <chrono>
 #include <cstdio>
@@ -14,15 +16,38 @@
 
 using namespace leadline;
 
+static void writeTin(const char *path, const TinField &base)
+{
+  std::ofstream out(path);
+  out.precision(12);
+  out << base.ct.mesh.vertices.size() << " " << base.ct.mesh.triangles.size() << "\n";
+  for (std::size_t v = 0; v < base.depth.size(); ++v)
+  {
+    out << base.ct.mesh.vertices[v].x << " " << base.ct.mesh.vertices[v].y << " " << base.depth[v] << "\n";
+  }
+  for (const Triangle &t : base.ct.mesh.triangles)
+  {
+    out << t.a << " " << t.b << " " << t.c << "\n";
+  }
+  for (const ConstraintSegment &c : base.ct.constrained)
+  {
+    out << c.u << " " << c.v << " " << (c.wall ? 1 : 0) << "\n";
+  }
+}
+
 int main(int argc, char **argv)
 {
-  if (argc != 5 || std::strcmp(argv[1], "--chart") != 0 || std::strcmp(argv[3], "--out") != 0)
+  if ((argc != 5 && argc != 7) || std::strcmp(argv[1], "--chart") != 0 || std::strcmp(argv[3], "--out") != 0)
   {
-    std::fprintf(stderr, "usage: %s --chart C --out A\n", argv[0]);
+    std::fprintf(stderr, "usage: %s --chart C --out A [--tin T]\n", argv[0]);
     return 2;
   }
   const SparseChart chart = readChart(argv[2]);
   const TinField base = buildMeshFromChart(chart).tin;
+  if (argc == 7)
+  {
+    writeTin(argv[6], base);
+  }
   IsobathPairParams params;
   params.channelsOnly = true;
   const std::vector<IsobathPair> pairs = findIsobathPairs(chart, params);

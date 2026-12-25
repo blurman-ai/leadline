@@ -3,10 +3,12 @@
 #include <cstddef>
 #include <optional>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include "geomorph/charted_faces.h"
 #include "geomorph/ring_topology.h"
+#include "geomorph/segment_index.h"
 #include "geomorph/thalweg_line.h"
 
 namespace leadline
@@ -33,8 +35,14 @@ public:
   [[nodiscard]] Point at(const Junction &j) const { return lines_[static_cast<std::size_t>(j.line)].line[j.vertex]; }
 
   // Nearest vertex of a channel line, for a place in the water of that channel from where the straight way to the line
-  // only goes down. `level` is that of the banks at the place.
-  [[nodiscard]] std::optional<Junction> from(Point p, double level) const;
+  // only goes down. `level` is that of the banks at the place, `least` what the chart may not be shallower than.
+  [[nodiscard]] std::optional<Junction> from(Point p, double level, double least) const;
+
+  // The way from p to a place on a line meets that line nowhere else and crosses no other one.
+  [[nodiscard]] bool isFirstMet(Point p, const Junction &to) const;
+
+  // The way from a to b goes over a line from one side to the other.
+  [[nodiscard]] bool crosses(Point a, Point b) const;
 
 private:
   struct Box
@@ -72,6 +80,8 @@ private:
     bool around = false; // goes around a bank
 
     void add(Point p, double wide);
+    void dropBack();
+    void turn();
   };
 
   // Where the ends of a stretch meet other lines.
@@ -85,10 +95,15 @@ private:
   [[nodiscard]] std::vector<Stretch> wetMiddles(const IsobathPair &pair);
   bool goAround(Stretch &line, Point to, const std::set<int> &water, double level);
   void smooth(Stretch &line) const;
+  static void eraseLoops(Stretch &line);
+  void cutLoops(Stretch &line, double level) const;
+  void tidy(Stretch &line, double level) const;
+  void trimBack(Stretch &part, std::optional<Junction> &joint, double level) const;
+  void trim(Stretch &part, Joints &joints, double level) const;
   static Stretch spaced(const Stretch &line);
   [[nodiscard]] std::vector<Stretch> freeParts(const Stretch &middle, double level) const;
   [[nodiscard]] bool isTaken(Point p, double width, double level, const std::vector<Junction> &laid) const;
-  void addPart(const IsobathPair &pair, const Stretch &part);
+  void addPart(const IsobathPair &pair, Stretch part);
   [[nodiscard]] bool isArm(const Stretch &part, const Joints &joints, double length, double level) const;
   void lay(ThalwegLine line, State state, const Joints &joints);
 
@@ -96,7 +111,10 @@ private:
   void joinEnd(std::size_t line, bool last);
   [[nodiscard]] std::optional<Junction> ahead(std::size_t line, bool last) const;
   [[nodiscard]] bool leadsDown(std::size_t line, Point end, const Junction &to) const;
+  [[nodiscard]] bool runsBeside(Point end, Point to, double width) const;
+  [[nodiscard]] bool isOn(Point p, const Junction &line) const;
   void unite(int a, int b);
+  void closeEnd(const Junction &at);
 
   static Box boxOf(const std::vector<Point> &points, double margin);
   [[nodiscard]] std::vector<Junction> within(Point p) const;
@@ -109,8 +127,10 @@ private:
   ChartedFaces faces_;
   std::vector<Water> waters_;
   std::vector<ThalwegLine> lines_;
-  std::vector<State> states_; // per line
-  std::vector<Box> boxes_;    // per line, as wide as its channel; when all are laid
+  std::vector<State> states_;                  // per line
+  std::vector<std::pair<Point, Point>> steps_; // of all lines
+  SegmentIndex index_;
+  std::vector<Box> boxes_; // per line, as wide as its channel; when all are laid
 };
 
 } // namespace leadline

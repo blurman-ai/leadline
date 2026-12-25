@@ -145,6 +145,7 @@ add_library(leadline_product
   src/geomorph/channel_middle.cpp
   src/geomorph/channel_net.cpp
   src/geomorph/charted_lines.cpp
+  src/geomorph/thalweg_meetings.cpp
   src/geomorph/water_faces.cpp
   src/geomorph/flat_drain.cpp
   src/geomorph/expected_thalweg.cpp

@@ -9,6 +9,8 @@
 #include "geomorph/channel_middle.h"
 #include "geomorph/charted_lines.h"
 #include "geomorph/isobath_channels.h"
+#include "geomorph/ring_topology.h"
+#include "predicates.h"
 
 namespace leadline
 {
@@ -54,6 +56,21 @@ void reverse(ThalwegLine &line)
   std::reverse(line.width.begin(), line.width.end());
 }
 
+// The way on from an end meets the line itself.
+bool comesBack(const std::vector<Point> &line, Point end, Point to)
+{
+  for (std::size_t i = 1; i < line.size(); ++i)
+  {
+    const Point a = line[i - 1];
+    const Point b = line[i];
+    if (a != end && b != end && segmentsTouch(end, to, a, b))
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Leads an end to p, with vertices on the way: other lines join at vertices.
 void extend(ThalwegLine &line, bool last, Point p, double width)
 {
@@ -75,6 +92,18 @@ void ChannelNet::Stretch::add(Point p, double wide)
 {
   at.push_back(p);
   width.push_back(wide);
+}
+
+void ChannelNet::Stretch::dropBack()
+{
+  at.pop_back();
+  width.pop_back();
+}
+
+void ChannelNet::Stretch::turn()
+{
+  std::reverse(at.begin(), at.end());
+  std::reverse(width.begin(), width.end());
 }
 
 bool ChannelNet::Box::holds(Point p) const { return p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y; }
@@ -108,10 +137,15 @@ ChannelNet::ChannelNet(const ChartedLines &charted, ChartedFaces faces, const st
   for (const ThalwegLine &l : lines_)
   {
     boxes_.push_back(boxOf(l.line, *std::max_element(l.width.begin(), l.width.end())));
+    for (std::size_t i = 1; i < l.line.size(); ++i)
+    {
+      steps_.emplace_back(l.line[i - 1], l.line[i]);
+    }
   }
+  index_.build(steps_);
 }
 
-std::optional<ChannelNet::Junction> ChannelNet::from(Point p, double level) const
+std::optional<ChannelNet::Junction> ChannelNet::from(Point p, double level, double least) const
 {
   const std::vector<Junction> close = within(p);
   for (std::size_t w = 0; w < waters_.size() && !close.empty(); ++w)
@@ -121,15 +155,31 @@ std::optional<ChannelNet::Junction> ChannelNet::from(Point p, double level) cons
     {
       continue;
     }
-    const auto seen =
-        std::find_if(close.begin(), close.end(), [&](const Junction &j)
-                     { return water.holds(at(j)) && charted_.descends(p, at(j), std::max(level, water.level)); });
+    const auto seen = std::find_if(close.begin(), close.end(),
+                                   [&](const Junction &j)
+                                   {
+                                     return water.holds(at(j)) && isFirstMet(p, j) &&
+                                            charted_.descends(p, at(j), std::max(level, water.level)) &&
+                                            charted_.holds(p, at(j), least);
+                                   });
     if (seen != close.end())
     {
       return *seen;
     }
   }
   return std::nullopt;
+}
+
+bool ChannelNet::crosses(Point a, Point b) const
+{
+  return index_.anyAlong(a, b,
+                         [&](std::size_t i) { return segProperlyCross(a, b, steps_[i].first, steps_[i].second); });
+}
+
+bool ChannelNet::isFirstMet(Point p, const Junction &to) const
+{
+  const ThalwegLine &line = lines_[static_cast<std::size_t>(to.line)];
+  return p == at(to) || (!comesBack(line.line, at(to), p) && !crosses(p, at(to)));
 }
 
 // Vertices not farther than their channel is wide, the nearest first.
@@ -196,8 +246,15 @@ std::vector<ChannelNet::Stretch> ChannelNet::wetMiddles(const IsobathPair &pair)
     out.back().add(p, middle.width[i]);
     next = true;
   }
-  std::for_each(out.begin(), out.end(), [&](Stretch &s) { smooth(s); });
+  std::for_each(out.begin(), out.end(), [&](Stretch &s) { tidy(s, pair.level); });
   return out;
+}
+
+void ChannelNet::tidy(Stretch &line, double level) const
+{
+  smooth(line);
+  eraseLoops(line);
+  cutLoops(line, level);
 }
 
 // Not where the banks leave only a way several times as long as the gap and the water there: that is another channel.
@@ -223,6 +280,88 @@ bool ChannelNet::goAround(Stretch &line, Point to, const std::set<int> &water, d
   }
   line.around = line.around || !way.empty();
   return !way.empty();
+}
+
+// A way that comes back to a place goes on from there: what lies between is a way there and back.
+void ChannelNet::eraseLoops(Stretch &line)
+{
+  Stretch out;
+  for (std::size_t i = 0; i < line.at.size(); ++i)
+  {
+    const auto seen = std::find(out.at.begin(), out.at.end(), line.at[i]);
+    out.width.resize(static_cast<std::size_t>(seen - out.at.begin()));
+    out.at.erase(seen, out.at.end());
+    out.add(line.at[i], line.width[i]);
+  }
+  line.at = std::move(out.at);
+  line.width = std::move(out.width);
+}
+
+// Nor does it cross itself: from the stretch that it comes back to it goes straight to where it left.
+void ChannelNet::cutLoops(Stretch &line, double level) const
+{
+  Stretch out;
+  for (std::size_t i = 0; i < line.at.size(); ++i)
+  {
+    const Point p = line.at[i];
+    std::size_t k = 1;
+    while (k + 1 < out.at.size() && !segmentsTouch(out.at[k - 1], out.at[k], out.at.back(), p))
+    {
+      ++k;
+    }
+    if (k + 1 < out.at.size() && charted_.goesDown(out.at[k - 1], p, level))
+    {
+      out.at.resize(k);
+      out.width.resize(k);
+    }
+    out.add(p, line.width[i]);
+  }
+  line.at = std::move(out.at);
+  line.width = std::move(out.width);
+}
+
+bool ChannelNet::isOn(Point p, const Junction &line) const
+{
+  const std::vector<Point> &other = lines_[static_cast<std::size_t>(line.line)].line;
+  return std::find(other.begin(), other.end(), p) != other.end();
+}
+
+// A part that reaches the line it joins before its end ends there. So does one that its last stretch would cross.
+void ChannelNet::trimBack(Stretch &part, std::optional<Junction> &joint, double level) const
+{
+  while (joint && part.at.size() >= 2 && isOn(part.at.back(), *joint))
+  {
+    const std::vector<Point> &other = lines_[static_cast<std::size_t>(joint->line)].line;
+    joint->vertex = static_cast<std::size_t>(std::find(other.begin(), other.end(), part.at.back()) - other.begin());
+    part.dropBack();
+  }
+  const Stretch whole = part;
+  while (joint && part.at.size() >= 2 && comesBack(part.at, part.at.back(), at(*joint)))
+  {
+    part.dropBack();
+  }
+  if (joint && part.at.size() < whole.at.size() && !charted_.goesDown(part.at.back(), at(*joint), level))
+  {
+    part = whole;
+    joint = std::nullopt;
+  }
+}
+
+void ChannelNet::trim(Stretch &part, Joints &joints, double level) const
+{
+  trimBack(part, joints.back, level);
+  part.turn();
+  trimBack(part, joints.front, level);
+  part.turn();
+}
+
+// The way from an end to a line lies beside some line already half way.
+bool ChannelNet::runsBeside(Point end, Point to, double width) const
+{
+  const Point middle{(end.x + to.x) / 2, (end.y + to.y) / 2};
+  return dist(end, to) > 0.5 * width &&
+         std::any_of(lines_.begin(), lines_.end(), [&](const ThalwegLine &l)
+                     { return footOn(l.line, 0, l.line.size(), middle).distance < 0.25 * width; });
 }
 
 // Vertices at least every half width: other lines join at vertices.
@@ -304,12 +443,13 @@ std::vector<ChannelNet::Stretch> ChannelNet::freeParts(const Stretch &middle, do
 }
 
 // Where the middle was cut the part is led to the line it was cut by.
-void ChannelNet::addPart(const IsobathPair &pair, const Stretch &part)
+void ChannelNet::addPart(const IsobathPair &pair, Stretch part)
 {
   const std::vector<Junction> all = allVertices();
   Joints joints;
   joints.front = part.frontCut ? nearest(all, pair.level, part.at.front(), part.width.front()) : std::nullopt;
   joints.back = part.backCut ? nearest(all, pair.level, part.at.back(), part.width.back()) : std::nullopt;
+  trim(part, joints, pair.level);
   ThalwegLine line;
   line.rank = ThalwegRank::Channel;
   line.line = part.at;
@@ -370,9 +510,18 @@ void ChannelNet::lay(ThalwegLine line, State state, const Joints &joints)
   {
     if (j)
     {
+      closeEnd(*j);
       unite(own, j->line);
     }
   }
+}
+
+// An end that another line has come to is joined.
+void ChannelNet::closeEnd(const Junction &at)
+{
+  State &state = states_[static_cast<std::size_t>(at.line)];
+  state.frontOpen = state.frontOpen && at.vertex != 0;
+  state.backOpen = state.backOpen && at.vertex + 1 != lines_[static_cast<std::size_t>(at.line)].line.size();
 }
 
 void ChannelNet::unite(int a, int b)
@@ -406,9 +555,7 @@ void ChannelNet::joinEnd(std::size_t line, bool last)
   {
     return;
   }
-  State &other = states_[static_cast<std::size_t>(to->line)];
-  other.frontOpen = other.frontOpen && to->vertex != 0;
-  other.backOpen = other.backOpen && to->vertex + 1 != lines_[static_cast<std::size_t>(to->line)].line.size();
+  closeEnd(*to);
   State &state = states_[line];
   (last ? state.backOpen : state.frontOpen) = false;
   unite(static_cast<int>(line), to->line);
@@ -442,7 +589,7 @@ std::optional<ChannelNet::Junction> ChannelNet::ahead(std::size_t line, bool las
       const Point to = at(j);
       const double along = static_cast<double>(end.x - inner.x) * static_cast<double>(to.x - end.x) +
                            static_cast<double>(end.y - inner.y) * static_cast<double>(to.y - end.y);
-      if (along > 0.0 && dist(end, to) <= most &&
+      if (along > 0.0 && dist(end, to) <= most && !runsBeside(end, to, width) && !comesBack(own.line, end, to) &&
           (dist(end, to) <= 4.0 * std::min(widthAt(j), width) || leadsDown(line, end, j)))
       {
         found.push_back(j);
