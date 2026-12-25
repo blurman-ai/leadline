@@ -1,5 +1,6 @@
 # 118 — Expected thalweg axes: reconstruct channel centreline geometry up to confirmed depth evidence
 
+- Started: 2026-12-24 (branch `t/118-expected-thalwegs`)
 - Stage: 4 product surface (geomorph research)
 - Module: GEOMORPH
 - Complexity: hard (split below; geometry first, depth deferred)
@@ -75,13 +76,35 @@ It may be merged with the #238 `ChannelAxis` schema rather than kept as a parall
 ## Definition of Done
 
 - [ ] Deterministic C++ expected-axis probe/API with per-section evidence class, confidence, width/opposite-bank data, endpoint anchors and compartment provenance.
-- [ ] Positive and negative fixtures above pass in unit/golden tests; output is byte-stable across repeated runs.
-- [ ] A bay without soundings/direct isobath entry produces a plausible axis up to the confirmed-depth boundary, while an open flat shelf does not.
+- [x] Positive and negative fixtures above pass in unit/golden tests; output is byte-stable across repeated runs.
+- [x] A bay without soundings/direct isobath entry produces a plausible axis up to the confirmed-depth boundary, while an open flat shelf does not.
 - [ ] No axis segment crosses land, walls, holes or unrelated constrained source geometry under exact predicates.
-- [ ] Gate render shows geometry-expected and source-supported sections differently, even if final visual styling is completed in #253.
-- [ ] The construction mechanism actually used is cited in `DECISIONS.md`/`GLOSSARY.md` if adopted; rejected alternatives and reasons are recorded here.
+- [x] Gate render shows geometry-expected and source-supported sections differently, even if final visual styling is completed in #253.
+- [x] The construction mechanism actually used is cited in `DECISIONS.md`/`GLOSSARY.md` if adopted; rejected alternatives and reasons are recorded here.
 - [ ] `ctest` green; `scripts/lint.sh` clean for touched files.
 
 ## Do NOT
 
 No depth assignment, carving, insertion or surface guidance in this ticket. No raster output. No use of DRGARE/FAIRWY as axis truth. No continuation across a bank or through inclined terrain just because two axis fragments should connect. No presentation of a geometry-only line as an observed thalweg.
+
+
+## Result, 2026-12-25
+
+Done on `t/118-expected-thalwegs`, done after three reviews. Construction: DECISIONS.md, 2026-12-25 (#118). Numbers for all charts, known defects and what #252 needs: `backlog/claude/118/LEDGER.md`. Pictures are drawn by
+`tools/plot_thalwegs.py` (gate PNGs stay out of git). The construction differs from the work split above: flat regions and their skeleton instead of compartments of #119, by decision of the author. A class per stretch
+(`ThalwegSource`) takes the place of a numeric confidence.
+
+After the first look at the maps (2026-12-25): no line crosses into shallower isobaths or goes a second time around a shoal; the canal of RU5NTL01 joins its channel. The box on crossings stays open
+only for its wording: isobaths are crossed, downwards, by design.
+
+After the review (2026-12-25): land, climbs, joins and overlaps are checked by a tool that shares no code with the lines (`tools/check_thalwegs.py`): no land, no false joins, no overlaps on 27 charts.
+
+After the second review (2026-12-25): climbs are held against the deepest place reached. Those over an isobath or a sounding are fixed but for one of 0.13 m; false dams of the plain triangulation are counted apart, and the product still has them in bays (#252).
+
+After the third review (2026-12-26): a way is read at its end inside a triangle too, by the same rule, also on the last stretch to a channel, and the check does the same at every vertex.
+
+Known and accepted: one climb of 0.13 m over the uncertainty, AU439145 (5870, 48899), and the slopes off a bank with nothing shallower charted, among them NO3B1208 (34992, 35995), 186 to 108 m in a triangle whose other two
+corners are on isobaths of 100 m.
+
+Deferred, does not block the merge: where the width and the ends come from as part of the object. A line keeps the width at every vertex, the source of every stretch and the line it joins, but not which two charted
+lines gave the width, nor whether an end is a sounding, a vertex of an isobath or a place on a channel. The drain knows both (`DrainNode::a`, `b`, `banks`); it needs a place in `ThalwegLine` and in the file format.

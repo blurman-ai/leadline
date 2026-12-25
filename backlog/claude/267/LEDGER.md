@@ -64,19 +64,42 @@ Vertices moved by more than 0.1, 1 and 5 m; the place that got shallower most, a
 
 ## Hidden soundings
 
-Mean error in metres (rule of #254), before -> after: 8T62B201 1.610 -> 1.612, JP44MONC 0.840 -> 0.851, JP54MOND 0.705 -> 0.620, NO5D1211 2.871 -> 2.900, NO5D1311 2.912 -> 2.968, RU5NTL01 2.109 -> 2.102, US5BALAE 0.764 -> 0.839
-(2 of 23 soundings changed), US5BALAF 0.295 -> 0.302, US5VA1VF 0.809 -> 0.811, US5VA1VG 1.476 -> 1.471, US5VA1WE 1.139 -> 1.132; the rest the same. Hidden real pits are a little shallower now, for nothing charted says that they are
+Mean error in metres (rule of #254), before -> after: 8T62B201 1.610 -> 1.612, JP44MONC 0.840 -> 0.851, JP54MOND 0.705 -> 0.620, NO5D1211 2.871 -> 2.886, NO5D1311 2.912 -> 2.968, RU5NTL01 2.109 -> 2.102, US5BALAE 0.764 -> 0.839
+(2 of 23 soundings changed), US5BALAF 0.295 -> 0.302, US5VA1VF 0.809 -> 0.811, US5VA1VG 1.476 -> 1.471, US5VA1WE 1.139 -> 1.124; the rest the same. Hidden real pits are a little shallower now, for nothing charted says that they are
 there. Wall-to-wall edges are the same on every chart.
 
 ## Hold-out gate: where the depth moved
 
 | Pair | places | moved | mean error there, m | >2 m too deep | >2 m too shallow |
 |---|---:|---:|---|---|---|
-| JP34NC8G, JP54NC8J | 3617 | 179 | 15.87 -> 18.52 | 175 -> 172 | 2393 -> 2397 |
-| GR4APP12, GR5V6K03 | 1794 | 155 | 3.88 -> 5.65 | 355 -> 351 | 778 -> 816 |
-| GR3CFQQK, GR5QQK08 | 2075 | 222 | 3.68 -> 4.10 | 396 -> 385 | 864 -> 884 |
-| AU439145, AU5HAS01 | 417 | 13 | 1.15 -> 1.22 | 8 -> 8 | 33 -> 35 |
+| JP34NC8G, JP54NC8J | 3617 | 229 | 13.34 -> 15.40 | 175 -> 172 | 2393 -> 2397 |
+| GR3CFQQK, GR5QQK08 | 2075 | 260 | 3.41 -> 3.73 | 396 -> 385 | 864 -> 884 |
+| GR4APP12, GR5V6K03 | 1794 | 169 | 3.92 -> 5.55 | 355 -> 351 | 778 -> 816 |
+| AU439145, AU5HAS01 | 417 | 21 | 1.17 -> 1.22 | 8 -> 8 | 33 -> 35 |
+| NO3B1208, NO5D1211 | 402 | 1 | 5.43 -> 5.45 | 16 -> 16 | 349 -> 349 |
+| AU439145, AU5HIN01 | 349 | 1 | 0.15 -> 0.21 | 0 -> 0 | 73 -> 73 |
 
-The other six measured pairs did not move. A coarse chart shows the shallowest soundings of its water, so the real bottom between them is often deeper than all of them. A dive of the spline is sometimes nearer to it, but nothing on the chart says so.
+The other four measured pairs did not move. A coarse chart shows the shallowest soundings of its water, so the real bottom between them is often deeper than all of them. A dive of the spline is sometimes nearer to it, but nothing on the chart says so.
 
 **Tests.** Each new test fails under a mutant: humps not limited, lines not kept, ties at one level in any order, the harmonic function everywhere, beds not kept, no call in the product.
+
+## After the second and third review
+
+Run again on the last code: 31 charts, gate, hidden soundings. Hollows and humps past the rim by more than 1 m in open water: 0 and 0; by more than 0.1 m 7 and 2.
+
+**Limit of the bed.** The water decides and not the straight line. 31 charts, 9878 bed vertices with a depth, against `749e6d50`: 3 changed, AU439145 (24273, 75102) 5.0 -> 9.2 m beside a sounding of 9.2; the bed only touches a ring of 5 m round a
+shoal there. NO3B1208 (52827, 100380), (97600, 114480) and v193619 are as they were. Forms not taken: plain connection of the water, 65 vertices deeper, 52 of them on NO3B1208 by up to 41 m through gaps in lines; without the bound to
+the part of the channel between the sounding and the place, 12, among them NO3B1208 (78356, 41899) through a gap of the 100 m line 20 km away.
+
+**Isobath that ends on the shore.** Its last vertex has the depth of the shore. 6223 of 780411 pieces of isobath on 26 of 31 charts have such an end, 8 of them two. The line now has its own depth. No bed vertex of the 31 charts changed by it: no bed crosses one of
+these pieces where a deeper sounding was near. It is a guard, shown by two tests.
+
+**Limiter, rounds.** At most 38 of 100, never out of rounds. If it were, the water around gets the harmonic function inside the bounds, and the count is told (`LL_DIAG`).
+
+**Limiter, bounds** (levels, areas, beds). As reviewed it broke them at 97 vertices on 14 charts, by up to 4.4 m. Kept without exception they leave 28 humps and 6 hollows of more than 1 m in open water: most are levels around the first guess of a vertex, as
+"no deeper than 10" at JP34NC8G (35280, 29343) in an area of 20 to 200. So a bound yields where it makes the extremum itself: 591 of 103874 moved vertices, 334 on JP54NC8H, 92 on NO5E1209, 84 on JP54NC8J, 66 on JP34NC8G, at most 31.2 m. No limit of a bed is broken.
+
+**Against `749e6d50`** 3771 vertices differ by more than 1 m, 2905 on JP54NC8H. Most lie past the edge of the data, where there is no water of the chart, (14693, 4983) for one; the bounds put them back to the old product. In the water between soundings the maps look the same.
+
+**Two guesses of the third review.** A triangle (level, level, level + 10) is not a slope on purpose: its free edge joins two places of one line, and that is the way that the first finding asked for. A free vertex without weights exists (81 on JP34NC8G,
+880 on NO3B1208, all in faces that touch the shore), but it has no neighbour in the graph, so it is in no extremum and in no water that is solved. No weight is zero or negative.

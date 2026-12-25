@@ -14,12 +14,16 @@
 namespace leadline
 {
 
+struct SparseChart;
+
 // The triangles of a chart as charted, asked about places in a channel (#258). A shot is a triangle edge that joins two
 // vertices of charted lines without being a line itself: it dams the channel or bridges its walls.
 class ChartedFaces
 {
 public:
-  explicit ChartedFaces(const TinField &base);
+  // The lines of `chart` have their own depth. `water` says per triangle whether it carries water; parts and ways keep
+  // to it. Empty: the lines alone divide.
+  ChartedFaces(const TinField &base, const SparseChart &chart, std::vector<char> water = {});
 
   [[nodiscard]] double depthAt(Point p); // NaN outside
 
@@ -63,8 +67,15 @@ public:
   [[nodiscard]] std::set<int> waterOf(const std::vector<Point> &ring, double level);
   [[nodiscard]] bool inParts(Point p, const std::set<int> &parts, double level);
 
+  // Shortest way from a to b through the middles of triangle sides, without the ends, in these parts of the water.
+  // Empty if there is none.
+  [[nodiscard]] std::vector<Point> wayAround(Point a, Point b, const std::set<int> &parts, double level);
+
 private:
-  void collectLines();
+  struct Walk;
+
+  void collectLines(const SparseChart &chart);
+  void collectLevels();
   void collectShots();
   [[nodiscard]] int faceAt(Point p);
   [[nodiscard]] std::vector<int> facesAt(Point p);
@@ -76,15 +87,18 @@ private:
   [[nodiscard]] const std::vector<int> &watersAt(double level);
   void spreadParts(std::vector<int> &part, double level) const;
   void spreadPart(std::vector<int> &part, int from, double level) const;
+  [[nodiscard]] Point middleOf(int side) const;
+  void enter(Walk &walk, int face, int from);
+  [[nodiscard]] std::vector<Point> wayTo(const Walk &walk, int side) const;
   [[nodiscard]] std::vector<int> nextTo(int face, double level) const;
   [[nodiscard]] std::array<Point, 3> cornersOf(int face) const;
   [[nodiscard]] bool joined(Point sounding, const std::vector<Point> &places, double level, const Within &within);
   [[nodiscard]] std::set<int> reachedFrom(std::vector<int> open, double level,
                                           const std::function<bool(int)> &takes) const;
-  [[nodiscard]] bool divides(const HalfEdge &he, double level) const;
 
   const TinField &base_;
   Dcel dcel_;
+  std::vector<char> water_;              // per triangle, or empty
   std::vector<std::vector<int>> around_; // per vertex: its triangles
   std::vector<int> edgeOf_;              // per triangle: one of its half-edges
   std::vector<char> drawn_;              // per vertex: on a charted line
@@ -93,8 +107,9 @@ private:
   std::vector<char> cut_;                            // per shot
   SegmentIndex shotIndex_;
   std::vector<std::pair<Point, Point>> lines_; // of the chart
-  std::vector<double> lineDepth_;              // at the shallower end
+  std::vector<double> lineDepth_; // of the line itself: a vertex shared with a shallower line has the depth of that one
   SegmentIndex lineIndex_;
+  std::vector<double> edgeLevel_;             // per half-edge: depth of the line on it, infinity without one
   std::vector<double> lineLevels_;            // all the depths of lines, rising
   std::map<double, std::vector<int>> parts_;  // per level: the part of every face
   std::map<double, std::vector<int>> waters_; // the same without the faces that pass the level

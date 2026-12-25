@@ -41,7 +41,7 @@ struct LimiterStats
 
 struct LimiterRun
 {
-  int mostRounds = 100; // the corpus needs 27
+  int mostRounds = 100; // the corpus needs 38
   // Brings depths into the bounds of the solve, an interval at every vertex; the surface to limit lies in them.
   std::function<void(std::vector<double> &)> bound;
 };
@@ -53,6 +53,7 @@ struct UnchartedExtremum
   std::vector<int> members;
   int top = -1;
   double excess = 0.0; // of the top past the rim, positive
+  double sign = 1.0;   // 1 for a hollow, -1 for a hump
   bool inLine = false; // the first charted vertex is on a line: the chart itself says that it goes on past the level
 };
 

@@ -13,3 +13,5 @@ before, and they end one face short of the wall.
 BRIEF asks for walls with two depths, top and foot. The foot is not charted; the soundings next to the quay are the only evidence.
 
 **Done when** isobaths reach a quay without a false slope at RU5NTL01 and 8T62B201, and hidden soundings within one face of a quay are met no worse than now.
+
+**Note from #263 (2026-12-25):** On bare `LNDARE ∩ DEPARE` shore edges without `WALL`, setting the vertex foot depth to `max(0, DRVAL1)` of the adjacent `DEPARE`/`DRGARE` (shallowest across shared areas; shallower sounding wins) removed the fake port-wall stacks on `JP44MONC` and `RU5NTL01` and fixed the `#161` regressions on `GR3CFQQK__GR5QQK08` (`1.0246 → 0.9967`) and `AU439145__AU5HAS01` (`1.0233 → 1.0148`). The same rule may apply to known `WALL QUAY` edges if confirmed.

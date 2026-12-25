@@ -6,19 +6,16 @@
 #include <cstddef>
 #include <iterator>
 #include <limits>
-#include <map>
 #include <optional>
 #include <set>
 #include <tuple>
 #include <utility>
 
-#include "cdt.h"
 #include "chart_reader.h"
+#include "geomorph/channel_middle.h"
 #include "geomorph/charted_faces.h"
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
-#include "geomorph/segment_index.h"
-#include "predicates.h"
 
 namespace leadline
 {
@@ -27,226 +24,6 @@ namespace
 {
 
 constexpr double kUnknown = std::numeric_limits<double>::quiet_NaN();
-
-// Closed ring edge i runs from ring[i] to the next vertex.
-std::vector<std::pair<Point, Point>> ringEdges(const std::vector<Point> &ring)
-{
-  std::vector<std::pair<Point, Point>> out;
-  for (std::size_t i = 0; i < ring.size(); ++i)
-  {
-    out.emplace_back(ring[i], ring[(i + 1) % ring.size()]);
-  }
-  return out;
-}
-
-AreaIndex insideOf(const std::vector<Point> &ring)
-{
-  std::vector<AreaIndex::Edge> boundary;
-  for (const auto &[a, b] : ringEdges(ring))
-  {
-    boundary.push_back({a, b, 0});
-  }
-  return AreaIndex(boundary);
-}
-
-// Constrained triangulation of the ring alone; `first` gives the first ring index of every vertex.
-struct RingMesh
-{
-  ConstrainedTriangulation ct;
-  std::vector<int> first;
-};
-
-RingMesh triangulateRing(const std::vector<Point> &ring)
-{
-  RingMesh out;
-  std::map<std::pair<std::int64_t, std::int64_t>, int> ids;
-  std::vector<Point> points;
-  std::vector<int> at;
-  for (std::size_t i = 0; i < ring.size(); ++i)
-  {
-    const auto [it, fresh] = ids.emplace(std::make_pair(ring[i].x, ring[i].y), static_cast<int>(points.size()));
-    if (fresh)
-    {
-      points.push_back(ring[i]);
-      out.first.push_back(static_cast<int>(i));
-    }
-    at.push_back(it->second);
-  }
-  std::vector<ConstraintSegment> edges;
-  for (std::size_t i = 0; i < at.size(); ++i)
-  {
-    const int next = at[(i + 1) % at.size()];
-    if (at[i] != next)
-    {
-      edges.push_back({at[i], next, false});
-    }
-  }
-  out.ct = delaunayConstrained(points, edges);
-  return out;
-}
-
-// A clear line across the water from one bank to the other, as ring indices.
-using Chord = std::pair<int, int>;
-
-std::vector<Chord> chordsAcross(const IsobathPair &pair)
-{
-  const RingMesh ring = triangulateRing(pair.ring);
-  const AreaIndex water = insideOf(pair.ring);
-  const int far = static_cast<int>(pair.farEnd);
-  const int count = static_cast<int>(pair.ring.size());
-  std::set<Chord> found;
-  const std::vector<Point> &v = ring.ct.mesh.vertices;
-  for (const Triangle &t : ring.ct.mesh.triangles)
-  {
-    if (!water.holdsCentroid(v[t.a], v[t.b], v[t.c]))
-    {
-      continue;
-    }
-    for (const auto &[p, q] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
-    {
-      const auto [a, b] = std::minmax(ring.first[static_cast<std::size_t>(p)], ring.first[static_cast<std::size_t>(q)]);
-      if (a < far && b >= far && b - a != 1 && b - a != count - 1)
-      {
-        found.insert({a, b});
-      }
-    }
-  }
-  // The near bank runs away from the near end and the far bank comes back, so a - b grows along the channel.
-  std::vector<Chord> out(found.begin(), found.end());
-  std::sort(out.begin(), out.end(), [](const Chord &p, const Chord &q)
-            { return std::make_tuple(p.first - p.second, p.first) < std::make_tuple(q.first - q.second, q.first); });
-  return out;
-}
-
-// Midpoint of a chord and the width of the channel there.
-struct Midpoint
-{
-  Point at;
-  double width = 0.0;
-};
-
-std::vector<Midpoint> midpointsOf(const IsobathPair &pair)
-{
-  std::vector<Midpoint> out;
-  for (const auto &[a, b] : chordsAcross(pair))
-  {
-    const Point p = pair.ring[static_cast<std::size_t>(a)];
-    const Point q = pair.ring[static_cast<std::size_t>(b)];
-    const Point m{(p.x + q.x) / 2, (p.y + q.y) / 2};
-    if (out.empty() || out.back().at != m)
-    {
-      out.push_back({m, dist(p, q)});
-    }
-  }
-  return out;
-}
-
-// From every midpoint to the farthest one within half a width that the walls do not hide.
-std::vector<Point> middleLine(const IsobathPair &pair)
-{
-  const std::vector<Midpoint> middle = midpointsOf(pair);
-  const std::vector<std::pair<Point, Point>> walls = ringEdges(pair.ring);
-  SegmentIndex index;
-  index.build(walls);
-  const auto seen = [&](Point p, Point q)
-  {
-    return !index.anyAlong(p, q,
-                           [&](std::size_t i) { return segProperlyCross(p, q, walls[i].first, walls[i].second); });
-  };
-  std::vector<Point> line;
-  for (std::size_t i = 0; i < middle.size();)
-  {
-    line.push_back(middle[i].at);
-    std::size_t next = i + 1;
-    for (std::size_t j = i + 2; j < middle.size() && dist(middle[i].at, middle[j].at) <= 0.5 * middle[i].width; ++j)
-    {
-      next = seen(middle[i].at, middle[j].at) ? j : next;
-    }
-    i = next;
-  }
-  return line;
-}
-
-// Closest place on points[from..to): distance and position along it.
-struct Foot
-{
-  double distance = std::numeric_limits<double>::infinity();
-  double along = 0.0;
-};
-
-Foot footOn(const std::vector<Point> &points, std::size_t from, std::size_t to, Point p)
-{
-  Foot best;
-  double before = 0.0;
-  for (std::size_t i = from; i + 1 < to; ++i)
-  {
-    const double length = dist(points[i], points[i + 1]);
-    const double vx = static_cast<double>(points[i + 1].x - points[i].x);
-    const double vy = static_cast<double>(points[i + 1].y - points[i].y);
-    const double wx = static_cast<double>(p.x - points[i].x);
-    const double wy = static_cast<double>(p.y - points[i].y);
-    const double t = length > 0.0 ? std::clamp((wx * vx + wy * vy) / (length * length), 0.0, 1.0) : 0.0;
-    const double d = std::hypot(wx - t * vx, wy - t * vy);
-    if (d < best.distance)
-    {
-      best = {d, before + t * length};
-    }
-    before += length;
-  }
-  return best;
-}
-
-// The middle of a channel with, at every vertex, the way from the near end and the width of the channel.
-struct BedLine
-{
-  std::vector<Point> at;
-  std::vector<double> along;
-  std::vector<double> width;
-};
-
-double widthAt(const IsobathPair &pair, Point p)
-{
-  return footOn(pair.ring, 0, pair.farEnd, p).distance + footOn(pair.ring, pair.farEnd, pair.ring.size(), p).distance;
-}
-
-// Appends the way from a to b in steps of at most a quarter of the width: a longer edge makes slivers with the mesh.
-void stepTo(Point b, double width, std::vector<Point> &line)
-{
-  constexpr double kMostSteps = 64.0;
-  const Point a = line.back();
-  const double steps = width > 0.0 ? std::clamp(std::ceil(4.0 * dist(a, b) / width), 1.0, kMostSteps) : 1.0;
-  const auto n = static_cast<std::int64_t>(steps);
-  for (std::int64_t k = 1; k <= n; ++k)
-  {
-    const Point p{a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n};
-    if (p != line.back())
-    {
-      line.push_back(p);
-    }
-  }
-}
-
-BedLine bedLineOf(const IsobathPair &pair)
-{
-  BedLine out;
-  for (const Point p : middleLine(pair))
-  {
-    if (out.at.empty())
-    {
-      out.at.push_back(p);
-      continue;
-    }
-    stepTo(p, std::min(widthAt(pair, out.at.back()), widthAt(pair, p)), out.at);
-  }
-  double along = 0.0;
-  for (std::size_t i = 0; i < out.at.size(); ++i)
-  {
-    along += i > 0 ? dist(out.at[i - 1], out.at[i]) : 0.0;
-    out.along.push_back(along);
-    out.width.push_back(widthAt(pair, out.at[i]));
-  }
-  return out;
-}
 
 // One sounding of a channel: place along the bed, depth below the walls (not positive if it is shallower), and the
 // height of the section where it was taken, 1 on the middle and 0 at a wall.
@@ -436,7 +213,7 @@ struct Stretch
   double next = std::numeric_limits<double>::infinity(); // the shallower of the lines crossed at its ends
 };
 
-std::vector<Stretch> stretchesOf(const BedLine &line, double level, const ChartedFaces &faces)
+std::vector<Stretch> stretchesOf(const ChannelMiddle &line, double level, const ChartedFaces &faces)
 {
   std::vector<Stretch> out(1);
   for (std::size_t i = 1; i < line.at.size(); ++i)
@@ -454,7 +231,7 @@ std::vector<Stretch> stretchesOf(const BedLine &line, double level, const Charte
 }
 
 // The vertex of the line next to the place of a reading.
-std::size_t vertexBeside(const BedLine &line, const Reading &r)
+std::size_t vertexBeside(const ChannelMiddle &line, const Reading &r)
 {
   const auto next = std::lower_bound(line.along.begin(), line.along.end(), r.along) - line.along.begin();
   const std::size_t i = std::min(static_cast<std::size_t>(next), line.at.size() - 1);
@@ -465,7 +242,7 @@ std::size_t vertexBeside(const BedLine &line, const Reading &r)
 class PlaceAlong
 {
 public:
-  explicit PlaceAlong(const BedLine &line) : line_(line) {}
+  explicit PlaceAlong(const ChannelMiddle &line) : line_(line) {}
 
   // A triangle is not wholly past one of two places along the line.
   bool between(const std::array<Point, 3> &corners, double one, double other)
@@ -485,12 +262,12 @@ private:
     return it->second;
   }
 
-  const BedLine &line_;
+  const ChannelMiddle &line_;
   std::map<std::pair<std::int64_t, std::int64_t>, double> known_;
 };
 
 // The readings that speak for some place of a stretch, as in deepestNear().
-std::vector<Reading> readingsFor(const Stretch &s, const BedLine &line, const std::vector<Reading> &all)
+std::vector<Reading> readingsFor(const Stretch &s, const ChannelMiddle &line, const std::vector<Reading> &all)
 {
   double half = 0.0;
   for (std::size_t i = s.from; i < s.to; ++i)
@@ -513,7 +290,7 @@ std::vector<Reading> readingsFor(const Stretch &s, const BedLine &line, const st
 // How deep a sounding lets the bed on a stretch be. In the same water, all of its depth: no line lies between it and
 // the line beside it, or there is a way round the end of the line on the part of the channel between them. Else the
 // depth of the line that parts them.
-double toldBy(const Reading &r, const Stretch &s, const BedLine &line, double level, ChartedFaces &faces)
+double toldBy(const Reading &r, const Stretch &s, const ChannelMiddle &line, double level, ChartedFaces &faces)
 {
   const double depth = level + r.below;
   const std::size_t near = vertexBeside(line, r);
@@ -534,7 +311,8 @@ double toldBy(const Reading &r, const Stretch &s, const BedLine &line, double le
 // the isobath round it, a sounding inside that pool tells nothing of a depth past the isobath; one outside does, and
 // so does one with open water round the end of the isobath. Infinity where the line crosses no such isobath or is
 // inside one.
-std::vector<double> nextIsobath(const BedLine &line, const std::vector<Reading> &all, double level, ChartedFaces &faces)
+std::vector<double> nextIsobath(const ChannelMiddle &line, const std::vector<Reading> &all, double level,
+                                ChartedFaces &faces)
 {
   std::vector<double> out(line.at.size(), std::numeric_limits<double>::infinity());
   for (const Stretch &s : stretchesOf(line, level, faces))
@@ -555,7 +333,7 @@ std::vector<double> nextIsobath(const BedLine &line, const std::vector<Reading> 
   return out;
 }
 
-BedDepths depthsOn(const BedLine &line, const std::vector<Reading> &all, double level, ChartedFaces &faces)
+BedDepths depthsOn(const ChannelMiddle &line, const std::vector<Reading> &all, double level, ChartedFaces &faces)
 {
   BedDepths out{std::vector<char>(line.at.size(), 1), std::vector<char>(line.at.size(), 1),
                 std::vector<double>(line.at.size(), kUnknown), std::vector<double>(line.at.size(), kUnknown)};
@@ -607,7 +385,7 @@ std::vector<ChannelBed> piecesOf(const std::vector<Point> &at, const BedDepths &
 // The pieces of the line in the water of the channel that keep edges from joining charted lines.
 std::vector<ChannelBed> bedsIn(const SparseChart &chart, const IsobathPair &pair, ChartedFaces &faces)
 {
-  const BedLine line = bedLineOf(pair);
+  const ChannelMiddle line = channelMiddle(pair);
   if (line.at.size() < 2)
   {
     return {};
@@ -663,7 +441,7 @@ std::vector<ChannelBed> findChannelBeds(const SparseChart &chart, const TinField
   // A channel inside another one knows better where the deep water runs, so the deepest level goes first.
   std::stable_sort(channels.begin(), channels.end(),
                    [](const IsobathPair *a, const IsobathPair *b) { return a->level > b->level; });
-  ChartedFaces faces(base);
+  ChartedFaces faces(base, chart);
   for (const IsobathPair *pair : channels)
   {
     std::vector<ChannelBed> found = bedsIn(chart, *pair, faces);

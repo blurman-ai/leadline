@@ -537,6 +537,32 @@ LL_TEST(channel_bed_finds_no_way_where_the_isobath_stops_at_the_wall)
   CHECK(neck <= 10.0);
 }
 
+// Second review: a vertex shared with a shallower line has the depth of that line, and the 10 m line was taken for one
+// of 2 m. Here it runs from wall to wall, in one piece and in two.
+LL_TEST(channel_bed_stops_at_an_isobath_that_ends_on_the_walls)
+{
+  const Point left{1600, middleAt(1600) - kHalf};
+  const Point right{1600, middleAt(1600) + kHalf};
+  for (const std::vector<Point> &line : {std::vector<Point>{left, right}, {left, {1600, middleAt(1600)}, right}})
+  {
+    SparseChart chart = poolsWithNeck();
+    chart.contours[2].segments = lineSegments(line);
+    CHECK(deepestInNeck(chart) > 5.0);
+    CHECK(deepestInNeck(chart) <= 10.0);
+  }
+}
+
+// An island of 2 m that shares its shore with both ends of the isobath shuts the way between them.
+LL_TEST(channel_bed_finds_no_way_past_an_island_in_the_gap)
+{
+  SparseChart chart = openPoolWithNeck();
+  CHECK(deepestInNeck(chart) > 20.0);
+  const Point high{1600, middleAt(1600) + kHalf / 2};
+  chart.contours.push_back({kWall, lineSegments({{1600, -10}, {1590, 2}, high, {1610, 2}, {1600, -10}})});
+  CHECK(deepestInNeck(chart) > 5.0);
+  CHECK(deepestInNeck(chart) <= 10.0);
+}
+
 // The same on the finished surface, for the bed and for the free nodes beside it.
 LL_TEST(channel_bed_does_not_deepen_the_water_between_two_isobaths)
 {
@@ -766,7 +792,7 @@ LL_TEST(channel_bed_does_not_bend_a_slope_the_chart_has)
   chart.soundings.push_back({{2060, 0}, 3.0});
   chart.soundings.push_back({{1500, 3}, 9.0});
   const TinField base = buildMeshFromChart(chart).tin; // `faces` keeps a reference
-  ChartedFaces faces(base);
+  ChartedFaces faces(base, SparseChart{});
   CHECK(std::isinf(faces.limitAt({2030, 0}, kWall)) && faces.limitAt({2030, 0}, kWall) < 0.0);
   CHECK(std::isnan(faces.limitAt({1500, 0}, kWall)));
   CHECK(faces.limitAt({500, 0}, kWall) > 1e9);
@@ -854,7 +880,7 @@ LL_TEST(channel_bed_limit_on_an_edge_does_not_depend_on_the_last_question)
   base.ct =
       delaunayConstrained({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {{0, 2, false}, {0, 1, false}, {2, 3, false}});
   base.depth = {10.0, 10.0, 10.0, 20.0}; // the face at (100, 0) knows no line deeper than 10 m, the other one does
-  ChartedFaces faces(base);
+  ChartedFaces faces(base, SparseChart{});
   static_cast<void>(faces.limitAt({80, 10}, 10.0)); // leaves the search in the lower face
   const double fromBelow = faces.limitAt({50, 50}, 10.0);
   static_cast<void>(faces.limitAt({10, 80}, 10.0)); // and in the upper one

@@ -9,7 +9,7 @@ waves and file ownership live in [backlog/QUEUE.md](../backlog/QUEUE.md).
 | Capability / Goal (BRIEF §0) | Shipped on `master` | Remaining to Product v1 |
 |---|---|---|
 | **1a. Chart-exact TIN invariants** | Exact predicates, one-to-one S-57 ingest (#133), typed walls (#194), `originals_moved == 0`, `bracket == 0`, `dangling == 0`, `on_land == 0`; product E2E/RSS gate (#241) | Whole-chart ≤ 5 s Release performance ([#247](../backlog/new/247_whole_chart_5s_performance_budget.md)) |
-| **1b. Geomorphology-aware surface & channels** | `tension` promoted on blind hold-out (#170/#172); C++ source-evidence channel axes (`<out>.iso.channels`, #238); CLI flag audit (#239) | Performance work in #247; expected-thalweg/landform-object track runs separately as #119/#118/#251–#253 |
+| **1b. Geomorphology-aware surface & channels** | `tension` promoted on blind hold-out (#170/#172); C++ source-evidence channel axes (`<out>.iso.channels`, #238); thalweg lines of channels, bays and side valleys (`<out>.iso.thalwegs`, #118); CLI flag audit (#239) | Performance work in #247; expected-thalweg/landform-object track runs separately as #119/#118/#251–#253 |
 | **Built-in uncertainty (§0.5)** | `ConfidenceField` on product TIN + `ISO2` columns (#171) + spline-overshoot penalty (#208) | Propagate `_CONFIDENCE` across all `service_worker` live paths ([#245](../backlog/new/245_web_service_parity_and_single_server.md)) |
 | **GIS / 3D interoperability** | `GEOREF` round-trip and zero-dependency `leadline export` GeoJSON/FlatGeobuf/GLB (#243) | Keep parity in the web worker/gateway (#245) and client (#246) |
 | **Stage 5: Routing & passability appraisal** | `src/routing/` passability/planner (#173); `leadline route` CLI + three-mode gates (#242) | Author visual review of the Stage-5 gates; interactive route appraisal in the client ([#246](../backlog/new/246_web_client_channels_georef_and_routing.md)) |
@@ -41,7 +41,7 @@ waves and file ownership live in [backlog/QUEUE.md](../backlog/QUEUE.md).
     with live A/B compare, sections, confidence hatching, channel axes, and advisory routing.
 - **Landform objects / expected thalwegs.** *(REOPENED IN PARALLEL — author, 2026-12-23)*
   [#119](../backlog/completed/119_embayment_corridor_geometry_detection.md) embayment/corridor geometry;
-  [#118](../backlog/new/118_expected_thalweg_geometry_first.md) geometry-expected axes;
+  [#118](../backlog/completed/118_expected_thalweg_geometry_first.md) geometry-expected axes;
   [#251](../backlog/completed/251_bank_pit_deep_object_detection.md) bank/pit objects;
   [#252](../backlog/new/252_landform_guided_surface_no_invented_extrema.md) measured surface use;
   [#253](../backlog/new/253_landform_classifier_model_layer_rendering.md) classifier/model-layer rendering.
