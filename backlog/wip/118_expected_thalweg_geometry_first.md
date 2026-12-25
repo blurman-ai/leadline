@@ -76,13 +76,23 @@ It may be merged with the #238 `ChannelAxis` schema rather than kept as a parall
 ## Definition of Done
 
 - [ ] Deterministic C++ expected-axis probe/API with per-section evidence class, confidence, width/opposite-bank data, endpoint anchors and compartment provenance.
-- [ ] Positive and negative fixtures above pass in unit/golden tests; output is byte-stable across repeated runs.
-- [ ] A bay without soundings/direct isobath entry produces a plausible axis up to the confirmed-depth boundary, while an open flat shelf does not.
+- [x] Positive and negative fixtures above pass in unit/golden tests; output is byte-stable across repeated runs.
+- [x] A bay without soundings/direct isobath entry produces a plausible axis up to the confirmed-depth boundary, while an open flat shelf does not.
 - [ ] No axis segment crosses land, walls, holes or unrelated constrained source geometry under exact predicates.
-- [ ] Gate render shows geometry-expected and source-supported sections differently, even if final visual styling is completed in #253.
-- [ ] The construction mechanism actually used is cited in `DECISIONS.md`/`GLOSSARY.md` if adopted; rejected alternatives and reasons are recorded here.
+- [x] Gate render shows geometry-expected and source-supported sections differently, even if final visual styling is completed in #253.
+- [x] The construction mechanism actually used is cited in `DECISIONS.md`/`GLOSSARY.md` if adopted; rejected alternatives and reasons are recorded here.
 - [ ] `ctest` green; `scripts/lint.sh` clean for touched files.
 
 ## Do NOT
 
 No depth assignment, carving, insertion or surface guidance in this ticket. No raster output. No use of DRGARE/FAIRWY as axis truth. No continuation across a bank or through inclined terrain just because two axis fragments should connect. No presentation of a geometry-only line as an observed thalweg.
+
+
+## Result, 2026-12-25
+
+Done on `t/118-expected-thalwegs`, waits for review. Construction: DECISIONS.md, 2026-12-25 (#118). Numbers for all charts, known defects and what #252 needs: `backlog/claude/118/LEDGER.md`. Pictures are drawn by
+`tools/plot_thalwegs.py` (gate PNGs stay out of git). The construction differs from the work split above: flat regions and their skeleton instead of compartments of #119, by decision of the author. A class per stretch
+(`ThalwegSource`) takes the place of a numeric confidence.
+
+The box on crossings stays open: the coast is not crossed on any chart, but isobaths are crossed downwards by design (the line leaves the bay for deeper water), and a few lines climb over one
+(column "climbs" in the ledger).

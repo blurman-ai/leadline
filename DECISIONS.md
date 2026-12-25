@@ -4239,3 +4239,25 @@ position of the deepest point in a bend, read and not used. One width of reach, 
 
 **Rollback condition.** A chart where the bed puts water on land or deeper than the soundings on either side of it, or a hold-out cell above the guard on charts not seen so far: set `channelBeds` to
 false and reopen #258.
+
+## 2026-12-25 — Thalweg lines of bays and side valleys, one line per channel (#118)
+
+**Decision.** The product surface (`tension`) writes `<out>.iso.thalwegs`: the middle of every channel (#255, the same line as the bed of #258) and a line from the head of every bay and side valley.
+In flat water, triangles with all corners on one charted line, the line follows the middles of the sides that bridge the water, as far as the first triangle with a depth, then goes on over charted
+depths. It ends on a channel, on another line, at a deeper isobath, in open water, or at the next deep place. Every stretch says what tells it: channel, charted depths, or shape only. No depth is
+assigned and the isobaths do not change.
+
+**Why.** The older branches of this ticket built an axis per compartment of #119 and repaired it with special cases: zigzag in wide water, comb teeth, isobaths crossed in any direction. The flat
+region is where the chart is silent, so its skeleton is what is missing, and one rule gives it.
+
+**Public source.** Favalli & Pareschi (2004), JGR 109 F04004, DOI 10.1029/2004JF000150: flat triangles, head and crossed triangles, the place on a bridge farthest from the banks, the end at the first
+triangle that is not flat. Prasad (1997), chordal axis, for channels as in #258. S-57 CATZOC A1, 0.5 m + 1 % of the depth: a shallower sounding ends the line only if the difference is more than that.
+Our own: the way with the deepest pass first and then the shortest (a priority flood), farthest head first, a bay counts if it is longer than wide and longer than 4 details of #119, coast and 0 m isobath
+are different lines, a gap between channels is closed up to four widths of the narrower one.
+
+**Rejected.** Porting the older branches. A line from every corner. A fixed tolerance for smoothing: a vertex goes only when the straight way keeps farther from the banks. Depth areas as depths: they say only
+where the chart is surveyed.
+
+**Cost.** Up to 25 s on the three largest charts, under 4 s on the others. The channel search is shared with the bed.
+
+**Rollback condition.** A line over land, or two lines in one channel, on a chart not seen so far: stop writing the file and reopen #118. Nothing else reads it.
