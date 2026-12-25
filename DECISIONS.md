@@ -4294,3 +4294,32 @@ rings at 6 and 7 m (review). The same condition for shoals: a ring round a shoal
 Mucke (1990) for vertices exactly at the level. The two conditions on a hollow and the half interval are our own.
 
 **Rollback condition.** If the author finds the new lines misleading in water with few soundings: remove `appendLevelsBelow`; nothing else depends on it.
+
+## 2026-12-25 — No hollow and no hump without a charted depth (#267)
+
+**Decision.** After the tension solve the surface is limited, on by default (`limitExtrema`, off with `--tension-no-limit-extrema`). A hollow is a connected set of computed vertices deeper than the vertex where
+the first charted one joins it; a hump is the same upside down. Where one is more than 0.05 m past its rim, half the step of a charted depth, the surface goes from the spline towards the harmonic function through the
+same data, only as far as the extremum needs, and back to the spline over the radius of the extremum. Charted depths, beds of channels (#258) and water inside a charted line past its level stay as they are.
+Old default: the spline as solved, inside the bounds of areas and levels. No constant per chart.
+
+**Why.** A fourth-order spline has no maximum principle: the slope from the shore goes on under flat water. On 31 charts 2176 vertices in open water lay more than 1 m below everything charted around them, the worst
+by 115 m (JP54NC8J (15921, 6885)), and 602 as far above. Now none does. No charted depth and no bed moves. The time of a build does not change (US3EC08M 5 min 25 s of processor time against 5 min 23 s).
+
+**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/267/holdout/`. Against the plain TIN: **MET** (shape 0.915, interval 0.846 to 0.978, worst depth cell 1.003; the product of #262 had 0.921). Against the product: **NOT MET**
+(0.9935, interval 0.943 to 1.032). JP44MONC is better by 14%; GR4APP12 is worse by 7%, over the line of 5%; the worst depth cell is 1.027, JP34NC8G, over the tripwire of 2%. The reason: in 569 of 10173 checked places the
+depth moved, and there the detailed chart is often deeper than every sounding of the coarse one, so an invented dive was by chance nearer (mean error there 15.9 -> 18.5 m on JP34NC8G, 3.9 -> 5.7 on GR4APP12). The loss is on the
+shallow side: places more than 2 m deeper than the truth go from 934 to 916. No rule was chosen by the gate. On by default is therefore a choice for safety and not a gain in the mean.
+
+**Hidden soundings.** Level: 16 charts, the mean error moves by -0.085 to +0.076 m, on all but US5BALAF (+0.007) by less than two standard errors. The largest error on the deep side falls from 9.7 to 4.8 m on
+8T62B201 and grows nowhere.
+
+**Rejected.** More tension everywhere (not run): short of the harmonic function it has no maximum principle at any value. The harmonic function everywhere (not run): cones round every sounding. A clamp to the depths around: a flat floor with a sharp edge, and a
+radius to choose. Lowering the share in the extremum only, without the vertices beside it: not finished after 100 rounds on JP54NC8H; with them 27 rounds.
+
+**Known loss.** Hollows on beds and inside closed isobaths remain, almost all on NO3B1208: #269, #270.
+
+**Public source.** Smith & Wessel (1990) for the spline and its false extrema; Ciarlet & Raviart (1973) for the maximum principle with positive weights; Jacobson, Weinkauf & Sorkine (2012), *Comput. Graph. Forum* 31(5), for a harmonic
+function that says where extrema may be; Zalesak (1979), *J. Comput. Phys.* 31, for a monotone solution plus as much of the high-order one as makes no new extremum. The definition by charted vertices, the halving of the share and the way
+back to the spline are our own.
+
+**Rollback condition.** A survey not used here in whose open water the limited surface is worse than the spline: turn `limitExtrema` off and reopen #267.

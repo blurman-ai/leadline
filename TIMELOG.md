@@ -1000,3 +1000,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: a depth area no longer cuts the bed where its own soundings are deeper; teeth and sills beside the bed are gone; the bed is never deeper than the soundings near it.
 - Where we got stuck / what was unexpected: each repair freed the spline to make a new fault, an overshoot of 1.4 m and a ridge of 56 m. The table of errors was green both times.
 - Main takeaway in plain words: when a wrong bound goes, ask what else it was holding. List every place that got deeper and what on the chart supports it.
+
+## 2026-12-25 — #267: no hollow and no hump without a charted depth
+- Time: one session
+- Iterations: 2 forms of the limiter, 1 repair of ties at one level
+- What was done: open water no longer dives below, or rises above, everything charted around it; real pits, beds and closed isobaths stay.
+- Where we got stuck / what was unexpected: the zigzag bundle of isobaths across the channel of JP34NC8G was the wall of such a dive, not a fault of the lines.
+- Main takeaway in plain words: a smooth surface may invent a pit. Ask of every pit which charted depth lies in it.

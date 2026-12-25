@@ -38,7 +38,8 @@ do not start dependency-blocked tickets early.
 | [#260](new/260_delaunay_drops_a_thin_convex_quad.md) | `delaunay` drops a thin convex quadrilateral | none | `src/delaunay.*`, tests |
 | [#263](new/263_shore_without_a_line.md) | Shore without a coastline in the chart | none | ingest, `land_mask` |
 | [#264](new/264_foot_of_a_quay.md) | Depth at the foot of a quay | none | surface at walls |
-| [#267](new/267_surface_dives_where_no_sounding_is.md) | The surface dives below every sounding in open water | none | `tension_surface` |
+| [#269](new/269_bed_goes_below_soundings_far_away.md) | The bed of a channel goes below every sounding it reaches | #265 | `channel_bed` |
+| [#270](new/270_dome_inside_a_closed_isobath.md) | Depth inside a closed isobath with no sounding | none | `tension_surface` |
 | [#256](new/256_recheck_rejected_ideas_by_their_test.md) | Recheck ideas rejected by a wrong test | on hold (author) | research |
 
 ---
@@ -47,6 +48,7 @@ do not start dependency-blocked tickets early.
 
 | Ticket | Outcome |
 |---|---|
+| [#267](completed/267_surface_dives_where_no_sounding_is.md) | No hollow and no hump in open water without a charted depth. |
 | [#262](completed/262_bed_held_up_by_depth_area_and_sills.md) | The bed is held by soundings, not by the depth area; sills and teeth are gone. |
 | #261 | Isobaths up to the shore: three land masks, narrow creeks are drawn. |
 | #266 | Isobaths below the deepest charted contour, only round hollows a sounding reaches. |
