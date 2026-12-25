@@ -53,6 +53,7 @@ struct UnchartedExtremum
   std::vector<int> members;
   int top = -1;
   double excess = 0.0; // of the top past the rim, positive
+  double sign = 1.0;   // 1 for a hollow, -1 for a hump
   bool inLine = false; // the first charted vertex is on a line: the chart itself says that it goes on past the level
 };
 

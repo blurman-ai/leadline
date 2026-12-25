@@ -7,6 +7,7 @@
 #include <limits>
 
 #include "cdt.h"
+#include "chart_reader.h"
 #include "geomorph/ring_topology.h"
 #include "predicates.h"
 
@@ -18,15 +19,40 @@ namespace
 
 constexpr double kUnknown = std::numeric_limits<double>::quiet_NaN();
 constexpr double kNoLimit = std::numeric_limits<double>::infinity();
+using Ends = std::pair<std::pair<std::int64_t, std::int64_t>, std::pair<std::int64_t, std::int64_t>>;
+
+Ends endsOf(Point a, Point b)
+{
+  const std::pair<std::int64_t, std::int64_t> p{a.x, a.y};
+  const std::pair<std::int64_t, std::int64_t> q{b.x, b.y};
+  return std::minmax(p, q);
+}
+
+// Depth of every charted isobath segment; of two on one place the shallower.
+std::map<Ends, double> levelsOf(const SparseChart &chart)
+{
+  std::map<Ends, double> out;
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &s : c.segments)
+    {
+      const auto [it, fresh] = out.emplace(endsOf(s.a, s.b), c.level);
+      it->second = std::min(it->second, c.level);
+    }
+  }
+  return out;
+}
+
 constexpr int kSlope = std::numeric_limits<int>::max(); // the part of a face that passes the level
 
 } // namespace
 
-ChartedFaces::ChartedFaces(const TinField &base)
+ChartedFaces::ChartedFaces(const TinField &base, const SparseChart &chart)
     : base_(base), dcel_(buildDcel(base.ct)), around_(base.ct.mesh.vertices.size()),
       edgeOf_(base.ct.mesh.triangles.size(), -1), drawn_(base.ct.mesh.vertices.size(), 0)
 {
-  collectLines();
+  collectLines(chart);
+  collectLevels();
   for (std::size_t f = 0; f < base.ct.mesh.triangles.size(); ++f)
   {
     const Triangle &t = base.ct.mesh.triangles[f];
@@ -45,21 +71,40 @@ ChartedFaces::ChartedFaces(const TinField &base)
   collectShots();
 }
 
-void ChartedFaces::collectLines()
+void ChartedFaces::collectLines(const SparseChart &chart)
 {
+  const std::map<Ends, double> levels = levelsOf(chart);
   for (const ConstraintSegment &c : base_.ct.constrained)
   {
-    drawn_[static_cast<std::size_t>(c.u)] = 1;
-    drawn_[static_cast<std::size_t>(c.v)] = 1;
-    lines_.emplace_back(base_.ct.mesh.vertices[static_cast<std::size_t>(c.u)],
-                        base_.ct.mesh.vertices[static_cast<std::size_t>(c.v)]);
-    lineDepth_.push_back(
-        std::min(base_.depth[static_cast<std::size_t>(c.u)], base_.depth[static_cast<std::size_t>(c.v)]));
+    const auto u = static_cast<std::size_t>(c.u);
+    const auto v = static_cast<std::size_t>(c.v);
+    drawn_[u] = drawn_[v] = 1;
+    lines_.emplace_back(base_.ct.mesh.vertices[u], base_.ct.mesh.vertices[v]);
+    // A piece of a segment that the triangulation has split is not found; its deeper end is not on a shallower line.
+    const auto known = levels.find(endsOf(lines_.back().first, lines_.back().second));
+    const auto [least, most] = std::minmax(base_.depth[u], base_.depth[v]);
+    const double ofEnds = c.wall ? least : most;
+    lineDepth_.push_back(known != levels.end() && !c.wall ? known->second : ofEnds);
   }
   lineIndex_.build(lines_);
   lineLevels_ = lineDepth_;
   std::sort(lineLevels_.begin(), lineLevels_.end());
   lineLevels_.erase(std::unique(lineLevels_.begin(), lineLevels_.end()), lineLevels_.end());
+}
+
+void ChartedFaces::collectLevels()
+{
+  std::map<std::pair<int, int>, double> levels;
+  for (std::size_t i = 0; i < lines_.size(); ++i)
+  {
+    levels.emplace(std::minmax(base_.ct.constrained[i].u, base_.ct.constrained[i].v), lineDepth_[i]);
+  }
+  for (const HalfEdge &he : dcel_.halfEdges)
+  {
+    const int to = dcel_.halfEdges[static_cast<std::size_t>(he.next)].origin;
+    const auto it = he.constrained ? levels.find(std::minmax(he.origin, to)) : levels.end();
+    edgeLevel_.push_back(it != levels.end() ? it->second : kNoLimit);
+  }
 }
 
 void ChartedFaces::collectShots()
@@ -356,20 +401,13 @@ std::vector<int> ChartedFaces::nextTo(int face, double level) const
   {
     const HalfEdge &he = dcel_.halfEdges[static_cast<std::size_t>(h)];
     const int next = he.twin >= 0 ? dcel_.halfEdges[static_cast<std::size_t>(he.twin)].face : -1;
-    if (next >= 0 && !divides(he, level))
+    if (next >= 0 && edgeLevel_[static_cast<std::size_t>(h)] > level)
     {
       out.push_back(next);
     }
     h = he.next;
   }
   return out;
-}
-
-bool ChartedFaces::divides(const HalfEdge &he, double level) const
-{
-  const int to = dcel_.halfEdges[static_cast<std::size_t>(he.next)].origin;
-  return he.constrained && base_.depth[static_cast<std::size_t>(he.origin)] <= level &&
-         base_.depth[static_cast<std::size_t>(to)] <= level;
 }
 
 // Depth at `p` over the triangulated hole with the given rim.

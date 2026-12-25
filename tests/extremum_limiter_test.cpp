@@ -205,6 +205,47 @@ LL_TEST(limiter_stays_in_the_bounds_that_make_no_extremum)
   CHECK(limited(kPlain + 1.0) <= kPlain + kTolerance);
 }
 
+// Second review: a bound that makes no extremum yielded with its neighbour, and everywhere when the rounds ran out.
+LL_TEST(limiter_keeps_the_bounds_beside_one_that_yields)
+{
+  const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  const auto beside = static_cast<std::size_t>(at(kMiddle + 1, kMiddle));
+  const auto far = static_cast<std::size_t>(at(5, 5));
+  const double least = kPlain + 0.6 * kTolerance;
+  for (const int rounds : {1, 100})
+  {
+    Pool p = pool();
+    swing(p, kMiddle, kMiddle, 5.0);
+    LimiterRun run;
+    run.mostRounds = rounds;
+    run.bound = [&](std::vector<double> &depth)
+    {
+      depth[top] = std::max(depth[top], kPlain + 1.0);
+      depth[beside] = std::max(depth[beside], least);
+      depth[far] = std::max(depth[far], least);
+    };
+    run.bound(p.depth);
+    CHECK((limitUnchartedExtrema(p.mesh, kTolerance, p.depth, run).outOfRounds > 0) == (rounds == 1));
+    CHECK(p.depth[beside] >= least);
+    CHECK(p.depth[far] >= least);
+    CHECK((p.depth[top] <= kPlain + kTolerance) == (rounds == 100));
+  }
+}
+
+// Vertices all at one place have no radius to spread the share over.
+LL_TEST(limiter_ends_on_an_extremum_without_a_radius)
+{
+  LimiterMesh mesh;
+  mesh.edges = {{0, 1, 1.0}, {1, 2, 1.0}};
+  mesh.role = {LimiterRole::Sounding, LimiterRole::Free, LimiterRole::Sounding};
+  mesh.worldAt.assign(3, {0.0, 0.0});
+  std::vector<double> depth{10.0, 20.0, 10.0};
+  const LimiterStats stats = limitUnchartedExtrema(mesh, kTolerance, depth);
+  CHECK(stats.outOfRounds == 0);
+  CHECK(stats.rounds < 10);
+  CHECK(std::abs(depth[1] - 10.0) <= kTolerance);
+}
+
 // Inside a closed isobath the chart itself says that the bottom goes on past the level.
 LL_TEST(limiter_keeps_the_water_inside_a_closed_line)
 {

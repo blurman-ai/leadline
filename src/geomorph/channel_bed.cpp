@@ -663,7 +663,7 @@ std::vector<ChannelBed> findChannelBeds(const SparseChart &chart, const TinField
   // A channel inside another one knows better where the deep water runs, so the deepest level goes first.
   std::stable_sort(channels.begin(), channels.end(),
                    [](const IsobathPair *a, const IsobathPair *b) { return a->level > b->level; });
-  ChartedFaces faces(base);
+  ChartedFaces faces(base, chart);
   for (const IsobathPair *pair : channels)
   {
     std::vector<ChannelBed> found = bedsIn(chart, *pair, faces);

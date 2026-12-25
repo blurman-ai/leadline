@@ -151,6 +151,7 @@ private:
       out.top = at(i) > at(out.top) ? i : out.top;
     }
     out.excess = at(out.top) - at(rim);
+    out.sign = sign_;
     out.inLine = mesh_.role[static_cast<std::size_t>(rim)] == LimiterRole::Line;
     found_.push_back(std::move(out));
   }
@@ -316,7 +317,7 @@ void spreadShare(const LimiterMesh &mesh, const Star &star, const std::vector<in
   const auto offer = [&, target = target, radius = radius](int i, double d)
   {
     double &s = share[static_cast<std::size_t>(i)];
-    const double wanted = target + (1.0 - target) * d / radius;
+    const double wanted = d > 0.0 ? target + (1.0 - target) * d / radius : target;
     if (isFree(mesh, i) && wanted < s)
     {
       s = wanted;
@@ -391,25 +392,35 @@ bool lowerShares(const LimiterMesh &mesh, const Star &star, const std::vector<Un
                        [&](const UnchartedExtremum &e) { return lowerShare(mesh, star, e, share); }) > 0;
 }
 
-// Where the harmonic function brought into the bounds still has an uncharted extremum, a bound makes it. The bound
-// yields there. False if none was left to yield.
-bool yield(const Star &star, const std::vector<UnchartedExtremum> &all, const std::vector<double> &unbound,
-           std::vector<double> &harmonic)
+// Lets the bounds go that push one of `all` the way of `sign`. False if there are none.
+bool letGo(const std::vector<int> &all, double sign, const std::vector<double> &unbound, std::vector<double> &harmonic)
 {
   bool changed = false;
-  for (const UnchartedExtremum &e : all)
+  for (const int i : all)
   {
-    for (const int i : coreOf(star, e))
+    const double wanted = unbound[static_cast<std::size_t>(i)];
+    if (sign * (at(harmonic, i) - wanted) > 0.0)
     {
-      const double wanted = unbound[static_cast<std::size_t>(i)];
-      changed = changed || at(harmonic, i) != wanted;
       at(harmonic, i) = wanted;
+      changed = true;
     }
   }
   return changed;
 }
 
-// The last resort: no extremum can be left in water that has the harmonic function whole.
+// Where the harmonic function brought into the bounds still has an uncharted extremum, a bound makes it, and that one
+// yields: one that pushes the extremum out, or else one that pushes the ring beside it back. False if there was none.
+bool yield(const Star &star, const std::vector<UnchartedExtremum> &all, const std::vector<double> &unbound,
+           std::vector<double> &harmonic)
+{
+  return std::count_if(all.begin(), all.end(),
+                       [&](const UnchartedExtremum &e) {
+                         return letGo(e.members, e.sign, unbound, harmonic) ||
+                                letGo(coreOf(star, e), -e.sign, unbound, harmonic);
+                       }) > 0;
+}
+
+// The last resort: in water that has the harmonic function whole only a bound can still make an extremum.
 void takeHarmonic(const std::vector<int> &waters, const std::vector<double> &harmonic, std::vector<double> &share,
                   std::vector<double> &depth)
 {
@@ -452,7 +463,7 @@ LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, st
     left = toLimitOnBothSides(mesh, star, depth, tolerance, stats);
   }
   stats.outOfRounds = static_cast<int>(left.size());
-  takeHarmonic(watersOf(mesh, star, left), unbound, share, depth);
+  takeHarmonic(watersOf(mesh, star, left), harmonic, share, depth);
   stats.movedNodes = static_cast<int>(std::count_if(share.begin(), share.end(), [](double v) { return v < 1.0; }));
   return stats;
 }

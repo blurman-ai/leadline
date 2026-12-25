@@ -14,12 +14,14 @@
 namespace leadline
 {
 
+struct SparseChart;
+
 // The triangles of a chart as charted, asked about places in a channel (#258). A shot is a triangle edge that joins two
 // vertices of charted lines without being a line itself: it dams the channel or bridges its walls.
 class ChartedFaces
 {
 public:
-  explicit ChartedFaces(const TinField &base);
+  ChartedFaces(const TinField &base, const SparseChart &chart);
 
   [[nodiscard]] double depthAt(Point p); // NaN outside
 
@@ -64,7 +66,8 @@ public:
   [[nodiscard]] bool inParts(Point p, const std::set<int> &parts, double level);
 
 private:
-  void collectLines();
+  void collectLines(const SparseChart &chart);
+  void collectLevels();
   void collectShots();
   [[nodiscard]] int faceAt(Point p);
   [[nodiscard]] std::vector<int> facesAt(Point p);
@@ -81,7 +84,6 @@ private:
   [[nodiscard]] bool joined(Point sounding, const std::vector<Point> &places, double level, const Within &within);
   [[nodiscard]] std::set<int> reachedFrom(std::vector<int> open, double level,
                                           const std::function<bool(int)> &takes) const;
-  [[nodiscard]] bool divides(const HalfEdge &he, double level) const;
 
   const TinField &base_;
   Dcel dcel_;
@@ -93,8 +95,9 @@ private:
   std::vector<char> cut_;                            // per shot
   SegmentIndex shotIndex_;
   std::vector<std::pair<Point, Point>> lines_; // of the chart
-  std::vector<double> lineDepth_;              // at the shallower end
+  std::vector<double> lineDepth_; // of the line itself: a vertex shared with a shallower line has the depth of that one
   SegmentIndex lineIndex_;
+  std::vector<double> edgeLevel_;             // per half-edge: depth of the line on it, infinity without one
   std::vector<double> lineLevels_;            // all the depths of lines, rising
   std::map<double, std::vector<int>> parts_;  // per level: the part of every face
   std::map<double, std::vector<int>> waters_; // the same without the faces that pass the level
