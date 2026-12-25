@@ -40,6 +40,7 @@ do not start dependency-blocked tickets early.
 | [#269](new/269_bed_goes_below_soundings_far_away.md) | The bed of a channel goes below every sounding it reaches | #265 | `channel_bed` |
 | [#270](new/270_dome_inside_a_closed_isobath.md) | Depth inside a closed isobath with no sounding | none | `tension_surface` |
 | [#271](new/271_levels_around_a_first_guess.md) | Levels that bound a vertex come from its first guess | none | `tension_surface` |
+| [#282](new/282_beds_move_depths_far_away.md) | Beds of channels move depths kilometres away | none | `tension_surface` |
 | [#256](new/256_recheck_rejected_ideas_by_their_test.md) | Recheck ideas rejected by a wrong test | on hold (author) | research |
 
 ---
