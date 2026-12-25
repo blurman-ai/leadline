@@ -127,3 +127,48 @@ Held-out places stay closed. Soundings dated in the year the survey began or lat
   sounding within 2 widths (as a product could know it).
 - **The question is closed with "no"** if no rule has the lower end of the interval of the difference above zero on all places together, or if the rule that
   has it raises the share deeper by more than 1 m.
+
+## Answer (2026-12-25): yes, but only on a quarter of the sections
+
+    GRID=2 tools/channel_side.py OUT/side_cooper.npz cooper 2025 US5SC1LO.000,US5SC1MO.000 H14202_MB_1m_MLLW_1of1.bag     # GRID=4: Columbia, Chester, Pocomoke
+    tools/channel_side.py --score OUT/side_*.npz
+
+Cells: Columbia US5PDXOK, OL, OM; Chester US4MD1EE; Neches US5BPTBB; Savannah US5GA1II, JI; Pocomoke US4MD1AF, US4MD1BG, US4VA1EH. More packages: pyogrio, pyproj, pillow.
+
+771 sections in innermost troughs, 68 pieces: Columbia 298, Cooper 276, Chester 125, Neches 57, Savannah 14, Pocomoke 1. On 77 % of them the bed is off the
+middle by more than 0.1 W. Pocomoke gives nothing: the chart draws no isobaths in the river, so there are no walls. The Mississippi was left out before the run.
+
+| rule | speaks | right | bed in the middle | wrong | right minus wrong, 95 % |
+|---|---|---|---|---|---|
+| **M: two votes more on one side** | 26 % | **71 %** | 19 % | **10 %** | **+61** (43..75) |
+| T: bend and one agreeing sign (the ticket) | 13 % | 62 % | 23 % | 15 % | +46 (15..72) |
+| G: dredged area off the middle | 17 % | 58 % | 29 % | 14 % | +44 (17..68) |
+| S: deepest charted sounding | 40 % | 59 % | 22 % | 19 % | +40 (27..54) |
+| B: outer bank | 26 % | 52 % | 25 % | 22 % | +30 (6..55) |
+| A: steep bank | 59 % | 49 % | 24 % | 26 % | +23 (5..39) |
+
+Right : wrong of M by place: Columbia 53:1, Chester 27:2, Cooper 59:13, Neches 4:1, **Savannah 0:3**. Seven rules were tried; that alone does not explain an interval
+that begins at +43. The bend alone is a coin with a small bias (Cooper 71:37), which agrees with the measurement before: the formula by curvature is not enough.
+
+Where a deeper isobath lies inside the trough it tells the side on 80 % (wrong 2 %), so following it, as #258 does, is right.
+
+Price, M, 202 sections with the true depth and 185 with the depth of the charted sounding; bed moved by 0.2 W against the wedge in the middle:
+
+| | mean error, m | deeper than the survey by > 1 m |
+|---|---|---|
+| true depth: wedge now -> wedge moved | 1.74 -> 1.44, **-0.30** (-0.42..-0.16) | 17.0 -> 11.5 %, **-5.5** (-7.6..-2.9) |
+| true depth: -> beta section moved | 1.74 -> 1.47, -0.26 (-0.40..-0.10) | 17.0 -> 10.1 %, -6.9 (-9.4..-3.7) |
+| depth of the chart: -> wedge moved | 2.23 -> 2.09, **-0.14** (-0.23..-0.05) | 13.8 -> 12.7 %, -1.1 (**-2.7..+0.7**, not proved) |
+| depth of the chart: -> beta moved | 2.23 -> 2.13, -0.10 (-0.21..+0.01) | 13.8 -> 11.8 %, -1.9 (-4.0..+0.5), not proved |
+
+True depth, by outcome: side right (143) error 1.93 -> 1.43 m, dangerous share 21.7 -> 12.4 %; bed in the middle (39) 1.25 -> 1.37 m, 3.7 -> 5.9 %; side wrong (20) 1.28 -> 1.61 m,
+8.7 -> 15.6 %. A mistake costs 7 points of the dangerous share, a hit saves 9; hits are seven times more frequent.
+
+Shape at the moved place: beta against wedge has 0.04 m more error (0.00..0.07) and 1.4 points less of the dangerous share (0.6..2.1). In the middle the beta section is
+**more** dangerous than the wedge (17.0 -> 20.6 % on the same sections), so it is safe only together with the shift, not by itself.
+
+The table of changes with intervals was added after the first look at the scores; rules, signs and thresholds were not changed.
+
+Limits: three places carry the result (Columbia, Chester, Cooper), Savannah speaks against it with three sections of one spot. The size 0.2 W came from the Columbia and the
+Mississippi, and the Columbia is judged here too. The depth of the product is a smoothed profile, not the deepest sounding used here. By the rule written
+before the run the question is not closed with "no": the interval of M is above zero, and its dangerous share does not rise.

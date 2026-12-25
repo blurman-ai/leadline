@@ -23,16 +23,17 @@ triangulation on **2.4 %**.
 
 ## Rule to try, in this order
 
-1. **Side and place from the chart first**: soundings off the middle and deeper isobaths inside the channel say where the deep water is. The shift is taken only
-   where they agree with the outer bank of the bend.
-2. **Size**: Merwade & Maidment 2004 as a function of R/W is an upper limit, not the value; only R/W < 10. Without evidence of the chart the bed stays in the middle.
-3. **Shape**: compare the moved wedge, the beta section of Merwade (the least dangerous in the two rivers) and Deutsch & Wang 1996. In the middle: between wedge and parabola, chosen by leaving out soundings, as #258 chooses its
-   smoothing. The greatest depth stays as in #258/#262; no scour formula: they err on the deep side.
+1. **Side: two votes more on one side** (rule M of the ledger) of four signs of the chart: the deepest sounding within 2 widths lies 0.1 W or more off the middle;
+   the next shallower isobath is 1.5 times nearer on one side; the outer bank where R/W < 10; the dredged area lies off the middle. On the working places it speaks on
+   26 % of the sections, right 71 %, bed in the middle 19 %, wrong 10 %. The bend alone is not enough (52 % right, 22 % wrong). Otherwise the bed stays in the middle.
+2. **Size**: 0.2 W, the measured one. Merwade & Maidment 2004 is an upper limit.
+3. **Shape**: where the bed is moved, compare the wedge with the beta section of Merwade (0.04 m more error, 1.4 points less of the dangerous share). Where it is
+   not moved, keep the wedge: a fuller section in the middle is more dangerous. The greatest depth stays as in #258/#262; no scour formula: they err on the deep side.
 4. Charted points, isobaths and depth areas stay fixed as everywhere.
 
 ## Check
 
-- Working places first: H13685, H14202, H14206, H14216 with their charts (the Mississippi has shape only). Then, once, the held-out ones: H13772, H13794, H13962,
+- Working places first: H13685, H14202, H14216, F00880, H13780 with their charts (Pocomoke has no isobaths in the river, the Mississippi chart is made from its survey). Then, once, the held-out ones: H13772, H13794, H13962,
   H14218; H13770 is held out too, but its error was seen before the rule.
 - Command: `tools/demo/survey_check.sh`, the same three surfaces and the new one.
 
@@ -43,4 +44,5 @@ Accept when, on the held-out places together:
 - isobaths in plan (`survey_isobaths.py`) are not farther;
 - invariants of the isobaths hold, bank-to-bank edges do not come back, and before/after pictures of the largest changes were looked at.
 
-If the chart does not tell the side often enough to matter, say so and keep the middle.
+With the depth taken from the chart the fall of the dangerous share is **not proved yet** (-1.1 points, -2.7..+0.7); the error falls (-0.14 m, -0.23..-0.05). If the
+held-out places do not show it, keep the middle and close this.
