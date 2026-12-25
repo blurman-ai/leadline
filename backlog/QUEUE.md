@@ -35,6 +35,7 @@ do not start dependency-blocked tickets early.
 | [#253](new/253_landform_classifier_model_layer_rendering.md) | Unified landform classifier/export contract and model-layer rendering of observed vs expected axes, banks and pits | #118 | `src/export/classifier_scene.cpp`, `src/debug/probe.*`, viewer/export contract |
 | [#257](new/257_confidence_layer_green_to_red.md) | Confidence layer from green to red; flat bays always uncertain | none (#258 done) | confidence layer, viewer |
 | [#259](wip/259_demo_film_and_interactive_page.md) | Demo film and interactive page from real program output | none | `web/`, `tools/viewer/` |
+| [#265](new/265_channel_section_and_bend.md) | Channel bed: fuller section, and the deepest place on the right side of a bend | #262 | `src/geomorph/channel_bed.*`, tension surface |
 | [#260](new/260_delaunay_drops_a_thin_convex_quad.md) | `delaunay` drops a thin convex quadrilateral | none | `src/delaunay.*`, tests |
 | [#256](new/256_recheck_rejected_ideas_by_their_test.md) | Recheck ideas rejected by a wrong test | on hold (author) | research |
 
