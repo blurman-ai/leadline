@@ -15,3 +15,5 @@ Item 1 first and by itself. If 2 or 3 is large, it gets its own ticket.
 The 2023 survey H13770 of the US5VA1WE bend is a hold-out: it chooses no rule and no parameter.
 
 **Done when** hidden soundings, wall-to-wall edges and the hold-out gate are compared with the product, the largest changes on every chart are looked at, and `DECISIONS.md` has an entry.
+
+All three are done and in the product by default. Evidence: [ledger](../claude/262/LEDGER.md).

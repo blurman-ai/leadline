@@ -106,3 +106,37 @@ LL_TEST(depare_index_empty_chart_is_empty)
   CHECK(empty.empty());
   CHECK(!empty.containing(Point{100, 50}).has_value());
 }
+
+// #262: an area with a deeper sounding inside does not bound the water between its soundings; its other bound and the
+// neighbour stay as charted.
+LL_TEST(depare_index_moves_the_bound_to_the_sounding_that_breaks_it)
+{
+  const auto box = [](std::int64_t x0, std::int64_t x1, double zmin, double zmax)
+  {
+    const Point a{x0, 0};
+    const Point b{x1, 0};
+    const Point c{x1, 100};
+    const Point d{x0, 100};
+    DeparePolygon out;
+    out.zmin = zmin;
+    out.zmax = zmax;
+    out.boundary = {Segment{a, b}, Segment{b, c}, Segment{c, d}, Segment{d, a}};
+    return out;
+  };
+  DepareIndex index({box(0, 100, 3.6, 9.1), box(100, 200, 3.6, 9.1), box(200, 300, 3.6, 9.1)}, Quantizer(1.0, 0.0, 0.0),
+                    100.0);
+  Sounding support{Point{150, 50}, 20.0};
+  support.role = SoundingRole::NeatlineSupport;
+  index.widenBrokenBounds(
+      {Sounding{Point{50, 50}, 13.4}, Sounding{Point{50, 60}, 9.1}, support, Sounding{Point{250, 50}, 2.0}});
+  const std::optional<DepareRange> deep = index.containing(Point{20, 20});
+  const std::optional<DepareRange> kept = index.containing(Point{120, 20});
+  const std::optional<DepareRange> shoal = index.containing(Point{220, 20});
+  REQUIRE(deep.has_value() && kept.has_value() && shoal.has_value());
+  CHECK(deep->zmax == 13.4);
+  CHECK(deep->zmin == 3.6);
+  CHECK(kept->zmin == 3.6);
+  CHECK(kept->zmax == 9.1);
+  CHECK(shoal->zmin == 2.0);
+  CHECK(shoal->zmax == 9.1);
+}

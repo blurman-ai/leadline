@@ -346,6 +346,290 @@ LL_TEST(channel_bed_keeps_edges_from_joining_the_walls_of_the_product_surface)
   CHECK(drift.maxZ == 0.0);
 }
 
+// #262: the depth area says 2 to 5 m, the soundings inside it say 10.
+LL_TEST(channel_bed_is_not_held_up_by_a_depth_area_that_the_soundings_break)
+{
+  SparseChart chart = channelWithBed(10.0);
+  DeparePolygon area;
+  area.zmin = kWall;
+  area.zmax = 5.0;
+  std::vector<Point> ring = along(kHalf);
+  const std::vector<Point> back = along(-kHalf);
+  ring.insert(ring.end(), back.rbegin(), back.rend());
+  ring.push_back(ring.front());
+  area.boundary = lineSegments(ring);
+  chart.depare = {area};
+  const SurfaceBuild built = surfaceOf(chart, true);
+  const std::vector<Point> &nodes = built.tin.ct.mesh.vertices;
+  int onBed = 0;
+  for (std::size_t i = 0; i < nodes.size(); ++i)
+  {
+    if (nodes[i].x > 200 && nodes[i].x < 3800 && std::abs(nodes[i].y - middleAt(nodes[i].x)) < 5)
+    {
+      ++onBed;
+      CHECK(built.tin.depth[i] > 8.0); // the bed is soft, it may sag a little
+    }
+  }
+  CHECK(onBed > 40);
+}
+
+// #262: a free node beside the bed was held between the charted levels of the dam that the bed had cut.
+LL_TEST(channel_bed_frees_the_nodes_beside_it_from_the_levels_of_the_dam)
+{
+  constexpr std::int64_t kWide = 300;
+  SparseChart chart;
+  for (const std::int64_t y : {kWide, -kWide})
+  {
+    chart.contours.push_back({kWall, lineSegments({{0, y}, {1000, y}, {2000, y}, {3000, y}, {4000, y}})});
+    chart.soundings.push_back({{2000, 5 * y}, 1.0});
+  }
+  chart.contours.push_back({5.0, lineSegments({{6000, -100}, {6200, -100}, {6200, 100}, {6000, 100}, {6000, -100}})});
+  chart.soundings.push_back({{1000, 0}, 12.0});
+  chart.soundings.push_back({{3000, 0}, 12.0});
+  const SurfaceBuild built = surfaceOf(chart, true);
+  const std::vector<ChannelBed> beds = bedsOf(chart);
+  std::set<std::pair<std::int64_t, std::int64_t>> onBed;
+  for (const ChannelBed &bed : beds)
+  {
+    std::transform(bed.line.begin(), bed.line.end(), std::inserter(onBed, onBed.end()),
+                   [](Point p) { return std::pair{p.x, p.y}; });
+  }
+  const std::vector<Point> &nodes = built.tin.ct.mesh.vertices;
+  int beside = 0;
+  for (std::size_t i = static_cast<std::size_t>(built.originalNodeCount); i < nodes.size(); ++i)
+  {
+    const bool near = nodes[i].x > 1200 && nodes[i].x < 2800 && std::abs(nodes[i].y) < kWide / 3;
+    if (near && onBed.count({nodes[i].x, nodes[i].y}) == 0)
+    {
+      ++beside;
+      CHECK(built.tin.depth[i] > 5.0);
+    }
+  }
+  CHECK(beside > 0);
+}
+
+// #262: beside a deep sounding the spline overshot, and the bed was deeper than every sounding of the channel.
+LL_TEST(channel_bed_is_no_deeper_than_the_soundings_next_to_it)
+{
+  SparseChart chart = channelWithBed(10.0);
+  for (Sounding &s : chart.soundings)
+  {
+    s.depth += s.depth > kWall && s.pos.x > 1500 && s.pos.x < 2500 ? 4.0 : 0.0;
+  }
+  const TinField base = buildMeshFromChart(chart).tin;
+  const TensionSurfaceParams params = SurfaceParams{}.tension;
+  const TensionOdtCache cache = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  const TensionSurfaceResult solved = solveTensionSurface(cache, base, chart, params);
+  int onBed = 0;
+  for (auto i = static_cast<std::size_t>(cache.originalNodes); i < cache.bedMost.size(); ++i)
+  {
+    if (std::isfinite(cache.bedMost[i]))
+    {
+      ++onBed;
+      CHECK(cache.bedMost[i] <= 14.0);
+      CHECK(solved.tin.depth[i] <= cache.bedMost[i]);
+    }
+  }
+  CHECK(onBed > 40);
+}
+
+// Two pools closed by 10 m isobaths, with 30 m in each; the 2 m channel goes on through the neck between them.
+SparseChart poolsWithNeck()
+{
+  SparseChart chart = emptyChannel();
+  for (const std::int64_t from : {400, 2400})
+  {
+    std::vector<Point> ring;
+    for (std::int64_t x = from; x <= from + 1200; x += 40)
+    {
+      ring.push_back({x, middleAt(x) - kHalf / 2});
+    }
+    for (std::int64_t x = from + 1200; x >= from; x -= 40)
+    {
+      ring.push_back({x, middleAt(x) + kHalf / 2});
+    }
+    ring.push_back(ring.front());
+    chart.contours.push_back({10.0, lineSegments(ring)});
+    addSounding(chart, from + 600, 0, 30.0);
+  }
+  return chart;
+}
+
+double deepestInNeck(const SparseChart &chart)
+{
+  double out = 0.0;
+  for (const ChannelBed &bed : bedsOf(chart))
+  {
+    for (std::size_t i = 0; i < bed.line.size(); ++i)
+    {
+      const bool neck = bed.line[i].x > 1640 && bed.line[i].x < 2360;
+      out = neck && std::isfinite(bed.depth[i]) ? std::max(out, bed.depth[i]) : out;
+    }
+  }
+  return out;
+}
+
+// #262: the bed carried 191 m from a pool behind an isobath through water that the lines hold between 100 and 150.
+LL_TEST(channel_bed_between_two_isobaths_is_no_deeper_than_the_next_one)
+{
+  SparseChart chart = poolsWithNeck();
+  const double neck = deepestInNeck(chart);
+  CHECK(neck > 5.0);
+  CHECK(neck <= 10.0);
+  addSounding(chart, 2000, 0, 14.0); // only a sounding in that same water says more
+  CHECK(deepestInNeck(chart) > 12.0);
+  CHECK(deepestInNeck(chart) <= 14.0);
+}
+
+// The isobath of the first pool ends on both sides of a way 25 m wide, and the bed crosses the line beside that way.
+SparseChart openPoolWithNeck()
+{
+  SparseChart chart = poolsWithNeck();
+  std::vector<Point> line{{1600, -10}};
+  for (std::int64_t x = 1600; x >= 400; x -= 40)
+  {
+    line.push_back({x, middleAt(x) - kHalf / 2});
+  }
+  for (std::int64_t x = 400; x <= 1600; x += 40)
+  {
+    line.push_back({x, middleAt(x) + kHalf / 2});
+  }
+  chart.contours[2].segments = lineSegments(line);
+  return chart;
+}
+
+// Review of #267: the limit took any isobath that the bed crosses for a closed one.
+LL_TEST(channel_bed_goes_round_the_end_of_an_isobath) { CHECK(deepestInNeck(openPoolWithNeck()) > 20.0); }
+
+// The way out at the far end of the pool does not lie between its sounding and the neck.
+LL_TEST(channel_bed_finds_no_way_through_a_gap_somewhere_else)
+{
+  SparseChart chart = poolsWithNeck();
+  std::vector<Point> line{{400, -5 + middleAt(400)}};
+  for (std::int64_t x = 400; x <= 1600; x += 40)
+  {
+    line.push_back({x, middleAt(x) - kHalf / 2});
+  }
+  for (std::int64_t x = 1600; x >= 400; x -= 40)
+  {
+    line.push_back({x, middleAt(x) + kHalf / 2});
+  }
+  chart.contours[2].segments = lineSegments(line);
+  const double neck = deepestInNeck(chart);
+  CHECK(neck > 5.0);
+  CHECK(neck <= 10.0);
+}
+
+// The same line drawn up to the wall of the channel but not joined to it, as at a steep bank: no way round.
+LL_TEST(channel_bed_finds_no_way_where_the_isobath_stops_at_the_wall)
+{
+  SparseChart chart = poolsWithNeck();
+  std::vector<Point> line{{1600, middleAt(1600) - kHalf + 4}};
+  for (std::int64_t x = 400; x <= 1600; x += 40)
+  {
+    line.push_back({x, middleAt(x) + kHalf / 2});
+  }
+  line.front() = {400, middleAt(400) - kHalf + 4};
+  line.push_back({1600, middleAt(1600) - kHalf + 4});
+  chart.contours[2].segments = lineSegments(line);
+  const double neck = deepestInNeck(chart);
+  CHECK(neck > 5.0);
+  CHECK(neck <= 10.0);
+}
+
+// Second review: a vertex shared with a shallower line has the depth of that line, and the 10 m line was taken for one
+// of 2 m. Here it runs from wall to wall, in one piece and in two.
+LL_TEST(channel_bed_stops_at_an_isobath_that_ends_on_the_walls)
+{
+  const Point left{1600, middleAt(1600) - kHalf};
+  const Point right{1600, middleAt(1600) + kHalf};
+  for (const std::vector<Point> &line : {std::vector<Point>{left, right}, {left, {1600, middleAt(1600)}, right}})
+  {
+    SparseChart chart = poolsWithNeck();
+    chart.contours[2].segments = lineSegments(line);
+    CHECK(deepestInNeck(chart) > 5.0);
+    CHECK(deepestInNeck(chart) <= 10.0);
+  }
+}
+
+// An island of 2 m that shares its shore with both ends of the isobath shuts the way between them.
+LL_TEST(channel_bed_finds_no_way_past_an_island_in_the_gap)
+{
+  SparseChart chart = openPoolWithNeck();
+  CHECK(deepestInNeck(chart) > 20.0);
+  const Point high{1600, middleAt(1600) + kHalf / 2};
+  chart.contours.push_back({kWall, lineSegments({{1600, -10}, {1590, 2}, high, {1610, 2}, {1600, -10}})});
+  CHECK(deepestInNeck(chart) > 5.0);
+  CHECK(deepestInNeck(chart) <= 10.0);
+}
+
+// The same on the finished surface, for the bed and for the free nodes beside it.
+LL_TEST(channel_bed_does_not_deepen_the_water_between_two_isobaths)
+{
+  const SurfaceBuild built = surfaceOf(poolsWithNeck(), true);
+  const std::vector<Point> &nodes = built.tin.ct.mesh.vertices;
+  int seen = 0;
+  for (std::size_t i = static_cast<std::size_t>(built.originalNodeCount); i < nodes.size(); ++i)
+  {
+    if (nodes[i].x > 1640 && nodes[i].x < 2360 && std::abs(nodes[i].y - middleAt(nodes[i].x)) < kHalf)
+    {
+      ++seen;
+      CHECK(built.tin.depth[i] <= 10.05); // 0.05 m is what the limiter of extrema leaves
+    }
+  }
+  CHECK(seen > 20);
+}
+
+// Between 10 m at one end and 30 m at the other the bed goes down evenly and does not hold the deeper one.
+LL_TEST(channel_bed_between_two_soundings_goes_down_evenly)
+{
+  SparseChart chart = emptyChannel();
+  addSounding(chart, 200, 0, 10.0);
+  addSounding(chart, 3800, 0, 30.0);
+  int told = 0;
+  for (const ChannelBed &bed : bedsOf(chart))
+  {
+    for (std::size_t i = 0; i < bed.line.size(); ++i)
+    {
+      const double share = (static_cast<double>(bed.line[i].x) - 200.0) / 3600.0;
+      if (std::isfinite(bed.depth[i]) && share > 0.0 && share < 1.0)
+      {
+        ++told;
+        CHECK(std::abs(bed.depth[i] - (10.0 + 20.0 * share)) < 1.5);
+      }
+    }
+  }
+  CHECK(told > 20);
+}
+
+// #262: a bed turns the edges of the water beside it too, and a node there took the depth of a new dam.
+LL_TEST(channel_bed_opens_a_dam_and_builds_none)
+{
+  constexpr std::int64_t kWide = 300;
+  SparseChart chart;
+  for (const std::int64_t y : {kWide, -kWide})
+  {
+    chart.contours.push_back({kWall, lineSegments({{0, y}, {1000, y}, {2000, y}, {3000, y}, {4000, y}})});
+    chart.soundings.push_back({{2000, 5 * y}, 1.0});
+  }
+  chart.contours.push_back({5.0, lineSegments({{6000, -100}, {6200, -100}, {6200, 100}, {6000, 100}, {6000, -100}})});
+  chart.soundings.push_back({{200, 150}, 10.0});
+  chart.soundings.push_back({{3200, 50}, 10.0});
+  const TinField base = buildMeshFromChart(chart).tin;
+  TensionSurfaceParams params = SurfaceParams{}.tension;
+  const TensionOdtCache with = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  params.channelBeds = false;
+  const TensionOdtCache without = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  REQUIRE(with.input.nodes.size() > without.input.nodes.size());
+  int opened = 0;
+  for (std::size_t i = 0; i < without.input.nodes.size(); ++i)
+  {
+    CHECK(std::isfinite(with.bedTarget[i]) || with.input.depth[i] >= without.input.depth[i]);
+    opened += with.input.depth[i] > without.input.depth[i] + 1.0 ? 1 : 0;
+  }
+  CHECK(opened > 0);
+}
+
 LL_TEST(channel_bed_leaves_a_chart_without_channels_alone)
 {
   SparseChart chart;
@@ -508,7 +792,7 @@ LL_TEST(channel_bed_does_not_bend_a_slope_the_chart_has)
   chart.soundings.push_back({{2060, 0}, 3.0});
   chart.soundings.push_back({{1500, 3}, 9.0});
   const TinField base = buildMeshFromChart(chart).tin; // `faces` keeps a reference
-  ChartedFaces faces(base);
+  ChartedFaces faces(base, SparseChart{});
   CHECK(std::isinf(faces.limitAt({2030, 0}, kWall)) && faces.limitAt({2030, 0}, kWall) < 0.0);
   CHECK(std::isnan(faces.limitAt({1500, 0}, kWall)));
   CHECK(faces.limitAt({500, 0}, kWall) > 1e9);
@@ -571,7 +855,8 @@ LL_TEST(channel_bed_joins_two_soundings_and_keeps_the_target_of_a_free_node)
 {
   TensionOdtCache cache = squareWithLine({50, 60});
   cache.input.constraints.clear();
-  insertChannelBeds({{{{50, 0}, {50, 60}}, {7.0, 8.0}, {1.0, 2.0}}, {{{50, 0}, {0, 50}}, {7.0, 7.0}, {1.0, 5.0}}},
+  insertChannelBeds({{{{50, 0}, {50, 60}}, {7.0, 8.0}, {9.0, 9.0}, {1.0, 2.0}},
+                     {{{50, 0}, {0, 50}}, {7.0, 7.0}, {9.0, 9.0}, {1.0, 5.0}}},
                     cache);
   CHECK(cache.input.constraints.size() == 2); // the second one between two charted nodes
   CHECK(cache.bedTarget[4] == 8.0);
@@ -595,7 +880,7 @@ LL_TEST(channel_bed_limit_on_an_edge_does_not_depend_on_the_last_question)
   base.ct =
       delaunayConstrained({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {{0, 2, false}, {0, 1, false}, {2, 3, false}});
   base.depth = {10.0, 10.0, 10.0, 20.0}; // the face at (100, 0) knows no line deeper than 10 m, the other one does
-  ChartedFaces faces(base);
+  ChartedFaces faces(base, SparseChart{});
   static_cast<void>(faces.limitAt({80, 10}, 10.0)); // leaves the search in the lower face
   const double fromBelow = faces.limitAt({50, 50}, 10.0);
   static_cast<void>(faces.limitAt({10, 80}, 10.0)); // and in the upper one
