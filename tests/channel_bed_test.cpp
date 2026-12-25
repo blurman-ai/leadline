@@ -373,6 +373,41 @@ LL_TEST(channel_bed_is_not_held_up_by_a_depth_area_that_the_soundings_break)
   CHECK(onBed > 40);
 }
 
+// #262: a free node beside the bed was held between the charted levels of the dam that the bed had cut.
+LL_TEST(channel_bed_frees_the_nodes_beside_it_from_the_levels_of_the_dam)
+{
+  constexpr std::int64_t kWide = 300;
+  SparseChart chart;
+  for (const std::int64_t y : {kWide, -kWide})
+  {
+    chart.contours.push_back({kWall, lineSegments({{0, y}, {1000, y}, {2000, y}, {3000, y}, {4000, y}})});
+    chart.soundings.push_back({{2000, 5 * y}, 1.0});
+  }
+  chart.contours.push_back({5.0, lineSegments({{6000, -100}, {6200, -100}, {6200, 100}, {6000, 100}, {6000, -100}})});
+  chart.soundings.push_back({{1000, 0}, 12.0});
+  chart.soundings.push_back({{3000, 0}, 12.0});
+  const SurfaceBuild built = surfaceOf(chart, true);
+  const std::vector<ChannelBed> beds = bedsOf(chart);
+  std::set<std::pair<std::int64_t, std::int64_t>> onBed;
+  for (const ChannelBed &bed : beds)
+  {
+    std::transform(bed.line.begin(), bed.line.end(), std::inserter(onBed, onBed.end()),
+                   [](Point p) { return std::pair{p.x, p.y}; });
+  }
+  const std::vector<Point> &nodes = built.tin.ct.mesh.vertices;
+  int beside = 0;
+  for (std::size_t i = static_cast<std::size_t>(built.originalNodeCount); i < nodes.size(); ++i)
+  {
+    const bool near = nodes[i].x > 1200 && nodes[i].x < 2800 && std::abs(nodes[i].y) < kWide / 3;
+    if (near && onBed.count({nodes[i].x, nodes[i].y}) == 0)
+    {
+      ++beside;
+      CHECK(built.tin.depth[i] > 5.0);
+    }
+  }
+  CHECK(beside > 0);
+}
+
 LL_TEST(channel_bed_leaves_a_chart_without_channels_alone)
 {
   SparseChart chart;

@@ -2074,6 +2074,78 @@ std::optional<double> pcgRelativeResidual(double residualNorm, double rhsNorm)
 namespace
 {
 
+// The mesh without the free nodes that no bed uses. `at` gives the place of a node of the cache in it, or -1.
+struct BedMesh
+{
+  TinField tin;
+  std::vector<int> at;
+};
+
+// Nodes of the chart, nodes that came with the beds, and nodes a bed runs through.
+std::vector<char> nodesOfBeds(std::size_t seedEnd, const TensionOdtCache &cache)
+{
+  std::vector<char> used(cache.input.nodes.size(), 0);
+  std::fill(used.begin(), used.begin() + cache.originalNodes, 1);
+  std::fill(used.begin() + static_cast<std::ptrdiff_t>(seedEnd), used.end(), 1);
+  for (const ConstraintSegment &c : cache.input.constraints)
+  {
+    used[static_cast<std::size_t>(c.u)] = used[static_cast<std::size_t>(c.v)] = 1;
+  }
+  return used;
+}
+
+BedMesh meshOfBeds(std::size_t seedEnd, const TensionOdtCache &cache)
+{
+  const std::vector<Point> &nodes = cache.input.nodes;
+  const std::vector<char> used = nodesOfBeds(seedEnd, cache);
+  BedMesh out;
+  out.at.assign(nodes.size(), -1);
+  CdtInput in;
+  for (std::size_t i = 0; i < nodes.size(); ++i)
+  {
+    if (used[i] != 0)
+    {
+      out.at[i] = static_cast<int>(in.nodes.size());
+      in.nodes.push_back(nodes[i]);
+      in.depth.push_back(cache.input.depth[i]);
+    }
+  }
+  for (const ConstraintSegment &c : cache.input.constraints)
+  {
+    in.constraints.push_back({out.at[static_cast<std::size_t>(c.u)], out.at[static_cast<std::size_t>(c.v)], c.wall});
+  }
+  out.tin = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  return out;
+}
+
+// A free node takes its depth, and with it the charted levels it may not leave, from the triangles of the chart. Where
+// a bed cut those triangles they were a dam: there the node takes them from the chart and the beds together (#262).
+// Nodes from `seedEnd` on came with the beds.
+void referToBeds(std::size_t seedEnd, TensionOdtCache &cache)
+{
+  if (cache.chartedConstraints < 0)
+  {
+    return;
+  }
+  const BedMesh mesh = meshOfBeds(seedEnd, cache);
+  const Dcel dcel = buildDcel(mesh.tin.ct);
+  int hint = 0;
+  for (auto i = static_cast<std::size_t>(cache.originalNodes); i < seedEnd; ++i)
+  {
+    const int face = mesh.at[i] < 0 ? locateFace(dcel, cache.input.nodes[i], hint) : -1;
+    if (face < 0)
+    {
+      continue;
+    }
+    hint = face;
+    const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+    if (std::max({t.a, t.b, t.c}) >= cache.originalNodes) // the charted nodes come first in both
+    {
+      cache.input.depth[i] = baryDepth(mesh.tin, face, cache.input.nodes[i]);
+    }
+  }
+}
+
 void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const TensionSurfaceParams &params,
                     TensionOdtCache &cache)
 {
@@ -2081,7 +2153,9 @@ void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const Ten
   {
     IsobathPairParams channels;
     channels.channelsOnly = true;
+    const std::size_t seedEnd = cache.input.nodes.size();
     insertChannelBeds(findChannelBeds(chart, baseTin, findIsobathPairs(chart, channels)), cache);
+    referToBeds(seedEnd, cache);
   }
 }
 

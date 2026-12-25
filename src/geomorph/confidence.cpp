@@ -433,7 +433,7 @@ IsoConfidence ConfidenceField::segment(const TinField &tin, const IsoLevel &isoL
     out.mean += c;
     out.min = std::min(out.min, c);
   }
-  out.mean /= 5.0;
+  out.mean = std::max(out.min, out.mean / 5.0); // the mean of equal numbers may round to less than they are
   return out;
 }
 
