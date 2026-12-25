@@ -32,6 +32,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [here, os.path.join(here, "..")]
 from chartio import parse_chart  # noqa: E402
 from prep import read_export  # noqa: E402
+import survey_isobaths  # noqa: E402
 
 NAMES = {"naive": "plain triangulation", "off": "product without beds", "on": "product"}
 COLOR = {"naive": "#c2410c", "off": "#7c3aed", "on": "#0369a1"}
@@ -265,6 +266,10 @@ def main():
             e = np.array([np.abs(sample(surf[k], q) - z[some]) for k in ("naive", "on")])
             line.append(f"({east:+d}, {north:+d}) {np.nanmean(e[0] - e[1]):+.2f}")
         print("  " + "   ".join(line))
+
+    rows, own = survey_isobaths.compare(
+        chart, survey, surf, list(NAMES), lambda q: np.isfinite(sample(surf["naive"], chart.to_chart(q))))
+    survey_isobaths.report(rows, own, list(NAMES), gain, BLOCK)
 
     print("\nblocks of 200 m where the product loses most (chart metres of the middle of the nodes)")
     for i in np.argsort(-loss)[:6]:

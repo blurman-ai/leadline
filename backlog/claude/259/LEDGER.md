@@ -150,3 +150,24 @@ Error = surface minus survey, m; plus = too deep. Channel = depth areas from 3.6
 - The soundings show almost no common offset (-0.03 m), so the shallow bias is mostly the surface between the soundings, not a different
   zero. 34 points only.
 - Sections: `known_fault` is fault 4, `most_lost` the worst block, `north_bend` an ordinary bend picked by eye from the maps.
+
+### Isobaths in plan (added 2026-12-25)
+
+Same command, now about 100 s. Rules in `tools/demo/survey_isobaths.py`, written before the first run: from each point of an isobath of
+the survey to the nearest isobath of the surface at the same level, cut at 100 m ("none"). Levels: each whole metre from 2 to 13.
+
+| levels the chart does not draw | median, m | within 10 m | no such isobath |
+|---|---|---|---|
+| plain triangulation | 46.5 | 14 % | 25 % |
+| product without beds | 42.0 | 15 % | 23 % |
+| product | 21.8 | 28 % | 12 % |
+| the chart's own 3.6 m isobath (floor) | 20.4 | | |
+
+- The product is nearer by 19.1 m on average (95 % 16.6..21.7, 161 blocks). From 4 to 9 m it is much better (5 m: 45.9 -> 9.4); from 10 m
+  down there is no gain, because the bed stops at 9.1 m (fault 4).
+- The reverse measure (an isobath of the surface where the survey has none within 10 m) is 80..85 % for all three, and 85 % for the
+  chart's own isobath: 10 m is finer than the chart itself, so this number does not tell the surfaces apart.
+- The first run gave three different numbers for the chart's own 3.6 m line. Cause: the bottom of the plain triangulation lies exactly on
+  3.6 m, so slicing found no crossing. Levels of the chart are now taken from the chart. Its 1.8 m line has only 0.6 km in the survey.
+- **The product does not draw these isobaths**: `leadline densify` on this chart writes levels 1 and 3 only. `densifiedLevels` fills
+  between charted levels and nothing below the deepest one, so the deeper isobaths here are sliced by the check from the surface.

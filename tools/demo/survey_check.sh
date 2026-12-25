@@ -14,6 +14,6 @@ cmake --build "$root/build/release" --target demo_export -j4 >"$out/build.log" |
   sha256sum "$chart" "$bag" | sed 's|  .*/|  |'
   "$root/build/release/demo_export" "$chart" "$out/export.txt"
   OMP_NUM_THREADS=4 uv run -q --with numpy==2.4.1 --with scipy==1.18.1 --with shapely==2.2.0 --with h5py==3.16.0 \
-    --with pyproj==3.8.0 --with matplotlib==3.11.2 \
+    --with pyproj==3.8.0 --with matplotlib==3.11.2 --with contourpy==1.4.0 \
     python "$here/survey_check.py" "$chart" "$out/export.txt" "$bag" "$out" "$@"
 } | tee "$out/report.txt"
