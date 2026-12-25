@@ -15,8 +15,10 @@
 #include "cdt_input.h"
 #include "chart_quantizer.h"
 #include "chart_reader.h"
+#include "export/confidence_attributes.h"
 #include "export/probe_json.h"
 #include "export/tension_recompute.h"
+#include "geomorph/confidence.h"
 #include "params/param_schema.h"
 #include "tin_build.h"
 
@@ -308,21 +310,6 @@ Surface meshSurface(const std::string &name, const TinField &tin, const Quantize
   return out;
 }
 
-void addIsobaths(SceneProbe &probe, const std::vector<IsoLevel> &isobaths, const Quantizer &q)
-{
-  std::vector<Vec3> pts;
-  for (const IsoLevel &level : isobaths)
-  {
-    for (const IsoSeg &s : level.segs)
-    {
-      pts.push_back(Vec3{q.originX() + s.ax / q.scaleX(), q.originY() + s.ay / q.scaleY(), level.level});
-      pts.push_back(Vec3{q.originX() + s.bx / q.scaleX(), q.originY() + s.by / q.scaleY(), level.level});
-    }
-  }
-  if (!pts.empty())
-    probe.addSegments(pts, Attr{"synthetic/isobaths", "#38bdf8", 0.0, {}});
-}
-
 std::string sceneJson(const ServiceWorker::SolveRecord &record)
 {
   const SparseChart &chart = record.chart;
@@ -336,11 +323,14 @@ std::string sceneJson(const ServiceWorker::SolveRecord &record)
   }
   {
     const auto st = probe.stage("surface");
-    probe.addSurface(meshSurface("surface/" + record.provenance.method, record.surface.tin, q));
+    Surface surface = meshSurface("surface/" + record.provenance.method, record.surface.tin, q);
+    const ConfidenceField confidence(chart);
+    setConfidence(surface, confidence.layer(record.surface.tin, chart.land));
+    probe.addSurface(std::move(surface));
   }
   {
     const auto st = probe.stage("isobaths");
-    addIsobaths(probe, record.surface.isobaths, q);
+    addIsobaths(probe, record.surface.isobaths, q, "synthetic/isobaths");
   }
   std::ostringstream out;
   out << std::setprecision(12);
@@ -429,6 +419,7 @@ ServiceWorker::SolveRecord ServiceWorker::solve(const PreparedChart &prepared, s
     out.surface.tin = std::move(tension.tin);
     out.surface.bedNode = std::move(tension.bedNode);
     sliceBuiltSurface(out.surface, prepared.chart, params);
+    attachIsoConfidence(out.surface, prepared.chart);
   }
   else
   {

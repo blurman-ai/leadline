@@ -13,6 +13,7 @@ export {
   resolveSafetyContour,
   contourLineWidthPx,
   confidenceAt,
+  confidenceColor01,
   confidenceHatchOpacity,
   mockConfidence01,
   withMockConfidence,

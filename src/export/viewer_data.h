@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "debug/probe.h"
+#include "evidence_class.h"
 #include "stage4_mesh.h"
 #include "truth_field.h"
 
@@ -22,7 +23,8 @@ struct ViewerVertex
   double zNaive;
   double zGeo;
   double zThal;
-  double conf;
+  double conf; // of zNaive, with its evidence class (#257)
+  EvidenceClass evidence;
 };
 
 // Base CDT edge for skeleton overlay: indices in tinNodes, type 0=normal/1=constrained/2=wall.

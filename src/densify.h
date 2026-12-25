@@ -174,7 +174,8 @@ std::vector<IsoLevel> sliceChartSurface(const TinField &tin, const SparseChart &
 void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart,
               const OutputProvenance *provenance = nullptr);
 
-// ISO v2 product writer: same level/segment order plus per-segment mean/min confidence. Every
+// ISO v2 product writer: same level/segment order plus per-segment mean/min confidence and, since #257, the evidence
+// class as a seventh column (evidence_class.h: 0 assumed, 1 bounded, 2 measured). Readers take six or seven. Every
 // segment must carry attached confidence; missing confidence is an error, never silently written as 1.
 void writeIsoV2(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart,
                 const OutputProvenance *provenance = nullptr);

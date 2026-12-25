@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "evidence_class.h"
 #include "tin_field.h"
 
 namespace leadline
@@ -21,6 +22,7 @@ struct IsoSeg
   double meanConfidence = 0.0;
   double minConfidence = 0.0;
   bool hasConfidence = false;
+  EvidenceClass evidence = EvidenceClass::Assumed; // #257: the weakest along the segment
 };
 
 // Isobath at one level: unstitched segments (contract like contour_extract — no stitching in v1).

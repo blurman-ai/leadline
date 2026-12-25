@@ -65,9 +65,10 @@ void padBin4(std::vector<std::uint8_t> &out)
 void validateMesh(const GlbMesh &mesh)
 {
   if (mesh.xy.empty() || mesh.depth.size() != mesh.xy.size() || mesh.confidence.size() != mesh.xy.size() ||
-      mesh.provenance.size() != mesh.xy.size())
+      mesh.provenance.size() != mesh.xy.size() || mesh.evidence.size() != mesh.xy.size() ||
+      mesh.faceConfidence.size() != mesh.triangles.size() || mesh.faceEvidence.size() != mesh.triangles.size())
   {
-    throw std::invalid_argument("GLB mesh attribute sizes must equal the non-empty vertex count");
+    throw std::invalid_argument("GLB mesh attribute sizes must equal the non-empty vertex and triangle counts");
   }
   for (const auto &t : mesh.triangles)
   {
@@ -85,6 +86,9 @@ struct BinLayout
   std::size_t confidence = 0;
   std::size_t provenance = 0;
   std::size_t indices = 0;
+  std::size_t evidence = 0;
+  std::size_t faceConfidence = 0;
+  std::size_t faceEvidence = 0;
   std::size_t byteLength = 0;
 };
 
@@ -104,7 +108,11 @@ BinLayout layoutBin(const GlbMesh &mesh)
   l.confidence = aligned4(l.depth + n * 4);
   l.provenance = aligned4(l.confidence + n * 4);
   l.indices = aligned4(l.provenance + n);
-  l.byteLength = l.indices + mesh.triangles.size() * 3 * 4;
+  const std::size_t faces = mesh.triangles.size();
+  l.evidence = l.indices + faces * 3 * 4;
+  l.faceConfidence = aligned4(l.evidence + n);
+  l.faceEvidence = l.faceConfidence + faces * 4;
+  l.byteLength = aligned4(l.faceEvidence + faces);
   return l;
 }
 
@@ -130,19 +138,30 @@ PositionData buildPositions(const GlbMesh &mesh)
   return out;
 }
 
+void appendClasses(std::vector<std::uint8_t> &bin, const std::vector<EvidenceClass> &classes)
+{
+  for (const EvidenceClass v : classes)
+  {
+    bin.push_back(static_cast<std::uint8_t>(v));
+  }
+  padBin4(bin);
+}
+
+void appendFloats(std::vector<std::uint8_t> &bin, const std::vector<double> &values)
+{
+  for (const double v : values)
+  {
+    appendF32(bin, static_cast<float>(v));
+  }
+}
+
 std::vector<std::uint8_t> buildBin(const GlbMesh &mesh, const BinLayout &l, const PositionData &positions)
 {
   std::vector<std::uint8_t> bin = positions.bytes;
   bin.reserve(l.byteLength);
   padBin4(bin);
-  for (const double v : mesh.depth)
-  {
-    appendF32(bin, static_cast<float>(v));
-  }
-  for (const double v : mesh.confidence)
-  {
-    appendF32(bin, static_cast<float>(v));
-  }
+  appendFloats(bin, mesh.depth);
+  appendFloats(bin, mesh.confidence);
   for (const GlbProvenance v : mesh.provenance)
   {
     bin.push_back(static_cast<std::uint8_t>(v));
@@ -154,6 +173,9 @@ std::vector<std::uint8_t> buildBin(const GlbMesh &mesh, const BinLayout &l, cons
     appendU32(bin, t[1]);
     appendU32(bin, t[2]);
   }
+  appendClasses(bin, mesh.evidence);
+  appendFloats(bin, mesh.faceConfidence);
+  appendClasses(bin, mesh.faceEvidence);
   if (bin.size() != l.byteLength)
   {
     throw std::logic_error("GLB binary layout size mismatch");
@@ -204,6 +226,10 @@ void appendViewsJson(std::ostringstream &json, const BinLayout &l, std::size_t n
   appendViewJson(json, l.provenance, n, kTargetArrayBuffer);
   json << ',';
   appendViewJson(json, l.indices, indexCount * 4, kTargetElementArrayBuffer);
+  json << ',';
+  appendViewJson(json, l.evidence, n, kTargetArrayBuffer);
+  json << ",{\"buffer\":0,\"byteOffset\":" << l.faceConfidence << ",\"byteLength\":" << indexCount / 3 * 4
+       << "},{\"buffer\":0,\"byteOffset\":" << l.faceEvidence << ",\"byteLength\":" << indexCount / 3 << '}';
 }
 
 void appendScalarAccessorsJson(std::ostringstream &json, std::size_t n, std::size_t indexCount)
@@ -215,6 +241,12 @@ void appendScalarAccessorsJson(std::ostringstream &json, std::size_t n, std::siz
   json << ",{\"bufferView\":3,\"byteOffset\":0,\"componentType\":" << kComponentUbyte << ",\"count\":" << n
        << ",\"type\":\"SCALAR\"}";
   json << ",{\"bufferView\":4,\"byteOffset\":0,\"componentType\":" << kComponentUint << ",\"count\":" << indexCount
+       << ",\"type\":\"SCALAR\"}";
+  json << ",{\"bufferView\":5,\"byteOffset\":0,\"componentType\":" << kComponentUbyte << ",\"count\":" << n
+       << ",\"type\":\"SCALAR\"}";
+  json << ",{\"bufferView\":6,\"byteOffset\":0,\"componentType\":" << kComponentFloat << ",\"count\":" << indexCount / 3
+       << ",\"type\":\"SCALAR\"}";
+  json << ",{\"bufferView\":7,\"byteOffset\":0,\"componentType\":" << kComponentUbyte << ",\"count\":" << indexCount / 3
        << ",\"type\":\"SCALAR\"}";
 }
 
@@ -234,7 +266,9 @@ std::string buildJson(const GlbMesh &mesh, const BinLayout &l, const PositionDat
        << ",\"type\":\"VEC3\"," << minMaxJson(positions) << '}';
   appendScalarAccessorsJson(json, n, indexCount);
   json << "],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"_DEPTH\":1,\"_CONFIDENCE\":2,"
-          "\"_PROVENANCE\":3},\"indices\":4,\"mode\":4}]}]}";
+          "\"_PROVENANCE\":3,\"_EVIDENCE\":5},\"indices\":4,\"mode\":4,"
+          "\"extras\":{\"faceConfidence\":6,\"faceEvidence\":7,"
+          "\"evidenceClasses\":[\"assumed\",\"bounded\",\"measured\",\"land\"]}}]}]}";
   return json.str();
 }
 

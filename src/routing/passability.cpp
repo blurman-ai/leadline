@@ -66,8 +66,20 @@ std::optional<double> enclosingDepareZmin(const SparseChart &chart, Point centro
   return zmin;
 }
 
-// Minimum ConfidenceField value over the face's three corners and its centroid (#173).
-double faceConfidence(const ConfidenceField &field, const TinField &tin, int face)
+// The field the cut was set on (#173) and the one of the map (#257).
+struct FaceFields
+{
+  FaceFields(const SparseChart &chart, const SurfaceBuild &built)
+      : distance(chart, built.input, built.originalNodeCount), map(chart)
+  {
+  }
+
+  DistanceConfidence distance;
+  ConfidenceField map;
+};
+
+// Minimum value of a field over the face's three corners and its centroid (#173).
+template <typename Field> double faceConfidence(const Field &field, const TinField &tin, int face)
 {
   const P1Triangle tri = faceTriangle(tin, face);
   double c = field.atGrid(tin, face, gridPoint(tri.a), tri.za);
@@ -83,7 +95,7 @@ struct EvalContext
   const TinField *tin = nullptr;
   const SparseChart *chart = nullptr;
   const PassabilityParams *params = nullptr;
-  const ConfidenceField *confidence = nullptr;
+  const FaceFields *confidence = nullptr;
   const std::vector<bool> *landMask = nullptr;
 };
 
@@ -109,9 +121,13 @@ FacePassability evaluateFace(const EvalContext &ctx, int face, bool rawChart)
       depth = *band;
   }
   out.effectiveDepthM = depth;
-  out.confidence = ctx.confidence == nullptr ? 1.0 : faceConfidence(*ctx.confidence, tin, face);
+  const double onMap = ctx.confidence == nullptr ? 1.0 : faceConfidence(ctx.confidence->map, tin, face);
+  out.confidence =
+      ctx.confidence == nullptr ? 1.0 : std::min(onMap, faceConfidence(ctx.confidence->distance, tin, face));
   out.clearanceM = depth - ctx.params->draftM - ctx.params->ukcMarginM;
   out.status = classifyPassability(depth, out.confidence, *ctx.params);
+  if (out.status == PassabilityStatus::Go && onMap < kSureConfidence)
+    out.status = PassabilityStatus::Caution; // not green on the map
   return out;
 }
 
@@ -130,10 +146,10 @@ void buildRawField(PassabilityField &out, const SparseChart &chart)
   out.landMask = shoreFaceMask(out.tin, chart);
 }
 
-// Builds the mode surface; returns the ConfidenceField that must stay alive for the appraisal
+// Builds the mode surface; returns the confidence that must stay alive for the appraisal
 // (Advisory only, null otherwise).
-std::unique_ptr<ConfidenceField> buildSolvedField(PassabilityField &out, const SparseChart &chart, AppraisalMode mode,
-                                                  const SurfaceParams &surfaceParams)
+std::unique_ptr<FaceFields> buildSolvedField(PassabilityField &out, const SparseChart &chart, AppraisalMode mode,
+                                             const SurfaceParams &surfaceParams)
 {
   const surface::SurfaceMethod method =
       mode == AppraisalMode::Naive ? surface::SurfaceMethod::Naive : surface::kDefaultSurfaceMethod;
@@ -143,7 +159,7 @@ std::unique_ptr<ConfidenceField> buildSolvedField(PassabilityField &out, const S
   if (mode != AppraisalMode::Advisory)
     return nullptr;
   out.channelAxes = std::move(built.channelAxes);
-  return std::make_unique<ConfidenceField>(chart, built.input, built.originalNodeCount);
+  return std::make_unique<FaceFields>(chart, built);
 }
 
 } // namespace
@@ -154,7 +170,7 @@ PassabilityField appraiseChart(const SparseChart &chart, AppraisalMode mode, con
   PassabilityField out;
   out.mode = mode;
   out.quant = quantizerFromChart(chart);
-  std::unique_ptr<ConfidenceField> held;
+  std::unique_ptr<FaceFields> held;
   if (mode == AppraisalMode::RawChart)
     buildRawField(out, chart);
   else

@@ -62,9 +62,20 @@ The helper chooses label positions; rendering them as DOM, canvas, or texture la
 
 ## Confidence hatching
 
-The contract attribute is uppercase `_CONFIDENCE`, one scalar per surface vertex in `[0,1]`; lower means less reliable. Missing vertices count as confidence `1` in display helpers. Below `tokens.confidence.lowThreshold`, the fragment shader mixes a diagonal screen-space hatch toward the theme hatch color. Hatching is intentionally view-stable and does not imply a metric scale on the seabed.
+The contract attribute is uppercase `_CONFIDENCE`, one scalar per surface vertex in `[0,1]`; lower means less reliable. Missing vertices count as confidence `1` in display helpers. Since #257 land vertices carry `0.001` and evidence class 3: do not hatch land. Below `tokens.confidence.lowThreshold`, the fragment shader mixes a diagonal screen-space hatch toward the theme hatch color. Hatching is intentionally view-stable and does not imply a metric scale on the seabed.
 
 `withMockConfidence(scene)` preserves an existing `_CONFIDENCE` array. Only absent confidence is filled by deterministic `mockConfidence01`, and `_CONFIDENCE_PROVENANCE` states which path was used. This mock exists only until `#171` supplies product confidence; never present mock hatching as measured uncertainty.
+
+## Confidence map (green to red)
+
+`confidenceColor01(confidence)` colours a face by confidence instead of depth (#257). Green starts exactly at `tokens.confidence.greenFrom` (2/3, `kSureConfidence` in the engine), amber at
+`amberFrom` (1/3). The ramp jumps at the green limit, so no value below it can look green, and its luminance grows with confidence, so the map also reads without hue. Faces below `lowThreshold` keep
+the hatch. Land is drawn in the land colour and is never on the scale.
+
+- Colour a face by `_FACE_CONFIDENCE`, never by the mean of its corners: a corner can sit on a sounding while the face is a guess.
+- `_EVIDENCE` / `_FACE_EVIDENCE` give the class: 0 assumed, 1 bounded, 2 measured, 3 land.
+- `synthetic/assumed` holds the isobaths whose course is assumed; they are drawn dashed.
+- The legend says what the colour means: how well the chart supports the depth, not how safe the place is.
 
 ## S-52-like advisory mode
 

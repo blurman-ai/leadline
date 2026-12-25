@@ -58,6 +58,17 @@ never a claim of navigational reliability.**
 
 ## D. Confidence / uncertainty field (Stage 4 §0.5 — shown, not signed off)
 
+- **Read for #257 (2026-12-25).** Amante & Eakins (2016), DOI:10.2112/SI76-011, through the NOAA-hosted thesis text it rests on
+  (noaa_15718): interpolation is less accurate with fewer soundings, farther from the nearest one and over rougher ground; distance
+  alone is not enough. **[read]**
+- **IHO S-57 Ed. 3.1, attribute CATZOC.** Depth accuracy A1 0.5 m + 1 %, A2 and B 1 m + 2 %, C 2 m + 5 %. #257 uses the
+  B figure as a ruler for a possible miss. It does not assign a zone. **[table read]**
+- **GEBCO Type Identifier grid.** A source class (measured, interpolated, ...) stored beside every depth: precedent for keeping the
+  evidence class next to the number. **[documentation read]**
+- **Kastrisios & Ware (2022), AutoCarto.** Display of data quality on charts by countable textures, denser where less certain.
+  **[abstract only]**
+- **MacEachren et al. (2012), *IEEE TVCG* 18(12):2496-2505.** Colour value and fuzziness are read as uncertainty, saturation is
+  not. Reason for the lightness ramp of the confidence map. **[abstract and secondary summary]**
 - **Cressie, N.A.C. (1993).** *Statistics for Spatial Data*, rev. ed., Wiley, ch.3.
   DOI:10.1002/9781119115151.ch3. Textbook kriging-variance formulas
   (`sigma^2_OK = mu + sum w_i*gamma_i0`), noted as depending ONLY on the variogram and data geometry,

@@ -2,10 +2,14 @@
 
 #include <array>
 #include <cmath>
+#include <string>
 #include <vector>
 
 #include "chart.h"
+#include "chart_reader.h"
 #include "contour_types.h"
+#include "densify.h"
+#include "geomorph/confidence.h"
 #include "interpolate/sample.h"
 #include "routing/passability.h"
 #include "routing/route.h"
@@ -98,6 +102,40 @@ LL_TEST(routing_low_confidence_is_caution_never_go)
   CHECK(classifyPassability(15.0, 0.4, p) == PassabilityStatus::Caution);
   CHECK(classifyPassability(15.0, 0.6, p) == PassabilityStatus::Go);
   CHECK(classifyPassability(10.0, 1.0, p) == PassabilityStatus::NoGo);
+}
+
+// The confidence map of #257 may only take Go away: the field the cut was set on (#173) still has to pass, and what is
+// not green on the map is not Go.
+LL_TEST(routing_confidence_map_never_makes_a_face_go)
+{
+  // Isobaths 0.5 m apart in depth and 400 m in the plane: the middle of a strip is known to a quarter of a metre, so it
+  // is green on the map, but the field of #173 finds it too far from the lines.
+  SparseChart chart;
+  for (int i = 0; i < 4; ++i)
+  {
+    leadline::Contour line{20.0 + 0.5 * i, {}};
+    for (int x = 0; x < 3000; x += 50)
+      line.segments.push_back(Segment{{x, 400 * i}, {x + 50, 400 * i}});
+    chart.contours.push_back(line);
+  }
+  PassabilityParams p;
+  p.draftM = p.ukcMarginM = 0.0;
+  const PassabilityField field = appraiseChart(chart, AppraisalMode::Advisory, p);
+  const leadline::SurfaceBuild built = leadline::buildSurface(chart, leadline::surface::kDefaultSurfaceMethod, {});
+  const leadline::DistanceConfidence before(chart, built.input, built.originalNodeCount);
+  const leadline::ConfidenceField map(chart);
+  int sureOnMapOnly = 0;
+  for (std::size_t f = 0; f < field.faces.size(); ++f)
+  {
+    const leadline::Point c = leadline::faceCentroid(field.tin, static_cast<int>(f));
+    const std::array<double, 2> g{static_cast<double>(c.x), static_cast<double>(c.y)};
+    const double z = leadline::baryDepth(field.tin, static_cast<int>(f), c);
+    const bool old = before.atGrid(field.tin, static_cast<int>(f), g, z) >= p.lowConfCutoff;
+    const bool green = map.atGrid(field.tin, static_cast<int>(f), g, z) >= leadline::kSureConfidence;
+    CHECK(field.faces[f].status != PassabilityStatus::Go || (old && green));
+    sureOnMapOnly += green && !old ? 1 : 0;
+  }
+  CHECK(sureOnMapOnly > 0);
 }
 
 LL_TEST(routing_wall_is_impassable_between_deep_faces)

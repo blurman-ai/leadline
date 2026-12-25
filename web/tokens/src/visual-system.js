@@ -87,6 +87,17 @@ export function confidenceHatchOpacity(confidence) {
   return tokens.confidence.hatchOpacity * x;
 }
 
+// Colour of the confidence map; `greenFrom` itself is green, everything below it is not.
+export function confidenceColor01(confidence) {
+  const x = clamp01(confidence);
+  const { ramp, greenFrom } = tokens.confidence;
+  const from = x >= greenFrom ? 3 : x >= ramp[1][0] ? 1 : 0;
+  const a = ramp[from];
+  const b = ramp[from + 1];
+  const k = (x - a[0]) / (b[0] - a[0]);
+  return [1, 2, 3].map((channel) => a[channel] + (b[channel] - a[channel]) * k);
+}
+
 export function mockConfidence01(nx, ny) {
   const x = clamp01(nx) * 2 - 1;
   const y = clamp01(ny) * 2 - 1;

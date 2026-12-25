@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   confidenceAt,
+  confidenceColor01,
   confidenceHatchOpacity,
   contourLabelPlacements,
   contourLineWidthPx,
@@ -116,4 +117,20 @@ test('relief shader is multidirectional and confidence-aware', () => {
 
 test('generated CSS contract on disk matches tokens.js', () => {
   assert.equal(readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8'), renderTokensCss());
+});
+
+test('confidence map reads by lightness alone and is green only from the limit', () => {
+  const luminance = (c) => {
+    const [r, g, b] = srgbToLinear01(confidenceColor01(c));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const green = ([r, g]) => g > r;
+  let previous = -1;
+  for (let i = 0; i <= 300; i += 1) {
+    const c = i / 300;
+    const now = luminance(c);
+    assert.ok(now > previous, `lightness falls at ${c}`);
+    assert.equal(green(confidenceColor01(c)), c >= tokens.confidence.greenFrom, `hue at ${c}`);
+    previous = now;
+  }
 });

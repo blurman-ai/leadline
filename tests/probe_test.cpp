@@ -267,10 +267,16 @@ LL_TEST(probe_json_serializes_vertex_confidence)
   s.tris = {{0, 1, 2}};
   s.z = {10, 11, 12};
   s.confidence = {1.0, 0.8, 0.4};
+  s.evidence = {2, 1, 0};
+  s.faceConfidence = {0.25};
+  s.faceEvidence = {0};
   probe.addSurface(s);
   std::ostringstream out;
   writeProbeJson(probe.scene(), out);
   const std::string js = out.str();
   CHECK(js.find("\"_CONFIDENCE\"") != std::string::npos);
   CHECK(js.find("0.4") != std::string::npos);
+  CHECK(js.find("\"_EVIDENCE\":[2,1,0]") != std::string::npos);
+  CHECK(js.find("\"_FACE_CONFIDENCE\":[0.25]") != std::string::npos);
+  CHECK(js.find("\"_FACE_EVIDENCE\":[0]") != std::string::npos);
 }

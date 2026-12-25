@@ -208,6 +208,10 @@ button { cursor: pointer; }
   height: 10px;
   width: 16px;
 }
+.confidence-legend { color: var(--ll-ink-soft); font-size: 11px; margin: 4px 0 8px 22px; }
+.legend-row { align-items: center; display: flex; gap: 7px; margin: 3px 0; }
+.legend-sample { border: 1px solid rgb(23 40 50 / 0.2); border-radius: 2px; flex: 0 0 34px; height: 11px; }
+.legend-note { color: var(--ll-muted); margin: 5px 0 0; }
 .slider-row { display: grid; gap: 5px; margin: 7px 0; }
 .slider-row input[type='range'] { width: 100%; }
 .layer-group { margin: 4px 0 7px; }

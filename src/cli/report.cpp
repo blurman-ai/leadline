@@ -21,7 +21,6 @@
 #include "cli/cli_util.h"
 #include "cli/commands.h"
 #include "dcel.h"
-#include "geomorph/confidence.h"
 #include "interpolate/sample.h"
 #include "io_util.h"
 #include "params/param_schema.h"
@@ -130,18 +129,16 @@ void measureInvariants(const SurfaceBuild &built, const SparseChart &chart, Surf
 
 // Segment confidence of the product isobaths: mean and 10th percentile of the per-segment means,
 // plus the share of segments whose worst sample falls under the low-confidence cutoff.
-void measureConfidence(const SurfaceBuild &built, const SparseChart &chart, SurfaceRow &row)
+void measureConfidence(const SurfaceBuild &built, SurfaceRow &row)
 {
-  const ConfidenceField field(chart, built.input, built.originalNodeCount);
   std::vector<double> means;
   long low = 0;
   for (const IsoLevel &level : built.isobaths)
   {
     for (const IsoSeg &seg : level.segs)
     {
-      const IsoConfidence c = field.segment(built.tin, level, seg);
-      means.push_back(c.mean);
-      low += c.min < kLowConfidenceCutoff ? 1 : 0;
+      means.push_back(seg.meanConfidence); // attached by buildSurface
+      low += seg.minConfidence < kLowConfidenceCutoff ? 1 : 0;
     }
   }
   if (means.empty())
@@ -176,7 +173,7 @@ SurfaceRow measureSurface(const SurfaceBuild &built, const SparseChart &chart, b
   if (product)
   {
     measureInvariants(built, chart, row);
-    measureConfidence(built, chart, row);
+    measureConfidence(built, row);
     measureAxes(built, row);
   }
   return row;

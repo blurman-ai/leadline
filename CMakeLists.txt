@@ -119,6 +119,9 @@ add_library(leadline_product
   src/validate/faces_csv.cpp
   src/validate/upscale_audit.cpp
   src/geomorph/confidence.cpp
+  src/geomorph/distance_confidence.cpp
+  src/geomorph/depth_evidence.cpp
+  src/export/confidence_attributes.cpp
   src/geomorph/curvature.cpp
   src/geomorph/feature_label.cpp
   src/geomorph/feature_support.cpp
@@ -283,6 +286,10 @@ target_link_libraries(carve_gate PRIVATE leadline_lab)
 # --- gate: per-cell confidence display (031) -------------------------------------
 add_executable(confidence_gate tools/confidence_gate.cpp)
 target_link_libraries(confidence_gate PRIVATE leadline_lab)
+
+# --- probe: confidence against the error at hidden soundings (257) ----------------
+add_executable(confidence_probe tools/confidence_probe.cpp)
+target_link_libraries(confidence_probe PRIVATE leadline_lab)
 
 # --- run the product on a REAL chart (sparse.chart from NOAA ENC S-57) --------------
 add_executable(chart_audit tools/chart_audit.cpp)
@@ -582,6 +589,7 @@ add_executable(leadline_tests
   tests/geometry_inspection_export_test.cpp
   tests/geometry_profile_test.cpp
   tests/confidence_test.cpp
+  tests/confidence_scenes_test.cpp
   tests/curvature_test.cpp
   tests/corridor_test.cpp
   tests/embayment_test.cpp

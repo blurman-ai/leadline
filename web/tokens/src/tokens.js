@@ -95,6 +95,18 @@ export const tokens = Object.freeze({
     lowThreshold: 0.55,
     hatchSpacingPx: 7,
     hatchOpacity: 0.34,
+    // Bands of the confidence map (#257). The green limit equals kSureConfidence in src/evidence_class.h.
+    amberFrom: 1 / 3,
+    greenFrom: 2 / 3,
+    // [confidence, r, g, b]. Lightness grows with confidence, so the map reads without hue; the step at
+    // greenFrom is deliberate: no interpolated colour may look green below the limit.
+    ramp: Object.freeze([
+      Object.freeze([0.0, 0.498, 0.114, 0.114]),
+      Object.freeze([1 / 3, 0.82, 0.337, 0.184]),
+      Object.freeze([2 / 3, 0.925, 0.722, 0.314]),
+      Object.freeze([2 / 3, 0.576, 0.851, 0.545]),
+      Object.freeze([1.0, 0.741, 0.933, 0.698]),
+    ]),
   }),
   s52: Object.freeze({
     defaultDraftM: 7.8,

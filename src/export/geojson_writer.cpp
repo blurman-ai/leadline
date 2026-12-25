@@ -59,7 +59,8 @@ void writeIsobathFeature(std::ostream &out, const IsoLevel &level, const IsoSeg 
   writePoint(out, georef, gridToWorldX(quant, seg.bx), gridToWorldY(quant, seg.by));
   out << "]},\"properties\":{\"level\":" << number(level.level, 4)
       << ",\"synthetic\":true,\"mean_confidence\":" << number(seg.meanConfidence, 6)
-      << ",\"min_confidence\":" << number(seg.minConfidence, 6) << ",\"advisory\":true}}";
+      << ",\"min_confidence\":" << number(seg.minConfidence, 6) << ",\"evidence\":\"" << evidenceName(seg.evidence)
+      << "\",\"advisory\":true}}";
 }
 
 void writeAxisFeature(std::ostream &out, const channels::ChannelAxis &axis, const ChartGeoref &georef)

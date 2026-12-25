@@ -1,3 +1,5 @@
+import { confidenceColor01, rgb01ToHex, tokens } from '@leadline/visual-tokens';
+
 import type { CatalogEntry } from '../rendering';
 import type { ProbeLandmark } from '../types';
 
@@ -8,6 +10,8 @@ export interface LayerTreeState {
   verticalExaggeration: number;
   wireframe: boolean;
   confidenceEncoding: boolean;
+  confidenceMap: boolean;
+  confidenceAvailable: boolean;
   sectionMode: boolean;
   depthRange: [number, number];
   sliceLevel: number;
@@ -18,6 +22,7 @@ export interface LayerTreeCallbacks {
   onVerticalExaggeration(value: number): void;
   onWireframe(value: boolean): void;
   onConfidenceEncoding(value: boolean): void;
+  onConfidenceMap(value: boolean): void;
   onSliceLevel(value: number): void;
   onSectionMode(value: boolean): void;
   onLandmark(name: string): void;
@@ -46,6 +51,31 @@ function checkbox(label: string, checked: boolean, onChange: (value: boolean) =>
   return row;
 }
 
+function legendRow(style: string, text: string): HTMLDivElement {
+  const row = el('div', 'legend-row');
+  const sample = el('span', 'legend-sample');
+  sample.style.background = style;
+  row.append(sample, document.createTextNode(text));
+  return row;
+}
+
+export function confidenceLegend(available: boolean): HTMLElement {
+  if (!available) return el('p', 'legend-note', 'This run carries no confidence values: depth colours are shown.');
+  const { amberFrom, greenFrom } = tokens.confidence;
+  const band = (from: number, to: number) =>
+    `linear-gradient(90deg, ${rgb01ToHex(confidenceColor01(from))}, ${rgb01ToHex(confidenceColor01(to))})`;
+  const box = el('div', 'confidence-legend');
+  box.append(
+    legendRow(band(greenFrom, 1), 'Green: a sounding or an isobath close by holds the depth'),
+    legendRow(band(amberFrom, greenFrom - 1e-6), 'Amber: the depth may be off by about the ruler (1 m + 2 %)'),
+    legendRow(band(0, amberFrom - 1e-6), 'Red, hatched: an assumption, or a slope far from any depth'),
+    legendRow(tokens.color.light.land ?? '', 'Land'),
+    legendRow('repeating-linear-gradient(90deg, #16778e 0 6px, transparent 6px 11px)', 'Dashed isobath: its course is assumed'),
+    el('p', 'legend-note', 'How well the chart supports the depth, not how safe the place is.'),
+  );
+  return box;
+}
+
 export function renderLayerTree(container: HTMLElement, state: LayerTreeState, callbacks: LayerTreeCallbacks): void {
   container.innerHTML = '';
   const title = el('h2', 'panel-title', 'Chart table');
@@ -66,6 +96,8 @@ export function renderLayerTree(container: HTMLElement, state: LayerTreeState, c
   controls.appendChild(vexRow);
   controls.appendChild(checkbox('Wireframe', state.wireframe, callbacks.onWireframe));
   controls.appendChild(checkbox('Confidence transparency + hatch', state.confidenceEncoding, callbacks.onConfidenceEncoding));
+  controls.appendChild(checkbox('Confidence map (green to red)', state.confidenceMap, callbacks.onConfidenceMap));
+  if (state.confidenceMap) controls.appendChild(confidenceLegend(state.confidenceAvailable));
   const sliceRow = el('label', 'slider-row');
   sliceRow.appendChild(el('span', 'slice-value', `Depth slice L = ${state.sliceLevel.toFixed(2)} m`));
   const slice = document.createElement('input');

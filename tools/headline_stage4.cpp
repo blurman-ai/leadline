@@ -1350,7 +1350,7 @@ int run(const Args &args)
   const ConfidenceField confidence = [&chart, &product]()
   {
     LL_PROFILE_SCOPE("headline.confidence_field_build");
-    return ConfidenceField(chart, product.input, product.originalNodeCount);
+    return ConfidenceField(chart);
   }();
   phase("confidence-field", mark);
   OutputProvenance provenance;

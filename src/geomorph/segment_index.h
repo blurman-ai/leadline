@@ -54,6 +54,11 @@ public:
   [[nodiscard]] bool nearestWithId(const std::array<double, 2> &p, std::array<double, 2> &out,
                                    std::size_t &segId) const;
 
+  // The nearest indexed segment within `reach` that `accept` takes: offers insertion ordinals in order of distance
+  // (ties by ordinal) and stops at the first one taken. Its distance, or a negative number.
+  [[nodiscard]] double nearestAccepted(const std::array<double, 2> &p, double reach,
+                                       const std::function<bool(std::size_t)> &accept) const;
+
   // Proper crossing of the open segment p->q with any indexed segment (endpoint touches do not
   // count as crossing). Grid units.
   [[nodiscard]] bool crossesAny(const std::array<double, 2> &p, const std::array<double, 2> &q) const;

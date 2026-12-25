@@ -16,6 +16,11 @@ export interface ProbeSurface {
   z: number[];
   _CONFIDENCE?: number[] | undefined;
   confidence?: number[] | undefined;
+  /** Evidence class per vertex: 0 assumed, 1 bounded, 2 measured, 3 land. */
+  _EVIDENCE?: number[] | undefined;
+  /** Confidence and evidence class per triangle; the map draws these, not a mean of the corners. */
+  _FACE_CONFIDENCE?: number[] | undefined;
+  _FACE_EVIDENCE?: number[] | undefined;
   color?: string | undefined;
 }
 
@@ -36,6 +41,10 @@ export interface ProbePrimitive {
   color?: string | undefined;
   size?: number;
   label?: string;
+  /** Of an isobath layer, per segment (two points): mean and least confidence along it, and the evidence class. */
+  _CONFIDENCE?: number[] | undefined;
+  _MIN_CONFIDENCE?: number[] | undefined;
+  _EVIDENCE?: number[] | undefined;
 }
 
 export type ProbeLayerKind = 'points' | 'line' | 'polyline' | 'arrow' | 'faces' | 'label';

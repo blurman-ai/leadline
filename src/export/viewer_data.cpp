@@ -14,6 +14,7 @@
 #include "dcel_ops.h"
 #include "densify.h"
 #include "export/classifier_scene.h"
+#include "export/confidence_attributes.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/confidence.h"
 #include "geomorph/contour_correspondence.h"
@@ -38,7 +39,7 @@ struct RefineCtx
 {
   const Stage4Mesh &mesh;
   const WallField &wf;
-  double dRef;
+  const ConfidenceField &confidence;
   int k;
   const std::vector<int> &liftOf;     // base-face -> pit-lift index (thalweg), -1 if none
   const std::vector<BankLift> &lifts; // deep anchors (only !isBank — channel bed)
@@ -60,7 +61,8 @@ ViewerVertex latticeVertex(const RefineCtx &c, int f, const std::array<ViewerPt,
   // untouched.
   const int li = c.liftOf[static_cast<std::size_t>(f)];
   const double zt = li >= 0 ? bankDomeAt(c.mesh.tin, c.lifts[static_cast<std::size_t>(li)], q) : zn;
-  return ViewerVertex{wx, wy, zn, zg, zt, confidenceAt(c.mesh.tin, f, q, c.dRef)};
+  const PlaceConfidence sure = c.confidence.at(c.mesh.tin, f, {static_cast<double>(q.x), static_cast<double>(q.y)}, zn);
+  return ViewerVertex{wx, wy, zn, zg, zt, sure.value, sure.evidence};
 }
 
 // Sub-triangles of barycentric grid size k with nodes id[(i,j)].
@@ -456,7 +458,8 @@ ViewerData computeViewerData(const Stage4Mesh &mesh, const TruthField &truth, in
 {
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   const std::vector<int> liftOf = buildPitLiftOf(lifts, mesh.tin.ct.mesh.triangles.size());
-  const RefineCtx ctx{mesh, wf, referenceScale(mesh.tin), std::max(1, k), liftOf, lifts};
+  const ConfidenceField confidence(mesh.chart);
+  const RefineCtx ctx{mesh, wf, confidence, std::max(1, k), liftOf, lifts};
   ViewerData data;
   for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
   {
@@ -738,7 +741,7 @@ void emitStripTin(Probe &probe, const SurfaceBuild &surface, const SparseChart &
   {
     tin.tris.push_back({t.a, t.b, t.c});
   }
-  tin.confidence = ConfidenceField(chart, surface.input, surface.originalNodeCount).vertices(field);
+  setConfidence(tin, ConfidenceField(chart).layer(field, chart.land));
   probe.addSurface(std::move(tin));
 }
 

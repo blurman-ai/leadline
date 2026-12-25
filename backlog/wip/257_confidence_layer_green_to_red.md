@@ -4,6 +4,7 @@
 - Module: GEOMORPH / EXPORT / web client
 - Complexity: medium
 - Filed: 2026-12-24 (author)
+- Started: 2026-12-25
 - Relates: #171, #208 (confidence field), #253 (model layers), #254 (flat bays), #255 (channels), #118
 
 ## Author decisions (2026-12-24)
@@ -42,13 +43,18 @@ shore and stays there. The map has to say where it guesses.
 
 ## Definition of Done
 
-- [ ] Flat pockets and bays without soundings are never green on any chart of the corpus (test on the class, not on a picture).
-- [ ] Hidden soundings: the mean error grows from the green to the red class on charts not used for tuning. Hiding by the corrected rule of #254 (no scored point
+- [x] Flat pockets and bays without soundings are never green on any chart of the corpus (test on the class, not on a picture).
+- [x] Hidden soundings: the mean error grows from the green to the red class on charts not used for tuning. Hiding by the corrected rule of #254 (no scored point
   left in the chart).
-- [ ] Constructed scenes: empty bay, bay with one sounding, narrow river between two 0 m isobaths, ordinary strip, sounding beside the coast.
+- [x] Constructed scenes: empty bay, bay with one sounding, narrow river between two 0 m isobaths, ordinary strip, sounding beside the coast.
 - [ ] Pictures of GR4APP12 bay 190, AU5HIN01 river and one ordinary slope, looked at by the author.
-- [ ] No depth, vertex or isobath changes: geometry byte-identical with the layer on and off.
+- [x] No depth, vertex or isobath changes: geometry byte-identical with the layer on and off.
 - [ ] `scripts/check.sh` green.
+
+## Result (2026-12-25, awaiting review)
+
+Measurements, literature and open points: `backlog/claude/257/LEDGER.md`; decision: DECISIONS 2026-12-25 (#257). The pictures are made and wait for the author's look. The order green to red
+holds for the hidden soundings of the unseen charts together; on single charts with few green points it does not.
 
 ## Do NOT
 

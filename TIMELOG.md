@@ -1000,3 +1000,11 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: the web client and the gateway compute `tension` when nobody chooses a method; tests compare the service with `leadline densify`.
 - Where we got stuck / what was unexpected: the service agreed with the product at once; the old viewer did not, it drew isobaths with a step of its own. The first test counted segments only and missed that their ends were cut to whole units.
 - Main takeaway in plain words: on by default has to hold for every door into the program, not only the command line.
+
+## 2026-12-25 — #257: confidence layer, green to red
+- Time: two sessions
+- Iterations: one blind run on unseen charts, one repeat after a fix found on the maps
+- What was done: each place gets a class (measured, bounded, assumed, land) and a number for how far the depth can be off; in all exports and as a map in the web client.
+- Where we got stuck / what was unexpected: the web client showed nothing at first, because the service never sent confidence; only a real browser showed it. The table was good while one
+  map had a green field of 15 ha without a sounding.
+- Main takeaway in plain words: a shore proves the shore, not the depth beside it.

@@ -267,15 +267,16 @@ CLAUDE.md §1). Expands as new concepts emerge.
   LAYERS and naive↔feature toggle: visible how surface and isobaths change from feature introduction. Naive (`z_naive`)
   immutable; each change separate layer. Static image for planar geometry only (dev-aid). No gate means stage not closed.
   *BRIEF §6; DECISIONS 2026-06-23.*
-- **Confidence field** — depth-output trust field evaluated on the product TIN, not on a raster.
-  Product confidence (#171) is exactly 1 at original chart vertices and on original constraint
-  geometry; it decreases away from chart evidence. The implemented composition is
-  `C = exp(-(1+a) · (d/s)^2)` with `s = w·wRef/(w+wRef)`: `d` is distance in world metres to the
-  nearest original constraint edge or original chart vertex, `w` is the local width between the two
-  chart contour rungs bracketing the depth, `wRef` is the chart-wide median such width (a density
-  fallback is used when no contour ladder exists), and `a` is morphology/bracket ambiguity: it rises
-  when the nearest points on the two bracketing contour rungs do not face each other across a simple
-  strip, when a face mixes several strips, or when the point lies outside the chart ladder. Isobath
-  mean/min values are deterministic five-sample summaries along each extracted segment. This is an
-  engineering composition, not a claimed proprietary or universal uncertainty law. *BRIEF §0.5, §4;
-  Amante & Eakins 2016 (distance-from-data uncertainty driver); DECISIONS stop-flag 031.*
+- **Confidence field** — how well the chart supports the depth at a place, evaluated on the product TIN, not on a raster. It
+  says nothing about how safe the place is. Since #257: `C = h / (1 + (m/r)^2)`. `m = g·d + |z - z1|` is how far the
+  depth can be off in metres: `g` the slope of the chart's own triangle, `d` the distance to the nearest charted sounding
+  or isobath of the same water (a coast is not a depth), `z1` the chart's own linear depth. `r = 1 m + 2 %` of the depth is
+  the depth accuracy of zone of confidence B, used as a ruler. `h` is 1 on bounded ground; elsewhere
+  `h = exp(-(s/w')^2)` with `s` the distance to the nearest sounding in sight and `w' = w·wRef/(w+wRef)` of the local and the
+  median width. A vertex has the least value of the water faces around it, a face the value at its centroid, an
+  isobath segment the mean and minimum of five samples. *BRIEF §0.5, §4; Amante & Eakins 2016; IHO S-57 CATZOC;
+  composition ours, DECISIONS 2026-12-25 (#257).*
+- **Evidence class** — kept beside the confidence number (#257). *Measured*: on a charted isobath or held by a sounding.
+  *Bounded*: between two charted isobaths of different level, or at the bend of one. *Assumed*: only the limits are known
+  (flat pocket, bay without soundings, channel between its soundings). *Land*: no depth. Assumed ground is always below
+  2/3, the limit of green; so is a flat triangle of the chart that touches no sounding, even with one in sight. Found on a triangulation of the charted lines alone.
