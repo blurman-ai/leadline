@@ -30,9 +30,8 @@ do not start dependency-blocked tickets early.
 
 | Ticket | What | Depends on | Primary touches |
 |---|---|---|---|
-| [#118](new/118_expected_thalweg_geometry_first.md) | Reconstruct geometry-expected thalweg/channel centrelines up to confirmed depth evidence | none (#119 done) | expected-axis probe/API, skeleton/CAT/BPSplit machinery, tests/gates |
-| [#252](new/252_landform_guided_surface_no_invented_extrema.md) | Measure and, only if validated, use landform objects in insertion-relaxation surface reconstruction | #118 | `src/interpolate`, insertion/placement/relaxation harness |
-| [#253](new/253_landform_classifier_model_layer_rendering.md) | Unified landform classifier/export contract and model-layer rendering of observed vs expected axes, banks and pits | #118 | `src/export/classifier_scene.cpp`, `src/debug/probe.*`, viewer/export contract |
+| [#252](new/252_landform_guided_surface_no_invented_extrema.md) | Measure and, only if validated, use landform objects in insertion-relaxation surface reconstruction | none (#118 done) | `src/interpolate`, insertion/placement/relaxation harness |
+| [#253](new/253_landform_classifier_model_layer_rendering.md) | Unified landform classifier/export contract and model-layer rendering of observed vs expected axes, banks and pits | none (#118 done) | `src/export/classifier_scene.cpp`, `src/debug/probe.*`, viewer/export contract |
 | [#257](new/257_confidence_layer_green_to_red.md) | Confidence layer from green to red; flat bays always uncertain | none (#258 done) | confidence layer, viewer |
 | [#259](new/259_demo_film_and_interactive_page.md) | Demo film and interactive page from real program output | none | `web/`, `tools/viewer/` |
 | [#260](new/260_delaunay_drops_a_thin_convex_quad.md) | `delaunay` drops a thin convex quadrilateral | none | `src/delaunay.*`, tests |
@@ -49,6 +48,7 @@ do not start dependency-blocked tickets early.
 
 | Ticket | Outcome |
 |---|---|
+| [#118](completed/118_expected_thalweg_geometry_first.md) | Thalweg lines of channels, bays and side valleys, `<out>.iso.thalwegs`, on by default |
 | [#267](completed/267_surface_dives_where_no_sounding_is.md) | No hollow and no hump in open water without a charted depth. |
 | [#262](completed/262_bed_held_up_by_depth_area_and_sills.md) | The bed is held by soundings, not by the depth area; sills and teeth are gone. |
 | #261 | Isobaths up to the shore: three land masks, narrow creeks are drawn. |

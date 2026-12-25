@@ -987,6 +987,13 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   sounding of 0.2 m, a dam at a fork. The hold-out gate found one more, a bed that made deep water shallower.
 - Main takeaway in plain words: look at the map where the change is largest, not only at the mean error.
 
+## 2026-12-25 — #118: thalweg lines of bays and side valleys
+- Time: two sessions
+- Iterations: 21 versions of the lines, each looked at on the maps
+- What was done: lines from the heads of bays to deep water and one line per channel, in a file beside the isobaths, on by default.
+- Where we got stuck / what was unexpected: joining the lines was harder than finding them. Rules that closed one gap opened another or drew a jump of 8 km across a basin.
+- Main takeaway in plain words: where a chart is silent the triangles are flat, and the middle of the flat part is the missing line.
+
 ## 2026-12-25 — #261, #266: isobaths up to the shore and below the last contour
 - Time: one session
 - Iterations: 4 forms of the land mask, 3 of the rule for hollows
