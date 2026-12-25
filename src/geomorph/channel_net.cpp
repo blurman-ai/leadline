@@ -183,14 +183,17 @@ std::vector<ChannelNet::Stretch> ChannelNet::wetMiddles(const IsobathPair &pair)
   return out;
 }
 
+// Not where the banks leave only a way several times as long as the gap and the water there: that is another channel.
 bool ChannelNet::goAround(Stretch &line, Point to, const std::set<int> &water, double level)
 {
   std::vector<Point> way = faces_.wayAround(line.at.back(), to, water, level);
+  double left = 4.0 * std::max(dist(line.at.back(), to), line.width.back()); // ours
   Point from = line.at.back();
   way.push_back(to);
   for (const Point p : way)
   {
-    if (!charted_.staysWet(from, p))
+    left -= dist(from, p);
+    if (left < 0.0 || !charted_.staysWet(from, p))
     {
       return false;
     }

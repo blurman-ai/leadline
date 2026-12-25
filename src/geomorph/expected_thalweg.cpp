@@ -192,6 +192,26 @@ private:
     return next;
   }
 
+  // The links of the drain keep off the land. Where the way between two places on the axis does not, both go back to
+  // the middles of their bridges.
+  void backToLinks(const std::vector<int> &nodes, std::vector<Point> &place) const
+  {
+    for (std::size_t i = 1; i < nodes.size();)
+    {
+      const Point a = at(nodes[i - 1]).at;
+      const Point b = at(nodes[i]).at;
+      const bool moved = place[i - 1] != a || place[i] != b;
+      if (!moved || charted_.staysWet(place[i - 1], place[i]))
+      {
+        ++i;
+        continue;
+      }
+      place[i - 1] = a;
+      place[i] = b;
+      i = std::max<std::size_t>(i, 2) - 1;
+    }
+  }
+
   // Coves of the way are passed by, also a sounding in one when no other sounding comes next to it.
   void leaveCoves(std::vector<int> &nodes, std::vector<Point> &place) const
   {
@@ -220,9 +240,10 @@ private:
     std::transform(path.nodes.begin(), path.nodes.end(), std::back_inserter(place),
                    [&](int n) { return at(n).width > 0.0 ? middle(n) : at(n).at; });
     std::vector<int> nodes = path.nodes;
+    backToLinks(nodes, place);
     leaveCoves(nodes, place);
     const std::optional<ChannelNet::Junction> channel =
-        path.joins < 0 ? net_.from(at(path.nodes.back()).at) : std::optional<ChannelNet::Junction>();
+        path.joins < 0 ? channelFrom(at(path.nodes.back()).at, place.back()) : std::optional<ChannelNet::Junction>();
     if (channel)
     {
       dropReturn(nodes, place, net_.at(*channel));
@@ -239,6 +260,19 @@ private:
     }
     tellSources(out);
     return out;
+  }
+
+  // The drain ended here because a channel is in sight from its last link; `place` is the same end moved to the axis.
+  [[nodiscard]] std::optional<ChannelNet::Junction> channelFrom(Point link, Point &place) const
+  {
+    const std::optional<ChannelNet::Junction> found = net_.from(place);
+    if (found || place == link)
+    {
+      return found;
+    }
+    const std::optional<ChannelNet::Junction> other = net_.from(link);
+    place = other ? link : place;
+    return other;
   }
 
   // The water that led to the channel may have led past it: then the line does not go there and back.

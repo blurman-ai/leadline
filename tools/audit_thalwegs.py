@@ -57,28 +57,38 @@ def main():
     for k, l in enumerate(lines):
         p = line_pts[k]
         deepest = -np.inf
+        # only what lies in the box of this line, for speed
+        low, high = p.min(0), p.max(0)
+        wide = max(q[2] for q in l['pts'])
+
+        def boxed(a, b, margin=0.0):
+            return ((np.minimum(a, b) <= high + margin) & (np.maximum(a, b) >= low - margin)).all(1)
+        w, s = boxed(wa, wb), boxed(ia, ib)
+        la, lb, ca, cb, cz = wa[w], wb[w], ia[s], ib[s], depth[s]
+        o = boxed(sa, sb, wide) & (owner != k)
+        oa, ob = sa[o], sb[o]
+        near_ends = ends[boxed(ends, ends, wide)]
         for i in range(len(p) - 1):
             step = float(np.hypot(*(p[i + 1] - p[i])))
             km[l['pts'][i][3]] += step / 1000
-            hit = crossed(p[i], p[i + 1], wa, wb)
+            hit = crossed(p[i], p[i + 1], la, lb)
             on_wall += len(hit)
             notes += [(1e9, 'wall', *np.round(p[i]))] if len(hit) else []
-            for j in crossed(p[i], p[i + 1], ia, ib):
+            for j in crossed(p[i], p[i + 1], ca, cb):
                 iso += 1
-                if depth[j] <= deepest and l['rank'] > 0:
+                if cz[j] <= deepest and l['rank'] > 0:
                     climbs += 1
                     notes.append((step, 'climbs', *np.round(p[i])))
-                deepest = max(deepest, depth[j])
+                deepest = max(deepest, cz[j])
             total += step
             width = l['pts'][i][2]
             mid = (p[i] + p[i + 1]) / 2
-            if width > 0 and len(owner):
-                d = sb - sa
-                t = np.clip(((mid - sa) * d).sum(1) / np.maximum((d * d).sum(1), 1e-9), 0, 1)
-                off = np.hypot(*(sa + d * t[:, None] - mid).T)
-                off[owner == k] = np.inf
+            if width > 0 and len(oa):
+                d = ob - oa
+                t = np.clip(((mid - oa) * d).sum(1) / np.maximum((d * d).sum(1), 1e-9), 0, 1)
+                off = np.hypot(*(oa + d * t[:, None] - mid).T)
                 far = min(np.hypot(*(p[0] - mid)), np.hypot(*(p[-1] - mid))) > width / 2
-                if far and off.min() < width / 4 and np.hypot(*(ends - mid).T).min() > width / 2:
+                if far and off.min() < width / 4 and np.hypot(*(near_ends - mid).T).min() > width / 2:
                     doubled += step
                     notes.append((step, 'double', *np.round(mid)))
             if i:
