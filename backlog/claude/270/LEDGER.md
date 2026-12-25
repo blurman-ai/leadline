@@ -41,7 +41,9 @@ The flat-triangle concern in #227, #254, and #266 targets false terraces between
 - Implemented as an extension of #267 in `src/interpolate/extremum_limiter.{h,cpp}` and `src/interpolate/tension_surface.cpp` (`limitClosedRingHollows = true` when `limitExtrema` is enabled; no computed depth is pinned; no channel bed, sounding, nested deeper contour, open/shore/frame contour, or shoal ring is touched).
 - Unit tests in `tests/extremum_limiter_test.cpp`: empty deep closed ring, ring with sounding, ring with bed, nested deeper ring, open/shore/frame rings, shoal ring.
 - Existing tests `verif_blind_pit_tension_continues_slope_downward` and `tension_surface_empty_pocket_flat_is_opt_in_no_invented_crest` explicitly set `limitExtrema = false` because they test pre-#270 downward continuation.
-- Target chart diagnostics (`LL_DIAG=1`, `MemoryMax=6G`, one big chart at a time):
-  - `JP34NC8G`: `hollows=103 humps=20 rounds=27 moved=8412 out_of_rounds=0 closed_hollows=1 closed_nodes=1` (30 s); `report` + `.iso` check (123 levels, 396 121 segs): `zeros=0`, `dups=0`, `dangling_interior_ends=0`, `isobath_on_land=0`, `originals moved=0/0/0`.
-  - `NO3B1208`: `hollows=27 humps=11 rounds=5 moved=1022 out_of_rounds=0 closed_hollows=94 closed_nodes=654`
-  - `AU439145`: `hollows=23 humps=20 rounds=3 moved=1419 out_of_rounds=0 closed_hollows=21 closed_nodes=255`
+- Target chart diagnostics (`LL_DIAG=1`, `MemoryMax=6G`, one big chart at a time, refined `L -> L + 0.1 m` ramp with exterior-side check):
+  - `JP34NC8G`: `hollows=103 humps=20 rounds=27 moved=8411 out_of_rounds=0 closed_hollows=0 closed_nodes=0 closed_ambiguous=0` (18 s); `.iso` check (123 levels, 396 121 segs): `zeros=0`, `dups=0`, `dangling_interior_ends=0`, `isobath_on_land=0`.
+  - `AU439145`: `hollows=23 humps=20 rounds=3 moved=1366 out_of_rounds=0 closed_hollows=12 closed_nodes=202 closed_ambiguous=3` (1m28s; before side check: 21/255).
+  - `NO3B1208`: `hollows=27 humps=11 rounds=5 moved=695 out_of_rounds=0 closed_hollows=29 closed_nodes=327 closed_ambiguous=34` (1m44s; before side check: 94/654).
+- **Depth resolution source:** IHO S-57 App. B.1 Annex A (UOC) Ed. 4.3.0 (2022), §5.3: *"As the sounding multiplication factor (SOMF) for ENC is always 10, soundings must only be encoded to one decimal place of a metre."* Gradient precedent: Barnes, Lehman & Mulla (2014), *Comput. Geosci.* 62:128–135 ([arXiv:1511.04433](https://arxiv.org/pdf/1511.04433)), building on Garbrecht & Martz (1997), *J. Hydrol.* 193(1–4):204–213.
+- **Skeleton choice:** existing free vertices inside the pocket with multi-source Dijkstra distance from the ring boundary suffice without inserting new vertices; any interior vertex sitting flat at `L` is lifted to `L + 0.1 * d / d_max`.

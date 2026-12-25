@@ -2182,8 +2182,9 @@ void logExtremaStats(const LimiterStats &s)
   if (std::getenv("LL_DIAG") != nullptr)
     std::fprintf(stderr,
                  "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d closed_hollows=%d "
-                 "closed_nodes=%d\n",
-                 s.hollows, s.humps, s.rounds, s.movedNodes, s.outOfRounds, s.closedRingHollows, s.closedRingNodes);
+                 "closed_nodes=%d closed_ambiguous=%d\n",
+                 s.hollows, s.humps, s.rounds, s.movedNodes, s.outOfRounds, s.closedRingHollows, s.closedRingNodes,
+                 s.ambiguousClosedRings);
 }
 
 // #267: no hollow and no hump without a charted depth in it.

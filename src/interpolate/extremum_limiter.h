@@ -38,9 +38,10 @@ struct LimiterStats
   int humps = 0;
   int rounds = 0;
   int movedNodes = 0;
-  int outOfRounds = 0;       // extrema still there after the last round, whose waters then got the harmonic function
-  int closedRingHollows = 0; // #270: deep hollows inside closed isobaths capped at their ring level
-  int closedRingNodes = 0;   // #270: free vertices capped inside those closed isobaths
+  int outOfRounds = 0;          // extrema still there after the last round, whose waters then got the harmonic function
+  int closedRingHollows = 0;    // #270: deep hollows inside closed isobaths ramped gently above their ring level
+  int closedRingNodes = 0;      // #270: free vertices moved inside those closed isobaths
+  int ambiguousClosedRings = 0; // #270: closed rings whose surrounding side is ambiguous (left untouched)
 };
 
 struct LimiterRun
@@ -48,8 +49,10 @@ struct LimiterRun
   int mostRounds = 100; // the corpus needs 38
   // Brings depths into the bounds of the solve, an interval at every vertex; the surface to limit lies in them.
   std::function<void(std::vector<double> &)> bound;
-  // #270: cap deep hollows inside closed isobaths with no sounding, bed, or deeper contour at the ring level.
+  // #270: cap deep hollows inside closed isobaths with no sounding, bed, or deeper contour at ring level + ramp up to
+  // closedRingStepM (0.1 m per IHO S-57 UOC §5.3 SOMF=10) toward the ring skeleton.
   bool limitClosedRingHollows = false;
+  double closedRingStepM = 0.1;
 };
 
 // A hollow of the surface that no charted vertex lies in: free vertices joined by water no shallower than the vertex

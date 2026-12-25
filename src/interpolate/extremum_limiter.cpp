@@ -438,6 +438,7 @@ struct RingPocketScan
   double rimLevel = 0.0;
   std::vector<char> seen;
   std::vector<int> q;
+  std::vector<int> ring;
   bool sawClosedLine = false;
 };
 
@@ -474,20 +475,100 @@ bool visitClosedRingNeighbour(RingPocketScan &scan, int u)
   if (scan.mesh.role[ui] != LimiterRole::Line || scan.mesh.closedLine[ui] == 0 ||
       std::abs(scan.depth[ui] - scan.rimLevel) > 1e-9)
     return false;
+  if (scan.seen[ui] == 0)
+  {
+    scan.seen[ui] = 1;
+    scan.ring.push_back(u);
+  }
   scan.sawClosedLine = true;
   return true;
 }
 
-bool isClosedRingHollow(const LimiterMesh &mesh, const Star &star, const std::vector<double> &depth,
-                        const UnchartedExtremum &e)
+// Surrounding side of a closed ring: 1 = shallower outside (confirmed deep ring), -1 = deeper outside (shoal),
+// 0 = ambiguous or no off-level exterior evidence.
+int exteriorRingSide(const RingPocketScan &scan, const Star &star)
+{
+  bool sawShallower = false;
+  bool sawDeeper = false;
+  for (const int r : scan.ring)
+  {
+    star.around(r,
+                [&](int u, double)
+                {
+                  if (scan.seen[static_cast<std::size_t>(u)] != 0)
+                    return;
+                  const double z = scan.depth[static_cast<std::size_t>(u)];
+                  if (z < scan.rimLevel - 1e-9)
+                    sawShallower = true;
+                  else if (z > scan.rimLevel + 1e-9)
+                    sawDeeper = true;
+                });
+  }
+  return sawShallower == sawDeeper ? 0 : (sawShallower ? 1 : -1);
+}
+
+struct RampState
+{
+  double stepM = 0.1;
+  std::vector<double> &depth;
+  std::vector<double> &share;
+  LimiterStats &stats;
+};
+
+// Multi-source Dijkstra from the ring vertices inward through the pocket's free vertices.
+// Max distance falls on the discrete skeleton of the ring (Garbrecht & Martz 1997; Barnes et al. 2014).
+double pocketRingDistances(const RingPocketScan &scan, const Star &star, std::vector<double> &dist)
+{
+  std::priority_queue<std::pair<double, int>, std::vector<std::pair<double, int>>, std::greater<>> pq;
+  for (const int r : scan.ring)
+    pq.emplace(dist[static_cast<std::size_t>(r)] = 0.0, r);
+  double maxDist = 0.0;
+  auto relax = [&](int i, double d, int u)
+  {
+    const auto ui = static_cast<std::size_t>(u);
+    if (!isFree(scan.mesh, u) || scan.seen[ui] == 0)
+      return;
+    if (const double nd = d + distance(scan.mesh, i, u); nd < dist[ui])
+    {
+      maxDist = std::max(maxDist, dist[ui] = nd);
+      pq.emplace(nd, u);
+    }
+  };
+  while (!pq.empty())
+  {
+    const auto [d, i] = pq.top();
+    pq.pop();
+    if (d <= dist[static_cast<std::size_t>(i)])
+      star.around(i, [&](int u, double) { relax(i, d, u); });
+  }
+  return maxDist;
+}
+
+int applyPocketRamp(const RingPocketScan &scan, const std::vector<double> &dist, double maxDist, RampState &ramp)
+{
+  int moved = 0;
+  for (const int m : scan.q)
+  {
+    const auto idx = static_cast<std::size_t>(m);
+    const double frac = maxDist > 0.0 ? std::min(1.0, dist[idx] / maxDist) : 0.0;
+    const double target = scan.rimLevel + ramp.stepM * frac;
+    if (ramp.depth[idx] > target || ramp.depth[idx] == scan.rimLevel)
+    {
+      ramp.depth[idx] = target;
+      ramp.share[idx] = 0.0;
+      ++moved;
+    }
+  }
+  return moved;
+}
+
+bool collectClosedRingPocket(const LimiterMesh &mesh, const Star &star, const std::vector<double> &depth,
+                             const UnchartedExtremum &e, RingPocketScan &scan)
 {
   if (e.sign <= 0.0 || !e.inLine || mesh.closedLine.empty())
     return false;
-  const double rimLevel = depth[static_cast<std::size_t>(e.top)] - e.excess;
-  if (rimLevel <= 0.0)
-    return false;
-  RingPocketScan scan{mesh, depth, rimLevel, std::vector<char>(mesh.role.size(), 0), {}, false};
-  if (!seedClosedRingPocket(scan, e.members))
+  scan.rimLevel = depth[static_cast<std::size_t>(e.top)] - e.excess;
+  if (scan.rimLevel <= 0.0 || !seedClosedRingPocket(scan, e.members))
     return false;
   for (std::size_t k = 0; k < scan.q.size(); ++k)
   {
@@ -499,25 +580,28 @@ bool isClosedRingHollow(const LimiterMesh &mesh, const Star &star, const std::ve
   return scan.sawClosedLine;
 }
 
-// #270: inside the innermost closed isobath with no sounding, bed, or deeper contour, the harmonic function with
-// constant boundary depth L is identically L everywhere inside. Cap those deep hollows at L directly (zero rounding
-// ripple, no computed depth pinned).
-void capClosedRingHollows(const LimiterMesh &mesh, const Star &star, std::vector<double> &depth,
-                          std::vector<double> &share, LimiterStats &stats)
+// #270: inside the innermost closed deep isobath with no sounding, bed, or deeper contour, apply a tiny gradient
+// (0..stepM, S-57 SOMF=10 -> 0.1 m) from the ring inward to its skeleton so no flat plateau at L remains and no
+// unsupported depth below L + 0.1 m is invented. Ambiguous sides are left untouched and counted.
+void capClosedRingHollows(const LimiterMesh &mesh, const Star &star, RampState ramp)
 {
-  for (const UnchartedExtremum &e : LevelSweep(mesh, star, depth, 1.0).run())
+  for (const UnchartedExtremum &e : LevelSweep(mesh, star, ramp.depth, 1.0).run())
   {
-    if (!isClosedRingHollow(mesh, star, depth, e))
+    RingPocketScan scan{mesh, ramp.depth, 0.0, std::vector<char>(mesh.role.size(), 0), {}, {}, false};
+    if (!collectClosedRingPocket(mesh, star, ramp.depth, e, scan))
+      continue;
+    const int side = exteriorRingSide(scan, star);
+    if (side <= 0)
     {
+      ramp.stats.ambiguousClosedRings += side == 0 ? 1 : 0;
       continue;
     }
-    const double rimLevel = depth[static_cast<std::size_t>(e.top)] - e.excess;
-    ++stats.closedRingHollows;
-    for (const int m : e.members)
+    std::vector<double> dist(ramp.depth.size(), std::numeric_limits<double>::infinity());
+    const int moved = applyPocketRamp(scan, dist, pocketRingDistances(scan, star, dist), ramp);
+    if (moved > 0)
     {
-      depth[static_cast<std::size_t>(m)] = rimLevel;
-      share[static_cast<std::size_t>(m)] = 0.0;
-      ++stats.closedRingNodes;
+      ++ramp.stats.closedRingHollows;
+      ramp.stats.closedRingNodes += moved;
     }
   }
 }
@@ -554,7 +638,7 @@ LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, st
   stats.outOfRounds = static_cast<int>(left.size());
   takeHarmonic(watersOf(mesh, star, left), harmonic, share, depth);
   if (run.limitClosedRingHollows)
-    capClosedRingHollows(mesh, star, depth, share, stats);
+    capClosedRingHollows(mesh, star, RampState{run.closedRingStepM, depth, share, stats});
   stats.movedNodes = static_cast<int>(std::count_if(share.begin(), share.end(), [](double v) { return v < 1.0; }));
   return stats;
 }

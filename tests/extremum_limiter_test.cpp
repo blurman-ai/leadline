@@ -307,6 +307,19 @@ Pool poolWithClosedRing(int half, double level, double swingHeight)
     }
   }
   swing(p, kMiddle, kMiddle, swingHeight);
+  // Mark exterior of the ring shallower for deep rings (swingHeight > 0) or deeper for shoals (swingHeight < 0),
+  // matching a real chart where surrounding water confirms the ring's side.
+  const double extDepth = swingHeight > 0.0 ? std::max(0.0, level - 2.0) : level + 2.0;
+  for (int y = 0; y < kSide; ++y)
+  {
+    for (int x = 0; x < kSide; ++x)
+    {
+      if (std::abs(x - kMiddle) > half || std::abs(y - kMiddle) > half)
+      {
+        p.depth[static_cast<std::size_t>(at(x, y))] = extDepth;
+      }
+    }
+  }
   for (int k = -half; k <= half; ++k)
   {
     for (const int i : {at(kMiddle + k, kMiddle - half), at(kMiddle + k, kMiddle + half),
@@ -328,23 +341,60 @@ LimiterRun closedRingRun()
   return run;
 }
 
-// #270: deep closed isobath with no sounding, bed, or deeper contour is capped exactly at the ring level.
+// #270: deep closed isobath with no sounding, bed, or deeper contour ramps from L to L + 0.1 m at the skeleton.
 LL_TEST(limiter_caps_deep_closed_ring_without_sounding)
 {
   Pool p = poolWithClosedRing(5, kPlain, 5.0);
   const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  const auto nearRim = static_cast<std::size_t>(at(kMiddle + 4, kMiddle));
   CHECK(p.depth[top] == kPlain + 5.0);
   const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
   CHECK(stats.closedRingHollows == 1);
   CHECK(stats.closedRingNodes > 0);
+  CHECK(stats.ambiguousClosedRings == 0);
   for (int y = kMiddle - 4; y <= kMiddle + 4; ++y)
   {
     for (int x = kMiddle - 4; x <= kMiddle + 4; ++x)
     {
-      CHECK(p.depth[static_cast<std::size_t>(at(x, y))] <= kPlain);
+      const double z = p.depth[static_cast<std::size_t>(at(x, y))];
+      CHECK(z > kPlain); // no flat triangle at L touching any interior free vertex
+      CHECK(z <= kPlain + 0.1 + 1e-12);
     }
   }
-  CHECK(p.depth[top] == kPlain);
+  CHECK(std::abs(p.depth[top] - (kPlain + 0.1)) < 1e-12); // skeleton reaches L + 0.1 m
+  CHECK(p.depth[nearRim] < p.depth[top]);                 // ramps inward from ring to skeleton
+}
+
+// #270: fractional feet-chart level (12 ft = 3.6576 m): stays strictly below 13 ft (3.9624 m).
+LL_TEST(limiter_fractional_feet_ring_creates_no_inner_isobath)
+{
+  constexpr double kTwelveFeetM = 3.6576;
+  constexpr double kThirteenFeetM = 3.9624;
+  Pool p = poolWithClosedRing(5, kTwelveFeetM, 5.0);
+  for (int y = kMiddle - 4; y <= kMiddle + 4; ++y)
+    for (int x = kMiddle - 4; x <= kMiddle + 4; ++x)
+      p.depth[static_cast<std::size_t>(at(x, y))] = kTwelveFeetM + 2.0;
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingHollows == 1);
+  for (int y = kMiddle - 4; y <= kMiddle + 4; ++y)
+    for (int x = kMiddle - 4; x <= kMiddle + 4; ++x)
+    {
+      const double z = p.depth[static_cast<std::size_t>(at(x, y))];
+      CHECK(z > kTwelveFeetM);
+      CHECK(z < kThirteenFeetM);
+    }
+}
+
+// #270: ambiguous exterior side (both shallower and deeper outside) leaves the ring untouched and counts it.
+LL_TEST(limiter_counts_ambiguous_closed_ring_and_leaves_it_alone)
+{
+  Pool p = poolWithClosedRing(5, kPlain, 5.0);
+  p.depth[static_cast<std::size_t>(at(kMiddle + 6, kMiddle))] = kPlain + 3.0; // deeper on one side
+  const std::vector<double> before = p.depth;
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingHollows == 0);
+  CHECK(stats.ambiguousClosedRings == 1);
+  CHECK(p.depth == before);
 }
 
 // #270: a closed ring with a sounding inside (even separated from the hollow) stays untouched.
@@ -404,7 +454,8 @@ LL_TEST(limiter_keeps_outer_nested_closed_ring)
   p.depth[outerAnnulus] = kPlain + 8.0;
   const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
   CHECK(stats.closedRingHollows == 1);
-  CHECK(p.depth[innerTop] == kPlain + 10.0);
+  CHECK(p.depth[innerTop] > kPlain + 10.0);
+  CHECK(p.depth[innerTop] <= kPlain + 10.1 + 1e-12);
   CHECK(p.depth[outerAnnulus] > kPlain + 2.0); // outer ring NOT capped at kPlain (10 m)
 }
 
