@@ -78,7 +78,9 @@ private:
   [[nodiscard]] double step(Side a, Side b) const { return dist(midpoint(a, false).at, midpoint(b, false).at); }
   [[nodiscard]] bool isArm(const Course &c) const { return c.open || c.length > width(c.mouth); }
   [[nodiscard]] double passOf(const Course &c, double length) const;
+  [[nodiscard]] int deeperPass(const Course &a, const Course &b) const;
   [[nodiscard]] bool leadsDeeper(const Course &a, const Course &b) const;
+  [[nodiscard]] bool takesOver(const Course &arm, const Course &rest) const;
   [[nodiscard]] Course toNear(std::size_t from) const;
   [[nodiscard]] Course toFar(std::size_t from) const;
   void addFork(int triangle, Side mouth, std::vector<Fork> &found) const;
@@ -143,14 +145,14 @@ int RingAxis::beyond(Side s, int triangle) const
   return other == both.end() ? -1 : *other;
 }
 
-// The least depth that has to be passed to get that far.
+// The least depth that has to be passed to get that far. The water is not shallower than its banks.
 double RingAxis::passOf(const Course &c, double length) const
 {
   double out = std::numeric_limits<double>::infinity();
   double gone = 0.0;
   for (const Side *s = &c.mouth; s != nullptr && gone <= length;)
   {
-    out = std::min(out, deepest_(at(s->first), at(s->second)));
+    out = std::min(out, std::max(pair_.level, deepest_(at(s->first), at(s->second))));
     const Side *next = c.next(*s);
     gone += next != nullptr ? step(*s, *next) : 0.0;
     s = next;
@@ -158,26 +160,41 @@ double RingAxis::passOf(const Course &c, double length) const
   return out;
 }
 
-// Of two ways on from a fork the first is the main one: it has the deeper pass (Favalli & Pareschi 2004). What is not
-// longer than its mouth is wide is a cove and no way (#118), so both are followed for as long as the wider mouth is
-// wide. Between passes that the chart does not tell apart the longer way is the main one.
+// Which of two ways has the deeper pass (Favalli & Pareschi 2004): 1 the first, -1 the second, 0 if the chart does not
+// tell them apart. What is not longer than its mouth is wide is a cove (#118), so both are followed for as long as the
+// wider mouth is wide.
+int RingAxis::deeperPass(const Course &a, const Course &b) const
+{
+  const double length = std::max(width(a.mouth), width(b.mouth));
+  const double passA = passOf(a, length);
+  const double passB = passOf(b, length);
+  return passB < surely(passA) ? 1 : (passA < surely(passB) ? -1 : 0);
+}
+
+// Of two ways on from a fork the first is the main one. Between equal passes that is the longer one.
 bool RingAxis::leadsDeeper(const Course &a, const Course &b) const
 {
   if (isArm(a) != isArm(b))
   {
     return isArm(a);
   }
-  if (isArm(a))
+  if (const int deeper = isArm(a) ? deeperPass(a, b) : 0; deeper != 0)
   {
-    const double length = std::max(width(a.mouth), width(b.mouth));
-    const double passA = passOf(a, length);
-    const double passB = passOf(b, length);
-    if (passB < surely(passA) || passA < surely(passB))
-    {
-      return passA > passB;
-    }
+    return deeper > 0;
   }
   return a.open != b.open ? a.open : !b.open && a.length > b.length;
+}
+
+// The line leaves the rest of the middle for an arm. At the very end of a channel, where the rest is no longer than
+// wide, only for a deeper pass: a corner of the water there is no way on.
+bool RingAxis::takesOver(const Course &arm, const Course &rest) const
+{
+  if (!isArm(arm))
+  {
+    return false;
+  }
+  const int deeper = deeperPass(arm, rest);
+  return deeper != 0 ? deeper > 0 : !rest.open && isArm(rest) && arm.length > rest.length;
 }
 
 // The sides of an arm with the triangle that each leads into, from the mouth on: the triangles of a ring make a tree.
@@ -267,7 +284,7 @@ void RingAxis::addFork(int triangle, Side mouth, std::vector<Fork> &found) const
   const Course near = toNear(before);
   const Course far = toFar(after);
   const bool nearEnds = leadsDeeper(far, near);
-  if (isArm(arm) && leadsDeeper(arm, nearEnds ? near : far))
+  if (takesOver(arm, nearEnds ? near : far))
   {
     found.push_back({before, {mouth}, nearEnds});
     for (const Side *s = arm.next(mouth); s != nullptr; s = arm.next(*s))

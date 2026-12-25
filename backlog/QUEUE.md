@@ -45,6 +45,12 @@ do not start dependency-blocked tickets early.
 
 ---
 
+## Completed on 2026-12-26
+
+| Ticket | Outcome |
+|---|---|
+| [#281](completed/281_main_line_takes_the_deep_arm.md) | The main line of a channel goes on into the deeper arm, in the product by default |
+
 ## Completed on 2026-12-25
 
 | Ticket | Outcome |

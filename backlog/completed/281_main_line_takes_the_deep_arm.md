@@ -1,0 +1,46 @@
+# 281 — The main line of a channel goes on into the deeper arm
+
+- Stage: 4
+- Module: GEOMORPH
+- Complexity: medium
+- Filed and closed: 2026-12-26 (branch `t/281-main-line-takes-the-deep-arm`), in the product by default
+- Relates: #118, #255, #258, #272, #282
+
+## Defect
+
+On US5AK1NB the line of the channel came along the south shore, turned across the basin, went up from 136 m to 18 m and round the island. No line led west to the entrance. The island is the second bank of the channel at 18.2 m, so its middle passes the island on both sides. The western basin lies between two parts of the first bank; #118 took such water for a cove, however long and deep.
+
+## Rule
+
+At a junction of the chordal axis (Prasad 1997) an arm between two parts of one bank is a way on if it is longer than its mouth is wide, as in #118. The main line goes on into the way with the deeper pass (Favalli & Pareschi 2004, DEST) and the others end on it (strokes, Wu, Yin & Li 2019). Ours:
+
+- Both ways are followed for as long as the wider of the two mouths is wide. The pass is the least of the greatest depths across the water on that stretch.
+- Passes that differ by less than 0.5 m + 1 % (CATZOC A1) are equal. Then the longer way is the main one, but the line does not turn into a corner at the end of a channel, where the rest of the channel is itself no longer than wide.
+- An arm that does not take the main line over gets no line from this rule. It has the lines from heads of #118.
+
+No constant is new. `channel_ways` gives the lines, `channel_middle` still gives the axis of the bed (#258): the surface is the same to the byte but for the build name in the header (5 charts).
+
+## Result
+
+27 charts against master:
+
+| | before | after |
+|---|---|---|
+| charts with other lines | | 7 |
+| channel lines | 1031 | 1052 |
+| deeper arm left aside (`arm`, new check) | 15 | 14 |
+| slope | 34 | 35 |
+| dam | 199 | 197 |
+| land, isobath, over, joins, overlap, cross | 0 | 0 |
+| spot / beside | 1 / 14 | 1 / 14 |
+
+US5AK1NB: `arm` 1 → 0, `beside` 0 → 1 where a branch comes in beside the pointed end of the arm.
+
+The first count gave 43 channels with an arm deeper than the way taken, over nested levels. It took the deepest sounding of the arm and the median of the channel. In 9 of them the line now goes another way. In the others the chart tells no deeper pass over an equal length, or the arm has a line of a deeper level already. With them, 29 channels fork.
+
+`check_thalwegs.py --channels PAIRS` holds every channel line against the deeper water beside it and against the channel lines that join it. It shares no code with `src/`. Climbs of channel lines are told as a number and are no fault: 694 of 1052 go over a sill, because a channel joins pools and has no direction.
+
+## Left
+
+- 14 places. In 8 of them two channels found apart meet, and the deeper one is called the branch; the lines on the map are the same either way. The other 6 are deep water beside the axis of a wide channel (#272).
+- `slope` on GR3CFQQK (69048, 96855): a line from a head now joins a nearer channel line and passes a slope, 29.0 > 20.1 m.

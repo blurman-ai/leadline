@@ -4,7 +4,8 @@ A channel line has no direction and may go over a sill between two pools, so a c
   arm:  inside the banks of the channel the chart leads from the line to a sounding that is farther from every line than the
         water is wide there. All that way it is deeper than the shallower one of the two ways along the line of the same
         length, by more than 0.5 m + 1 % (CATZOC A1): the main line should go on there. One per line, the worst. The way
-        follows the sides of the chart triangles, so it is not deeper than told; near an end of a line there is no fork.
+        follows the sides of the chart triangles, so it is not deeper than told; near an end of a line there is no fork,
+        nor where the deep water has a channel line of its own. A channel line that joins another one is held against it alike.
 """
 import heapq
 import numpy as np
@@ -92,8 +93,37 @@ class ChannelForks:
                         heapq.heappush(heap, (-w, b))
         return None
 
+    def has_line(self, q, z, k, mine, near):
+        """Water as deep as z leads from node q to another channel line: a side channel comes down into it."""
+        other = mine[self.owner[mine, 0] != k]
+        place, half, seen, heap = self.v[other] / self.c.scale, self.width[other] / 2, {q}, [q]
+        while heap and len(other):
+            a = heap.pop()
+            if (np.hypot(*(place - self.at[a]).T) <= half).any():
+                return True
+            for b in near.get(a, ()):
+                if b not in seen and self.c.depth[b] >= z:
+                    seen.add(b)
+                    heap.append(b)
+        return False
+
+    def wrong_turns(self):
+        """Channel lines that leave a deeper one aside where it joins them."""
+        out = {}
+        for b in self.lines:
+            k = self.c.lines[b]['joins']
+            if k not in self.way or self.c.pts[b][-1] not in self.c.pts[k]:
+                continue
+            i, q, s = self.c.pts[k].index(self.c.pts[b][-1]), self.prof[b], self.way[b]
+            wide = max(self.c.width[k][i], self.c.width[b][-1]) / self.c.scale[0]
+            side = self.shallower_side(k, i, wide, wide)
+            z = q[q[:, 0] >= s[-1] - wide, 1] if len(q) else q
+            if side is not None and len(z) and s[-1] > wide and surely(z.min()) > side + max(0.0, out.get(k, (0.0,))[0]):
+                out[k] = (float(surely(z.min()) - side), i, f'line {b}: {z.min():.1f}>{side:.1f}')
+        return out
+
     def missed_arms(self, rings):
-        worst = {}
+        worst = self.wrong_turns()
         for ring in rings:
             for k, over in self.missed_in(ring).items():
                 worst[k] = max(worst.get(k, over), over)
@@ -128,6 +158,8 @@ class ChannelForks:
             if side is None or surely(c.depth[q]) - side <= max(0.0, out.get(k, (0.0,))[0]):
                 continue
             z = self.deepest_way(q, self.v[j] / c.scale, self.width[j], nodes, near)
+            if z is not None and self.has_line(q, z, k, mine, near):
+                continue
             if z is not None and surely(z) - side > max(0.0, out.get(k, (0.0,))[0]):
                 out[k] = (float(surely(z) - side), i, f'{z:.1f}>{side:.1f}')
         return out

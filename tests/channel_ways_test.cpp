@@ -123,6 +123,16 @@ LL_TEST(channel_that_ends_before_a_longer_arm_is_the_branch)
   CHECK(reaches(ways.front().middle, {2050, -3000}, 200.0));
 }
 
+LL_TEST(channel_line_does_not_turn_into_a_corner_at_its_end)
+{
+  // The arm leaves 300 before the closed end of the channel, which is 400 wide.
+  IsobathPair pair =
+      between({{2500, 400}, {0, 400}}, {{0, 0}, {1900, 0}, {1900, -600}, {2200, -600}, {2200, 0}, {2500, 0}});
+  pair.farOpen = false;
+  CHECK(channelWays(pair, flat).size() == 1U);
+  CHECK(channelWays(pair, [](Point a, Point b) { return a.y + b.y <= 0 ? 40.0 : 20.0; }).size() == 2U);
+}
+
 LL_TEST(channel_lines_join_at_the_mouth_of_a_deep_arm)
 {
   const IsobathPair pair = aroundAnIsland(-2500);
