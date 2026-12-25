@@ -4251,8 +4251,9 @@ A line never climbs, so that #252 can hang depths on it: every isobath it meets 
 nor a way. A head takes the shorter of the way to a line that is there and the way out. A way between two banks counts only if one of them has no line beside it: one way around a shoal, not two. An end of a
 channel is led on over a longer gap only where the isobaths tell that it goes down into a deeper channel; otherwise the gap stays.
 
-No line touches land, not even at a vertex, and an island that stands in the water, and is not wider than the water beside it, is passed around. The depth of the chart as triangulated along a way is never shallower than
-where the way began. A bridge has one place for all lines.
+No line touches land, not even at a vertex, and an island that stands in the water, and is not wider than the water beside it, is passed around. The chart as triangulated along a way is not shallower, by more than 0.5 m + 1 %, than the
+deepest place reached, where a sounding or an
+isobath tells so. A side of a triangle between two banks tells that the bottom is not above them, not that it is as high (a false dam). One exception of 0.13 m on 27 charts is in the ledger. A bridge has one place for all lines.
 
 **Why.** The older branches of this ticket built an axis per compartment of #119 and repaired it with special cases: zigzag in wide water, comb teeth, isobaths crossed in any direction. The flat
 region is where the chart is silent, so its skeleton is what is missing, and one rule gives it.
@@ -4266,6 +4267,6 @@ are different lines, a gap between channels is closed up to four widths of the n
 drawn in pieces. A fixed tolerance for smoothing: a vertex goes only when the straight way keeps farther from the banks. Depth areas as depths: they say only
 where the chart is surveyed.
 
-**Cost.** 15 to 45 s on the three largest charts with four runs side by side, up to 10 s on the others. The channel search is shared with the bed.
+**Cost.** In `densify` 28 s of 133 on AU439145 and 16 s of 152 on NO3B1208, no more memory that can be told from the scatter between runs. The channel search is shared with the bed.
 
 **Rollback condition.** A line over land, or two lines in one channel, on a chart not seen so far: stop writing the file and reopen #118. Nothing else reads it.

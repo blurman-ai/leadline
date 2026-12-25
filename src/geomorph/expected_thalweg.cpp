@@ -417,7 +417,7 @@ private:
       const double along = static_cast<double>(b.x - a.x) * static_cast<double>(to.x - b.x) +
                            static_cast<double>(b.y - a.y) * static_cast<double>(to.y - b.y);
       if (along >= 0.0 || !net_.isFirstMet(a, end) || !charted_.descends(a, to, drain_.level) ||
-          !charted_.holds(a, to, surely(told)) || charted_.descent(a, to, told).climbs)
+          !charted_.holds(a, to, surely(told)))
       {
         return;
       }

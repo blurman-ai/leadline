@@ -786,10 +786,11 @@ LL_TEST(thalweg_way_over_an_isobath_out_of_a_hole_climbs)
 {
   SparseChart chart = bay();
   chart.contours.push_back({8.0, rhombus({1000, 0}, 60)});
+  chart.soundings.push_back({{1000, 0}, 10.0});
   const TinField base = buildMeshFromChart(chart).tin;
   const ChartedLines charted(chart, base, base);
   CHECK(!charted.descent({700, 0}, {1000, 0}, kBank).climbs);
-  CHECK(charted.descent({1000, 0}, {1300, 0}, 8.0).climbs || !charted.descends({1000, 0}, {1300, 0}, 8.0));
+  CHECK(charted.descent({1000, 0}, {1300, 0}, 10.0).climbs);
 }
 
 LL_TEST(thalweg_coast_beside_a_drying_height_is_no_deeper)
