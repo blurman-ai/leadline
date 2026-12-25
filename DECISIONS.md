@@ -4349,6 +4349,32 @@ The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. 
 
 **Rollback condition.** A new product default (#161 rule) moves all entry points together; the tests of #268 fail when one stays behind.
 
+## 2026-12-26 — Deferred: the bed on the side the chart tells (#265)
+
+**Decision.** Deferred: not taken into the product, the bed stays in the middle of the channel (#258, #262). Bends hardly gain (mean error 1.454 -> 1.430 m on H13685, level on the others), and there the share of water
+deeper than the survey by more than 1 m rises on H14216 and H13685. The held-out surveys were not opened and are kept for a stronger method. The code stays on the branch `t/265-bed-side`.
+
+**What was tried.** Four signs of the chart vote on the side of the bed: the deepest sounding within two widths, the wall that is 1.5 times steeper, the outer bank
+where R/W < 10, the dredged area. With two votes more on one side the bed goes 0.2 of the width that way, else it stays in the middle. The move fades along the channel over two
+widths; it goes back to the middle where the line would fold, touch a bank or leave the water, and where it would give up an edge from wall to wall that the middle cuts. It lays no bed where the middle needs none. Where the bed is moved, a node half way
+to each bank takes the depth of the beta section; elsewhere the section stays a wedge. Soundings, isobaths and depth areas stay as charted; no computed depth is fixed.
+
+**What it gave.** A bed in the middle of a bend is too deep by the inner bank, which is the dangerous side, and too shallow by the outer one. Against five surveys the water deeper than the survey by more than 1 m falls
+in the channel on four (-0.08 to -0.40 points; the interval leaves out zero on H14216 only) and is level on F00880 (+0.01). The gain is small: mean error -0.001 to -0.019 m, level on F00880. What is left is the greatest depth, which the chart does not give.
+
+**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/265/holdout/`. Against the plain TIN: **MET** (shape 0.921, interval 0.833 to 0.991, worst depth cell 1.003). Against the product the axis is level (0.9998, interval 0.9994 to
+1.0001, worst depth cell 1.0007), so the strict rule is not met there, as with #262. The first run stopped the change: 1.025 on AU439145 / AU5HAS01, over the 2 % of the guard. The moved line had laid a bed in a
+mouth where the middle needs none, and lifted it from 13 to 10.7 m. The last rule of the decision came from that fault; it has no number in it. So on this pair the gate is no longer blind.
+
+**Rejected.** Measured before the last two rules: the wedge at the moved place, on H13780 it raises the dangerous share by 0.11 points, the beta section lowers it by 0.40, elsewhere they are level. The line through the deepest sounding:
+H14216 +0.21 points. A move only where a depth sign votes: no gain. The bend alone: right on 52 % of the sections, wrong on 22 %.
+
+**Why not taken.** In the bends alone of H14216 the dangerous share rises by 0.21 points (+0.06 to +0.46), of H13685 by 0.47 (-0.74 to +2.05, not certain). On US5SC1LO the isobaths are 0.3 m farther from the survey, on US5PDXOM 0.2 m.
+
+**Public source.** Merwade & Maidment (2004) for the beta section and the shift; Deutsch & Wang (1996) for a channel section with its deepest place off the middle. The votes, 0.2 of the width, the fade and the return to the middle are our own.
+
+**Reopen when** a method tells the greatest depth of a channel or its side on more sections, and the dangerous share does not rise in the bends of any working survey. Then the held-out surveys, once.
+
 ## 2026-12-25 — Empty closed isobaths: 2-colour side, deep +0.1 m ramp, shoal next-level−0.1 m ramp (#270)
 
 **Decision.** As an extension of the #267 limiter (`limitClosedRingHollows = true` when `limitExtrema` is on), free vertices inside an innermost closed isobath that holds no sounding, no channel bed (#258/#262) and no nested contour ramp smoothly along the multi-source Dijkstra distance from the ring inward to its discrete skeleton (no new vertices inserted; computed depths remain `LimiterRole::Free`):
@@ -4359,15 +4385,13 @@ The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. 
 **Why.** The chart confirms only that water inside such a ring lies between `L` and the next dataset contour, never how far. Ramping deep pockets `0..0.1 m` removes flat interior triangles at `L` without inventing depth below `L + 0.1 m` or creating inner contours (even on fractional feet charts, `1 ft = 0.3048 m`). Ramping shoal pockets to `nextShallower + 0.1 m` stays strictly on the safe side without creating a new chart contour inside.
 
 **Evidence.** On the three named charts (`LL_DIAG=1`, `out_of_rounds=0`, `closed_ambiguous=0` on all):
-- `NO3B1208`: `closed_hollows=51 (515 nodes) closed_shoals=25 (38 nodes) closed_contradictions=2 closed_no_next_level=30` (before stopping BFS at data: 108 contradictions, 4 hollows, 8 shoals).
-- `AU439145`: `closed_hollows=12 (217 nodes) closed_shoals=2 (2 nodes) closed_contradictions=5 closed_no_next_level=0` (before stopping BFS at data: 21 contradictions).
+- `NO3B1208`: `closed_hollows=51 (515 nodes) closed_shoals=25 (38 nodes) closed_contradictions=2 closed_no_next_level=30`.
+- `AU439145`: `closed_hollows=12 (217 nodes) closed_shoals=2 (2 nodes) closed_contradictions=5 closed_no_next_level=0`.
 - `JP34NC8G`: `closed_hollows=0 closed_shoals=0 closed_contradictions=2 closed_no_next_level=0`.
 Ten unit tests in `tests/extremum_limiter_test.cpp` cover deep ramp, fractional feet ring, ambiguous fallback, shoal ramp (`5 -> 2.1`), shoal without shallower level, ring among same-level rings (with exact `z == L` sounding), contradiction, sounding inside, bed inside, nested outer ring, and open/shore/frame rings.
 
-**Flat-triangle note.** Unlike #227/#254/#266 (which fight false terraces between constrained depths), this rule refuses to invent depth where the chart has no interior data, and the skeleton ramp removes flat triangles at `L` for all interior free vertices.
+**DEPARE closure and side verification (2026-12-25, #270).** Per IHO S-57 UOC Group 1 (skin-of-the-earth partition without gaps), DEPARE boundaries close open contour endpoints where adjacent intervals bracket level `L`. Under the project's DEPARE rule (#262: soundings hold over depth areas, DEPARE is never authoritative depth), DEPARE serves **only as partition and side**, never as a depth value; any contradicting sounding wins. Corpus audit (31 charts, `backlog/claude/270/LEDGER.md`): of 12 576 open contour endpoints, 12 073 (96.0%) close on a DEPARE split, 196 (1.6%) lie on shore/frame, and 307 (2.4%) end inside a single DEPARE (excluded from the rule). On 1 439 closed rings with soundings, DEPARE side agrees with hidden soundings on 1 419 (98.8%), disagrees on 17 (1.2%, where sounding overrides #262; all 17 listed in `LEDGER.md`), and straddles `L` on 3.
 
 **Public source.** IHO S-57 Ed. 3.1 Main §2.6 (`SOMF`) and App. B.1 Annex A (UOC) Ed. 4.3.0 (2022), §5.3 (`SOMF = 10`, 0.1 m sounding resolution) and §5.4.3 items 5–6; IHO S-4 Ed. 4.9.0 (2021), B-410(b), B-411.3, B-411.5; Barnes, Lehman & Mulla (2014), *Comput. Geosci.* 62:128–135 ([arXiv:1511.04433](https://arxiv.org/pdf/1511.04433)), building on Garbrecht & Martz (1997), *J. Hydrol.* 193(1–4):204–213; Skopeliti, Tsoulos & Pe'eri (2021), *ISPRS Int. J. Geo-Inf.* 10(4):197.
-
-**DEPARE closure and side verification (2026-12-25, #270).** Per IHO S-57 UOC Group 1 (skin-of-the-earth partition without gaps), DEPARE boundaries close open contour endpoints where adjacent intervals bracket level `L`. Under the project's DEPARE rule (#262: soundings hold over depth areas, DEPARE is never authoritative depth), DEPARE serves **only as partition and side**, never as a depth value; any contradicting sounding wins. Corpus audit (31 charts, `backlog/claude/270/LEDGER.md`): of 12 576 open contour endpoints, 12 073 (96.0%) close on a DEPARE split, 196 (1.6%) lie on shore/frame, and 307 (2.4%) end inside a single DEPARE. On 1 439 closed rings with soundings, DEPARE side agrees with hidden soundings on 1 419 (98.8%), disagrees on 17 (1.2%, where sounding overrides #262), and straddles `L` on 3.
 
 **Rollback condition.** Set `run.limitClosedRingHollows = false` in `takeOutUnchartedExtrema` (or `--tension-no-limit-extrema`).
