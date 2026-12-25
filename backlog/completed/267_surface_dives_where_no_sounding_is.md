@@ -13,5 +13,7 @@ JP54NC8H (11700, 9950) looks the same. Count such places on the corpus first: fr
 More places, where the bound of the depth area used to hide the dive and #262 moved it to a sounding: US3EC08M (23588, 266918), 14.1 m between 10.9 and 11.2; JP34NC8G (62188, 17258); JP54NC8J (13125, 9394).
 
 **Done when**
-- [ ] A free vertex below the deepest contour is not deeper than the soundings around it support; the rule has no constant per chart.
-- [ ] Hidden soundings and the hold-out gate are not worse; entry in `DECISIONS.md`.
+- [x] A free vertex below the deepest contour is not deeper than the soundings around it support; the rule has no constant per chart.
+- [x] Hidden soundings and the hold-out gate are not worse; entry in `DECISIONS.md`.
+
+Done and in the product by default. Evidence: [ledger](../claude/267/LEDGER.md).

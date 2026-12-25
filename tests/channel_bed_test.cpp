@@ -409,7 +409,7 @@ LL_TEST(channel_bed_frees_the_nodes_beside_it_from_the_levels_of_the_dam)
 }
 
 // #262: beside a deep sounding the spline overshot, and the bed was deeper than every sounding of the channel.
-LL_TEST(channel_bed_is_no_deeper_than_the_soundings_near_it)
+LL_TEST(channel_bed_is_no_deeper_than_the_soundings_next_to_it)
 {
   SparseChart chart = channelWithBed(10.0);
   for (Sounding &s : chart.soundings)
@@ -431,6 +431,93 @@ LL_TEST(channel_bed_is_no_deeper_than_the_soundings_near_it)
     }
   }
   CHECK(onBed > 40);
+}
+
+// Two pools closed by 10 m isobaths, with 30 m in each; the 2 m channel goes on through the neck between them.
+SparseChart poolsWithNeck()
+{
+  SparseChart chart = emptyChannel();
+  for (const std::int64_t from : {400, 2400})
+  {
+    std::vector<Point> ring;
+    for (std::int64_t x = from; x <= from + 1200; x += 40)
+    {
+      ring.push_back({x, middleAt(x) - kHalf / 2});
+    }
+    for (std::int64_t x = from + 1200; x >= from; x -= 40)
+    {
+      ring.push_back({x, middleAt(x) + kHalf / 2});
+    }
+    ring.push_back(ring.front());
+    chart.contours.push_back({10.0, lineSegments(ring)});
+    addSounding(chart, from + 600, 0, 30.0);
+  }
+  return chart;
+}
+
+double deepestInNeck(const SparseChart &chart)
+{
+  double out = 0.0;
+  for (const ChannelBed &bed : bedsOf(chart))
+  {
+    for (std::size_t i = 0; i < bed.line.size(); ++i)
+    {
+      const bool neck = bed.line[i].x > 1640 && bed.line[i].x < 2360;
+      out = neck && std::isfinite(bed.depth[i]) ? std::max(out, bed.depth[i]) : out;
+    }
+  }
+  return out;
+}
+
+// #262: the bed carried 191 m from a pool behind an isobath through water that the lines hold between 100 and 150.
+LL_TEST(channel_bed_between_two_isobaths_is_no_deeper_than_the_next_one)
+{
+  SparseChart chart = poolsWithNeck();
+  const double neck = deepestInNeck(chart);
+  CHECK(neck > 5.0);
+  CHECK(neck <= 10.0);
+  addSounding(chart, 2000, 0, 14.0); // only a sounding in that same water says more
+  CHECK(deepestInNeck(chart) > 12.0);
+  CHECK(deepestInNeck(chart) <= 14.0);
+}
+
+// The same on the finished surface, for the bed and for the free nodes beside it.
+LL_TEST(channel_bed_does_not_deepen_the_water_between_two_isobaths)
+{
+  const SurfaceBuild built = surfaceOf(poolsWithNeck(), true);
+  const std::vector<Point> &nodes = built.tin.ct.mesh.vertices;
+  int seen = 0;
+  for (std::size_t i = static_cast<std::size_t>(built.originalNodeCount); i < nodes.size(); ++i)
+  {
+    if (nodes[i].x > 1640 && nodes[i].x < 2360 && std::abs(nodes[i].y - middleAt(nodes[i].x)) < kHalf)
+    {
+      ++seen;
+      CHECK(built.tin.depth[i] <= 10.05); // 0.05 m is what the limiter of extrema leaves
+    }
+  }
+  CHECK(seen > 20);
+}
+
+// Between 10 m at one end and 30 m at the other the bed goes down evenly and does not hold the deeper one.
+LL_TEST(channel_bed_between_two_soundings_goes_down_evenly)
+{
+  SparseChart chart = emptyChannel();
+  addSounding(chart, 200, 0, 10.0);
+  addSounding(chart, 3800, 0, 30.0);
+  int told = 0;
+  for (const ChannelBed &bed : bedsOf(chart))
+  {
+    for (std::size_t i = 0; i < bed.line.size(); ++i)
+    {
+      const double share = (static_cast<double>(bed.line[i].x) - 200.0) / 3600.0;
+      if (std::isfinite(bed.depth[i]) && share > 0.0 && share < 1.0)
+      {
+        ++told;
+        CHECK(std::abs(bed.depth[i] - (10.0 + 20.0 * share)) < 1.5);
+      }
+    }
+  }
+  CHECK(told > 20);
 }
 
 // #262: a bed turns the edges of the water beside it too, and a node there took the depth of a new dam.

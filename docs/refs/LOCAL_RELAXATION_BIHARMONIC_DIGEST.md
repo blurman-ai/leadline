@@ -167,12 +167,21 @@ primary PDFs before external publication.
   form conical tents around isolated soundings); useful only as a localized post-filter or bound, never
   as the primary slope-carrying elastic. `[search-snippet only]`
 
+## E. Extrema the data do not have, after the solve (#267)
+
+- **Jacobson, Weinkauf & Sorkine 2012**, "Smooth Shape-Aware Functions with Controlled Extrema", *Comput. Graph. Forum* 31(5). A fourth-order energy makes local extrema away from the data. They first solve
+  for a harmonic representative, which has none, and let the smooth function have extrema only where that one has them. `[read in PDF]`
+- **Zalesak 1979**, *J. Comput. Phys.* 31:335-362; algebraic form by **Kuzmin**. Flux-corrected transport: a monotone low-order solution plus as much of the high-order correction as makes no new extremum. `[Kuzmin read in PDF]`
+- **Ciarlet & Raviart 1973**. The discrete harmonic function obeys the maximum principle when the off-diagonal weights are not negative; our cotangent weights are clamped positive.
+- Ours: the extremum is defined by charted vertices, not by the harmonic function, and the correction is limited vertex by vertex (`src/interpolate/extremum_limiter.h`).
+
 ---
 
 ## Where this feeds the project
 
 - `backlog/glm/214/LEDGER.md` — full method audit and comparison table against Leadline's real data
   constraints (40–100k nodes, 100 m–15 km strips, immutable contours/soundings/walls).
+- `src/interpolate/extremum_limiter.*` — section E.
 - `backlog/new/216_local_biharmonic_qp_relaxer.md` — concrete implementation recipe for `#216`
   (adaptive k-ring / strip-scaled local ball, mixed-FEM tensioned biharmonic QP with non-negative
   cotangent weights, PDAS + PCG solver, localized `L_t(x)` near flat soundings, contour slope targets).
