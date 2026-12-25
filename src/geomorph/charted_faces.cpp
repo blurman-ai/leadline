@@ -250,25 +250,50 @@ const std::vector<int> &ChartedFaces::watersAt(double level)
   return part;
 }
 
-double ChartedFaces::lineBetween(Point sounding, Point p, double from, double to)
+double ChartedFaces::lineBetween(Point sounding, Point p, double from, double to, const Within &within)
 {
-  const std::vector<int> ofSounding = facesAt(sounding);
-  const std::vector<int> ofPlace = facesAt(p);
-  const auto parted = [&](double level)
-  {
-    const std::vector<int> &water = watersAt(level);
-    const auto joined = [&](int f)
-    {
-      const int own = water[static_cast<std::size_t>(f)];
-      return own != kSlope && std::any_of(ofSounding.begin(), ofSounding.end(),
-                                          [&](int s) { return water[static_cast<std::size_t>(s)] == own; });
-    };
-    return ofPlace.empty() || !std::all_of(ofPlace.begin(), ofPlace.end(), joined);
-  };
   const auto first = std::lower_bound(lineLevels_.begin(), lineLevels_.end(), from);
   const auto last = std::lower_bound(first, lineLevels_.end(), to);
-  const auto found = std::find_if(first, last, parted);
+  const auto found = std::find_if(first, last, [&](double level) { return !joined(sounding, p, level, within); });
   return found == last ? kNoLimit : *found;
+}
+
+// All faces at `p` can be reached from the sounding. The parts of the whole chart rule most places out at once.
+bool ChartedFaces::joined(Point sounding, Point p, double level, const Within &within)
+{
+  const std::vector<int> &water = watersAt(level);
+  const auto partOf = [&](int f) { return water[static_cast<std::size_t>(f)]; };
+  const std::vector<int> goal = facesAt(p);
+  std::vector<int> open = facesAt(sounding);
+  open.erase(std::remove_if(open.begin(), open.end(), [&](int f) { return partOf(f) == kSlope; }), open.end());
+  const auto sameWater = [&](int f)
+  { return std::any_of(open.begin(), open.end(), [&](int s) { return partOf(s) == partOf(f); }); };
+  if (goal.empty() || !std::all_of(goal.begin(), goal.end(), sameWater))
+  {
+    return false;
+  }
+  std::set<int> seen(open.begin(), open.end());
+  while (!open.empty())
+  {
+    const int face = open.back();
+    open.pop_back();
+    for (const int next : nextTo(face, level))
+    {
+      if (partOf(next) != kSlope && seen.count(next) == 0 && within(cornersOf(next)))
+      {
+        seen.insert(next);
+        open.push_back(next);
+      }
+    }
+  }
+  return std::all_of(goal.begin(), goal.end(), [&](int f) { return seen.count(f) > 0; });
+}
+
+std::array<Point, 3> ChartedFaces::cornersOf(int face) const
+{
+  const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::vector<Point> &v = base_.ct.mesh.vertices;
+  return {v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)], v[static_cast<std::size_t>(t.c)]};
 }
 
 // Numbers every face that has no part yet.
@@ -290,20 +315,35 @@ void ChartedFaces::spreadPart(std::vector<int> &part, int from, double level) co
   part[static_cast<std::size_t>(from)] = from;
   while (!open.empty())
   {
-    int h = edgeOf_[static_cast<std::size_t>(open.back())];
+    const int face = open.back();
     open.pop_back();
-    for (int k = 0; k < 3; ++k)
+    for (const int next : nextTo(face, level))
     {
-      const HalfEdge &he = dcel_.halfEdges[static_cast<std::size_t>(h)];
-      const int next = he.twin >= 0 ? dcel_.halfEdges[static_cast<std::size_t>(he.twin)].face : -1;
-      if (next >= 0 && part[static_cast<std::size_t>(next)] < 0 && !divides(he, level))
+      if (part[static_cast<std::size_t>(next)] < 0)
       {
         part[static_cast<std::size_t>(next)] = from;
         open.push_back(next);
       }
-      h = he.next;
     }
   }
+}
+
+// The faces beside one that no line at `level` or shallower divides from it.
+std::vector<int> ChartedFaces::nextTo(int face, double level) const
+{
+  std::vector<int> out;
+  int h = edgeOf_[static_cast<std::size_t>(face)];
+  for (int k = 0; k < 3; ++k)
+  {
+    const HalfEdge &he = dcel_.halfEdges[static_cast<std::size_t>(h)];
+    const int next = he.twin >= 0 ? dcel_.halfEdges[static_cast<std::size_t>(he.twin)].face : -1;
+    if (next >= 0 && !divides(he, level))
+    {
+      out.push_back(next);
+    }
+    h = he.next;
+  }
+  return out;
 }
 
 bool ChartedFaces::divides(const HalfEdge &he, double level) const

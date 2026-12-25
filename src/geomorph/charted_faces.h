@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -50,7 +52,9 @@ public:
   // The shallowest charted line from `from` up to, but not, `to` that parts a sounding from `p`, or infinity: no way
   // over the triangles joins them but across that line, a shallower one, or a triangle on which the chart itself passes
   // the depth of the line. A line that ends in the water between two of its own places has a way round its end.
-  [[nodiscard]] double lineBetween(Point sounding, Point p, double from, double to);
+  // Only triangles that `within` takes are a way: a gap in the line somewhere else on the chart does not count.
+  using Within = std::function<bool(const std::array<Point, 3> &)>;
+  [[nodiscard]] double lineBetween(Point sounding, Point p, double from, double to, const Within &within);
 
   // The faces fall into parts that no line at `level` or shallower divides. Those along the inner side of a
   // counter-clockwise ring are its water; an island or a bank inside the ring is not.
@@ -70,6 +74,9 @@ private:
   [[nodiscard]] const std::vector<int> &watersAt(double level);
   void spreadParts(std::vector<int> &part, double level) const;
   void spreadPart(std::vector<int> &part, int from, double level) const;
+  [[nodiscard]] std::vector<int> nextTo(int face, double level) const;
+  [[nodiscard]] std::array<Point, 3> cornersOf(int face) const;
+  [[nodiscard]] bool joined(Point sounding, Point p, double level, const Within &within);
   [[nodiscard]] bool divides(const HalfEdge &he, double level) const;
 
   const TinField &base_;

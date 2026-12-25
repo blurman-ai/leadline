@@ -1,6 +1,7 @@
 #include "geomorph/channel_bed.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <iterator>
@@ -460,8 +461,17 @@ std::size_t vertexBeside(const BedLine &line, const Reading &r)
   return i > 0 && r.along - line.along[i - 1] < line.along[i] - r.along ? i - 1 : i;
 }
 
+// A triangle is not wholly past one of two places along the line.
+bool reachesBetween(const BedLine &line, const std::array<Point, 3> &corners, double one, double other)
+{
+  const auto placeOf = [&](Point p) { return footOn(line.at, 0, line.at.size(), p).along; };
+  const auto [first, last] = std::minmax({placeOf(corners[0]), placeOf(corners[1]), placeOf(corners[2])});
+  return first <= std::max(one, other) && last >= std::min(one, other);
+}
+
 // How deep a sounding lets the bed on a stretch be. In the same water, all of its depth: no line lies between it and
-// the line beside it, or there is a way round the end of the line. Else the depth of the line that parts them.
+// the line beside it, or there is a way round the end of the line on the part of the channel between them. Else the
+// depth of the line that parts them.
 double toldBy(const Reading &r, const Stretch &s, const BedLine &line, double level, ChartedFaces &faces)
 {
   const double depth = level + r.below;
@@ -473,7 +483,9 @@ double toldBy(const Reading &r, const Stretch &s, const BedLine &line, double le
   double out = s.next;
   for (std::size_t i = s.from; i < s.to && out < depth; ++i)
   {
-    out = std::max(out, std::min(depth, faces.lineBetween(r.at, line.at[i], s.next, depth)));
+    const auto within = [&](const std::array<Point, 3> &corners)
+    { return reachesBetween(line, corners, r.along, line.along[i]); };
+    out = std::max(out, std::min(depth, faces.lineBetween(r.at, line.at[i], s.next, depth, within)));
   }
   return out;
 }
