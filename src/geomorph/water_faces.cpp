@@ -190,8 +190,7 @@ std::vector<std::array<double, 3>> cornerDepths(const TinField &base)
     for (const int g : part)
     {
       const Triangle &t = base.ct.mesh.triangles[idx(g)];
-      const auto depth = [&](int v)
-      { return coast[idx(v)] != 0 ? std::max(base.depth[idx(v)], least) : base.depth[idx(v)]; };
+      const auto depth = [&](int v) { return coast[idx(v)] != 0 && !std::isinf(least) ? least : base.depth[idx(v)]; };
       out[idx(g)] = {depth(t.a), depth(t.b), depth(t.c)};
     }
   }

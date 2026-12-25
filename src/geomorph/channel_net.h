@@ -36,7 +36,7 @@ public:
 
   // Nearest vertex of a channel line, for a place in the water of that channel from where the straight way to the line
   // only goes down. `level` is that of the banks at the place, `least` what the chart may not be shallower than.
-  [[nodiscard]] std::optional<Junction> from(Point p, double level, double least) const;
+  [[nodiscard]] std::optional<Junction> from(Point p, double level, double told, double reached) const;
 
   // The way from p to a place on a line meets that line nowhere else and crosses no other one.
   [[nodiscard]] bool isFirstMet(Point p, const Junction &to) const;

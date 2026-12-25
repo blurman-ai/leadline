@@ -41,9 +41,6 @@ double leastLength(const TinField &base)
   return scale.minLengthDetails * extent / scale.detailsPerExtent;
 }
 
-// A charted depth is not shallower than that (S-57 CATZOC A1).
-double surely(double depth) { return std::isinf(depth) ? depth : depth - (0.5 + 0.01 * std::abs(depth)); }
-
 // What the lines laid so far go over: per bridge or vertex the line and its place there. Waters of two levels may share
 // bridges; a line that comes to such a place ends on the line that is there.
 struct Laid
@@ -63,6 +60,11 @@ struct Laid
 
   std::map<Key, Place> places;
 };
+
+WetBetween descendsOn(const ChartedLines &charted)
+{
+  return [&charted](const DrainNode &a, const DrainNode &b) { return !charted.descent(a.at, b.at, a.told).climbs; };
+}
 
 // The lines of one drain: the farthest head first, every other one until it meets a line that is there.
 class DrainLines
@@ -88,7 +90,8 @@ public:
   // water go on in it if it is flat there; they have proved to be valleys above.
   void appendTo(std::vector<ThalwegLine> &out)
   {
-    const int first = static_cast<int>(out.size());
+    first_ = static_cast<int>(out.size());
+    const int first = first_;
     const std::map<Key, int> above = endsOf(out);
     std::vector<DrainHead> passages;
     for (const DrainHead &head : byLength(above))
@@ -122,6 +125,7 @@ private:
     Point head;
     std::vector<int> nodes; // the last one may belong to the line that is joined
     int joins = -1;
+    double reached = -std::numeric_limits<double>::infinity(); // deepest place on the way
   };
 
   // A way between banks shows a valley only if one of them has no line beside it yet.
@@ -151,7 +155,7 @@ private:
     {
       fixed_[node(path.nodes.back())] = 1;
     }
-    drain_.leadTo(path.nodes);
+    drain_.leadTo(path.nodes, descendsOn(charted_));
     paths_.push_back(std::move(path));
   }
 
@@ -213,26 +217,56 @@ private:
     return out;
   }
 
+  // The line that is joined goes on, or a channel is near, but its bottom is higher than a place the way went over.
+  [[nodiscard]] bool climbsBeyond(const Path &path) const
+  {
+    int end = path.nodes.back();
+    double reached = path.reached;
+    for (int line = path.joins - first_; line >= 0 && line < static_cast<int>(paths_.size());
+         line = paths_[node(line)].joins - first_)
+    {
+      const std::vector<int> &way = paths_[node(line)].nodes;
+      for (auto n = std::find(way.begin(), way.end(), end); n != way.end(); ++n)
+      {
+        const ChartedLines::Descent down = charted_.descent(at(end).at, at(*n).at, reached);
+        if (down.climbs)
+        {
+          return true;
+        }
+        reached = std::max(down.reached, at(*n).told);
+        end = *n;
+      }
+    }
+    const double level = std::max(drain_.level, at(end).bank);
+    return net_.from(at(end).at, level, at(end).told, at(end).told) &&
+           !net_.from(at(end).at, level, at(end).told, reached);
+  }
+
   [[nodiscard]] Path pathFrom(const DrainHead &head) const
   {
     Path out{head.at, {}, -1};
-    double deepest = -std::numeric_limits<double>::infinity();
-    std::size_t upTo = 0; // nodes as far as the deepest one
+    std::size_t upTo = 0; // nodes as far as the deepest place
+    double deepest = out.reached;
     for (int n = head.node; n >= 0 && out.joins < 0; n = at(n).next)
     {
-      const double z = at(n).depth;
-      if (z < surely(deepest))
+      const ChartedLines::Descent way = out.nodes.empty()
+                                            ? ChartedLines::Descent{out.reached}
+                                            : charted_.descent(at(out.nodes.back()).at, at(n).at, out.reached);
+      if (way.climbs)
       {
-        out.nodes.resize(upTo);
+        out.nodes.resize(way.reached > out.reached ? out.nodes.size() : upTo);
         return out;
       }
+      out.reached = std::max({out.reached, way.reached, at(n).told});
       out.nodes.push_back(n);
       out.joins = owner_[node(n)];
-      if (z > deepest)
-      {
-        deepest = z;
-        upTo = out.nodes.size();
-      }
+      upTo = deepest < out.reached ? out.nodes.size() : upTo;
+      deepest = out.reached;
+    }
+    if (climbsBeyond(out))
+    {
+      out.nodes.resize(upTo);
+      out.joins = -1;
     }
     return out;
   }
@@ -259,7 +293,8 @@ private:
                                 dist(place[i], place[j]) <= 0.5 * at(nodes[i]).width;
          ++j)
     {
-      next = charted_.clear(place[i], place[j]) ? j : next;
+      const bool seen = charted_.clear(place[i], place[j]);
+      next = seen && !charted_.descent(place[i], place[j], at(nodes[i]).told).climbs ? j : next;
     }
     return next;
   }
@@ -274,10 +309,10 @@ private:
     {
       const int end = path.nodes.back();
       const Point before = placeOf(end);
-      if (path.joins < 0 && before != at(end).at && !channelFrom(end))
+      if (path.joins < 0 && before != at(end).at && !channelFrom(end, path.reached))
       {
         placed_[end] = at(end).at;
-        placed_[end] = channelFrom(end) ? at(end).at : before;
+        placed_[end] = channelFrom(end, path.reached) ? at(end).at : before;
       }
     }
     keepOffLand();
@@ -308,7 +343,9 @@ private:
     }
     if ((placeOf(first) == at(first).at && placeOf(second) == at(second).at) ||
         (charted_.staysWet(from, placeOf(second)) && !net_.crosses(from, placeOf(second)) &&
-         (first == second || charted_.holds(from, placeOf(second), surely(std::min(at(first).told, at(second).told))))))
+         (first == second ||
+          (charted_.holds(from, placeOf(second), surely(std::min(at(first).told, at(second).told))) &&
+           !charted_.descent(from, placeOf(second), at(first).told).climbs))))
     {
       return false;
     }
@@ -325,7 +362,8 @@ private:
       const bool told = at(nodes[i]).width == 0.0 && at(nodes[i - 1]).width == 0.0 && at(nodes[i + 1]).width == 0.0;
       const bool around = charted_.passesBy(place[i - 1], place[i], place[i + 1]) ||
                           (at(nodes[i]).width > 0.0 && charted_.widensEvenly(place[i - 1], place[i + 1]));
-      if (fixed_[node(nodes[i])] == 0 && !told && around)
+      if (fixed_[node(nodes[i])] == 0 && !told && around &&
+          !charted_.descent(place[i - 1], place[i + 1], at(nodes[i - 1]).told).climbs)
       {
         nodes.erase(nodes.begin() + static_cast<std::ptrdiff_t>(i));
         place.erase(place.begin() + static_cast<std::ptrdiff_t>(i));
@@ -346,7 +384,7 @@ private:
     std::vector<int> nodes = path.nodes;
     leaveCoves(nodes, place);
     const std::optional<ChannelNet::Junction> channel =
-        path.joins < 0 ? channelFrom(path.nodes.back()) : std::optional<ChannelNet::Junction>();
+        path.joins < 0 ? channelFrom(path.nodes.back(), path.reached) : std::optional<ChannelNet::Junction>();
     if (channel)
     {
       dropReturn(path.head, nodes, place, *channel);
@@ -366,9 +404,9 @@ private:
     return out;
   }
 
-  [[nodiscard]] std::optional<ChannelNet::Junction> channelFrom(int n)
+  [[nodiscard]] std::optional<ChannelNet::Junction> channelFrom(int n, double reached)
   {
-    return net_.from(placeOf(n), std::max(drain_.level, at(n).bank), surely(at(n).told));
+    return net_.from(placeOf(n), std::max(drain_.level, at(n).bank), at(n).told, reached);
   }
 
   // The water that led to the channel may have led past it: then the line does not go there and back.
@@ -383,7 +421,7 @@ private:
       const double along = static_cast<double>(b.x - a.x) * static_cast<double>(to.x - b.x) +
                            static_cast<double>(b.y - a.y) * static_cast<double>(to.y - b.y);
       if (along >= 0.0 || !net_.isFirstMet(a, end) || !charted_.descends(a, to, drain_.level) ||
-          !charted_.holds(a, to, surely(told)))
+          !charted_.holds(a, to, surely(told)) || charted_.descent(a, to, told).climbs)
       {
         return;
       }
@@ -431,6 +469,7 @@ private:
   std::set<int> passed_;    // banks with a line beside them
   std::map<int, Point> placed_;
   std::vector<Path> paths_;
+  int first_ = 0; // number of the first of them
 };
 
 // Links of a drain lie in triangles of water: from one of them to the land there is a coast to cross.
@@ -443,9 +482,10 @@ DrainRules rulesOf(const ChartedLines &charted, const ChannelNet &net, double le
     return charted.keepsOffCoast(a.at, b.at) && !net.crosses(a.at, b.at) &&
            charted.holds(a.at, b.at, surely(std::min(a.told, b.told)));
   };
+  rules.descends = descendsOn(charted);
   rules.outlet = [&charted, &net](const DrainNode &n) -> std::optional<double>
   {
-    const std::optional<ChannelNet::Junction> to = net.from(n.at, n.bank, surely(n.told));
+    const std::optional<ChannelNet::Junction> to = net.from(n.at, n.bank, n.told, n.told);
     return to ? std::optional<double>(dist(n.at, net.at(*to))) : std::nullopt;
   };
   return rules;

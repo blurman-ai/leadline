@@ -17,7 +17,7 @@ struct TinField;
 
 // Per triangle the depths of its corners. The 0 m of a coast vertex tells where the water ends, not how deep it is
 // beside a steep coast: in water where the chart tells of nothing shallower than `d`, and of something deeper, it
-// counts as `d`.
+// counts as `d`. So too beside a drying height: the coast lies above it.
 [[nodiscard]] std::vector<std::array<double, 3>> cornerDepths(const TinField &base);
 
 // Per triangle of the chart as charted (#118): 1, or 0 on land.

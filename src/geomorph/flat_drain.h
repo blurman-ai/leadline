@@ -17,6 +17,10 @@ struct TinField;
 
 // Where a way down goes over: a charted vertex, or the middle of a side that joins two vertices of one charted line
 // across the water ("bridge"). No depth is known on a bridge, only that the bottom is not above its banks.
+struct DrainNode;
+// Whether water can go straight from one place to the other: not over land, nor over what is shallower than both.
+using WetBetween = std::function<bool(const DrainNode &, const DrainNode &)>;
+
 struct DrainNode
 {
   Point at;
@@ -51,21 +55,19 @@ struct FlatDrain
   std::vector<std::vector<int>> links; // per node: where water can go from there
 
   // A line has been laid along these nodes: ways that are shorter to it than to their outlet lead to it from now on.
-  void leadTo(const std::vector<int> &line);
+  void leadTo(const std::vector<int> &line, const WetBetween &descends);
 };
 
 // An outlet known to the caller: length still to go to it from a place, or nothing.
 using OutletAt = std::function<std::optional<double>(const DrainNode &)>;
-
-// Whether water can go straight from one place to the other: not over land, nor over what is shallower than both.
-using WetBetween = std::function<bool(const DrainNode &, const DrainNode &)>;
 
 // What the caller knows of the water.
 struct DrainRules
 {
   OutletAt outlet;
   WetBetween wet;
-  double least = 0.0; // length of the shortest line drawn
+  WetBetween descends = [](const DrainNode &, const DrainNode &) { return true; }; // from the first to the second
+  double least = 0.0;                                                              // length of the shortest line drawn
 };
 
 // Drains of all parts of the chart, the shallowest level first (Favalli & Pareschi 2004, DEST: flat triangles, their

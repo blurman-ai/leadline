@@ -14,6 +14,9 @@ namespace leadline
 struct SparseChart;
 struct TinField;
 
+// A charted depth is not shallower than that (S-57 CATZOC A1).
+[[nodiscard]] double surely(double depth);
+
 // The lines of a chart, asked whether a stretch of a new line keeps to the water and how far it stays from them (#118).
 class ChartedLines
 {
@@ -34,6 +37,16 @@ public:
 
   // Nowhere on the way is the chart as triangulated shallower than `least`; minus infinity is no limit.
   [[nodiscard]] bool holds(Point a, Point b, double least) const;
+
+  // What the chart as triangulated tells along the way from a, where `reached` was the deepest so far. The way climbs
+  // where that is shallower than a depth met before by more than it is uncertain. A side that joins two charted lines
+  // of one depth tells nothing: between two banks the bottom is only known not to be above them.
+  struct Descent
+  {
+    double reached;
+    bool climbs = false;
+  };
+  [[nodiscard]] Descent descent(Point a, Point b, double reached) const;
 
   // No coast, quay or edge of land is met between a and b.
   [[nodiscard]] bool keepsOffCoast(Point a, Point b) const;
@@ -56,7 +69,16 @@ public:
   [[nodiscard]] Point middleOf(Point a, Point b) const;
 
 private:
+  struct Met
+  {
+    double at; // share of the way
+    double depth;
+    bool dam;
+  };
+
   void addSides(const TinField &surface);
+  // Sides of triangles that the way from a to b meets, in order, without those at a.
+  [[nodiscard]] std::vector<Met> sidesMet(Point a, Point b) const;
 
   std::vector<std::pair<Point, Point>> lines_;
   std::vector<double> depth_; // minus infinity for coast and quays
@@ -64,6 +86,7 @@ private:
   AreaIndex land_;
   std::vector<std::pair<Point, Point>> sides_; // of all triangles
   std::vector<std::pair<double, double>> sideDepth_;
+  std::vector<char> sideDams_; // joins two charted lines of one depth
   SegmentIndex sideIndex_;
 };
 

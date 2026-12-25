@@ -77,6 +77,9 @@ def at(a, b, t):
     return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
 
 
+CLIMBS = ('isobath', 'over', 'spot', 'slope', 'dam')
+
+
 class Checker:
     def __init__(self, chart, lines, tin):
         self.c = chart
@@ -117,7 +120,7 @@ class Checker:
     def beside_coast(self, t, c):
         """Depths of the corners of every triangle. A coast vertex has 0 m, which tells where the water ends and not how
         deep it is beside a steep coast: in water, undivided by charted lines, where nothing shallower than d is charted
-        and something deeper is, it counts as d."""
+        and something deeper is, it counts as d; so too beside a drying height, where the coast lies above it."""
         coast = np.zeros(len(self.depth), bool)
         coast[c[c[:, 2] == 1][:, :2].ravel()] = True
         lines = {(min(u, v), max(u, v)) for u, v, _ in c.tolist()}
@@ -147,7 +150,7 @@ class Checker:
             on = coast[t[part]]
             told = z[part][~on]
             if len(told) and told.max() > told.min():
-                z[part] = np.where(on, np.maximum(z[part], told.min()), z[part])
+                z[part] = np.where(on, told.min(), z[part])
         return z
 
     def note(self, kind, k, i, more=''):
@@ -209,30 +212,55 @@ class Checker:
             for t in contacts(a, b, p, q):
                 x, y = at(a, b, t)
                 u = Fraction(x - p[0]) / (q[0] - p[0]) if q[0] != p[0] else Fraction(y - p[1]) / (q[1] - p[1])
-                out.append((t, zp + (zq - zp) * float(u)))
+                out.append((t, zp + (zq - zp) * float(u), int(e)))
         # A coast vertex has a depth per water beside it: at an end of the stretch the water of the line counts.
-        end = {t: max(z for s, z in out if s == t) for t in (0, 1) if any(s == t for s, _ in out)}
-        return sorted((t, end.get(t, z)) for t, z in out)
+        end = {t: max(z for s, z, _ in out if s == t) for t in (0, 1) if any(s == t for s, _, _ in out)}
+        return sorted((t, end.get(t, z), e) for t, z, e in out)
 
     def check_up(self, k, bank):
-        """`bank`: deepest isobath met upstream, per point. Returns it for the end of the line."""
-        p, l = self.pts[k], self.lines[k]
+        """`bank`: deepest place reached upstream, per point. Returns it for the end of the line."""
+        p = self.pts[k]
         near = self.side.boxed(np.min(p, 0), np.max(p, 0))
-        level = -np.inf
+        told, climb = -np.inf, None
         for i in range(len(p)):
-            level = max(level, self.isobath.get(p[i], -np.inf), bank.get((k, p[i]), -np.inf))
+            on = -np.inf if p[i] in self.next else self.isobath.get(p[i], -np.inf)
+            told = max(told, on, bank.get((k, p[i]), -np.inf))
             if i + 1 == len(p) or p[i] == p[i + 1]:
                 break
-            last = i + 2 == len(p) and l['joins'] >= 0 and self.lines[l['joins']]['rank'] == 0
-            told = max(level, self.known.get(p[i], -np.inf)) if last else level
-            for t, z in self.profile(p[i], p[i + 1], near):
-                if z < told - (0.5 + 0.01 * abs(told) if np.isfinite(told) else 0):
-                    self.note('up', k, i, f'{told:g}>{z:.1f}' + (' into channel' if last else ''))
-                    break
+            for t, z, e in self.profile(p[i], p[i + 1], near):
+                if at(p[i], p[i + 1], t) in self.next:
+                    continue  # a coast tells where the water ends, not how deep it is
                 on = self.crossed(p[i], p[i + 1], t)
-                level = max(level, on)
-                told = max(told, on)
-        return level
+                least = told - (0.5 + 0.01 * abs(told)) if np.isfinite(told) else -np.inf
+                if z < least:
+                    cause = self.cause(at(p[i], p[i + 1], t), on, e, least)
+                    climb = climb or {'i': i, 'told': told, 'over': {}}
+                    if least - z > climb['over'].get(cause, (0,))[0]:
+                        climb['over'][cause] = (least - z, z, at(p[i], p[i + 1], t))
+                elif climb:
+                    climb = self.end_climb(k, climb)
+                told = max(told, on, z)
+        if climb:
+            self.end_climb(k, climb)
+        return told
+
+    def cause(self, place, on, e, least):
+        """Why the chart as triangulated is shallower than `least` where a line meets the side e of a triangle."""
+        if np.isfinite(on) and on < least:
+            return 'isobath'
+        ends = self.side.ends(e)
+        spots = [r for r in ends if r not in self.isobath and r not in self.next and self.known[r] < least]
+        if spots:
+            return 'over' if place in spots else 'spot'
+        banks = all(r in self.isobath or r in self.next for r in ends)
+        return 'dam' if banks and self.side_z[e][0] == self.side_z[e][1] else 'slope'
+
+    def end_climb(self, k, climb):
+        kind = next(c for c in CLIMBS if c in climb['over'])
+        over, z, place = climb['over'][kind]
+        w = self.o + np.array([float(x) for x in place]) / self.scale
+        self.found.append((kind, k, round(float(w[0]), 1), round(float(w[1]), 1), f'{climb["told"]:.1f}>{z:.1f}', round(over, 2)))
+        return None
 
     def crossed(self, a, b, t):
         x, y = at(a, b, t)
@@ -362,10 +390,10 @@ def main():
     ap.add_argument('--list', type=int, default=10)
     a = ap.parse_args()
     found = Checker(parse_chart(a.chart), read_lines(a.lines), a.tin).run()
-    kinds = ('land', 'up', 'joins', 'overlap', 'cross', 'beside')
+    kinds = ('land', *CLIMBS, 'joins', 'overlap', 'cross', 'beside')
     print(' '.join(f'{k} {sum(f[0] == k for f in found)}' for k in kinds))
     for kind in kinds:
-        for f in [f for f in found if f[0] == kind][:a.list]:
+        for f in sorted((f for f in found if f[0] == kind), key=lambda f: -f[5] if len(f) > 5 else 0)[:a.list]:
             print('   ', *f)
     return 1 if found else 0
 

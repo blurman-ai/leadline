@@ -412,7 +412,7 @@ Reach reachOf(const FlatDrain &drain, int node)
   return {at.pass, at.way, std::isinf(at.way) ? -1 : node};
 }
 
-void spread(FlatDrain &drain, Queue &queue)
+void spread(FlatDrain &drain, Queue &queue, const WetBetween &descends)
 {
   while (!queue.empty())
   {
@@ -428,7 +428,7 @@ void spread(FlatDrain &drain, Queue &queue)
       DrainNode &next = drain.nodes[idx(to)];
       const Reach there{std::min(here.pass, passOf(next)), here.way + dist(drain.nodes[idx(here.node)].at, next.at),
                         to};
-      if (!next.ends && reachOf(drain, to) > there)
+      if (!next.ends && reachOf(drain, to) > there && descends(next, drain.nodes[idx(here.node)]))
       {
         next.pass = there.pass;
         next.way = there.way;
@@ -491,7 +491,7 @@ public:
         start(static_cast<int>(i), rest.value_or(0.0));
       }
     }
-    spread(out_, queue_);
+    spread(out_, queue_, rules_.descends);
     drainPools();
     return std::move(out_);
   }
@@ -691,7 +691,7 @@ private:
       if (!reached(node))
       {
         start(node, 0.0);
-        spread(out_, queue_);
+        spread(out_, queue_, rules_.descends);
       }
     }
     // Heads that see no depth at all have no way down.
@@ -757,7 +757,7 @@ std::vector<std::vector<int>> facesByPart(const Mesh &mesh)
 
 } // namespace
 
-void FlatDrain::leadTo(const std::vector<int> &line)
+void FlatDrain::leadTo(const std::vector<int> &line, const WetBetween &descends)
 {
   Queue queue;
   for (const int n : line)
@@ -765,7 +765,7 @@ void FlatDrain::leadTo(const std::vector<int> &line)
     nodes[idx(n)].way = 0.0;
     queue.push({nodes[idx(n)].pass, 0.0, n});
   }
-  spread(*this, queue);
+  spread(*this, queue, descends);
 }
 
 std::vector<FlatDrain> flatDrains(const SparseChart &chart, const TinField &base, const std::vector<char> &offLand,

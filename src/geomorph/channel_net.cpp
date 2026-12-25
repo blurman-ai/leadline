@@ -145,7 +145,7 @@ ChannelNet::ChannelNet(const ChartedLines &charted, ChartedFaces faces, const st
   index_.build(steps_);
 }
 
-std::optional<ChannelNet::Junction> ChannelNet::from(Point p, double level, double least) const
+std::optional<ChannelNet::Junction> ChannelNet::from(Point p, double level, double told, double reached) const
 {
   const std::vector<Junction> close = within(p);
   for (std::size_t w = 0; w < waters_.size() && !close.empty(); ++w)
@@ -160,7 +160,8 @@ std::optional<ChannelNet::Junction> ChannelNet::from(Point p, double level, doub
                                    {
                                      return water.holds(at(j)) && isFirstMet(p, j) &&
                                             charted_.descends(p, at(j), std::max(level, water.level)) &&
-                                            charted_.holds(p, at(j), least);
+                                            charted_.holds(p, at(j), surely(told)) &&
+                                            !charted_.descent(p, at(j), reached).climbs;
                                    });
     if (seen != close.end())
     {

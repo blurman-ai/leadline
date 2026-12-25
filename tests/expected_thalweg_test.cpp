@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "cdt.h"
 #include "chart_reader.h"
 #include "compartment_checks.h"
 #include "densify.h"
@@ -25,6 +26,7 @@
 #include "geomorph/water_faces.h"
 #include "stage4.h"
 #include "test_harness.h"
+#include "tin_build.h"
 
 using namespace leadline;
 
@@ -502,7 +504,7 @@ LL_TEST(thalweg_does_not_climb_over_a_shoal_on_its_way_into_a_channel)
   const ChannelNet net(charted, ChartedFaces(base, offLand(chart, base)), pairs);
   REQUIRE(net.lines().size() == 1);
   const Point from{2000, middleAt(2000) + 56};
-  const auto to = net.from(from, kBank, kBank - 0.55);
+  const auto to = net.from(from, kBank, kBank, kBank);
   CHECK(!to ||
         !runsInside({ThalwegLine{ThalwegRank::Main, {from, net.at(*to)}, {}, {}, -1}}, chart.contours.back().segments));
   CHECK(!charted.descends(from, {2000, middleAt(2000)}, kBank)); // over the shoal: 7 m twice
@@ -687,8 +689,8 @@ LL_TEST(thalweg_does_not_climb_over_depths_on_its_way_into_a_channel)
   const ChartedLines charted(chart, base, base);
   const ChannelNet net(charted, ChartedFaces(base, offLand(chart, base)), pairs);
   const Point from{2000, middleAt(2000) + 45};
-  CHECK(net.from(from, kBank, 4.9).has_value());
-  CHECK(!net.from(from, kBank, 8.4).has_value());
+  CHECK(net.from(from, kBank, kBank, kBank).has_value());
+  CHECK(!net.from(from, kBank, 9.0, 9.0).has_value());
 }
 
 LL_TEST(thalweg_passes_a_quay_that_closes_a_gap_in_the_isobath)
@@ -753,4 +755,106 @@ LL_TEST(thalwegs_that_cross_are_one_from_there_on)
   CHECK(lines[0].joins == 1);
   CHECK(lines[1].joins == -1);
   CHECK(isOneNet(lines));
+}
+
+LL_TEST(thalweg_way_between_two_banks_is_no_climb_and_a_shoal_on_it_is_one)
+{
+  // Between the soundings of 7.0 and 7.1 m the triangles join bank to bank: 5 m there is not charted.
+  SparseChart chart;
+  for (const std::int64_t y : {-100, 100})
+  {
+    chart.contours.push_back({kBank, lineSegments(dense({{0, y}, {2000, y}}))});
+    chart.soundings.push_back({{1000, 10 * y}, 1.0});
+  }
+  chart.soundings.push_back({{500, 0}, 7.0});
+  chart.soundings.push_back({{1500, 0}, 7.1});
+  const TinField base = buildMeshFromChart(chart).tin;
+  const ChartedLines charted(chart, base, base);
+  CHECK(!charted.holds({500, 0}, {1500, 0}, surely(7.0)));
+  const ChartedLines::Descent way = charted.descent({500, 0}, {1500, 0}, 7.0);
+  CHECK(!way.climbs);
+  CHECK(std::fabs(way.reached - 7.1) < 1e-9);
+
+  chart.soundings.push_back({{1000, 0}, 6.0});
+  const TinField withShoal = buildMeshFromChart(chart).tin;
+  const ChartedLines told(chart, withShoal, withShoal);
+  CHECK(told.descent({500, 0}, {1500, 0}, 7.0).climbs);
+  CHECK(!told.descent({500, 0}, {1500, 0}, 6.4).climbs); // no more than a charted depth is uncertain, but 7.1 is met
+}
+
+LL_TEST(thalweg_way_over_an_isobath_out_of_a_hole_climbs)
+{
+  SparseChart chart = bay();
+  chart.contours.push_back({8.0, rhombus({1000, 0}, 60)});
+  const TinField base = buildMeshFromChart(chart).tin;
+  const ChartedLines charted(chart, base, base);
+  CHECK(!charted.descent({700, 0}, {1000, 0}, kBank).climbs);
+  CHECK(charted.descent({1000, 0}, {1300, 0}, 8.0).climbs || !charted.descends({1000, 0}, {1300, 0}, 8.0));
+}
+
+LL_TEST(thalweg_coast_beside_a_drying_height_is_no_deeper)
+{
+  const std::vector<Point> points{{0, 0}, {1000, 0}, {1000, 1000}, {0, 1000}, {400, 500}, {600, 500}};
+  std::vector<ConstraintSegment> coast;
+  for (int i = 0; i < 4; ++i)
+  {
+    coast.push_back({i, (i + 1) % 4, true});
+  }
+  const TinField base = buildTinField(delaunayConstrained(points, coast), {0.0, 0.0, 0.0, 0.0, -1.8, -0.5});
+  const std::vector<std::array<double, 3>> depths = cornerDepths(base);
+  for (std::size_t f = 0; f < depths.size(); ++f)
+  {
+    const Triangle &t = base.ct.mesh.triangles[f];
+    const std::array<int, 3> v{t.a, t.b, t.c};
+    for (std::size_t k = 0; k < 3; ++k)
+    {
+      CHECK(depths[f][k] == (v[k] < 4 ? -1.8 : base.depth[static_cast<std::size_t>(v[k])]));
+    }
+  }
+}
+
+LL_TEST(thalweg_does_not_go_up_into_a_channel_from_a_deeper_place)
+{
+  const SparseChart chart = channel(false);
+  const TinField base = buildMeshFromChart(chart).tin;
+  const ChartedLines charted(chart, base, base);
+  const ChannelNet net(charted, ChartedFaces(base, offLand(chart, base)), channelsOf(chart));
+  const Point from{1000, middleAt(1000) + 30};
+  const auto to = net.from(from, kBank, kBank, kBank);
+  REQUIRE(to.has_value());
+  CHECK(!charted.descent(from, net.at(*to), kBank).climbs);
+  CHECK(!net.from(from, kBank, kBank, 30.0));
+}
+
+LL_TEST(thalweg_from_a_hole_does_not_join_a_line_in_shallower_water)
+{
+  // The arm holds a sounding of 14 m; the line of the bay goes on over 7, 9 and 11 m.
+  SparseChart chart = bayWithArm();
+  chart.soundings.push_back({{1000, 400}, 14.0});
+  const std::vector<ThalwegLine> lines = linesOf(chart);
+  const auto toHole =
+      std::find_if(lines.begin(), lines.end(), [](const ThalwegLine &l) { return l.line.back() == Point{1000, 400}; });
+  REQUIRE(toHole != lines.end());
+  CHECK(toHole->joins < 0);
+  CHECK(std::none_of(lines.begin(), lines.end(), [](const ThalwegLine &l) { return l.joins >= 0; }));
+}
+
+LL_TEST(thalweg_drain_takes_no_link_that_climbs)
+{
+  const SparseChart chart = bay();
+  const TinField base = buildMeshFromChart(chart).tin;
+  const auto into = [](const DrainNode &n) { return n.at == Point{2500, 0}; };
+  for (const bool climbs : {false, true})
+  {
+    DrainRules rules = anyWater();
+    rules.descends = [&](const DrainNode &, const DrainNode &to) { return !climbs || !into(to); };
+    std::size_t used = 0;
+    for (const FlatDrain &drain : flatDrains(chart, base, offLand(chart, base), rules))
+    {
+      used += static_cast<std::size_t>(
+          std::count_if(drain.nodes.begin(), drain.nodes.end(), [&](const DrainNode &n)
+                        { return n.next >= 0 && into(drain.nodes[static_cast<std::size_t>(n.next)]); }));
+    }
+    CHECK((used == 0) == climbs);
+  }
 }
