@@ -36,14 +36,13 @@ struct LimiterStats
   int humps = 0;
   int rounds = 0;
   int movedNodes = 0;
-  int heldByBounds = 0; // extrema that only a bound of the chart keeps
-  int outOfRounds = 0;  // extrema still there after the last round, whose waters then got the harmonic function
+  int outOfRounds = 0; // extrema still there after the last round, whose waters then got the harmonic function
 };
 
 struct LimiterRun
 {
   int mostRounds = 100; // the corpus needs 27
-  // Brings depths into the bounds of the chart, an interval at every vertex; the surface to limit lies in them.
+  // Brings depths into the bounds of the solve, an interval at every vertex; the surface to limit lies in them.
   std::function<void(std::vector<double> &)> bound;
 };
 
@@ -67,8 +66,9 @@ struct UnchartedExtremum
 // 2012), and as in flux-corrected transport (Zalesak 1979) the surface is that function plus as much of the difference
 // as brings no new extremum. Free vertices away from such an extremum keep their depth. An extremum within `tolerance`
 // stays, and so does one inside a charted line. The harmonic function is brought into the bounds first, so every
-// mixture lies in them too. Where the rounds are not enough, the water between the charted vertices around gets the
-// harmonic function whole.
+// mixture lies in them too; a bound that makes an uncharted extremum itself yields there, for the levels around a
+// vertex are those around its first guess. Where the rounds are not enough, the water between the charted vertices
+// around gets the harmonic function whole.
 LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, std::vector<double> &depth,
                                    const LimiterRun &run = {});
 

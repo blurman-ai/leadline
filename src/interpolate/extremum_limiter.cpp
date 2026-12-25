@@ -332,17 +332,24 @@ void spreadShare(const LimiterMesh &mesh, const Star &star, const std::vector<in
   }
 }
 
+// The vertices past the rim and the ring beside them.
+std::vector<int> coreOf(const Star &star, const UnchartedExtremum &e)
+{
+  std::vector<int> core = e.members;
+  for (const int i : e.members)
+  {
+    star.around(i, [&](int u, double) { core.push_back(u); });
+  }
+  return core;
+}
+
 // Halves the share of the spline in an extremum and in the ring of vertices beside it, down to nothing, and lets it
 // rise back over a length equal to the radius of the extremum, so the surface gets no step. Every call lowers the
 // share somewhere, so the rounds end, at the latest with the harmonic function. False where that is reached already.
 bool lowerShare(const LimiterMesh &mesh, const Star &star, const UnchartedExtremum &e, std::vector<double> &share)
 {
   constexpr double kLeast = 0.1;
-  std::vector<int> core = e.members;
-  for (const int i : e.members)
-  {
-    star.around(i, [&](int u, double) { core.push_back(u); });
-  }
+  const std::vector<int> core = coreOf(star, e);
   double radius = 0.0;
   double most = 0.0;
   for (const int i : core)
@@ -384,12 +391,22 @@ bool lowerShares(const LimiterMesh &mesh, const Star &star, const std::vector<Un
                        [&](const UnchartedExtremum &e) { return lowerShare(mesh, star, e, share); }) > 0;
 }
 
-void bringIn(const LimiterRun &run, std::vector<double> &depth)
+// Where the harmonic function brought into the bounds still has an uncharted extremum, a bound makes it. The bound
+// yields there. False if none was left to yield.
+bool yield(const Star &star, const std::vector<UnchartedExtremum> &all, const std::vector<double> &unbound,
+           std::vector<double> &harmonic)
 {
-  if (run.bound)
+  bool changed = false;
+  for (const UnchartedExtremum &e : all)
   {
-    run.bound(depth);
+    for (const int i : coreOf(star, e))
+    {
+      const double wanted = unbound[static_cast<std::size_t>(i)];
+      changed = changed || at(harmonic, i) != wanted;
+      at(harmonic, i) = wanted;
+    }
   }
+  return changed;
 }
 
 // The last resort: no extremum can be left in water that has the harmonic function whole.
@@ -418,22 +435,24 @@ LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, st
   std::vector<UnchartedExtremum> left = toLimitOnBothSides(mesh, star, depth, tolerance, stats);
   const std::vector<int> waters = watersOf(mesh, star, left);
   std::vector<double> spline = depth;
-  std::vector<double> harmonic = depth;
-  Harmonic(star, waters, harmonic).solve(0.01 * tolerance);
-  bringIn(run, harmonic);
+  std::vector<double> unbound = depth;
+  Harmonic(star, waters, unbound).solve(0.01 * tolerance);
+  std::vector<double> harmonic = unbound;
+  if (run.bound)
+  {
+    run.bound(harmonic);
+  }
   std::vector<double> share(depth.size(), 1.0);
-  while (!left.empty() && stats.rounds < run.mostRounds && lowerShares(mesh, star, left, share))
+  while (!left.empty() && stats.rounds < run.mostRounds &&
+         (lowerShares(mesh, star, left, share) || yield(star, left, unbound, harmonic)))
   {
     ++stats.rounds;
     std::for_each(waters.begin(), waters.end(),
                   [&](int i) { at(depth, i) = mixed(at(harmonic, i), at(spline, i), at(share, i)); });
     left = toLimitOnBothSides(mesh, star, depth, tolerance, stats);
   }
-  (stats.rounds < run.mostRounds ? stats.heldByBounds : stats.outOfRounds) = static_cast<int>(left.size());
-  if (stats.outOfRounds > 0)
-  {
-    takeHarmonic(watersOf(mesh, star, left), harmonic, share, depth);
-  }
+  stats.outOfRounds = static_cast<int>(left.size());
+  takeHarmonic(watersOf(mesh, star, left), unbound, share, depth);
   stats.movedNodes = static_cast<int>(std::count_if(share.begin(), share.end(), [](double v) { return v < 1.0; }));
   return stats;
 }

@@ -2110,8 +2110,8 @@ void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const
   const LimiterStats stats = limitUnchartedExtrema(mesh, kHalfDecimetre, out.input.depth, run);
   if (std::getenv("LL_DIAG") != nullptr)
   {
-    std::fprintf(stderr, "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d held=%d\n",
-                 stats.hollows, stats.humps, stats.rounds, stats.movedNodes, stats.outOfRounds, stats.heldByBounds);
+    std::fprintf(stderr, "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d\n", stats.hollows,
+                 stats.humps, stats.rounds, stats.movedNodes, stats.outOfRounds);
   }
 }
 
