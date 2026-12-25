@@ -4261,7 +4261,8 @@ believed only if they hold every sounding, and that a face at a quay stays close
 around it is dropped before (all but 24 of 1331 on NO3B1208), and there rule 5 holds. (2) A free node beside
 a bed takes its first depth, and with it the charted levels it may not leave, from the triangulation of the chart with its beds. (3) It keeps the deeper of that depth and the old one, so before the solve no node starts shallower
 than it did. (4) A bed node is no deeper than the deepest of the soundings within half a width and of the next one on either side along the channel, at any distance. The bed between two soundings is interpolated: from 10 to 30 m it goes
-down evenly. (5) Where the bed has come out of a deeper isobath, it is no deeper than that isobath until it goes into one again, unless a sounding out there is deeper. Old default: the clamp to DRVAL1..DRVAL2 as charted, levels from the chart alone. No charted depth changes, no computed one is fixed.
+down evenly. (5) Where the bed has come out of a deeper isobath, it is no deeper than that isobath until it goes into one again, unless a sounding in the same water is deeper: no line lies between, or there is a way round the end
+of the isobath, over the triangles, on the part of the channel between the sounding and the place. A triangle with corners on both sides of the depth of the isobath is no way: there the chart passes that depth and only the line is not drawn. Old default: the clamp to DRVAL1..DRVAL2 as charted, levels from the chart alone. No charted depth changes, no computed one is fixed.
 
 **Why.** On US5VA1WE the bed stood at 9.1 m between soundings of 13.4 and 12.4 m, because the area said 3.6 to 9.1. Beside a wall whose isobath lies on one side only the bed was a slot with teeth. Mean error on
 hidden soundings: US5VA1VG 1.92 -> 1.48 m, US5VA1WE 1.33 -> 1.14, US5VA1VF 0.94 -> 0.81, no chart worse by more than 0.001. Wall-to-wall edges do not grow.
@@ -4275,6 +4276,10 @@ taken also where it is shallower: a ridge of 56 m across a bay of JP34NC8G.
 **After review.** Rule 5 is new. On NO3B1208 the bed was more than 1 m deeper than its depth area at 171 vertices, by up to 72 m: 172 m in a neck between two 100 m isobaths, 191 m where the lines say 100 to 150. The depth came from a pool
 behind the isobath. Now 1 is left, where a sounding of 185 m lies in the same water and no line of 150 is drawn. None became shallower than its area. The finished surface is not free of loss: on 136 of 8647 edges of beds the water was more
 than 0.5 m shallower than before, for most of the 25 largest an old overshoot below the next sounding; rule 5 adds 214, all between isobaths. Dives beside the bed: #267.
+
+**After the second review.** Rule 5 took every isobath for a closed one. On NO3B1208 18 of 182 pieces of the 100 m isobath are open. Of 9878 bed vertices with a depth on 31 charts 3 changed: AU439145 (24273, 75102), 5.0 -> 9.2 m beside a
+sounding of 9.2, where the bed only touches a ring round a shoal. Without the rule for slopes 65 vertices get deeper, 52 on NO3B1208 by up to 41 m, all but these 3 through gaps in lines; without the bound to the part of the channel 12, one of them
+through a gap 20 km away.
 
 **Public source.** IHO S-57 Appendix B.1 Annex A (UOC), 5.4.3: DRVAL1 and DRVAL2 are the shallowest and deepest depth of the area. Hutchinson (1989) for the bed as a breakline (#258). The five rules are our own; that water between two isobaths lies between their depths is what an isobath means.
 

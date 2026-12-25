@@ -178,13 +178,29 @@ LL_TEST(limiter_out_of_rounds_leaves_no_extremum)
   swing(p, kMiddle, kMiddle, 5.0);
   Pool enough = p;
   CHECK(limitUnchartedExtrema(enough.mesh, kTolerance, enough.depth).outOfRounds == 0);
-  CHECK(limitUnchartedExtrema(p.mesh, kTolerance, p.depth, 1).outOfRounds > 0);
+  CHECK(limitUnchartedExtrema(p.mesh, kTolerance, p.depth, LimiterRun{1, {}}).outOfRounds > 0);
   for (const double sign : {1.0, -1.0})
   {
     const std::vector<UnchartedExtremum> left = unchartedExtrema(p.mesh, p.depth, sign);
     CHECK(std::all_of(left.begin(), left.end(),
                       [](const UnchartedExtremum &e) { return e.inLine || e.excess <= kTolerance; }));
   }
+}
+
+// Review of #267: the limiter ran last and took water from past an isobath back to the other side of it.
+LL_TEST(limiter_stays_in_the_bounds_of_the_chart)
+{
+  Pool p = pool();
+  swing(p, kMiddle, kMiddle, 5.0);
+  const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  LimiterRun run;
+  run.bound = [&](std::vector<double> &depth) { depth[top] = std::max(depth[top], kPlain + 1.0); };
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, run);
+  CHECK(stats.heldByBounds == 1);
+  CHECK(stats.outOfRounds == 0);
+  CHECK(std::abs(p.depth[top] - (kPlain + 1.0)) < 1e-9);
+  Pool far = pool(); // the bound holds one vertex, and the slope of the spline away from it stays
+  CHECK(p.depth[static_cast<std::size_t>(at(1, 1))] == far.depth[static_cast<std::size_t>(at(1, 1))]);
 }
 
 // Inside a closed isobath the chart itself says that the bottom goes on past the level.

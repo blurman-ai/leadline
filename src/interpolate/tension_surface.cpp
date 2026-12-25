@@ -2087,7 +2087,8 @@ std::vector<LimiterRole> limiterRoles(const GeomorphCtx &gctx, const TensionSurf
 }
 
 // #267: no hollow and no hump without a charted depth in it.
-void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, TensionSurfaceResult &out)
+void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const ClampPass &bounds,
+                             TensionSurfaceResult &out)
 {
   constexpr double kHalfDecimetre = 0.05; // a sounding is charted to 0.1 m
   if (!gctx.params->limitExtrema)
@@ -2100,11 +2101,17 @@ void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, Tensi
                  [&](Point p) { return std::array<double, 2>{gctx.q->toWorldX(p.x), gctx.q->toWorldY(p.y)}; });
   std::transform(g.edges.begin(), g.edges.end(), std::back_inserter(mesh.edges),
                  [](const CotanGraph::Edge &e) { return LimiterEdge{e.u, e.v, e.w}; });
-  const LimiterStats stats = limitUnchartedExtrema(mesh, kHalfDecimetre, out.input.depth);
+  LimiterRun run;
+  run.bound = [&](std::vector<double> &depth)
+  {
+    TensionSurfaceStats unused; // those of the spline are told already
+    clampFreeDepths(out, bounds, unused, depth);
+  };
+  const LimiterStats stats = limitUnchartedExtrema(mesh, kHalfDecimetre, out.input.depth, run);
   if (std::getenv("LL_DIAG") != nullptr)
   {
-    std::fprintf(stderr, "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d\n", stats.hollows,
-                 stats.humps, stats.rounds, stats.movedNodes, stats.outOfRounds);
+    std::fprintf(stderr, "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d held=%d\n",
+                 stats.hollows, stats.humps, stats.rounds, stats.movedNodes, stats.outOfRounds, stats.heldByBounds);
   }
 }
 
@@ -2129,7 +2136,7 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
   const ClampPass bounds{&zRef, &trueP1, &levels, &depare, p.bracketDeviation, gctx.bedMost};
   clampFreeDepths(out, bounds, out.stats, out.input.depth);
-  takeOutUnchartedExtrema(gctx, g, out);
+  takeOutUnchartedExtrema(gctx, g, bounds, out);
   reportPastBounds(out, bounds);
   auditFreeDepths(trueP1, out);
   reportSolveAudit(out, effPower, p.referenceFromOriginals);
