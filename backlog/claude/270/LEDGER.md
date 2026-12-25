@@ -93,3 +93,14 @@ The flat-triangle concern in #227, #254, and #266 targets false terraces between
 - **`JP34NC8G (87470, 34936)`**: `24.03 m → 24.03 m` (untouched: real sounding `14.7 m` lies 174 m away at `(87296, 34949)`).
 - **`NO3B1208` 30 `closed_no_next_level` shoals**: `chart.contours` starts at `20.0 m` (`[20, 50, 100, ..., 1200]`); shoreline `0 m` is stored in `walls`/`land`, not `chart.contours`, so `nextShallowerChartLevel` returns `-1`.
 - **Renders (gitignored):** `gates/270_before_after.png`, `gates/270_au439145_channel.png`.
+
+### Full 31-chart sweep after merging `origin/master` (#118)
+
+- `out_of_rounds = 0` on all 31 charts.
+- `hollow_inLine >1m`: **513 → 24** (−95.3%): `RU5NTL01` 11, `GR3CFQQK` 7 (1 contra), `JP34NC8G` 3 (2 contra), `US3EC08M` 3 (9 contra); all other 27 charts **0** (incl. `NO3B1208` 429→0, `AU439145` 47→0).
+- `closed_hollows`: **75 (808 nodes)** — `NO3B1208` 51/515, `AU439145` 12/217, `NO5E1209` 7/33, `US3EC08M` 3/34, `GR5QQK01` 1/7, `AU5HAS01` 1/2.
+- `closed_shoals`: **36 (73 nodes)** — `NO3B1208` 25/38, `GR3CFQQK` 4/4, `GR4APP12` 2/2, `AU439145` 2/2, `NO5D1311` 1/12, `NO5E1209` 1/2, `US3EC08M` 1/13.
+- `closed_contradictions`: **22** (`US3EC08M` 9, `AU439145` 5, `NO3B1208` 2, `JP34NC8G` 2, `GR3CFQQK` 1, `GR4APP12` 1, `JP44MONC` 1, `NO5E1209` 1).
+- `closed_no_next_level`: **31** (`NO3B1208` 30, `US5HPWCM` 1 — follow-up #274).
+- `closed_ambiguous`: **1** (`GR5QQK08`).
+- Follow-up tickets filed without expanding code: `#273` (per-vertex flag for `#257`), `#274` (`0 m` shore level for shoal rings).
