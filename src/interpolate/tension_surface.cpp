@@ -2032,7 +2032,7 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   const std::vector<double> zP1 = out.input.depth;
   const TensionSurfaceParams &p = *gctx.params;
   const std::vector<double> &zRef = p.referenceFromOriginals ? trueP1 : zP1;
-  CotanGraph g = buildCotanGraph(out.tin, landFaceMask(out.tin, *gctx.chart), *gctx.q);
+  CotanGraph g = buildCotanGraph(out.tin, shoreFaceMask(out.tin, *gctx.chart), *gctx.q);
   if (p.anisoGain > 1e-6)
     applyStrikeAnisotropy(out.input, *gctx.q, p.anisoGain, g);
   if (p.thalwegWeight > 1e-6)
@@ -2096,7 +2096,7 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   const Quantizer q = quantizerFromChart(chart);
   const DensityField df =
       buildDensityField(scaleInput(chart, baseIn).nodes, q, strip_detail::medianLinkM(scaleInput(chart, baseIn), q));
-  const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, landFaceMask(baseTin, chart), df, q, params);
+  const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, shoreFaceMask(baseTin, chart), df, q, params);
   cache.input.nodes.reserve(baseIn.nodes.size() + seeds.size());
   cache.input.depth.reserve(baseIn.depth.size() + seeds.size());
   for (const FreeSeed &s : seeds)

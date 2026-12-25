@@ -214,7 +214,7 @@ struct SliceJob
 std::vector<IsoLevel> runSlice(const SliceJob &job)
 {
   const std::vector<double> levels = densifiedLevels(job.chart, job.p);
-  const std::vector<bool> landMask = landFaceMask(job.tin, job.chart);
+  const std::vector<bool> landMask = isobathFaceMask(job.tin, job.chart);
   if (job.maskOut != nullptr)
   {
     *job.maskOut = landMask;

@@ -125,18 +125,39 @@ void addEnd(std::map<std::pair<double, double>, EndInfo> &ends, double x, double
   e.face = face;
 }
 
-void accumulateLevel(const TinField &tin, const LandQuery &land, const std::map<EdgeKey, EdgeInfo> &edges,
-                     const IsoLevel &level, IsobathInvariantStats &out)
+// The crossings are rounded, so on a quay the test of the point alone answers at random. A face without land inside
+// proves its segments off land; the exact mask is taken from the chart here, never from the slicer.
+long segmentsOnLand(const TinField &tin, const SparseChart &chart, const std::vector<IsoLevel> &isos)
+{
+  const LandQuery land(chart.land);
+  std::vector<int> suspects;
+  for (const IsoLevel &level : isos)
+  {
+    for (const IsoSeg &s : level.segs)
+    {
+      if (level.level > 0.0 && segmentOnLand(land, s))
+      {
+        suspects.push_back(s.face);
+      }
+    }
+  }
+  if (suspects.empty())
+  {
+    return 0;
+  }
+  const std::vector<bool> overlap = landFaceMask(tin, chart);
+  return static_cast<long>(std::count_if(suspects.begin(), suspects.end(),
+                                         [&overlap](int f) { return f < 0 || overlap[static_cast<std::size_t>(f)]; }));
+}
+
+void accumulateLevel(const TinField &tin, const std::map<EdgeKey, EdgeInfo> &edges, const IsoLevel &level,
+                     IsobathInvariantStats &out)
 {
   ++out.levels;
   out.segments += static_cast<long>(level.segs.size());
   std::map<std::pair<double, double>, EndInfo> ends;
   for (const IsoSeg &s : level.segs)
   {
-    if (level.level > 0.0 && segmentOnLand(land, s))
-    {
-      ++out.isobathOnLand;
-    }
     addEnd(ends, s.ax, s.ay, s.face);
     addEnd(ends, s.bx, s.by, s.face);
   }
@@ -159,13 +180,13 @@ void accumulateLevel(const TinField &tin, const LandQuery &land, const std::map<
 IsobathInvariantStats checkIsobathInvariants(const TinField &tin, const SparseChart &chart,
                                              const std::vector<IsoLevel> &isos, const std::vector<bool> &landMask)
 {
-  const std::vector<bool> mask = landMask.empty() ? landFaceMask(tin, chart) : landMask;
+  const std::vector<bool> mask = landMask.empty() ? isobathFaceMask(tin, chart) : landMask;
   const std::map<EdgeKey, EdgeInfo> edges = buildEdgeInfo(tin, mask);
-  const LandQuery land(chart.land);
   IsobathInvariantStats out;
+  out.isobathOnLand = segmentsOnLand(tin, chart, isos);
   for (const IsoLevel &level : isos)
   {
-    accumulateLevel(tin, land, edges, level, out);
+    accumulateLevel(tin, edges, level, out);
   }
   return out;
 }

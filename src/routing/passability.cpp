@@ -127,7 +127,7 @@ void buildRawField(PassabilityField &out, const SparseChart &chart)
   const CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
   out.tin = buildTinField(std::move(ct), in.depth);
-  out.landMask = landFaceMask(out.tin, chart);
+  out.landMask = shoreFaceMask(out.tin, chart);
 }
 
 // Builds the mode surface; returns the ConfidenceField that must stay alive for the appraisal
@@ -139,7 +139,7 @@ std::unique_ptr<ConfidenceField> buildSolvedField(PassabilityField &out, const S
       mode == AppraisalMode::Naive ? surface::SurfaceMethod::Naive : surface::kDefaultSurfaceMethod;
   SurfaceBuild built = buildSurface(chart, method, surfaceParams);
   out.tin = std::move(built.tin);
-  out.landMask = built.landMask.empty() ? landFaceMask(out.tin, chart) : std::move(built.landMask);
+  out.landMask = shoreFaceMask(out.tin, chart); // the mask of the build is the one for isobaths
   if (mode != AppraisalMode::Advisory)
     return nullptr;
   out.channelAxes = std::move(built.channelAxes);
