@@ -2148,7 +2148,8 @@ void referToBeds(std::size_t seedEnd, TensionOdtCache &cache)
     const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
     if (std::max({t.a, t.b, t.c}) >= cache.originalNodes) // the charted nodes come first in both
     {
-      cache.input.depth[i] = baryDepth(mesh.tin, face, cache.input.nodes[i]);
+      // Deeper only: a bed also turns edges in the water beside it, and one from shore to shore is a new dam.
+      cache.input.depth[i] = std::max(cache.input.depth[i], baryDepth(mesh.tin, face, cache.input.nodes[i]));
     }
   }
 }

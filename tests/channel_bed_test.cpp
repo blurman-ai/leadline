@@ -433,6 +433,34 @@ LL_TEST(channel_bed_is_no_deeper_than_the_soundings_near_it)
   CHECK(onBed > 40);
 }
 
+// #262: a bed turns the edges of the water beside it too, and a node there took the depth of a new dam.
+LL_TEST(channel_bed_opens_a_dam_and_builds_none)
+{
+  constexpr std::int64_t kWide = 300;
+  SparseChart chart;
+  for (const std::int64_t y : {kWide, -kWide})
+  {
+    chart.contours.push_back({kWall, lineSegments({{0, y}, {1000, y}, {2000, y}, {3000, y}, {4000, y}})});
+    chart.soundings.push_back({{2000, 5 * y}, 1.0});
+  }
+  chart.contours.push_back({5.0, lineSegments({{6000, -100}, {6200, -100}, {6200, 100}, {6000, 100}, {6000, -100}})});
+  chart.soundings.push_back({{200, 150}, 10.0});
+  chart.soundings.push_back({{3200, 50}, 10.0});
+  const TinField base = buildMeshFromChart(chart).tin;
+  TensionSurfaceParams params = SurfaceParams{}.tension;
+  const TensionOdtCache with = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  params.channelBeds = false;
+  const TensionOdtCache without = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  REQUIRE(with.input.nodes.size() > without.input.nodes.size());
+  int opened = 0;
+  for (std::size_t i = 0; i < without.input.nodes.size(); ++i)
+  {
+    CHECK(std::isfinite(with.bedTarget[i]) || with.input.depth[i] >= without.input.depth[i]);
+    opened += with.input.depth[i] > without.input.depth[i] + 1.0 ? 1 : 0;
+  }
+  CHECK(opened > 0);
+}
+
 LL_TEST(channel_bed_leaves_a_chart_without_channels_alone)
 {
   SparseChart chart;
