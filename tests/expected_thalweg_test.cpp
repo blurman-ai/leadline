@@ -21,6 +21,7 @@
 #include "geomorph/flat_drain.h"
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
+#include "geomorph/thalweg_meetings.h"
 #include "geomorph/water_faces.h"
 #include "stage4.h"
 #include "test_harness.h"
@@ -702,4 +703,40 @@ LL_TEST(thalweg_passes_a_quay_that_closes_a_gap_in_the_isobath)
   REQUIRE(lines.size() == 1);
   CHECK(lines[0].line.front().x <= 100);
   CHECK(lines[0].line.back().x >= 3000);
+}
+
+LL_TEST(thalweg_way_over_an_island_from_corner_to_corner_is_not_wet)
+{
+  SparseChart chart = bay();
+  chart.land.push_back({rhombus({1000, 0}, 30)});
+  const TinField base = buildMeshFromChart(chart).tin;
+  const ChartedLines charted(chart, base, base);
+  CHECK(!charted.staysWet({900, 0}, {1100, 0})); // in and out at corners
+  CHECK(!charted.staysWet({970, 0}, {1030, 0})); // from corner to corner
+  CHECK(!charted.staysWet({990, 0}, {1010, 5})); // all of it on land
+  CHECK(charted.staysWet({900, 0}, {970, 0}));
+  CHECK(charted.staysWet({900, 40}, {1100, 40}));
+}
+
+LL_TEST(thalwegs_that_cross_are_one_from_there_on)
+{
+  const auto line = [](std::vector<Point> at, int joins)
+  {
+    const std::size_t n = at.size();
+    return ThalwegLine{joins < 0 ? ThalwegRank::Main : ThalwegRank::Branch, std::move(at), std::vector<double>(n, 1.0),
+                       std::vector<ThalwegSource>(n, ThalwegSource::Shape), joins};
+  };
+  std::vector<ThalwegLine> lines{line({{0, 0}, {100, 0}, {200, 0}}, -1), line({{50, 50}, {50, -50}, {60, -90}}, -1)};
+  endAtMeetings(lines);
+  CHECK(lines[1].joins == 0);
+  CHECK(lines[1].line.back() == (Point{50, 0}));
+  CHECK(isOneNet(lines));
+
+  // The second one has a branch beyond the crossing: then the first one ends.
+  lines = {line({{0, 0}, {100, 0}, {200, 0}}, -1), line({{50, 50}, {50, -50}, {60, -90}}, -1),
+           line({{0, -50}, {50, -50}}, 1)};
+  endAtMeetings(lines);
+  CHECK(lines[0].joins == 1);
+  CHECK(lines[1].joins == -1);
+  CHECK(isOneNet(lines));
 }
