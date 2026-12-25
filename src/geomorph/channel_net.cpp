@@ -41,16 +41,32 @@ std::vector<const IsobathPair *> deepestFirst(const std::vector<IsobathPair> &pa
   return out;
 }
 
+// Steps of at most half the width.
+std::int64_t stepsOf(Point a, Point b, double width)
+{
+  constexpr double kMostSteps = 64.0;
+  return static_cast<std::int64_t>(std::clamp(std::ceil(2.0 * dist(a, b) / std::max(1.0, width)), 1.0, kMostSteps));
+}
+
 void reverse(ThalwegLine &line)
 {
   std::reverse(line.line.begin(), line.line.end());
   std::reverse(line.width.begin(), line.width.end());
 }
 
+// Leads an end to p, with vertices on the way: other lines join at vertices.
 void extend(ThalwegLine &line, bool last, Point p, double width)
 {
-  line.line.insert(last ? line.line.end() : line.line.begin(), p);
-  line.width.insert(last ? line.width.end() : line.width.begin(), width);
+  const Point from = last ? line.line.back() : line.line.front();
+  const double wide = last ? line.width.back() : line.width.front();
+  const std::int64_t n = stepsOf(from, p, std::min(wide, width));
+  for (std::int64_t k = 1; k <= n; ++k)
+  {
+    const double t = static_cast<double>(k) / static_cast<double>(n);
+    const Point at{from.x + (p.x - from.x) * k / n, from.y + (p.y - from.y) * k / n};
+    line.line.insert(last ? line.line.end() : line.line.begin(), at);
+    line.width.insert(last ? line.width.end() : line.width.begin(), (1.0 - t) * wide + t * width);
+  }
 }
 
 } // namespace
@@ -95,7 +111,7 @@ ChannelNet::ChannelNet(const ChartedLines &charted, ChartedFaces faces, const st
   }
 }
 
-std::optional<ChannelNet::Junction> ChannelNet::from(Point p) const
+std::optional<ChannelNet::Junction> ChannelNet::from(Point p, double level) const
 {
   const std::vector<Junction> close = within(p);
   for (std::size_t w = 0; w < waters_.size() && !close.empty(); ++w)
@@ -105,8 +121,9 @@ std::optional<ChannelNet::Junction> ChannelNet::from(Point p) const
     {
       continue;
     }
-    const auto seen = std::find_if(close.begin(), close.end(), [&](const Junction &j)
-                                   { return water.holds(at(j)) && charted_.goesDown(p, at(j), water.level); });
+    const auto seen =
+        std::find_if(close.begin(), close.end(), [&](const Junction &j)
+                     { return water.holds(at(j)) && charted_.descends(p, at(j), std::max(level, water.level)); });
     if (seen != close.end())
     {
       return *seen;
@@ -213,13 +230,11 @@ ChannelNet::Stretch ChannelNet::spaced(const Stretch &line)
 {
   Stretch out;
   out.add(line.at.front(), line.width.front());
-  constexpr double kMostSteps = 64.0;
   for (std::size_t i = 1; i < line.at.size(); ++i)
   {
     const Point a = line.at[i - 1];
     const Point b = line.at[i];
-    const double narrow = std::max(1.0, std::min(line.width[i - 1], line.width[i]));
-    const auto n = static_cast<std::int64_t>(std::clamp(std::ceil(2.0 * dist(a, b) / narrow), 1.0, kMostSteps));
+    const std::int64_t n = stepsOf(a, b, std::min(line.width[i - 1], line.width[i]));
     for (std::int64_t k = 1; k <= n; ++k)
     {
       const double t = static_cast<double>(k) / static_cast<double>(n);
@@ -399,7 +414,7 @@ void ChannelNet::joinEnd(std::size_t line, bool last)
   unite(static_cast<int>(line), to->line);
   ThalwegLine &own = lines_[line];
   extend(own, last, at(*to), widthAt(*to));
-  own.source.push_back(ThalwegSource::Channel);
+  own.source.assign(own.line.size(), ThalwegSource::Channel);
   if (!last && own.joins < 0)
   {
     reverse(own);
@@ -408,8 +423,9 @@ void ChannelNet::joinEnd(std::size_t line, bool last)
   own.joins = own.joins < 0 ? to->line : own.joins;
 }
 
-// The nearest line in sight before an open end, not farther than both are wide together and four times the narrower
-// one; the gap is shorter than either line (ours).
+// The nearest line in sight before an open end, not farther than both are wide together; the gap is shorter than either
+// line and, unless the isobaths on the way tell that it goes down into a deeper channel, than four times the narrower
+// one is wide (ours).
 std::optional<ChannelNet::Junction> ChannelNet::ahead(std::size_t line, bool last) const
 {
   const ThalwegLine &own = lines_[line];
@@ -426,13 +442,20 @@ std::optional<ChannelNet::Junction> ChannelNet::ahead(std::size_t line, bool las
       const Point to = at(j);
       const double along = static_cast<double>(end.x - inner.x) * static_cast<double>(to.x - end.x) +
                            static_cast<double>(end.y - inner.y) * static_cast<double>(to.y - end.y);
-      if (along > 0.0 && dist(end, to) <= std::min(most, 4.0 * std::min(widthAt(j), width)))
+      if (along > 0.0 && dist(end, to) <= most &&
+          (dist(end, to) <= 4.0 * std::min(widthAt(j), width) || leadsDown(line, end, j)))
       {
         found.push_back(j);
       }
     }
   }
   return nearest(found, states_[line].level, end, width);
+}
+
+bool ChannelNet::leadsDown(std::size_t line, Point end, const Junction &to) const
+{
+  const double level = states_[line].level;
+  return states_[static_cast<std::size_t>(to.line)].level > level && charted_.descends(end, at(to), level);
 }
 
 double ChannelNet::widthAt(const Junction &j) const { return lines_[static_cast<std::size_t>(j.line)].width[j.vertex]; }

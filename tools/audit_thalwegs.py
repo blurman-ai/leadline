@@ -1,9 +1,12 @@
 """#118 audit of <out>.iso.thalwegs against the chart: what a reader of the map would object to.
 
 usage: audit_thalwegs.py <chart> <thalwegs> [--worst N]
-Prints one row: lines by rank, km by source, crossings of coast or quay, crossings of isobaths, of those the ones where a
-line that has crossed an isobath downwards crosses one at the same or a shallower depth later (it climbs), bends over 60
-degrees, and the share of the length that runs within a quarter of its own width of another line (doubles).
+Prints one row: lines by rank, km by source, crossings of coast or quay, crossings of isobaths, climbs, sills, bends over
+60 degrees, the share of the length that runs within a quarter of its own width of another line (doubles), and stretches
+along the edge of the chart (frame). For #252 a line must go down all the way from its head, also in the line it joins:
+  climb: it crosses or meets an isobath not deeper than one it has met before, or than the isobath of its head;
+  sill:  it meets a sounding or an isobath shallower than a depth before by more than 0.5 m + 1 % (CATZOC A1).
+Channels are not lines from a head and may be crossed by isobaths both ways; the way of a line ends there.
 """
 import argparse
 import numpy as np
@@ -28,6 +31,60 @@ def crossed(p, q, a, b):
     return i[keep][np.argsort(from_p[keep])]
 
 
+class Evidence:
+    """What a line has met so far on its way down."""
+
+    def __init__(self):
+        self.isobath = self.depth = -np.inf
+
+    def meet(self, z, isobath):
+        """'climbs', 'sill' or None for a charted depth met next."""
+        bad = 'climbs' if isobath and z <= self.isobath else None
+        if bad is None and z < self.depth - (0.5 + 0.01 * abs(self.depth)):
+            bad = 'sill'
+        self.isobath = max(self.isobath, z) if isobath else self.isobath
+        self.depth = max(self.depth, z)
+        return bad
+
+    def add(self, other):
+        self.isobath, self.depth = max(self.isobath, other.isobath), max(self.depth, other.depth)
+
+
+def frame_of(c, wall):
+    """Sides of depth areas that nothing else shares: there the chart ends."""
+    count = {}
+    for area in c['depare']:
+        for s in (area[-1] if isinstance(area, tuple) else area.get('segments', []) if isinstance(area, dict) else area):
+            k = tuple(sorted(((s[0], s[1]), (s[2], s[3]))))
+            count[k] = count.get(k, 0) + 1
+    shared = {tuple(sorted(((s[0], s[1]), (s[2], s[3])))) for s in wall}
+    shared |= {tuple(sorted(((s[0], s[1]), (s[2], s[3])))) for _, segs in c['contours'] for s in segs}
+    return [(*a, *b) for (a, b), n in count.items() if n == 1 and (a, b) not in shared]
+
+
+def off_line(p, a, b):
+    d = b - a
+    t = np.clip(((p - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-9), 0, 1)
+    return np.hypot(*(a + d * t[:, None] - p).T)
+
+
+def upstream_first(lines):
+    """Order in which every line comes after the ones that join it."""
+    left = [0] * len(lines)
+    for l in lines:
+        if l['joins'] >= 0:
+            left[l['joins']] += 1
+    ready, out = [i for i, n in enumerate(left) if n == 0], []
+    while ready:
+        i = ready.pop()
+        out.append(i)
+        j = lines[i]['joins']
+        if j >= 0:
+            left[j] -= 1
+            ready += [j] if left[j] == 0 else []
+    return out + sorted(set(range(len(lines))) - set(out))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('chart')
@@ -48,15 +105,23 @@ def main():
     wa, wb = world(wall)
     ia, ib = world([s for _, segs in c['contours'] for s in segs])
     depth = np.array([z for z, segs in c['contours'] for _ in segs])
+    fa, fb = world(frame_of(c, wall))
+    met = {(s[0], s[1]): (s[2], False) for s in c['soundings']}
+    for z, segs in c['contours']:
+        for s in segs:
+            met[s[0], s[1]] = met[s[2], s[3]] = (z, True)
+    sills, frame, arrive = 0, 0, {}
     km, bends, on_wall, iso, climbs, doubled, total, notes = [0, 0, 0], 0, 0, 0, 0, 0.0, 0.0, []
     line_pts = [np.array([p[:2] for p in l['pts']]) for l in lines]
     ends = np.array([p[k] for p in line_pts for k in (0, -1)]) if lines else np.zeros((0, 2))
     sa = np.concatenate([p[:-1] for p in line_pts]) if lines else np.zeros((0, 2))
     sb = np.concatenate([p[1:] for p in line_pts]) if lines else np.zeros((0, 2))
     owner = np.concatenate([np.full(len(p) - 1, k) for k, p in enumerate(line_pts)]) if lines else np.zeros(0)
-    for k, l in enumerate(lines):
+    for k in upstream_first(lines):
+        l = lines[k]
         p = line_pts[k]
-        deepest = -np.inf
+        way = Evidence()
+        keys = [tuple(int(v) for v in np.round((q - o) * scale)) for q in p]
         # only what lies in the box of this line, for speed
         low, high = p.min(0), p.max(0)
         wide = max(q[2] for q in l['pts'])
@@ -65,8 +130,8 @@ def main():
             return ((np.minimum(a, b) <= high + margin) & (np.maximum(a, b) >= low - margin)).all(1)
         w, s = boxed(wa, wb), boxed(ia, ib)
         la, lb, ca, cb, cz = wa[w], wb[w], ia[s], ib[s], depth[s]
-        o = boxed(sa, sb, wide) & (owner != k)
-        oa, ob = sa[o], sb[o]
+        other = boxed(sa, sb, wide) & (owner != k)
+        oa, ob = sa[other], sb[other]
         near_ends = ends[boxed(ends, ends, wide)]
         for i in range(len(p) - 1):
             step = float(np.hypot(*(p[i + 1] - p[i])))
@@ -74,12 +139,24 @@ def main():
             hit = crossed(p[i], p[i + 1], la, lb)
             on_wall += len(hit)
             notes += [(1e9, 'wall', *np.round(p[i]))] if len(hit) else []
-            for j in crossed(p[i], p[i + 1], ca, cb):
-                iso += 1
-                if cz[j] <= deepest and l['rank'] > 0:
-                    climbs += 1
-                    notes.append((step, 'climbs', *np.round(p[i])))
-                deepest = max(deepest, cz[j])
+            across = crossed(p[i], p[i + 1], ca, cb)
+            iso += len(across)
+            if l['rank'] > 0:
+                for z, isobath in ([met[keys[i]]] if keys[i] in met and i == 0 else []) + [(cz[j], True) for j in across]:
+                    bad = way.meet(z, isobath)
+                    climbs, sills = climbs + (bad == 'climbs'), sills + (bad == 'sill')
+                    notes += [(step, bad, *np.round(p[i]), k, z)] if bad else []
+                if keys[i + 1] in met:
+                    z, isobath = met[keys[i + 1]]
+                    bad = way.meet(z, isobath)
+                    climbs, sills = climbs + (bad == 'climbs'), sills + (bad == 'sill')
+                    notes += [(step, bad, *np.round(p[i + 1]), k, z)] if bad else []
+                for before in arrive.get((k, keys[i + 1]), []):
+                    way.add(before)
+                if len(fa):
+                    along = max(off_line(q, fa, fb).min() for q in (p[i], (p[i] + p[i + 1]) / 2, p[i + 1])) < 0.1 * step
+                    frame += along
+                    notes += [(step, 'frame', *np.round(p[i]), k)] if along else []
             total += step
             width = l['pts'][i][2]
             mid = (p[i] + p[i + 1]) / 2
@@ -95,9 +172,10 @@ def main():
                 u, v = p[i] - p[i - 1], p[i + 1] - p[i]
                 cos = float(u @ v) / max(1e-9, np.hypot(*u) * np.hypot(*v))
                 bends += cos < 0.5
+        arrive.setdefault((l['joins'], keys[-1]), []).append(way)
     n = [sum(l['rank'] == r for l in lines) for r in range(3)]
-    print(f"{n[0]}/{n[1]}/{n[2]} km {km[0]:.1f}/{km[1]:.1f}/{km[2]:.1f} wall {on_wall} iso {iso} climbs {climbs} "
-          f"bends60 {bends} double {100 * doubled / max(total, 1e-9):.1f}%")
+    print(f"{n[0]}/{n[1]}/{n[2]} km {km[0]:.1f}/{km[1]:.1f}/{km[2]:.1f} wall {on_wall} iso {iso} climbs {climbs} sills {sills} "
+          f"bends60 {bends} double {100 * doubled / max(total, 1e-9):.1f}% frame {frame}")
     for note in sorted(notes, reverse=True, key=lambda x: x[0])[:args.worst]:
         print('   ', *note)
 

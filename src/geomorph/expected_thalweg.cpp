@@ -9,6 +9,7 @@
 #include <map>
 #include <optional>
 #include <ostream>
+#include <set>
 #include <tuple>
 #include <utility>
 
@@ -42,40 +43,35 @@ double leastLength(const TinField &base)
 class DrainLines
 {
 public:
-  DrainLines(const ChartedLines &charted, const ChannelNet &net, const FlatDrain &drain, double least)
-      : charted_(charted), net_(net), drain_(drain), least_(least), owner_(drain.nodes.size(), -1),
-        fixed_(drain.nodes.size(), 0)
+  DrainLines(const ChartedLines &charted, const ChannelNet &net, FlatDrain drain, double least)
+      : charted_(charted), net_(net), drain_(std::move(drain)), least_(least), owner_(drain_.nodes.size(), -1),
+        fixed_(drain_.nodes.size(), 0)
   {
   }
 
-  // Lines that ended on a bank of this water go on in it if it is flat there; they have proved to be valleys above.
+  // Bays first, then ways between banks, not a second time around the same shoal. Lines that ended on a bank of this
+  // water go on in it if it is flat there; they have proved to be valleys above.
   void appendTo(std::vector<ThalwegLine> &out)
   {
     const int first = static_cast<int>(out.size());
     const std::map<Key, int> above = endsOf(out);
+    std::vector<DrainHead> passages;
     for (const DrainHead &head : byLength(above))
     {
       Path path = pathFrom(head);
       const auto from = above.find({head.at.x, head.at.y});
-      if (from == above.end() && !sticksOut(path))
-      {
-        continue;
-      }
-      const int own = first + static_cast<int>(paths_.size());
       if (from != above.end())
       {
-        out[static_cast<std::size_t>(from->second)].joins = own;
+        out[static_cast<std::size_t>(from->second)].joins = first + static_cast<int>(paths_.size());
       }
-      for (const int n : path.nodes)
+      if (from != above.end() || sticksOut(path, [](const DrainNode &n) { return n.banks[0] == n.banks[1]; }))
       {
-        owner_[node(n)] = owner_[node(n)] < 0 ? own : owner_[node(n)];
+        take(std::move(path), first);
+        continue;
       }
-      if (path.joins >= 0)
-      {
-        fixed_[node(path.nodes.back())] = 1;
-      }
-      paths_.push_back(std::move(path));
+      passages.push_back(head);
     }
+    addPassages(passages, first);
     std::transform(paths_.begin(), paths_.end(), std::back_inserter(out), [&](const Path &p) { return lineOf(p); });
   }
 
@@ -86,6 +82,37 @@ private:
     std::vector<int> nodes; // the last one may belong to the line that is joined
     int joins = -1;
   };
+
+  // A way between banks shows a valley only if one of them has no line beside it yet.
+  void addPassages(const std::vector<DrainHead> &heads, int first)
+  {
+    const auto fresh = [&](const DrainNode &n)
+    { return passed_.count(n.banks[0]) == 0 || passed_.count(n.banks[1]) == 0; };
+    for (const DrainHead &head : heads)
+    {
+      Path path = pathFrom(head);
+      if (sticksOut(path, fresh))
+      {
+        take(std::move(path), first);
+      }
+    }
+  }
+
+  void take(Path path, int first)
+  {
+    const int own = first + static_cast<int>(paths_.size());
+    for (const int n : path.nodes)
+    {
+      owner_[node(n)] = owner_[node(n)] < 0 ? own : owner_[node(n)];
+      passed_.insert(at(n).banks.begin(), at(n).banks.end());
+    }
+    if (path.joins >= 0)
+    {
+      fixed_[node(path.nodes.back())] = 1;
+    }
+    drain_.leadTo(path.nodes);
+    paths_.push_back(std::move(path));
+  }
 
   static std::size_t node(int n) { return static_cast<std::size_t>(n); }
   [[nodiscard]] const DrainNode &at(int n) const { return drain_.nodes[node(n)]; }
@@ -130,7 +157,7 @@ private:
   }
 
   // Bridges in water without any depth lead nowhere.
-  [[nodiscard]] bool drains(int n) const { return at(n).next >= 0 || at(n).way > 0.0; }
+  [[nodiscard]] bool drains(int n) const { return !std::isinf(at(n).way) && (at(n).next >= 0 || at(n).way > 0.0); }
   [[nodiscard]] double wayOf(const DrainHead &h) const { return at(h.node).way + dist(h.at, at(h.node).at); }
 
   [[nodiscard]] std::vector<DrainHead> byLength(const std::map<Key, int> &above) const
@@ -167,13 +194,14 @@ private:
   }
 
   // The straight distance to the head does not grow with the number of vertices on the banks, as the way does.
-  [[nodiscard]] bool sticksOut(const Path &path) const
+  template <typename Tells> [[nodiscard]] bool sticksOut(const Path &path, const Tells &tells) const
   {
     return std::any_of(path.nodes.begin(), path.nodes.end(),
                        [&](int n)
                        {
                          const double far = dist(path.head, at(n).at);
-                         return owner_[node(n)] < 0 && at(n).width > 0.0 && far >= least_ && far >= at(n).width;
+                         return owner_[node(n)] < 0 && at(n).width > 0.0 && far >= least_ && far >= at(n).width &&
+                                tells(at(n));
                        });
   }
 
@@ -243,7 +271,7 @@ private:
     backToLinks(nodes, place);
     leaveCoves(nodes, place);
     const std::optional<ChannelNet::Junction> channel =
-        path.joins < 0 ? channelFrom(at(path.nodes.back()).at, place.back()) : std::optional<ChannelNet::Junction>();
+        path.joins < 0 ? channelFrom(at(path.nodes.back()), place.back()) : std::optional<ChannelNet::Junction>();
     if (channel)
     {
       dropReturn(nodes, place, net_.at(*channel));
@@ -263,15 +291,16 @@ private:
   }
 
   // The drain ended here because a channel is in sight from its last link; `place` is the same end moved to the axis.
-  [[nodiscard]] std::optional<ChannelNet::Junction> channelFrom(Point link, Point &place) const
+  [[nodiscard]] std::optional<ChannelNet::Junction> channelFrom(const DrainNode &link, Point &place) const
   {
-    const std::optional<ChannelNet::Junction> found = net_.from(place);
-    if (found || place == link)
+    const double level = std::max(drain_.level, link.bank);
+    const std::optional<ChannelNet::Junction> found = net_.from(place, level);
+    if (found || place == link.at)
     {
       return found;
     }
-    const std::optional<ChannelNet::Junction> other = net_.from(link);
-    place = other ? link : place;
+    const std::optional<ChannelNet::Junction> other = net_.from(link.at, level);
+    place = other ? link.at : place;
     return other;
   }
 
@@ -284,7 +313,7 @@ private:
       const Point b = place.back();
       const double along = static_cast<double>(b.x - a.x) * static_cast<double>(to.x - b.x) +
                            static_cast<double>(b.y - a.y) * static_cast<double>(to.y - b.y);
-      if (along >= 0.0 || !charted_.goesDown(a, to, drain_.level))
+      if (along >= 0.0 || !charted_.descends(a, to, drain_.level))
       {
         return;
       }
@@ -320,10 +349,11 @@ private:
 
   const ChartedLines &charted_;
   const ChannelNet &net_;
-  const FlatDrain &drain_;
+  FlatDrain drain_;
   double least_;
   std::vector<int> owner_;
   std::vector<char> fixed_; // another line ends here
+  std::set<int> passed_;    // banks with a line beside them
   std::map<int, Point> middles_;
   std::vector<Path> paths_;
 };
@@ -340,15 +370,15 @@ std::vector<ThalwegLine> findThalwegs(const SparseChart &chart, const TinField &
   const ChartedLines charted(chart, base);
   const std::vector<char> water = offLand(chart, base);
   const ChannelNet net(charted, ChartedFaces(base, water), pairs);
+  const double least = leastLength(base);
   DrainRules rules;
   rules.wet = [&](Point a, Point b) { return charted.staysWet(a, b); };
-  rules.outlet = [&](Point p) -> std::optional<double>
+  rules.outlet = [&](Point p, double level) -> std::optional<double>
   {
-    const std::optional<ChannelNet::Junction> to = net.from(p);
+    const std::optional<ChannelNet::Junction> to = net.from(p, level);
     return to ? std::optional<double>(dist(p, net.at(*to))) : std::nullopt;
   };
   std::vector<ThalwegLine> out = net.lines();
-  const double least = leastLength(base);
   for (const FlatDrain &drain : flatDrains(chart, base, water, rules))
   {
     DrainLines(charted, net, drain, least).appendTo(out);

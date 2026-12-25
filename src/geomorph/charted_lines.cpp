@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <limits>
+#include <map>
 
 #include "chart_reader.h"
 #include "geomorph/ring_topology.h"
@@ -22,6 +24,26 @@ std::array<double, 2> between(Point a, Point b, double t)
 {
   return {static_cast<double>(a.x) + t * static_cast<double>(b.x - a.x),
           static_cast<double>(a.y) + t * static_cast<double>(b.y - a.y)};
+}
+
+// Share of the way from a to b at which the line p-q is met; both ends of a line that runs along the way lie on it.
+double crossingAt(Point a, Point b, Point p, Point q)
+{
+  const auto side = [&](Point r)
+  {
+    return static_cast<double>(b.x - a.x) * static_cast<double>(r.y - a.y) -
+           static_cast<double>(b.y - a.y) * static_cast<double>(r.x - a.x);
+  };
+  const auto along = [&](Point r)
+  {
+    return (static_cast<double>(b.x - a.x) * static_cast<double>(r.x - a.x) +
+            static_cast<double>(b.y - a.y) * static_cast<double>(r.y - a.y)) /
+           (dist(a, b) * dist(a, b));
+  };
+  const double sp = side(p);
+  const double sq = side(q);
+  const double t = sp == sq ? 0.5 : sp / (sp - sq);
+  return (1.0 - t) * along(p) + t * along(q);
 }
 
 } // namespace
@@ -55,6 +77,33 @@ bool ChartedLines::goesDown(Point a, Point b, double level) const
 {
   return !index_.anyAlong(a, b, [&](std::size_t i)
                           { return depth_[i] <= level && segProperlyCross(a, b, lines_[i].first, lines_[i].second); });
+}
+
+bool ChartedLines::descends(Point a, Point b, double level) const
+{
+  if (!goesDown(a, b, level))
+  {
+    return false;
+  }
+  constexpr double kSame = 1e-9;     // two sides of one line that meet on the way
+  std::map<std::size_t, double> met; // where on the way, per line
+  (void)index_.anyAlong(a, b,
+                        [&](std::size_t i)
+                        {
+                          const auto [p, q] = lines_[i];
+                          if (segmentsTouch(a, b, p, q))
+                          {
+                            met.emplace(i, crossingAt(a, b, p, q));
+                          }
+                          return false;
+                        });
+  std::vector<std::pair<double, double>> way;
+  std::transform(met.begin(), met.end(), std::back_inserter(way),
+                 [&](const auto &m) { return std::pair{m.second, depth_[m.first]}; });
+  std::sort(way.begin(), way.end());
+  return std::adjacent_find(way.begin(), way.end(), [](const auto &first, const auto &second)
+                            { return second.first > first.first + kSame && second.second <= first.second; }) ==
+         way.end();
 }
 
 bool ChartedLines::staysWet(Point a, Point b) const { return goesDown(a, b, kShore); }

@@ -32,8 +32,9 @@ public:
   [[nodiscard]] const std::vector<ThalwegLine> &lines() const { return lines_; }
   [[nodiscard]] Point at(const Junction &j) const { return lines_[static_cast<std::size_t>(j.line)].line[j.vertex]; }
 
-  // Nearest vertex of a channel line, for a place in the water of that channel from where the line is in sight.
-  [[nodiscard]] std::optional<Junction> from(Point p) const;
+  // Nearest vertex of a channel line, for a place in the water of that channel from where the straight way to the line
+  // only goes down. `level` is that of the banks at the place.
+  [[nodiscard]] std::optional<Junction> from(Point p, double level) const;
 
 private:
   struct Box
@@ -94,6 +95,7 @@ private:
   void closeGaps();
   void joinEnd(std::size_t line, bool last);
   [[nodiscard]] std::optional<Junction> ahead(std::size_t line, bool last) const;
+  [[nodiscard]] bool leadsDown(std::size_t line, Point end, const Junction &to) const;
   void unite(int a, int b);
 
   static Box boxOf(const std::vector<Point> &points, double margin);

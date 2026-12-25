@@ -7,9 +7,11 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <queue>
 #include <set>
 #include <tuple>
+#include <utility>
 
 #include "chart_reader.h"
 #include "dcel_ops.h"
@@ -38,9 +40,12 @@ struct Mesh
 {
   const TinField &base;
   Dcel dcel;
-  std::vector<double> rank;  // of the line on which a vertex lies; kNoBank for a sounding
-  std::vector<char> support; // a depth that nobody measured
-  std::vector<int> part;     // of every face: water that no line of the chart divides, or -1 off the water
+  std::vector<double> rank;            // of the line on which a vertex lies; kNoBank for a sounding
+  std::vector<char> support;           // a depth that nobody measured
+  std::vector<int> bank;               // per vertex: charted line on which it lies, the same number all along it
+  std::vector<int> whole;              // of every face: the same with the water on the edge of the chart
+  std::set<std::pair<int, int>> frame; // vertex and `whole` of the water that the edge of the chart cuts there
+  std::vector<int> part;               // of every face: water that no line of the chart divides, or -1 off the water
 };
 
 std::vector<double> ranksOf(const TinField &base)
@@ -71,6 +76,45 @@ std::vector<char> supportsOf(const SparseChart &chart, const Dcel &dcel)
   return out;
 }
 
+// Sides of one rank that meet belong to one bank.
+std::vector<int> banksAt(const TinField &base, const std::vector<double> &rank)
+{
+  std::vector<int> bank(rank.size());
+  std::iota(bank.begin(), bank.end(), 0);
+  const auto root = [&](int v)
+  {
+    while (bank[idx(v)] != v)
+    {
+      bank[idx(v)] = bank[idx(bank[idx(v)])];
+      v = bank[idx(v)];
+    }
+    return v;
+  };
+  for (const ConstraintSegment &c : base.ct.constrained)
+  {
+    if (rank[idx(c.u)] == rank[idx(c.v)])
+    {
+      bank[idx(root(c.u))] = root(c.v);
+    }
+  }
+  for (std::size_t v = 0; v < bank.size(); ++v)
+  {
+    bank[v] = root(static_cast<int>(v));
+  }
+  return bank;
+}
+
+// Whether the circle over a-b holds `apex`.
+bool seesObtuse(const Dcel &dcel, int apex, int a, int b)
+{
+  const Point p = dcel.vertices[idx(apex)];
+  const Point q = dcel.vertices[idx(a)];
+  const Point r = dcel.vertices[idx(b)];
+  return static_cast<double>(q.x - p.x) * static_cast<double>(r.x - p.x) +
+             static_cast<double>(q.y - p.y) * static_cast<double>(r.y - p.y) <
+         0.0;
+}
+
 void spreadPart(const Dcel &dcel, const std::vector<char> &water, int from, std::vector<int> &part)
 {
   std::vector<int> open{from};
@@ -91,20 +135,68 @@ void spreadPart(const Dcel &dcel, const std::vector<char> &water, int from, std:
   }
 }
 
-Mesh meshOf(const SparseChart &chart, const TinField &base, const std::vector<char> &offLand)
+// Numbers of the parts into which the lines divide the faces that `water` allows.
+std::vector<int> partsOf(const Dcel &dcel, const std::vector<char> &water)
 {
-  Mesh out{base, buildDcel(base.ct), ranksOf(base), {}, std::vector<int>(base.ct.mesh.triangles.size(), -1)};
-  const std::vector<char> water = surveyedWater(chart, base, out.dcel, offLand);
-  out.support = supportsOf(chart, out.dcel);
+  std::vector<int> part(water.size(), -1);
   int parts = 0;
   for (std::size_t f = 0; f < water.size(); ++f)
   {
-    if (water[f] != 0 && out.part[f] < 0)
+    if (water[f] != 0 && part[f] < 0)
     {
-      out.part[f] = parts++;
-      spreadPart(out.dcel, water, static_cast<int>(f), out.part);
+      part[f] = parts++;
+      spreadPart(dcel, water, static_cast<int>(f), part);
     }
   }
+  return part;
+}
+
+// Corners of a face on the edge of the chart: the ends of its open sides and a vertex so near to one that it is seen at
+// an obtuse angle. All of them if no side is open: then no survey covers it.
+std::vector<int> cutCorners(const Dcel &dcel, int face)
+{
+  std::vector<int> all;
+  std::vector<int> cut;
+  for (int he = 3 * face; he < 3 * face + 3; ++he)
+  {
+    const HalfEdge &side = dcel.halfEdges[idx(he)];
+    all.push_back(side.origin);
+    if (side.twin < 0 && !side.constrained)
+    {
+      const int to = halfEdgeDest(dcel, he);
+      const int apex = apexOf(dcel, he);
+      cut.insert(cut.end(), {side.origin, to, seesObtuse(dcel, apex, side.origin, to) ? apex : to});
+    }
+  }
+  return cut.empty() ? all : cut;
+}
+
+// Per vertex the water, by number, that ends there with the chart. The other side of a line is other water.
+std::set<std::pair<int, int>> frameOf(const Dcel &dcel, const std::vector<int> &whole, const std::vector<char> &water)
+{
+  std::set<std::pair<int, int>> out;
+  for (std::size_t f = 0; f < water.size(); ++f)
+  {
+    if (whole[f] >= 0 && water[f] == 0)
+    {
+      for (const int v : cutCorners(dcel, static_cast<int>(f)))
+      {
+        out.insert({v, whole[f]});
+      }
+    }
+  }
+  return out;
+}
+
+Mesh meshOf(const SparseChart &chart, const TinField &base, const std::vector<char> &offLand)
+{
+  Mesh out{base, buildDcel(base.ct), ranksOf(base), {}, {}, {}, {}, {}};
+  const std::vector<char> water = surveyedWater(chart, base, out.dcel, offLand);
+  out.support = supportsOf(chart, out.dcel);
+  out.bank = banksAt(base, out.rank);
+  out.whole = partsOf(out.dcel, offLand);
+  out.part = partsOf(out.dcel, water);
+  out.frame = frameOf(out.dcel, out.whole, water);
   return out;
 }
 
@@ -116,6 +208,46 @@ struct Reach
   int node = -1;
   bool operator>(const Reach &o) const { return std::tie(o.pass, way, node) > std::tie(pass, o.way, o.node); }
 };
+
+using Queue = std::priority_queue<Reach, std::vector<Reach>, std::greater<>>;
+
+// A charted depth is not shallower than that (S-57 CATZOC A1).
+double surely(double depth) { return depth - (0.5 + 0.01 * std::abs(depth)); }
+
+double passOf(const DrainNode &node) { return node.width > 0.0 ? kShore : node.depth; }
+
+Reach reachOf(const FlatDrain &drain, int node)
+{
+  const DrainNode &at = drain.nodes[idx(node)];
+  return {at.pass, at.way, std::isinf(at.way) ? -1 : node};
+}
+
+void spread(FlatDrain &drain, Queue &queue)
+{
+  while (!queue.empty())
+  {
+    const Reach here = queue.top();
+    queue.pop();
+    const Reach known = reachOf(drain, here.node);
+    if (known > here || here > known)
+    {
+      continue;
+    }
+    for (const int to : drain.links[idx(here.node)])
+    {
+      DrainNode &next = drain.nodes[idx(to)];
+      const Reach there{std::min(here.pass, passOf(next)), here.way + dist(drain.nodes[idx(here.node)].at, next.at),
+                        to};
+      if (!next.ends && reachOf(drain, to) > there)
+      {
+        next.pass = there.pass;
+        next.way = there.way;
+        next.next = here.node;
+        queue.push(there);
+      }
+    }
+  }
+}
 
 // One part of the water between banks of one rank.
 class LevelDrain
@@ -134,19 +266,17 @@ public:
       return {};
     }
     out_.level = rank_;
-    reach_.assign(out_.nodes.size(), {});
     const std::vector<char> banked = besideBanks();
     for (std::size_t i = 0; i < out_.nodes.size(); ++i)
     {
-      const int v = vertex_[i];
-      const bool open = v >= 0 && (mesh_.rank[idx(v)] != kNoBank || banked[i] == 0);
-      const std::optional<double> rest = rules_.outlet(out_.nodes[i].at);
+      const bool open = vertex_[i] >= 0 && (out_.nodes[i].ends || banked[i] == 0);
+      const std::optional<double> rest = rules_.outlet(out_.nodes[i].at, out_.nodes[i].bank);
       if (rest || open)
       {
         start(static_cast<int>(i), rest.value_or(0.0));
       }
     }
-    spread();
+    spread(out_, queue_);
     drainPools();
     return std::move(out_);
   }
@@ -159,17 +289,42 @@ private:
     return mesh_.support[idx(v)] == 0 && line > rank_ && (line != kNoBank || mesh_.base.depth[idx(v)] > rank_);
   }
 
-  int nodeAt(std::map<int, int> &ids, int key, int vertex, const Segment &span)
+  // A way ends on a deeper isobath and where the chart ends, it does not go along them. A bridge that hangs on the edge
+  // of the chart shows only where the line was cut.
+  [[nodiscard]] bool ends(int vertex, const std::array<int, 2> &span) const
+  {
+    return vertex >= 0 ? mesh_.rank[idx(vertex)] != kNoBank || isCut(vertex) : isCut(span[0]) || isCut(span[1]);
+  }
+
+  [[nodiscard]] bool isCut(int v) const { return mesh_.frame.count({v, mesh_.whole[idx(faces_.front())]}) != 0; }
+
+  [[nodiscard]] double bankOf(int v) const
+  {
+    if (v < 0)
+    {
+      return rank_;
+    }
+    const double depth = mesh_.base.depth[idx(v)];
+    return mesh_.rank[idx(v)] != kNoBank ? mesh_.rank[idx(v)] : std::max(rank_, surely(depth));
+  }
+
+  int nodeAt(std::map<int, int> &ids, int key, int vertex, const std::array<int, 2> &span)
   {
     const auto [it, fresh] = ids.emplace(key, static_cast<int>(out_.nodes.size()));
     if (fresh)
     {
-      const Point middle{(span.a.x + span.b.x) / 2, (span.a.y + span.b.y) / 2};
-      out_.nodes.push_back({middle, span.a, span.b, dist(span.a, span.b),
-                            vertex < 0 ? std::numeric_limits<double>::quiet_NaN() : mesh_.base.depth[idx(vertex)], -1,
-                            0.0});
+      DrainNode node;
+      node.a = mesh_.dcel.vertices[idx(span[0])];
+      node.b = mesh_.dcel.vertices[idx(span[1])];
+      node.at = {(node.a.x + node.b.x) / 2, (node.a.y + node.b.y) / 2};
+      node.width = dist(node.a, node.b);
+      node.depth = vertex < 0 ? std::numeric_limits<double>::quiet_NaN() : mesh_.base.depth[idx(vertex)];
+      node.banks = vertex < 0 ? std::array{mesh_.bank[idx(span[0])], mesh_.bank[idx(span[1])]} : node.banks;
+      node.bank = bankOf(vertex);
+      node.ends = ends(vertex, span);
+      out_.nodes.push_back(node);
       vertex_.push_back(vertex);
-      links_.emplace_back();
+      out_.links.emplace_back();
     }
     return it->second;
   }
@@ -181,8 +336,8 @@ private:
     {
       return;
     }
-    links_[idx(a)].push_back(b);
-    links_[idx(b)].push_back(a);
+    out_.links[idx(a)].push_back(b);
+    out_.links[idx(b)].push_back(a);
   }
 
   // Bridges and deeper corners of a face are joined; in a triangle with three bridges at the longest one.
@@ -196,20 +351,18 @@ private:
     {
       const HalfEdge &side = mesh_.dcel.halfEdges[idx(he)];
       const int to = halfEdgeDest(mesh_.dcel, he);
-      const Point a = mesh_.dcel.vertices[idx(side.origin)];
-      const Point b = mesh_.dcel.vertices[idx(to)];
       banks += isBank(side.origin) ? 1 : 0;
       if (isDeeper(side.origin))
       {
-        deeper.push_back(nodeAt(corners_, side.origin, side.origin, {a, a}));
+        deeper.push_back(nodeAt(corners_, side.origin, side.origin, {side.origin, side.origin}));
       }
       if (isBank(side.origin) && isBank(to) && !side.constrained && side.twin >= 0)
       {
-        bridges.push_back(nodeAt(sides_, sideOf(mesh_.dcel, he), -1, {a, b}));
+        bridges.push_back(nodeAt(sides_, sideOf(mesh_.dcel, he), -1, {side.origin, to}));
         corner = apexOf(mesh_.dcel, he);
       }
     }
-    if (banks == 3 && bridges.size() == 1 && isHead(f))
+    if (banks == 3 && bridges.size() == 1 && isHead(f) && !isCut(corner))
     {
       out_.heads.push_back({mesh_.dcel.vertices[idx(corner)], bridges.front()});
     }
@@ -272,42 +425,15 @@ private:
     return out;
   }
 
-  [[nodiscard]] double depthOf(int node) const
-  {
-    const int v = vertex_[idx(node)];
-    return v >= 0 ? mesh_.base.depth[idx(v)] : kShore;
-  }
-
   void start(int node, double rest)
   {
-    reach_[idx(node)] = {depthOf(node), rest, node};
-    queue_.push(reach_[idx(node)]);
+    DrainNode &at = out_.nodes[idx(node)];
+    at.pass = passOf(at);
+    at.way = rest;
+    queue_.push({at.pass, rest, node});
   }
 
-  void spread()
-  {
-    while (!queue_.empty())
-    {
-      const Reach here = queue_.top();
-      queue_.pop();
-      if (reach_[idx(here.node)] > here || here > reach_[idx(here.node)])
-      {
-        continue;
-      }
-      out_.nodes[idx(here.node)].way = here.way;
-      for (const int to : links_[idx(here.node)])
-      {
-        const Reach there{std::min(here.pass, depthOf(to)),
-                          here.way + dist(out_.nodes[idx(here.node)].at, out_.nodes[idx(to)].at), to};
-        if (reach_[idx(to)].node < 0 || reach_[idx(to)] > there)
-        {
-          reach_[idx(to)] = there;
-          out_.nodes[idx(to)].next = here.node;
-          queue_.push(there);
-        }
-      }
-    }
-  }
+  [[nodiscard]] bool reached(int node) const { return !std::isinf(out_.nodes[idx(node)].way); }
 
   // Water that no outlet drains runs to its own deepest sounding.
   void drainPools()
@@ -315,26 +441,26 @@ private:
     std::vector<int> left;
     for (std::size_t i = 0; i < out_.nodes.size(); ++i)
     {
-      if (reach_[i].node < 0 && vertex_[i] >= 0)
+      if (!reached(static_cast<int>(i)) && vertex_[i] >= 0)
       {
         left.push_back(static_cast<int>(i));
       }
     }
-    std::sort(left.begin(), left.end(),
-              [&](int a, int b) { return std::make_tuple(-depthOf(a), a) < std::make_tuple(-depthOf(b), b); });
+    std::sort(
+        left.begin(), left.end(), [&](int a, int b)
+        { return std::make_tuple(-passOf(out_.nodes[idx(a)]), a) < std::make_tuple(-passOf(out_.nodes[idx(b)]), b); });
     for (const int node : left)
     {
-      if (reach_[idx(node)].node < 0)
+      if (!reached(node))
       {
         start(node, 0.0);
-        spread();
+        spread(out_, queue_);
       }
     }
     // Heads that see no depth at all have no way down.
     std::vector<DrainHead> &heads = out_.heads;
-    heads.erase(
-        std::remove_if(heads.begin(), heads.end(), [&](const DrainHead &h) { return reach_[idx(h.node)].node < 0; }),
-        heads.end());
+    heads.erase(std::remove_if(heads.begin(), heads.end(), [&](const DrainHead &h) { return !reached(h.node); }),
+                heads.end());
   }
 
   const Mesh &mesh_;
@@ -343,11 +469,9 @@ private:
   const DrainRules &rules_;
   FlatDrain out_;
   std::vector<int> vertex_; // per node: the mesh vertex, -1 on a bridge
-  std::vector<std::vector<int>> links_;
   std::map<int, int> corners_;
   std::map<int, int> sides_;
-  std::vector<Reach> reach_;
-  std::priority_queue<Reach, std::vector<Reach>, std::greater<>> queue_;
+  Queue queue_;
 };
 
 std::set<double> banksOf(const Mesh &mesh, const std::vector<int> &faces)
@@ -366,6 +490,17 @@ std::set<double> banksOf(const Mesh &mesh, const std::vector<int> &faces)
 }
 
 } // namespace
+
+void FlatDrain::leadTo(const std::vector<int> &line)
+{
+  Queue queue;
+  for (const int n : line)
+  {
+    nodes[idx(n)].way = 0.0;
+    queue.push({nodes[idx(n)].pass, 0.0, n});
+  }
+  spread(*this, queue);
+}
 
 std::vector<FlatDrain> flatDrains(const SparseChart &chart, const TinField &base, const std::vector<char> &offLand,
                                   const DrainRules &rules)

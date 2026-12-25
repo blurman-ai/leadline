@@ -26,6 +26,10 @@ public:
   // Only lines deeper than `level` are crossed.
   [[nodiscard]] bool goesDown(Point a, Point b, double level) const;
 
+  // Every line crossed on the way from a to b is deeper than the one before, the first one deeper than `level`. A bank
+  // on the way, or the way out of a hole, crosses one isobath twice.
+  [[nodiscard]] bool descends(Point a, Point b, double level) const;
+
   // No coast, quay or land is crossed.
   [[nodiscard]] bool staysWet(Point a, Point b) const;
 

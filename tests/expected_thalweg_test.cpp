@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -11,9 +12,14 @@
 #include "compartment_checks.h"
 #include "densify.h"
 #include "geomorph/channel_middle.h"
+#include "geomorph/channel_net.h"
+#include "geomorph/charted_faces.h"
+#include "geomorph/charted_lines.h"
 #include "geomorph/expected_thalweg.h"
+#include "geomorph/flat_drain.h"
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
+#include "geomorph/water_faces.h"
 #include "predicates.h"
 #include "stage4.h"
 #include "test_harness.h"
@@ -163,6 +169,14 @@ std::size_t countOf(const std::vector<ThalwegLine> &lines, ThalwegRank rank)
 {
   return static_cast<std::size_t>(
       std::count_if(lines.begin(), lines.end(), [&](const ThalwegLine &l) { return l.rank == rank; }));
+}
+
+DrainRules anyWater()
+{
+  DrainRules rules;
+  rules.outlet = [](Point, double) { return std::optional<double>(); };
+  rules.wet = [](Point, Point) { return true; };
+  return rules;
 }
 
 } // namespace
@@ -320,4 +334,158 @@ LL_TEST(thalwegs_are_part_of_the_product_surface)
   CHECK(withBeds == text());
   params.tension.channelBeds = false;
   CHECK(withBeds == text());
+}
+
+LL_TEST(thalweg_goes_around_a_shoal_on_one_side_only)
+{
+  // Two bays beside each other open into a strait between their coast and one long shoal.
+  SparseChart chart;
+  chart.contours.push_back({kBank, lineSegments(dense({{0, 3000},
+                                                       {0, 1100},
+                                                       {-1400, 1050},
+                                                       {-1500, 1000},
+                                                       {-1400, 950},
+                                                       {0, 900},
+                                                       {0, -900},
+                                                       {-1000, -950},
+                                                       {-1100, -1000},
+                                                       {-1000, -1050},
+                                                       {0, -1100},
+                                                       {0, -3000}}))});
+  chart.contours.push_back(
+      {kBank, lineSegments(dense({{300, -1300}, {600, -1300}, {600, 1300}, {300, 1300}, {300, -1300}}))});
+  for (std::int64_t y = -1200; y <= 1200; y += 400)
+  {
+    chart.soundings.push_back({{450, y}, 3.0});
+  }
+  for (std::int64_t y = -2800; y <= 2800; y += 400)
+  {
+    chart.soundings.push_back({{-1800, y}, 2.0});
+    chart.soundings.push_back({{1500, y}, 9.0});
+    chart.soundings.push_back({{2200, y}, 11.0});
+  }
+  const std::vector<ThalwegLine> lines = linesOf(chart);
+  REQUIRE(lines.size() == 2);
+  CHECK(lines[0].line.front().x <= -1400);
+  CHECK(lines[1].line.front().x <= -1000 && lines[1].line.front().x > -1400);
+  CHECK(lines[1].joins == 0);
+  CHECK(lines[1].line.back().x < 300); // in the strait, not behind the shoal
+}
+
+LL_TEST(thalweg_does_not_run_beside_a_shoal_that_has_a_line)
+{
+  // A wide bay with a long shoal in the middle; the notch in its northern bank is no bay.
+  SparseChart chart;
+  chart.contours.push_back({kBank, lineSegments(dense({{3000, 2000},
+                                                       {3000, 400},
+                                                       {1050, 400},
+                                                       {1025, 430},
+                                                       {1000, 400},
+                                                       {300, 400},
+                                                       {0, 100},
+                                                       {300, -400},
+                                                       {3000, -400},
+                                                       {3000, -2000}}))});
+  chart.contours.push_back(
+      {kBank, lineSegments(dense({{700, -200}, {2600, -200}, {2600, 200}, {700, 200}, {700, -200}}))});
+  chart.soundings.push_back({{-500, 0}, 2.0});
+  for (std::int64_t x = 800; x < 2600; x += 300)
+  {
+    chart.soundings.push_back({{x, 0}, 3.0});
+    chart.soundings.push_back({{x, 1500}, 2.0});
+    chart.soundings.push_back({{x, -1500}, 2.0});
+  }
+  for (std::int64_t y = -1500; y <= 1500; y += 500)
+  {
+    chart.soundings.push_back({{3500, y}, 7.0});
+    chart.soundings.push_back({{4000, y}, 9.0});
+    chart.soundings.push_back({{4500, y}, 11.0});
+  }
+  const std::vector<ThalwegLine> lines = linesOf(chart);
+  REQUIRE(lines.size() == 1);
+  CHECK(lines[0].line.front().x <= 300);
+}
+
+LL_TEST(thalweg_does_not_climb_over_a_shoal_on_its_way_into_a_channel)
+{
+  SparseChart chart = channel(false);
+  const std::vector<IsobathPair> pairs = channelsOf(chart);
+  const Point shoal{2000, middleAt(2000) + 34};
+  chart.contours.push_back({7.0, square(shoal.x, shoal.y, 18)});
+  chart.soundings.push_back({shoal, 6.0});
+  const TinField base = buildMeshFromChart(chart).tin;
+  const ChartedLines charted(chart, base);
+  const ChannelNet net(charted, ChartedFaces(base, offLand(chart, base)), pairs);
+  REQUIRE(net.lines().size() == 1);
+  const Point from{2000, middleAt(2000) + 56};
+  const auto to = net.from(from, kBank);
+  CHECK(!to ||
+        !crosses({ThalwegLine{ThalwegRank::Main, {from, net.at(*to)}, {}, {}, -1}}, chart.contours.back().segments));
+  CHECK(!charted.descends(from, {2000, middleAt(2000)}, kBank)); // over the shoal: 7 m twice
+  CHECK(charted.descends(from, {2000, shoal.y + 4}, kBank));
+  CHECK(!charted.descends(from, {2000, shoal.y + 4}, 7.0));
+}
+
+LL_TEST(thalweg_drain_ends_on_a_deeper_isobath_and_does_not_run_along_it)
+{
+  SparseChart chart = bay();
+  chart.contours.push_back({8.0, lineSegments(dense({{2600, -1900}, {2600, 1900}}))});
+  const TinField base = buildMeshFromChart(chart).tin;
+  DrainRules rules = anyWater();
+  // The farther from the axis, the farther is the outlet: along the isobath it would be nearer.
+  rules.outlet = [](Point p, double) -> std::optional<double>
+  { return p.x == 2600 ? std::optional<double>(1000.0 + 2.0 * static_cast<double>(std::abs(p.y))) : std::nullopt; };
+  const std::vector<FlatDrain> drains = flatDrains(chart, base, offLand(chart, base), rules);
+  REQUIRE(!drains.empty());
+  std::size_t met = 0;
+  for (const DrainNode &n : drains.front().nodes)
+  {
+    met += n.at.x == 2600 ? 1 : 0;
+    CHECK(n.at.x != 2600 || n.next < 0);
+  }
+  CHECK(met > 2);
+}
+
+LL_TEST(thalweg_drain_does_not_run_along_the_edge_of_the_chart)
+{
+  // The chart ends across the bay, just behind a row of depths.
+  SparseChart chart;
+  chart.contours.push_back({kBank, lineSegments(dense({{1500, 100}, {100, 100}, {0, 0}, {100, -100}, {1500, -100}}))});
+  for (std::int64_t x = -300; x <= 1500; x += 300)
+  {
+    chart.soundings.push_back({{x, 1000}, 2.0});
+    chart.soundings.push_back({{x, -1000}, 2.0});
+  }
+  chart.soundings.push_back({{1490, -50}, 6.0});
+  chart.soundings.push_back({{1490, 0}, 8.0});
+  chart.soundings.push_back({{1490, 50}, 10.0});
+  const TinField base = buildMeshFromChart(chart).tin;
+  const std::vector<FlatDrain> drains = flatDrains(chart, base, offLand(chart, base), anyWater());
+  REQUIRE(!drains.empty());
+  const std::vector<DrainNode> &nodes = drains.front().nodes;
+  const auto near = std::find_if(nodes.begin(), nodes.end(), [](const DrainNode &n) { return n.at == Point{1490, 0}; });
+  REQUIRE(near != nodes.end());
+  CHECK(near->next < 0); // not on to the deeper one beside it
+}
+
+LL_TEST(thalweg_of_a_narrow_channel_goes_down_into_a_deeper_one)
+{
+  // A canal 30 wide between 3 m isobaths ends 140 above the middle of a channel 120 wide between 5 m isobaths.
+  SparseChart chart = channel(false);
+  const std::int64_t mouth = middleAt(2000) + 140;
+  for (const std::int64_t side : {-15, 15})
+  {
+    chart.contours.push_back({3.0, lineSegments(dense({{2000 + side, mouth}, {2000 + side, mouth + 1600}}, 20.0))});
+  }
+  for (std::int64_t y = mouth + 100; y < mouth + 1600; y += 200)
+  {
+    chart.soundings.push_back({{2000, y}, 4.0});
+    chart.soundings.push_back({{1800, y}, 1.0});
+    chart.soundings.push_back({{2200, y}, 1.0});
+  }
+  const std::vector<IsobathPair> pairs = channelsOf(chart);
+  const std::vector<ThalwegLine> lines = findThalwegs(chart, buildMeshFromChart(chart).tin, pairs);
+  REQUIRE(countOf(lines, ThalwegRank::Channel) == 2);
+  CHECK(lines[1].line.front().y > mouth + 1000);
+  CHECK(lines[1].joins == 0);
 }
