@@ -7,12 +7,12 @@ The hold-out bench is a property of the COARSE chart: one charted rung is remove
 | coarse chart | hidden rung | naive | new |
 |---|---:|---:|---:|
 | NO3B1208 | 100 | 59.387 | 59.167 |
-| JP44MONC | 5 | 131.137 | 113.422 |
-| JP34NC8G | 20 | 330.649 | 339.540 |
-| GR3CFQQK | 10 | 127.725 | 127.910 |
-| GR4APP12 | 100 | 97.891 | 104.741 |
-| AU439145 | 5 | 148.464 | 149.448 |
-| US3EC08M | 9 | 195.157 | 195.322 |
+| JP44MONC | 5 | 131.137 | 113.424 |
+| JP34NC8G | 20 | 330.649 | 339.579 |
+| GR3CFQQK | 10 | 127.725 | 127.913 |
+| GR4APP12 | 100 | 97.891 | 104.742 |
+| AU439145 | 5 | 148.464 | 149.447 |
+| US3EC08M | 9 | 195.157 | 195.275 |
 
 Backwards direction (`ref`, hidden rung → reconstruction):
 
@@ -20,11 +20,11 @@ Backwards direction (`ref`, hidden rung → reconstruction):
 |---|---:|---:|
 | NO3B1208 | 143.888 | 144.265 |
 | JP44MONC | 89.096 | 93.773 |
-| JP34NC8G | 356.564 | 394.625 |
+| JP34NC8G | 356.564 | 394.670 |
 | GR3CFQQK | 63.247 | 63.783 |
-| GR4APP12 | 110.327 | 115.464 |
-| AU439145 | 101.996 | 104.791 |
-| US3EC08M | 302.906 | 308.494 |
+| GR4APP12 | 110.327 | 115.466 |
+| AU439145 | 101.996 | 104.789 |
+| US3EC08M | 302.906 | 308.471 |
 
 Ratio to naive (1.0000 = unchanged, below 1 = closer to the hidden rung):
 
@@ -32,11 +32,11 @@ Ratio to naive (1.0000 = unchanged, below 1 = closer to the hidden rung):
 |---|---:|---:|
 | NO3B1208 | 1.0000 | 0.9963 |
 | JP44MONC | 1.0000 | 0.8649 |
-| JP34NC8G | 1.0000 | 1.0269 |
-| GR3CFQQK | 1.0000 | 1.0014 |
+| JP34NC8G | 1.0000 | 1.0270 |
+| GR3CFQQK | 1.0000 | 1.0015 |
 | GR4APP12 | 1.0000 | 1.0700 |
 | AU439145 | 1.0000 | 1.0066 |
-| US3EC08M | 1.0000 | 1.0008 |
+| US3EC08M | 1.0000 | 1.0006 |
 
 ## Axis 1b — isobath eye: reconstruction of the hidden rung and of the absent Band-5 levels
 
@@ -48,11 +48,11 @@ Hidden-rung reconstruction, mean turning angle (deg):
 |---|---:|---:|---:|
 | NO3B1208 | 17.87 | 17.87 | 16.16 |
 | JP44MONC | 16.25 | 16.62 | 11.52 |
-| JP34NC8G | 15.66 | 16.88 | 11.01 |
+| JP34NC8G | 15.66 | 16.95 | 11.01 |
 | GR3CFQQK | 18.02 | 18.06 | 14.85 |
 | GR4APP12 | 8.94 | 10.05 | 14.46 |
-| AU439145 | 13.90 | 14.10 | 3.39 |
-| US3EC08M | 12.82 | 13.11 | 11.69 |
+| AU439145 | 13.90 | 14.09 | 3.39 |
+| US3EC08M | 12.82 | 13.13 | 11.69 |
 
 Hidden-rung reconstruction, components:
 
@@ -105,12 +105,12 @@ Absent-level isobath: components reconstruction/truth (fragmentation; more = con
 | coarse chart | naive | new |
 |---|---:|---:|
 | NO3B1208 | 121042/422937 | 120528/422937 |
-| JP44MONC | 10478/111051 | 10397/111051 |
-| JP34NC8G | 50708/166880 | 48970/166880 |
-| GR3CFQQK | 37405/204576 | 37365/204576 |
+| JP44MONC | 10478/111051 | 10407/111051 |
+| JP34NC8G | 50708/166880 | 49507/166880 |
+| GR3CFQQK | 37405/204576 | 37366/204576 |
 | GR4APP12 | 23796/162809 | 23628/162809 |
-| AU439145 | 259816/642842 | 260399/642842 |
-| US3EC08M | 296663/425742 | 296594/425742 |
+| AU439145 | 259816/642842 | 259883/642842 |
+| US3EC08M | 296663/425742 | 296607/425742 |
 
 ## Axis 2 — depth guard: Band-5 SOUNDG RMSE (m), catastrophe tripwire only
 
@@ -123,8 +123,8 @@ Not a scored axis at this stage (DECISIONS 2026-12-04 staging amendment): baseli
 | NO3B1208__NO5E1209 | 17.261 | 17.261 |
 | JP44MONC__JP54MONC | n=0 | n=0 |
 | JP44MONC__JP54MOND | n=0 | n=0 |
-| JP34NC8G__JP54NC8J | 12.700 | 13.041 |
-| GR3CFQQK__GR5QQK08 | 6.423 | 6.478 |
+| JP34NC8G__JP54NC8J | 12.700 | 13.039 |
+| GR3CFQQK__GR5QQK08 | 6.423 | 6.466 |
 | GR4APP12__GR5V6K03 | 7.406 | 7.534 |
 | AU439145__AU5HAS01 | 1.393 | 1.400 |
 | AU439145__AU5HIN01 | 1.833 | 1.833 |
@@ -140,8 +140,8 @@ Ratio to naive:
 | NO3B1208__NO5E1209 | 1.0000 | 1.0000 blind |
 | JP44MONC__JP54MONC | 1.0000 | n=0 |
 | JP44MONC__JP54MOND | 1.0000 | n=0 |
-| JP34NC8G__JP54NC8J | 1.0000 | 1.0269 |
-| GR3CFQQK__GR5QQK08 | 1.0000 | 1.0086 |
+| JP34NC8G__JP54NC8J | 1.0000 | 1.0267 |
+| GR3CFQQK__GR5QQK08 | 1.0000 | 1.0067 |
 | GR4APP12__GR5V6K03 | 1.0000 | 1.0173 |
 | AU439145__AU5HAS01 | 1.0000 | 1.0050 |
 | AU439145__AU5HIN01 | 1.0000 | 1.0000 blind |
@@ -157,8 +157,8 @@ Samples within 150 m of one of the variant's inserted vertices are `affected`; t
 | new | NO3B1208__NO5D1211 | 119: 23.273→23.273 | 283: 18.680→18.680 |
 | new | NO3B1208__NO5D1311 | 26: 17.061→17.061 | 227: 18.875→18.875 |
 | new | NO3B1208__NO5E1209 | 24: 20.508→20.507 | 407: 17.050→17.050 |
-| new | JP34NC8G__JP54NC8J | 2059: 14.827→15.318 | 1558: 9.161→9.205 |
-| new | GR3CFQQK__GR5QQK08 | 1194: 6.724→6.815 | 881: 5.991→5.991 |
+| new | JP34NC8G__JP54NC8J | 2059: 14.827→15.315 | 1558: 9.161→9.205 |
+| new | GR3CFQQK__GR5QQK08 | 1194: 6.724→6.795 | 881: 5.991→5.991 |
 | new | GR4APP12__GR5V6K03 | 1434: 7.618→7.773 | 360: 6.495→6.496 |
 | new | AU439145__AU5HAS01 | 335: 1.268→1.278 | 82: 1.816→1.816 |
 | new | AU439145__AU5HIN01 | 161: 1.588→1.588 | 188: 2.019→2.019 |
@@ -170,6 +170,6 @@ Samples within 150 m of one of the variant's inserted vertices are `affected`; t
 Promotion requires the objective axis to clear the noise floor on the frozen hold-out: the upper end of `shape_ci95` must be below 1.0 and no chart may be worse by more than 5%. The guard tripwire must also be clean (no measured cell above +2%). RMSE is not scored: it is the sanity check on the way in, and a discriminating instrument only in phase B. `shape_ci95` is a deterministic percentile bootstrap over coarse charts; `guard_ci95` resamples whole coarse-chart clusters because several truth cells share one coarse surface. Both use 10000 replicas and fixed seed 16720261208. Small chart counts make these intervals wide; that width is the promotion signal, not a reporting defect.
 
 ```
-VERDICT variant=new shape_geomean=0.9935 shape_ci95=[0.9431,1.0318] shape_signs better=2 worse=5 unchanged=0 of=7 shape_charts_worse_than_+5%=1 guard_geomean=1.0057 guard_ci95=[1.0011,1.0146] guard_worst=1.0269 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=6 rule=NOT MET
+VERDICT variant=new shape_geomean=0.9935 shape_ci95=[0.9431,1.0318] shape_signs better=2 worse=5 unchanged=0 of=7 shape_charts_worse_than_+5%=1 guard_geomean=1.0055 guard_ci95=[1.0010,1.0143] guard_worst=1.0267 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=6 rule=NOT MET
 CELLS present=24 of 24 failed=0
 ```

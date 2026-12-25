@@ -4279,7 +4279,7 @@ than 0.5 m shallower than before, for most of the 25 largest an old overshoot be
 
 **After the second review.** Rule 5 took every isobath for a closed one. On NO3B1208 18 of 182 pieces of the 100 m isobath are open. Of 9878 bed vertices with a depth on 31 charts 3 changed: AU439145 (24273, 75102), 5.0 -> 9.2 m beside a
 sounding of 9.2, where the bed only touches a ring round a shoal. Without the rule for slopes 65 vertices get deeper, 52 on NO3B1208 by up to 41 m, all but these 3 through gaps in lines; without the bound to the part of the channel 12, one of them
-through a gap 20 km away.
+through a gap 20 km away. The depth of an isobath is that of the line: its vertex on a shore or an island has the depth of the shore, and the limit was off there. 6223 pieces on 26 charts end so; no bed vertex changed by it.
 
 **Public source.** IHO S-57 Appendix B.1 Annex A (UOC), 5.4.3: DRVAL1 and DRVAL2 are the shallowest and deepest depth of the area. Hutchinson (1989) for the bed as a breakline (#258). The five rules are our own; that water between two isobaths lies between their depths is what an isobath means.
 
@@ -4314,16 +4314,18 @@ Old default: the spline as solved, inside the bounds of areas and levels. No con
 **Why.** A fourth-order spline has no maximum principle: the slope from the shore goes on under flat water. On 31 charts 2176 vertices in open water lay more than 1 m below everything charted around them, the worst
 by 115 m (JP54NC8J (15921, 6885)), and 602 as far above. Now none does. No charted depth and no bed moves. The time of a build does not change (US3EC08M 5 min 25 s of processor time against 5 min 23 s).
 
+**Bounds.** The limiter runs after the clamp to levels, areas and beds and keeps to it. A bound that makes an extremum itself yields there, 591 of 103874 moved vertices, for most are levels around the first guess of a vertex.
+
 **Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/267/holdout/`. Against the plain TIN: **MET** (shape 0.915, interval 0.846 to 0.978, worst depth cell 1.003; the product of #262 had 0.921). Against the product: **NOT MET**
-(0.9935, interval 0.943 to 1.032). JP44MONC is better by 14%; GR4APP12 is worse by 7%, over the line of 5%; the worst depth cell is 1.027, JP34NC8G, over the tripwire of 2%. The reason: in 569 of 10173 checked places the
+(0.9935, interval 0.943 to 1.032). JP44MONC is better by 14%; GR4APP12 is worse by 7%, over the line of 5%; the worst depth cell is 1.027, JP34NC8G, over the tripwire of 2%. The reason: in 681 of 10173 checked places the
 depth moved, and there the detailed chart is often deeper than every sounding of the coarse one, so an invented dive was by chance nearer (mean error there 15.9 -> 18.5 m on JP34NC8G, 3.9 -> 5.7 on GR4APP12). The loss is on the
-shallow side: places more than 2 m deeper than the truth go from 934 to 916. No rule was chosen by the gate. On by default is therefore a choice for safety and not a gain in the mean.
+shallow side: places more than 2 m deeper than the truth go from 986 to 968. No rule was chosen by the gate. On by default is therefore a choice for safety and not a gain in the mean.
 
 **Hidden soundings.** Level: 16 charts, the mean error moves by -0.085 to +0.076 m, on all but US5BALAF (+0.007) by less than two standard errors. The largest error on the deep side falls from 9.7 to 4.8 m on
 8T62B201 and grows nowhere.
 
 **Rejected.** More tension everywhere (not run): short of the harmonic function it has no maximum principle at any value. The harmonic function everywhere (not run): cones round every sounding. A clamp to the depths around: a flat floor with a sharp edge, and a
-radius to choose. Lowering the share in the extremum only, without the vertices beside it: not finished after 100 rounds on JP54NC8H; with them 27 rounds.
+radius to choose. Lowering the share in the extremum only, without the vertices beside it: not finished after 100 rounds on JP54NC8H; with them at most 38 rounds. The bounds of the solve (levels, areas) kept without exception: 28 humps and 6 hollows of more than 1 m that only a bound held.
 
 **Known loss.** Hollows on beds and inside closed isobaths remain, most of them on NO3B1208: #269, #270.
 

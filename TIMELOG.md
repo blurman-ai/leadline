@@ -1006,6 +1006,7 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Iterations: 2 forms of the limiter, 1 repair of ties at one level
 - What was done: open water no longer dives below, or rises above, everything charted around it; real pits, beds and closed isobaths stay.
 - Where we got stuck / what was unexpected: the zigzag bundle of isobaths across the channel of JP34NC8G was the wall of such a dive, not a fault of the lines.
+- After the reviews of #267: an open isobath does not shut a channel, a gap in the drawing does not open it; the limiter keeps to the bounds that were there before it. Each of the two repairs first brought a new fault, found on the whole set of charts and not by a test.
 - After the review of #262: a bed out of a pool stays above the isobath it came out of; the first form of that rule failed because lines are broken at steep walls.
 - Main takeaway in plain words: a smooth surface may invent a pit. Ask of every pit which charted depth lies in it.
 

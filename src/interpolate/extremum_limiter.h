@@ -41,7 +41,7 @@ struct LimiterStats
 
 struct LimiterRun
 {
-  int mostRounds = 100; // the corpus needs 27
+  int mostRounds = 100; // the corpus needs 38
   // Brings depths into the bounds of the solve, an interval at every vertex; the surface to limit lies in them.
   std::function<void(std::vector<double> &)> bound;
 };
