@@ -70,11 +70,11 @@ AreaIndex landOf(const SparseChart &chart)
   return AreaIndex(edges);
 }
 
-// Sides that join two charted lines and are no part of one.
-class DamTest
+// Shallowest depth that a side of a triangle is charted with: at a sounding, or all along a charted line.
+class ToldOnSide
 {
 public:
-  explicit DamTest(const TinField &surface) : onLine_(surface.ct.mesh.vertices.size(), 0)
+  explicit ToldOnSide(const TinField &surface) : onLine_(surface.ct.mesh.vertices.size(), 0)
   {
     for (const ConstraintSegment &c : surface.ct.constrained)
     {
@@ -83,10 +83,12 @@ public:
     }
   }
 
-  bool operator()(int u, int v) const
+  double operator()(std::pair<int, int> side, std::pair<double, double> depth) const
   {
-    return onLine_[static_cast<std::size_t>(u)] != 0 && onLine_[static_cast<std::size_t>(v)] != 0 &&
-           charted_.count(std::minmax(u, v)) == 0;
+    const bool line = charted_.count(std::minmax(side.first, side.second)) != 0;
+    const auto at = [&](int v, double z)
+    { return line || onLine_[static_cast<std::size_t>(v)] == 0 ? z : std::numeric_limits<double>::infinity(); };
+    return std::min(at(side.first, depth.first), at(side.second, depth.second));
   }
 
 private:
@@ -123,7 +125,7 @@ ChartedLines::ChartedLines(const SparseChart &chart, const TinField &base, const
 void ChartedLines::addSides(const TinField &surface)
 {
   const std::vector<std::array<double, 3>> depths = cornerDepths(surface);
-  const DamTest isDam(surface);
+  const ToldOnSide told(surface);
   std::map<std::pair<int, int>, std::pair<double, double>> known; // a side has the same depths in both triangles, but
   for (std::size_t f = 0; f < depths.size(); ++f)                 // beside a coast
   {
@@ -141,7 +143,7 @@ void ChartedLines::addSides(const TinField &surface)
       sides_.emplace_back(surface.ct.mesh.vertices[static_cast<std::size_t>(v[k])],
                           surface.ct.mesh.vertices[static_cast<std::size_t>(v[next])]);
       sideDepth_.emplace_back(depths[f][k], depths[f][next]);
-      sideDams_.push_back(isDam(v[k], v[next]) && depths[f][k] == depths[f][next] ? 1 : 0);
+      sideTold_.push_back(told({v[k], v[next]}, sideDepth_.back()));
     }
   }
   sideIndex_.build(sides_);
@@ -210,8 +212,7 @@ std::vector<ChartedLines::Met> ChartedLines::sidesMet(Point a, Point b) const
     if (segmentsTouch(a, b, p, q))
     {
       const double t = crossingAt(p, q, a, b);
-      way.push_back(
-          {crossingAt(a, b, p, q), (1.0 - t) * sideDepth_[i].first + t * sideDepth_[i].second, sideDams_[i] != 0});
+      way.push_back({crossingAt(a, b, p, q), (1.0 - t) * sideDepth_[i].first + t * sideDepth_[i].second, sideTold_[i]});
     }
     return false;
   };
@@ -228,7 +229,7 @@ ChartedLines::Descent ChartedLines::descent(Point a, Point b, double reached) co
   Descent out{reached};
   for (const Met &m : sidesMet(a, b))
   {
-    if (!m.dam && m.depth < surely(out.reached))
+    if (std::max(m.depth, m.told) < surely(out.reached))
     {
       out.climbs = true;
       return out;

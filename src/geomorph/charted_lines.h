@@ -39,8 +39,8 @@ public:
   [[nodiscard]] bool holds(Point a, Point b, double least) const;
 
   // What the chart as triangulated tells along the way from a, where `reached` was the deepest so far. The way climbs
-  // where that is shallower than a depth met before by more than it is uncertain. A side that joins two charted lines
-  // of one depth tells nothing: between two banks the bottom is only known not to be above them.
+  // where that is shallower than a depth met before by more than it is uncertain, and a sounding or an isobath there
+  // tells so. A side that is shallow only for the bank it ends on tells nothing: the bottom off a bank is not known.
   struct Descent
   {
     double reached;
@@ -73,7 +73,7 @@ private:
   {
     double at; // share of the way
     double depth;
-    bool dam;
+    double told; // as `sideTold_`
   };
 
   void addSides(const TinField &surface);
@@ -86,7 +86,7 @@ private:
   AreaIndex land_;
   std::vector<std::pair<Point, Point>> sides_; // of all triangles
   std::vector<std::pair<double, double>> sideDepth_;
-  std::vector<char> sideDams_; // joins two charted lines of one depth
+  std::vector<double> sideTold_; // shallowest depth charted on it, but for its ends on the banks; infinity if none
   SegmentIndex sideIndex_;
 };
 

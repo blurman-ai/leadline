@@ -4,9 +4,14 @@ usage: check_thalwegs.py <chart> <thalwegs> <tin> [--list N]
 Coordinates are read back to the integer grid of the chart; every answer below is a sign of an integer or a comparison of
 fractions. <tin> is the chart triangulation as charted (expected_thalweg_probe --tin).
   land:     a point of a line lies strictly inside a land area, or a line passes through a coast or quay, at a vertex too
-  up:       the chart as triangulated is shallower than an isobath the line has met (its own bank at the head included),
-            here or upstream, or shallower than the charted depth from which a line goes over into a channel; less than
-            0.5 m + 1 % (CATZOC A1) is no difference; where isobaths meet in one place the shallowest of them is met
+  climbs:   the chart as triangulated is shallower than the deepest place the line has reached, here or upstream, whatever
+            told of that place; less than 0.5 m + 1 % (CATZOC A1) is no difference. One per stretch, by its gravest cause:
+    isobath   an isobath shallower than that place is met
+    over      the line goes over a shallower sounding
+    spot      a side of a triangle from a shallower sounding is crossed: the sounding is beside the line
+    slope     a side from a charted line to something deeper or shallower is crossed: a slope that may not be there
+    dam       the side joins two charted lines of one depth: a false dam, the chart tells only that the bottom is not above
+              them. Counted, no fault of the line
   joins:    the last point is not a vertex of the line that `joins` names
   overlap:  a line repeats a point, turns back on itself, crosses itself, or shares a stretch with another line
   cross:    two lines cross where neither has a vertex
@@ -395,7 +400,7 @@ def main():
     for kind in kinds:
         for f in sorted((f for f in found if f[0] == kind), key=lambda f: -f[5] if len(f) > 5 else 0)[:a.list]:
             print('   ', *f)
-    return 1 if found else 0
+    return 1 if any(f[0] != 'dam' for f in found) else 0
 
 
 if __name__ == '__main__':
