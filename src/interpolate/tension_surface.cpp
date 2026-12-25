@@ -7,10 +7,13 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <iomanip>
 #include <limits>
 #include <map>
 #include <optional>
 #include <set>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -2084,6 +2087,14 @@ void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const Ten
 }
 
 } // namespace
+
+std::string tensionMeshKey(const TensionSurfaceParams &params)
+{
+  std::ostringstream key;
+  key << std::setprecision(17) << params.densityFactor << ',' << params.minSpacingM << ',' << params.maxSpacingM << ','
+      << params.maxFreeNodes << ',' << params.odtIters << ',' << params.channelBeds;
+  return key.str();
+}
 
 TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
                                    const TensionSurfaceParams &params)

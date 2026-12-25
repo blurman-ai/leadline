@@ -993,3 +993,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: narrow creeks have isobaths, and isobaths go on below the deepest charted contour where a sounding supports them. No depth changed.
 - Where we got stuck / what was unexpected: the old mask was closed for a reason nobody had written at the code; and the new deep isobaths showed a dive of the surface that no table had shown.
 - Main takeaway in plain words: draw what the surface holds. What is not drawn is not checked.
+
+## 2026-12-25 — #268: the browser starts with the product surface
+- Time: one session
+- Iterations: one, and one after review
+- What was done: the web client and the gateway compute `tension` when nobody chooses a method; tests compare the service with `leadline densify`.
+- Where we got stuck / what was unexpected: the service agreed with the product at once; the old viewer did not, it drew isobaths with a step of its own. The first test counted segments only and missed that their ends were cut to whole units.
+- Main takeaway in plain words: on by default has to hold for every door into the program, not only the command line.

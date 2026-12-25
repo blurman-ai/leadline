@@ -4273,3 +4273,17 @@ rings at 6 and 7 m (review). The same condition for shoals: a ring round a shoal
 Mucke (1990) for vertices exactly at the level. The two conditions on a hollow and the half interval are our own.
 
 **Rollback condition.** If the author finds the new lines misleading in water with few soundings: remove `appendLevelsBelow`; nothing else depends on it.
+
+## 2026-12-25 — Without a method, every entry point computes the product surface (#268)
+
+**Decision.** Client, gateway and worker take `tension` when no method is named, as `leadline densify` does. The `/recompute` scene of the old viewer slices by the function of the product and loses its
+own step of 2 m. A solve whose parameters change the mesh builds the surface anew instead of using the mesh of the session. Methods named in a request or a shared link are kept.
+
+**Why.** The browser showed `canonical`, so nothing of the product surface since #161 was visible there, the channel bed of #258 included.
+
+**Evidence.** Service and `leadline densify` agree in nodes, triangles, depths, isobaths and `params_hash` on AU5HIN01, AU5HAS01, US5BALAF, 8T62BD06, RU5NTL01, US5VA1WE and US5HPWCM, `/recompute` too.
+The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. The largest whole charts exceed the 30 s limit of a worker step (#247).
+
+**Public source.** None needed: no method changes.
+
+**Rollback condition.** A new product default (#161 rule) moves all entry points together; the tests of #268 fail when one stays behind.
