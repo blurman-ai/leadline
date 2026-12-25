@@ -1959,7 +1959,9 @@ std::optional<DepareIndex> buildDepareClampIndex(const SparseChart &chart, const
   {
     return std::nullopt;
   }
-  return DepareIndex(filtered, q, std::max(250.0, 2.5 * medianEdgeM));
+  DepareIndex out(filtered, q, std::max(250.0, 2.5 * medianEdgeM));
+  out.openBrokenBounds(chart.soundings);
+  return out;
 }
 
 // Barycentric P1 of every free node on the original chart TIN (originals keep their own depth). A node

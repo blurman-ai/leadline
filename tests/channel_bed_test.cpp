@@ -346,6 +346,33 @@ LL_TEST(channel_bed_keeps_edges_from_joining_the_walls_of_the_product_surface)
   CHECK(drift.maxZ == 0.0);
 }
 
+// #262: the depth area says 2 to 5 m, the soundings inside it say 10.
+LL_TEST(channel_bed_is_not_held_up_by_a_depth_area_that_the_soundings_break)
+{
+  SparseChart chart = channelWithBed(10.0);
+  DeparePolygon area;
+  area.zmin = kWall;
+  area.zmax = 5.0;
+  std::vector<Point> ring = along(kHalf);
+  const std::vector<Point> back = along(-kHalf);
+  ring.insert(ring.end(), back.rbegin(), back.rend());
+  ring.push_back(ring.front());
+  area.boundary = lineSegments(ring);
+  chart.depare = {area};
+  const SurfaceBuild built = surfaceOf(chart, true);
+  const std::vector<Point> &nodes = built.tin.ct.mesh.vertices;
+  int onBed = 0;
+  for (std::size_t i = 0; i < nodes.size(); ++i)
+  {
+    if (nodes[i].x > 200 && nodes[i].x < 3800 && std::abs(nodes[i].y - middleAt(nodes[i].x)) < 5)
+    {
+      ++onBed;
+      CHECK(built.tin.depth[i] > 8.0); // the bed is soft, it may sag a little
+    }
+  }
+  CHECK(onBed > 40);
+}
+
 LL_TEST(channel_bed_leaves_a_chart_without_channels_alone)
 {
   SparseChart chart;
