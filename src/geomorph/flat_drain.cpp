@@ -276,39 +276,102 @@ struct Extent
     high = {std::max(high.x, p.x), std::max(high.y, p.y)};
   }
 
+  [[nodiscard]] double width() const { return static_cast<double>(std::max(high.x - low.x, high.y - low.y)); }
+
   [[nodiscard]] bool surrounds(const Extent &o) const
   {
     return low.x < o.low.x && low.y < o.low.y && high.x > o.high.x && high.y > o.high.y;
   }
 };
 
-// A coast with the same water all around it, which reaches farther on every side.
-std::vector<char> islandsOf(const Mesh &mesh)
+// Coasts of which every side has water next to it. The outline of a mainland runs on along the edge of the chart.
+std::set<int> washedAllAround(const Mesh &mesh)
 {
-  std::map<int, Extent> waters;
-  std::map<int, Extent> coasts;
-  std::map<int, std::set<int>> beside; // waters of a coast
+  std::set<std::pair<int, int>> washed;
+  for (std::size_t f = 0; f < mesh.part.size(); ++f)
+  {
+    for (int he = 3 * static_cast<int>(f); mesh.whole[f] >= 0 && he < 3 * static_cast<int>(f) + 3; ++he)
+    {
+      washed.insert(std::minmax({mesh.dcel.halfEdges[idx(he)].origin, halfEdgeDest(mesh.dcel, he)}));
+    }
+  }
+  std::set<int> all;
+  std::set<int> dry;
+  for (const ConstraintSegment &c : mesh.base.ct.constrained)
+  {
+    if (c.wall)
+    {
+      all.insert(mesh.bank[idx(c.u)]);
+      (washed.count(std::minmax({c.u, c.v})) != 0 ? all : dry).insert(mesh.bank[idx(c.u)]);
+    }
+  }
+  std::set<int> out;
+  std::set_difference(all.begin(), all.end(), dry.begin(), dry.end(), std::inserter(out, out.end()));
+  return out;
+}
+
+// What lies around a coast.
+struct Surroundings
+{
+  Extent extent;
+  std::set<int> waters;
+  double widest = 0.0; // longest side from it to an isobath
+};
+
+std::map<int, Surroundings> surroundingsOf(const Mesh &mesh)
+{
+  std::map<int, Surroundings> out;
   for (std::size_t f = 0; f < mesh.part.size(); ++f)
   {
     for (int he = 3 * static_cast<int>(f); mesh.part[f] >= 0 && he < 3 * static_cast<int>(f) + 3; ++he)
     {
-      const int v = mesh.dcel.halfEdges[idx(he)].origin;
-      waters[mesh.part[f]].add(mesh.dcel.vertices[idx(v)]);
-      if (mesh.rank[idx(v)] == kShore)
+      const int from = mesh.dcel.halfEdges[idx(he)].origin;
+      const int to = halfEdgeDest(mesh.dcel, he);
+      for (const auto &[v, other] : {std::pair{from, to}, std::pair{to, from}})
       {
-        coasts[mesh.bank[idx(v)]].add(mesh.dcel.vertices[idx(v)]);
-        beside[mesh.bank[idx(v)]].insert(mesh.part[f]);
+        if (mesh.rank[idx(v)] == kShore)
+        {
+          const Point at = mesh.dcel.vertices[idx(v)];
+          Surroundings &around = out[mesh.bank[idx(v)]];
+          around.extent.add(at);
+          around.waters.insert(mesh.part[f]);
+          around.widest = std::isinf(mesh.rank[idx(other)])
+                              ? around.widest
+                              : std::max(around.widest, dist(at, mesh.dcel.vertices[idx(other)]));
+        }
       }
+    }
+  }
+  return out;
+}
+
+// An island stands in a water that is the same all around it and not narrower beside it than the island is wide (ours).
+// A wider one parts waters: between it and an isobath there is a slope, not a way.
+std::vector<char> islandsOf(const Mesh &mesh)
+{
+  std::map<int, Extent> waters;
+  for (std::size_t f = 0; f < mesh.part.size(); ++f)
+  {
+    const Triangle &t = mesh.base.ct.mesh.triangles[f];
+    for (const int v : {t.a, t.b, t.c})
+    {
+      waters[mesh.part[f]].add(mesh.dcel.vertices[idx(v)]);
+    }
+  }
+  std::set<int> islands;
+  const std::set<int> washed = washedAllAround(mesh);
+  for (const auto &[coast, around] : surroundingsOf(mesh))
+  {
+    if (washed.count(coast) != 0 && around.waters.size() == 1 && around.extent.width() <= around.widest &&
+        waters[*around.waters.begin()].surrounds(around.extent))
+    {
+      islands.insert(coast);
     }
   }
   std::vector<char> out(mesh.rank.size(), 0);
   for (std::size_t v = 0; v < out.size(); ++v)
   {
-    const auto near = beside.find(mesh.bank[v]);
-    out[v] = mesh.rank[v] == kShore && near != beside.end() && near->second.size() == 1 &&
-                     waters[*near->second.begin()].surrounds(coasts[mesh.bank[v]])
-                 ? 1
-                 : 0;
+    out[v] = mesh.rank[v] == kShore && islands.count(mesh.bank[v]) != 0 ? 1 : 0;
   }
   return out;
 }
