@@ -10,6 +10,7 @@
 #include <iomanip>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -2086,33 +2087,129 @@ std::vector<LimiterRole> limiterRoles(const GeomorphCtx &gctx, const TensionSurf
   return role;
 }
 
+std::vector<char> frameVertices(const TensionSurfaceResult &out)
+{
+  std::vector<std::pair<int, int>> edges;
+  edges.reserve(out.tin.ct.mesh.triangles.size() * 3);
+  for (const Triangle &t : out.tin.ct.mesh.triangles)
+  {
+    edges.push_back(std::minmax(t.a, t.b));
+    edges.push_back(std::minmax(t.b, t.c));
+    edges.push_back(std::minmax(t.c, t.a));
+  }
+  std::sort(edges.begin(), edges.end());
+  std::vector<char> onFrame(out.input.nodes.size(), 0);
+  for (std::size_t i = 0; i < edges.size();)
+  {
+    std::size_t j = i + 1;
+    while (j < edges.size() && edges[j] == edges[i])
+    {
+      ++j;
+    }
+    if (j - i == 1)
+    {
+      onFrame[static_cast<std::size_t>(edges[i].first)] = 1;
+      onFrame[static_cast<std::size_t>(edges[i].second)] = 1;
+    }
+    i = j;
+  }
+  return onFrame;
+}
+
+std::vector<std::pair<int, int>> equalDepthEdges(const TensionSurfaceResult &out, std::vector<char> &badNode)
+{
+  std::vector<std::pair<int, int>> edges;
+  for (const ConstraintSegment &c : out.input.constraints)
+  {
+    const double zu = out.input.depth[static_cast<std::size_t>(c.u)];
+    const double zv = out.input.depth[static_cast<std::size_t>(c.v)];
+    if (zu == zv && zu > 0.0)
+    {
+      edges.push_back(std::minmax(c.u, c.v));
+    }
+    else
+    {
+      badNode[static_cast<std::size_t>(c.u)] = 1;
+      badNode[static_cast<std::size_t>(c.v)] = 1;
+    }
+  }
+  std::sort(edges.begin(), edges.end());
+  edges.erase(std::unique(edges.begin(), edges.end()), edges.end());
+  return edges;
+}
+
+int findRoot(std::vector<int> &parent, int x)
+{
+  while (parent[static_cast<std::size_t>(x)] != x)
+  {
+    int &up = parent[static_cast<std::size_t>(x)];
+    up = parent[static_cast<std::size_t>(up)];
+    x = up;
+  }
+  return x;
+}
+
+std::vector<char> closedLineVertices(const TensionSurfaceResult &out, const std::vector<char> &onFrame)
+{
+  const std::size_t n = out.input.nodes.size();
+  std::vector<int> parent(n);
+  std::iota(parent.begin(), parent.end(), 0);
+  std::vector<char> badNode(n, 0);
+  const std::vector<std::pair<int, int>> edges = equalDepthEdges(out, badNode);
+  std::vector<int> deg(n, 0);
+  for (const auto &e : edges)
+  {
+    ++deg[static_cast<std::size_t>(e.first)];
+    ++deg[static_cast<std::size_t>(e.second)];
+    const int ra = findRoot(parent, e.first);
+    const int rb = findRoot(parent, e.second);
+    if (ra != rb)
+      parent[static_cast<std::size_t>(ra)] = rb;
+  }
+  std::vector<char> badComp(n, 0);
+  for (std::size_t i = 0; i < n; ++i)
+    if (deg[i] == 1 || badNode[i] != 0 || onFrame[i] != 0)
+      badComp[static_cast<std::size_t>(findRoot(parent, static_cast<int>(i)))] = 1;
+  std::vector<char> closed(n, 0);
+  for (std::size_t i = 0; i < n; ++i)
+    if (deg[i] >= 2 && badComp[static_cast<std::size_t>(findRoot(parent, static_cast<int>(i)))] == 0)
+      closed[i] = 1;
+  return closed;
+}
+
+void logExtremaStats(const LimiterStats &s)
+{
+  if (std::getenv("LL_DIAG") != nullptr)
+    std::fprintf(stderr,
+                 "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d closed_hollows=%d "
+                 "closed_nodes=%d\n",
+                 s.hollows, s.humps, s.rounds, s.movedNodes, s.outOfRounds, s.closedRingHollows, s.closedRingNodes);
+}
+
 // #267: no hollow and no hump without a charted depth in it.
+// #270: deep hollows inside closed isobaths with no sounding, bed, or deeper contour stay at the ring level.
 void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const ClampPass &bounds,
                              TensionSurfaceResult &out)
 {
   constexpr double kHalfDecimetre = 0.05; // a sounding is charted to 0.1 m
   if (!gctx.params->limitExtrema)
-  {
     return;
-  }
   LimiterMesh mesh;
   mesh.role = limiterRoles(gctx, out);
+  mesh.onFrame = frameVertices(out);
+  mesh.closedLine = closedLineVertices(out, mesh.onFrame);
   std::transform(out.input.nodes.begin(), out.input.nodes.end(), std::back_inserter(mesh.worldAt),
                  [&](Point p) { return std::array<double, 2>{gctx.q->toWorldX(p.x), gctx.q->toWorldY(p.y)}; });
   std::transform(g.edges.begin(), g.edges.end(), std::back_inserter(mesh.edges),
                  [](const CotanGraph::Edge &e) { return LimiterEdge{e.u, e.v, e.w}; });
   LimiterRun run;
+  run.limitClosedRingHollows = true;
   run.bound = [&](std::vector<double> &depth)
   {
-    TensionSurfaceStats unused; // those of the spline are told already
+    TensionSurfaceStats unused;
     clampFreeDepths(out, bounds, unused, depth);
   };
-  const LimiterStats stats = limitUnchartedExtrema(mesh, kHalfDecimetre, out.input.depth, run);
-  if (std::getenv("LL_DIAG") != nullptr)
-  {
-    std::fprintf(stderr, "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d\n", stats.hollows,
-                 stats.humps, stats.rounds, stats.movedNodes, stats.outOfRounds);
-  }
+  logExtremaStats(limitUnchartedExtrema(mesh, kHalfDecimetre, out.input.depth, run));
 }
 
 void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)

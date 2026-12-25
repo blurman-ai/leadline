@@ -280,6 +280,7 @@ LL_TEST(verif_blind_pit_tension_continues_slope_downward)
   params.tension.odtIters = 1;
   params.tension.harmonicWarmIters = 100;
   params.tension.pcgIters = 250;
+  params.tension.limitExtrema = false; // test raw tension continuation before #267/#270 limiter
   const SurfaceBuild surface = buildSurface(chart, surface::SurfaceMethod::Tension, params);
   REQUIRE(surface.originalNodeCount > 0);
   REQUIRE(surface.input.nodes.size() > static_cast<std::size_t>(surface.originalNodeCount));

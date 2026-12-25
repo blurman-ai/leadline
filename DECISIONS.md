@@ -4348,3 +4348,17 @@ The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. 
 **Public source.** None needed: no method changes.
 
 **Rollback condition.** A new product default (#161 rule) moves all entry points together; the tests of #268 fail when one stays behind.
+
+## 2026-12-25 — Water inside a deep closed isobath with no sounding stays at the ring level (#270)
+
+**Decision.** As an extension of the #267 limiter (`limitClosedRingHollows = true` when `limitExtrema` is on), free vertices inside an innermost closed deep isobath that holds no sounding, no channel bed (#258/#262) and no deeper contour are capped at the ring's level `L`. Computed depths remain `LimiterRole::Free` (never pinned). Shoal rings, open contours, contours touching the shore (`L <= 0`) or chart frame, nested outer rings, and rings with a sounding or bed inside are left untouched. Old default: `inLine` hollows inside closed rings were skipped by #267 and dropped toward the next contour level (up to 50 m on `NO3B1208`).
+
+**Why.** The chart confirms only that water inside such a ring is deeper than `L`, up to the next dataset contour, never how deep. On our pre-split 31-chart hide-the-sounding experiment (details and selection-bias caveat in `backlog/claude/270/LEDGER.md`), capping deep rings at `L` yields 0.0% errors >1 m deeper than truth on both tune (117 soundings) and holdout (272 soundings), versus 66.7%/55.5% for the half-interval rule and 89.7%/85.3% for continuing to the next level. Shoal rings are not flattened because `flat_at_level` errs on the dangerous side there (47.6% tune / 61.2% holdout >1 m deeper).
+
+**Evidence.** On the three named charts (`LL_DIAG=1`, `out_of_rounds=0` on all): `NO3B1208` caps 94 closed hollows (654 nodes), `AU439145` caps 21 (255 nodes), `JP34NC8G` caps 1 (1 node). On `JP34NC8G` (123 levels, 396 121 segments): `zeros=0`, `dups=0`, `dangling_interior_ends=0`, `isobath_on_land=0`, `originals moved=0/0/0`. Six unit tests in `tests/extremum_limiter_test.cpp` cover empty deep ring, sounding, bed, nested ring, open/shore/frame, and shoal.
+
+**Flat-triangle note.** Unlike #227/#254/#266 (which fight false terraces between constrained depths), a flat interior at `L` here does not erase a chart-supported slope: it is the exact harmonic solution for a constant closed boundary `L`. In `contour_tin.cpp`, `vertexBelowLevel` assigns `below = 0` to both the ring and all interior free vertices at exact `L`, yielding zero crossings inside and one cut along the ring.
+
+**Public source.** IHO S-4 Ed. 4.9.0 (2021), B-410(b), B-411.3, B-411.5; IHO S-57 App. B.1 Annex A (UOC) Ed. 4.3.0 (2022), §5.4.3 items 5–6; Skopeliti, Tsoulos & Pe'eri (2021), *ISPRS Int. J. Geo-Inf.* 10(4):197; Hormann, Spinello & Schröder (2003), *VMV* (unbounded `h = h1 + s·d1`).
+
+**Rollback condition.** Set `run.limitClosedRingHollows = false` in `takeOutUnchartedExtrema` (or `--tension-no-limit-extrema`).

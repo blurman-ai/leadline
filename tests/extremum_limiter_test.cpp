@@ -289,3 +289,156 @@ LL_TEST(tension_surface_does_not_dive_where_no_sounding_is)
   CHECK(deepestUnchartedHollow(false) > 0.5);
   CHECK(deepestUnchartedHollow(true) <= kTolerance + 1e-6);
 }
+
+// Helper for #270 tests: square pool with a closed Line ring of radius `half` around (kMiddle, kMiddle) at `level`.
+Pool poolWithClosedRing(int half, double level, double swingHeight)
+{
+  Pool p = pool();
+  p.mesh.closedLine.assign(p.depth.size(), 0);
+  p.mesh.onFrame.assign(p.depth.size(), 0);
+  for (int y = 0; y < kSide; ++y)
+  {
+    for (int x = 0; x < kSide; ++x)
+    {
+      if (x == 0 || y == 0 || x == kSide - 1 || y == kSide - 1)
+      {
+        p.mesh.onFrame[static_cast<std::size_t>(at(x, y))] = 1;
+      }
+    }
+  }
+  swing(p, kMiddle, kMiddle, swingHeight);
+  for (int k = -half; k <= half; ++k)
+  {
+    for (const int i : {at(kMiddle + k, kMiddle - half), at(kMiddle + k, kMiddle + half),
+                        at(kMiddle - half, kMiddle + k), at(kMiddle + half, kMiddle + k)})
+    {
+      const auto idx = static_cast<std::size_t>(i);
+      p.mesh.role[idx] = LimiterRole::Line;
+      p.mesh.closedLine[idx] = 1;
+      p.depth[idx] = level;
+    }
+  }
+  return p;
+}
+
+LimiterRun closedRingRun()
+{
+  LimiterRun run;
+  run.limitClosedRingHollows = true;
+  return run;
+}
+
+// #270: deep closed isobath with no sounding, bed, or deeper contour is capped exactly at the ring level.
+LL_TEST(limiter_caps_deep_closed_ring_without_sounding)
+{
+  Pool p = poolWithClosedRing(5, kPlain, 5.0);
+  const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  CHECK(p.depth[top] == kPlain + 5.0);
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingHollows == 1);
+  CHECK(stats.closedRingNodes > 0);
+  for (int y = kMiddle - 4; y <= kMiddle + 4; ++y)
+  {
+    for (int x = kMiddle - 4; x <= kMiddle + 4; ++x)
+    {
+      CHECK(p.depth[static_cast<std::size_t>(at(x, y))] <= kPlain);
+    }
+  }
+  CHECK(p.depth[top] == kPlain);
+}
+
+// #270: a closed ring with a sounding inside (even separated from the hollow) stays untouched.
+LL_TEST(limiter_keeps_closed_ring_with_sounding)
+{
+  Pool p = poolWithClosedRing(5, kPlain, 5.0);
+  p.mesh.role[static_cast<std::size_t>(at(kMiddle + 4, kMiddle + 4))] = LimiterRole::Sounding;
+  const std::vector<double> before = p.depth;
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingHollows == 0);
+  CHECK(p.depth == before);
+}
+
+// #270: a closed ring containing a channel bed (#258/#262) stays untouched.
+LL_TEST(limiter_keeps_closed_ring_with_bed)
+{
+  Pool p = poolWithClosedRing(5, kPlain, 5.0);
+  p.mesh.role[static_cast<std::size_t>(at(kMiddle + 4, kMiddle + 4))] = LimiterRole::Bed;
+  const std::vector<double> before = p.depth;
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingHollows == 0);
+  CHECK(p.depth == before);
+}
+
+// #270: nested deeper contour blocks capping the outer ring; the inner empty ring caps to its own level.
+LL_TEST(limiter_keeps_outer_nested_closed_ring)
+{
+  Pool p = poolWithClosedRing(6, kPlain, 15.0);
+  for (int y = kMiddle - 5; y <= kMiddle + 5; ++y)
+  {
+    for (int x = kMiddle - 5; x <= kMiddle + 5; ++x)
+    {
+      p.depth[static_cast<std::size_t>(at(x, y))] = kPlain + 5.0;
+    }
+  }
+  for (int y = kMiddle - 1; y <= kMiddle + 1; ++y)
+  {
+    for (int x = kMiddle - 1; x <= kMiddle + 1; ++x)
+    {
+      p.depth[static_cast<std::size_t>(at(x, y))] = kPlain + 12.0;
+    }
+  }
+  for (int k = -2; k <= 2; ++k)
+  {
+    for (const int i : {at(kMiddle + k, kMiddle - 2), at(kMiddle + k, kMiddle + 2), at(kMiddle - 2, kMiddle + k),
+                        at(kMiddle + 2, kMiddle + k)})
+    {
+      const auto idx = static_cast<std::size_t>(i);
+      p.mesh.role[idx] = LimiterRole::Line;
+      p.mesh.closedLine[idx] = 1;
+      p.depth[idx] = kPlain + 10.0;
+    }
+  }
+  const auto innerTop = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  const auto outerAnnulus = static_cast<std::size_t>(at(kMiddle + 4, kMiddle));
+  p.depth[innerTop] = kPlain + 18.0;
+  p.depth[outerAnnulus] = kPlain + 8.0;
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingHollows == 1);
+  CHECK(p.depth[innerTop] == kPlain + 10.0);
+  CHECK(p.depth[outerAnnulus] > kPlain + 2.0); // outer ring NOT capped at kPlain (10 m)
+}
+
+// #270: open rings, coastline rings (depth 0), and hollows touching the frame stay untouched.
+LL_TEST(limiter_keeps_open_and_shore_and_frame_rings)
+{
+  {
+    Pool p = poolWithClosedRing(5, kPlain, 5.0);
+    p.mesh.closedLine[static_cast<std::size_t>(at(kMiddle, kMiddle - 5))] = 0;
+    const std::vector<double> before = p.depth;
+    CHECK(limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun()).closedRingHollows == 0);
+    CHECK(p.depth == before);
+  }
+  {
+    Pool p = poolWithClosedRing(5, 0.0, 5.0);
+    const std::vector<double> before = p.depth;
+    CHECK(limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun()).closedRingHollows == 0);
+    CHECK(p.depth == before);
+  }
+  {
+    Pool p = poolWithClosedRing(5, kPlain, 5.0);
+    p.mesh.onFrame[static_cast<std::size_t>(at(kMiddle, kMiddle))] = 1;
+    const std::vector<double> before = p.depth;
+    CHECK(limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun()).closedRingHollows == 0);
+    CHECK(p.depth == before);
+  }
+}
+
+// #270: shoal closed isobaths (shallower inside than outside) stay untouched.
+LL_TEST(limiter_keeps_shoal_closed_ring)
+{
+  Pool p = poolWithClosedRing(5, kPlain, -5.0);
+  const std::vector<double> before = p.depth;
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingHollows == 0);
+  CHECK(p.depth == before);
+}

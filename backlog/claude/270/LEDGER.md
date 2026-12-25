@@ -1,0 +1,47 @@
+# 270 — ledger
+
+## 2026-12-25 — Deep water inside a closed isobath with no sounding
+
+### Literature and standards (read directly from primary PDFs outside repo)
+
+- **IHO S-4 Ed. 4.9.0 (2021)**: B-410(b) requires least depth over shoals/banks and shows maximum depth "where possible"; B-411.3 notes small closed shoal/deep contours need not be labelled if enclosed soundings prevent ambiguity; B-411.5 mandates shoal-biased contour smoothing.
+- **IHO S-57 App. B.1 Annex A (UOC) Ed. 4.3.0 (2022)**: §5.4.3 items 5–6 define a depth area bounded by a single contour with no soundings as spanning only to the next dataset contour (deep: `DRVAL1 = level`, `DRVAL2 = next deeper level`; shoal: `DRVAL1 = next shallower level`, `DRVAL2 = level`).
+- **Skopeliti, Tsoulos & Pe'eri (2021)**, *ISPRS Int. J. Geo-Inf.* 10(4):197: during nautical chart generalization, DEM pits are removed while peaks are preserved or integrated.
+- **Hormann, Spinello & Schröder (2003)**, *VMV 2003* (`docs/refs/HORMANN_2003_PROFILE_DIGEST.md`): `h = h1 + s * d1` inside a closed contour with no interior data (unbounded without a step limit).
+
+### Corpus experiment (hide soundings inside innermost closed isobaths)
+
+Pre-committed split before viewing any numbers:
+- **Tune** (`corpus/tune.txt`, 10 charts): 47 deep rings (117 soundings, median excess 1.20 m, median step 10.0 m) and 450 shoal rings (708 soundings, median excess 1.00 m, median step 5.0 m).
+- **Holdout** (21 charts, incl. `corpus/holdout.txt` and `NO3B1208`): 234 deep rings (272 soundings, median excess 14.00 m, median step 50.0 m, max 181.00 m) and 394 shoal rings (538 soundings, median excess 2.00 m, median step 10.0 m).
+
+| Deep candidate | Tune MAE / bias | Tune >1 / >2 m deeper | Holdout MAE / bias | Holdout >1 / >2 m deeper |
+|---|---:|---:|---:|---:|
+| Flat at level (0) | 2.43 / −2.43 | **0.0% / 0.0%** | 24.38 / −24.38 | **0.0% / 0.0%** |
+| 0.25 × step | 3.23 / +1.62 | 29.1% / 12.8% | 17.13 / −14.88 | 26.1% / 15.4% |
+| 0.50 × step (lit.) | 6.32 / +5.66 | 66.7% / 40.2% | 15.75 / −5.38 | 55.5% / 47.8% |
+| 1.00 × step (spline) | 13.99 / +13.75 | 89.7% / 79.5% | 22.91 / +13.62 | 85.3% / 80.9% |
+| `slope·d_in`, cap step | 2.49 / +1.32 | 34.2% / 26.5% | 15.55 / +1.32 | 45.6% / 40.4% |
+| `ccg_parab`, cap 0.5×step | **1.81** / +0.34 | 29.1% / 19.7% | **14.97** / −9.45 | 27.6% / 24.3% |
+
+**Selection bias note.** Closed rings that *have* soundings inside are not a random sample of empty closed rings: cartographers keep soundings inside a closed contour more often where the depth is noteworthy (deepest pits, shoal crests, fjord basins such as `NO3B1208`). True excess inside *empty* closed rings may be smaller than the measured sample, which further favours capping deep empty rings at the contour level rather than extrapolating downward.
+
+For **shoal** rings, `flat_at_level` errs on the dangerous side (47.6% tune / 61.2% holdout >1 m deeper than truth), so shoals are **not** flattened.
+
+### Why flat-at-level here does not contradict #227, #254, #266
+
+The flat-triangle concern in #227, #254, and #266 targets false terraces between known depths (where the chart constrains both sides) or unverified holds on computed depths. Inside an **innermost closed deep isobath with no sounding, no bed, and no deeper contour**, the chart asserts only "deeper than `L`". Holding the interior free vertices to `L` as the limiter's output (without pinning any computed depth — they remain `LimiterRole::Free`) does not erase any slope supported by the chart; it is the exact harmonic solution for a constant-depth closed boundary `L`, refusing to invent unconfirmed water depth on the dangerous side. In `contour_tin.cpp`, `vertexBelowLevel` assigns `below = 0` to both the pinned ring vertices and all interior free vertices at exact depth `L` (since `sides[i] == 0`), so interior flat triangles yield 0 crossings, the ring is cut once on the exterior side, and no duplicates or zero-area faces are emitted.
+
+### What #257 (confidence layer) needs
+
+`LimiterStats` now exposes `closedRingHollows` and `closedRingNodes`, and `LL_DIAG=1` logs `closed_hollows=<n> closed_nodes=<m>`. To mark these areas visually as uncertain in #257, export a per-vertex flag (e.g. `inClosedRingNoSounding`) from `capClosedRingHollows` alongside the mesh so faces touching any capped vertex receive reduced confidence.
+
+### Implementation and verification
+
+- Implemented as an extension of #267 in `src/interpolate/extremum_limiter.{h,cpp}` and `src/interpolate/tension_surface.cpp` (`limitClosedRingHollows = true` when `limitExtrema` is enabled; no computed depth is pinned; no channel bed, sounding, nested deeper contour, open/shore/frame contour, or shoal ring is touched).
+- Unit tests in `tests/extremum_limiter_test.cpp`: empty deep closed ring, ring with sounding, ring with bed, nested deeper ring, open/shore/frame rings, shoal ring.
+- Existing tests `verif_blind_pit_tension_continues_slope_downward` and `tension_surface_empty_pocket_flat_is_opt_in_no_invented_crest` explicitly set `limitExtrema = false` because they test pre-#270 downward continuation.
+- Target chart diagnostics (`LL_DIAG=1`, `MemoryMax=6G`, one big chart at a time):
+  - `JP34NC8G`: `hollows=103 humps=20 rounds=27 moved=8412 out_of_rounds=0 closed_hollows=1 closed_nodes=1` (30 s); `report` + `.iso` check (123 levels, 396 121 segs): `zeros=0`, `dups=0`, `dangling_interior_ends=0`, `isobath_on_land=0`, `originals moved=0/0/0`.
+  - `NO3B1208`: `hollows=27 humps=11 rounds=5 moved=1022 out_of_rounds=0 closed_hollows=94 closed_nodes=654`
+  - `AU439145`: `hollows=23 humps=20 rounds=3 moved=1419 out_of_rounds=0 closed_hollows=21 closed_nodes=255`

@@ -28,6 +28,8 @@ struct LimiterMesh
   std::vector<LimiterEdge> edges;             // every edge in the water, once
   std::vector<LimiterRole> role;              // by vertex
   std::vector<std::array<double, 2>> worldAt; // by vertex, metres
+  std::vector<char> closedLine;               // optional (#270): 1 for a Line vertex on a closed isobath (>0 m)
+  std::vector<char> onFrame;                  // optional (#270): 1 for a vertex on the outer hull boundary
 };
 
 struct LimiterStats
@@ -36,7 +38,9 @@ struct LimiterStats
   int humps = 0;
   int rounds = 0;
   int movedNodes = 0;
-  int outOfRounds = 0; // extrema still there after the last round, whose waters then got the harmonic function
+  int outOfRounds = 0;       // extrema still there after the last round, whose waters then got the harmonic function
+  int closedRingHollows = 0; // #270: deep hollows inside closed isobaths capped at their ring level
+  int closedRingNodes = 0;   // #270: free vertices capped inside those closed isobaths
 };
 
 struct LimiterRun
@@ -44,6 +48,8 @@ struct LimiterRun
   int mostRounds = 100; // the corpus needs 38
   // Brings depths into the bounds of the solve, an interval at every vertex; the surface to limit lies in them.
   std::function<void(std::vector<double> &)> bound;
+  // #270: cap deep hollows inside closed isobaths with no sounding, bed, or deeper contour at the ring level.
+  bool limitClosedRingHollows = false;
 };
 
 // A hollow of the surface that no charted vertex lies in: free vertices joined by water no shallower than the vertex

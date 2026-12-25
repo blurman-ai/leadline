@@ -431,6 +431,97 @@ void takeHarmonic(const std::vector<int> &waters, const std::vector<double> &har
   }
 }
 
+struct RingPocketScan
+{
+  const LimiterMesh &mesh;
+  const std::vector<double> &depth;
+  double rimLevel = 0.0;
+  std::vector<char> seen;
+  std::vector<int> q;
+  bool sawClosedLine = false;
+};
+
+bool seedClosedRingPocket(RingPocketScan &scan, const std::vector<int> &members)
+{
+  for (const int m : members)
+  {
+    const auto idx = static_cast<std::size_t>(m);
+    if (!scan.mesh.onFrame.empty() && scan.mesh.onFrame[idx] != 0)
+      return false;
+    if (scan.seen[idx] == 0)
+    {
+      scan.seen[idx] = 1;
+      scan.q.push_back(m);
+    }
+  }
+  return true;
+}
+
+bool visitClosedRingNeighbour(RingPocketScan &scan, int u)
+{
+  const auto ui = static_cast<std::size_t>(u);
+  if (isFree(scan.mesh, u))
+  {
+    if (!scan.mesh.onFrame.empty() && scan.mesh.onFrame[ui] != 0)
+      return false;
+    if (scan.seen[ui] == 0)
+    {
+      scan.seen[ui] = 1;
+      scan.q.push_back(u);
+    }
+    return true;
+  }
+  if (scan.mesh.role[ui] != LimiterRole::Line || scan.mesh.closedLine[ui] == 0 ||
+      std::abs(scan.depth[ui] - scan.rimLevel) > 1e-9)
+    return false;
+  scan.sawClosedLine = true;
+  return true;
+}
+
+bool isClosedRingHollow(const LimiterMesh &mesh, const Star &star, const std::vector<double> &depth,
+                        const UnchartedExtremum &e)
+{
+  if (e.sign <= 0.0 || !e.inLine || mesh.closedLine.empty())
+    return false;
+  const double rimLevel = depth[static_cast<std::size_t>(e.top)] - e.excess;
+  if (rimLevel <= 0.0)
+    return false;
+  RingPocketScan scan{mesh, depth, rimLevel, std::vector<char>(mesh.role.size(), 0), {}, false};
+  if (!seedClosedRingPocket(scan, e.members))
+    return false;
+  for (std::size_t k = 0; k < scan.q.size(); ++k)
+  {
+    bool ok = true;
+    star.around(scan.q[k], [&](int u, double) { ok = ok && visitClosedRingNeighbour(scan, u); });
+    if (!ok)
+      return false;
+  }
+  return scan.sawClosedLine;
+}
+
+// #270: inside the innermost closed isobath with no sounding, bed, or deeper contour, the harmonic function with
+// constant boundary depth L is identically L everywhere inside. Cap those deep hollows at L directly (zero rounding
+// ripple, no computed depth pinned).
+void capClosedRingHollows(const LimiterMesh &mesh, const Star &star, std::vector<double> &depth,
+                          std::vector<double> &share, LimiterStats &stats)
+{
+  for (const UnchartedExtremum &e : LevelSweep(mesh, star, depth, 1.0).run())
+  {
+    if (!isClosedRingHollow(mesh, star, depth, e))
+    {
+      continue;
+    }
+    const double rimLevel = depth[static_cast<std::size_t>(e.top)] - e.excess;
+    ++stats.closedRingHollows;
+    for (const int m : e.members)
+    {
+      depth[static_cast<std::size_t>(m)] = rimLevel;
+      share[static_cast<std::size_t>(m)] = 0.0;
+      ++stats.closedRingNodes;
+    }
+  }
+}
+
 } // namespace
 
 std::vector<UnchartedExtremum> unchartedExtrema(const LimiterMesh &mesh, const std::vector<double> &depth, double sign)
@@ -450,9 +541,7 @@ LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, st
   Harmonic(star, waters, unbound).solve(0.01 * tolerance);
   std::vector<double> harmonic = unbound;
   if (run.bound)
-  {
     run.bound(harmonic);
-  }
   std::vector<double> share(depth.size(), 1.0);
   while (!left.empty() && stats.rounds < run.mostRounds &&
          (lowerShares(mesh, star, left, share) || yield(star, left, unbound, harmonic)))
@@ -464,6 +553,8 @@ LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, st
   }
   stats.outOfRounds = static_cast<int>(left.size());
   takeHarmonic(watersOf(mesh, star, left), harmonic, share, depth);
+  if (run.limitClosedRingHollows)
+    capClosedRingHollows(mesh, star, depth, share, stats);
   stats.movedNodes = static_cast<int>(std::count_if(share.begin(), share.end(), [](double v) { return v < 1.0; }));
   return stats;
 }
