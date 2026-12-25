@@ -78,3 +78,18 @@ The flat-triangle concern in #227, #254, and #266 targets false terraces between
 | US5BALAD | 5.4 | [3.6, 5.4] | 5.6 | (2827, 2948) |
 | US5BALAD | 5.4 | [3.6, 5.4] | 5.6 | (2841, 3199) |
 | US5BALAD | 5.4 | [3.6, 5.4] | 5.7 | (2881, 2814) |
+
+### Before (#267) vs After (#270) on the 3 dominant charts and 4 named sites
+
+| Chart | `hollow_inLine >1m` | `hollow_open >1m` (beds #269) | `shoal_inLine >1m` |
+|---|---:|---:|---:|
+| `NO3B1208` | **429 → 0** | 574 → 574 | 19 → 33 (safe-side shoal lifts) |
+| `AU439145` | **47 → 0** | 14 → 14 | 0 → 1 |
+| `JP34NC8G` | **3 → 3** (2 contradictions) | 89 → 89 | 0 → 0 |
+
+- **`NO3B1208 (41621, 76203)`**: `450.00 m → 400.05 m` (max `|Δ| = 49.96 m` at `(42486, 74840)`).
+- **`NO3B1208 (52544, 7263)`**: `300.00 m → 250.05 m` (max `|Δ| = 49.97 m` at `(52945, 5872)`).
+- **`AU439145 (18235, 74268)`**: `9.77 m → 5.09 m` (max `|Δ| = 4.68 m`); N–S channel band (`|x-18235|<120`, 541 nodes): 33 nodes moved >0.1 m, southern sounding `6.5 m` at `y=73400` untouched; channel remains continuous at `5.0..5.1 m`.
+- **`JP34NC8G (87470, 34936)`**: `24.03 m → 24.03 m` (untouched: real sounding `14.7 m` lies 174 m away at `(87296, 34949)`).
+- **`NO3B1208` 30 `closed_no_next_level` shoals**: `chart.contours` starts at `20.0 m` (`[20, 50, 100, ..., 1200]`); shoreline `0 m` is stored in `walls`/`land`, not `chart.contours`, so `nextShallowerChartLevel` returns `-1`.
+- **Renders (gitignored):** `gates/270_before_after.png`, `gates/270_au439145_channel.png`.
