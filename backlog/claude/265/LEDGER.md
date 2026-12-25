@@ -102,3 +102,28 @@ What it says:
 
 Not known: whether the shift can be told from the chart alone. The kind of the river is not on the chart; the side can show in a deeper isobath
 or in soundings off the middle. That is the question for the rule of 265.
+
+# First question of 265: can the side be told from the chart alone
+
+## Rules (written 2026-12-25 before the first run)
+
+Places: working ones only, H14216, H14202, H14206 (file 2of3), H13685, F00880, H13780. The Mississippi is out: its charts are made from H13193.
+Held-out places stay closed. Soundings dated in the year the survey began or later are not used (Cooper River: DD-42120, DD-43223; Neches: DD-42471).
+
+- **Trough**: water deeper than a charted level by the depth areas and dredged areas of the ENC. Axis and sections as before, but walls are the charted
+  lines. The main set is the innermost troughs (the section crosses no deeper level), because there the product puts the bed in the middle; where a deeper
+  isobath lies inside, the product already follows it (#258). Those sections are a second set, to see whether that isobath tells the side.
+- **Answer** (survey only): at least 80 % of the section covered, 1 m or more of depth below the wall. s = middle of the part with h >= 0.9, minus 0.5.
+  Side = the sign of s when |s| > 0.1, else "middle".
+- **Signs on the chart**, each says left, right or nothing:
+  S: the deepest charted sounding of the trough within 2 widths along the axis, when it is 0.1 W or more off the middle;
+  A: distances from the two walls to the next shallower isobath; when they differ 1.5 times, the side of the nearer one (the steep bank);
+  B: outer bank where R/W < 10; G: middle of the dredged area in the trough, 0.1 W or more off; N: middle of the deeper isobath, same (second set).
+- **Rules**: each sign alone; T, the one of the ticket: B, if S, A or G agrees and none of them says the other side; M: two votes more on one side.
+- **Score**: how often a rule speaks; of these, how often the bed is on that side, in the middle, on the other side. By chance the first and the third
+  are equal, so the gain is their difference. Interval: resampling pieces 10 widths long; and every place by itself.
+- **Cost**: bed moved by 0.2 W to the said side (the size measured in the two rivers) against the wedge in the middle: mean error in metres and the share
+  deeper than the survey by more than 1 m. Shapes: wedge and beta section of Merwade. Depth twice: true (shape alone) and from the chart, the deepest
+  sounding within 2 widths (as a product could know it).
+- **The question is closed with "no"** if no rule has the lower end of the interval of the difference above zero on all places together, or if the rule that
+  has it raises the share deeper by more than 1 m.
