@@ -391,7 +391,8 @@ bool tellsMore(const std::vector<Reading> &readings, const Profile &profile, dou
   return ofProfile <= ofChart;
 }
 
-// Deepest reading that speaks for a place: of those within half a width, and of the nearest one on either side.
+// Deepest reading that speaks for a place: of those within half a width, and of the next one on either side along the
+// channel, however far that one is. Between two readings the bed is interpolated, so the deeper one bounds it.
 double deepestNear(const std::vector<Reading> &r, double along, double width)
 {
   const auto next =
@@ -425,6 +426,70 @@ struct BedDepths
   std::vector<double> most;  // deepest the soundings near the place allow; NaN where not told
 };
 
+// A stretch of the line, from one crossing of an isobath at the level of the walls or deeper to the next: vertices
+// `from` to `to` without `to`.
+struct Stretch
+{
+  std::size_t from = 0;
+  std::size_t to = 0;
+  double next = std::numeric_limits<double>::infinity(); // the shallower of the lines crossed at its ends
+};
+
+std::vector<Stretch> stretchesOf(const BedLine &line, double level, const ChartedFaces &faces)
+{
+  std::vector<Stretch> out(1);
+  for (std::size_t i = 1; i < line.at.size(); ++i)
+  {
+    const double across = faces.lineAcross(line.at[i - 1], line.at[i], level);
+    if (std::isfinite(across))
+    {
+      out.back().to = i;
+      out.back().next = std::min(out.back().next, across);
+      out.push_back({i, i, across});
+    }
+  }
+  out.back().to = line.at.size();
+  return out;
+}
+
+// Deepest that the soundings of a stretch say themselves: no line lies between them and the bed.
+double deepestOf(const Stretch &s, const BedLine &line, const std::vector<Reading> &all, double level,
+                 const ChartedFaces &faces)
+{
+  double out = -std::numeric_limits<double>::infinity();
+  for (const Reading &r : all)
+  {
+    const auto next = std::lower_bound(line.along.begin(), line.along.end(), r.along) - line.along.begin();
+    const std::size_t i = std::min(static_cast<std::size_t>(next), line.at.size() - 1);
+    const std::size_t near = i > 0 && r.along - line.along[i - 1] < line.along[i] - r.along ? i - 1 : i;
+    if (near >= s.from && near < s.to && std::isinf(faces.lineAcross(r.at, line.at[near], level)))
+    {
+      out = std::max(out, level + r.below);
+    }
+  }
+  return out;
+}
+
+// Between two isobaths the bottom is no deeper than the next one (#262). Where the line has come out of a pool through
+// the isobath round it, a sounding inside that pool tells nothing of a depth past the isobath; one outside does.
+// Infinity where the line crosses no such isobath or is inside one.
+std::vector<double> nextIsobath(const BedLine &line, const std::vector<Reading> &all, double level, ChartedFaces &faces)
+{
+  std::vector<double> out(line.at.size(), std::numeric_limits<double>::infinity());
+  for (const Stretch &s : stretchesOf(line, level, faces))
+  {
+    const auto from = line.at.begin() + static_cast<std::ptrdiff_t>(s.from);
+    const auto to = line.at.begin() + static_cast<std::ptrdiff_t>(s.to);
+    if (std::isfinite(s.next) && std::any_of(from, to, [&](Point p) { return faces.besideShallower(p, s.next); }))
+    {
+      const double most = std::max(s.next, deepestOf(s, line, all, level, faces));
+      std::fill(out.begin() + static_cast<std::ptrdiff_t>(s.from), out.begin() + static_cast<std::ptrdiff_t>(s.to),
+                most);
+    }
+  }
+  return out;
+}
+
 BedDepths depthsOn(const BedLine &line, const std::vector<Reading> &all, double level, ChartedFaces &faces)
 {
   BedDepths out{std::vector<char>(line.at.size(), 1), std::vector<char>(line.at.size(), 1),
@@ -433,6 +498,7 @@ BedDepths depthsOn(const BedLine &line, const std::vector<Reading> &all, double 
   std::copy_if(all.begin(), all.end(), std::back_inserter(below), [](const Reading &r) { return r.below > 0.0; });
   const Profile profile = below.empty() ? Profile{} : bestProfile(below);
   const bool told = !below.empty() && tellsMore(below, profile, level, faces);
+  const std::vector<double> next = nextIsobath(line, all, level, faces);
   for (std::size_t i = 0; i < line.at.size() && !all.empty(); ++i)
   {
     const double most = deepestNear(all, line.along[i], line.width[i]);
@@ -445,7 +511,7 @@ BedDepths depthsOn(const BedLine &line, const std::vector<Reading> &all, double 
     if (reached && !closed)
     {
       const double z = level + profileAt(below, profile, line.along[i]);
-      out.most[i] = std::isnan(limit) ? kUnknown : std::min(level + most, limit);
+      out.most[i] = std::isnan(limit) ? kUnknown : std::min({level + most, limit, next[i]});
       out.depth[i] = std::isnan(limit) ? kUnknown : std::min(z, out.most[i]);
     }
   }

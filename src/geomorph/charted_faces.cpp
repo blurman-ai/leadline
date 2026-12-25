@@ -24,11 +24,7 @@ ChartedFaces::ChartedFaces(const TinField &base)
     : base_(base), dcel_(buildDcel(base.ct)), around_(base.ct.mesh.vertices.size()),
       edgeOf_(base.ct.mesh.triangles.size(), -1), drawn_(base.ct.mesh.vertices.size(), 0)
 {
-  for (const ConstraintSegment &c : base.ct.constrained)
-  {
-    drawn_[static_cast<std::size_t>(c.u)] = 1;
-    drawn_[static_cast<std::size_t>(c.v)] = 1;
-  }
+  collectLines();
   for (std::size_t f = 0; f < base.ct.mesh.triangles.size(); ++f)
   {
     const Triangle &t = base.ct.mesh.triangles[f];
@@ -45,6 +41,20 @@ ChartedFaces::ChartedFaces(const TinField &base)
     }
   }
   collectShots();
+}
+
+void ChartedFaces::collectLines()
+{
+  for (const ConstraintSegment &c : base_.ct.constrained)
+  {
+    drawn_[static_cast<std::size_t>(c.u)] = 1;
+    drawn_[static_cast<std::size_t>(c.v)] = 1;
+    lines_.emplace_back(base_.ct.mesh.vertices[static_cast<std::size_t>(c.u)],
+                        base_.ct.mesh.vertices[static_cast<std::size_t>(c.v)]);
+    lineDepth_.push_back(
+        std::min(base_.depth[static_cast<std::size_t>(c.u)], base_.depth[static_cast<std::size_t>(c.v)]));
+  }
+  lineIndex_.build(lines_);
 }
 
 void ChartedFaces::collectShots()
@@ -143,6 +153,34 @@ double ChartedFaces::limitAt(Point p, double level)
   }
   const double inside = least < lineMost ? -kNoLimit : kUnknown;
   return lineLeast <= level ? lineMost : inside;
+}
+
+double ChartedFaces::lineAcross(Point a, Point b, double level) const
+{
+  double out = kNoLimit;
+  const auto look = [&](std::size_t i)
+  {
+    if (lineDepth_[i] >= level && lineDepth_[i] < out && segmentsTouch(a, b, lines_[i].first, lines_[i].second))
+    {
+      out = lineDepth_[i];
+    }
+    return false; // go on to the next one
+  };
+  static_cast<void>(lineIndex_.anyAlong(a, b, look));
+  return out;
+}
+
+bool ChartedFaces::besideShallower(Point p, double depth)
+{
+  const auto shallower = [&](int v)
+  { return drawn_[static_cast<std::size_t>(v)] != 0 && base_.depth[static_cast<std::size_t>(v)] < depth; };
+  const std::vector<int> faces = facesAt(p);
+  return std::any_of(faces.begin(), faces.end(),
+                     [&](int f)
+                     {
+                       const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(f)];
+                       return shallower(t.a) || shallower(t.b) || shallower(t.c);
+                     });
 }
 
 std::set<int> ChartedFaces::waterOf(const std::vector<Point> &ring, double level)

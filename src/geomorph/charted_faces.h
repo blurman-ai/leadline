@@ -42,12 +42,18 @@ public:
   // minus infinity on the slope from a deeper line to a shallower sounding or line: the chart leaves no room there.
   [[nodiscard]] double limitAt(Point p, double level);
 
+  // The shallowest charted line at `level` or deeper that a-b crosses or touches, or infinity.
+  [[nodiscard]] double lineAcross(Point a, Point b, double level) const;
+  // The triangle at `p` has a corner on a line shallower than `depth`, so `p` is not inside a line of that depth.
+  [[nodiscard]] bool besideShallower(Point p, double depth);
+
   // The faces fall into parts that no line at `level` or shallower divides. Those along the inner side of a
   // counter-clockwise ring are its water; an island or a bank inside the ring is not.
   [[nodiscard]] std::set<int> waterOf(const std::vector<Point> &ring, double level);
   [[nodiscard]] bool inParts(Point p, const std::set<int> &parts, double level);
 
 private:
+  void collectLines();
   void collectShots();
   [[nodiscard]] int faceAt(Point p);
   [[nodiscard]] std::vector<int> facesAt(Point p);
@@ -68,6 +74,9 @@ private:
   std::vector<std::pair<double, double>> shotDepth_; // at the two ends
   std::vector<char> cut_;                            // per shot
   SegmentIndex shotIndex_;
+  std::vector<std::pair<Point, Point>> lines_; // of the chart
+  std::vector<double> lineDepth_;              // at the shallower end
+  SegmentIndex lineIndex_;
   std::map<double, std::vector<int>> parts_; // per level: the part of every face
   int last_ = 0;
 };

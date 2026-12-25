@@ -159,6 +159,18 @@ LL_TEST(limiter_keeps_a_pit_with_a_sounding_and_a_bed)
   CHECK(p.depth[top] == kPlain + 5.0);
 }
 
+// #262: a free vertex beside a bed went 7 m below the bed and every sounding of it.
+LL_TEST(limiter_holds_the_water_beside_a_bed_to_the_bed)
+{
+  Pool p = pool();
+  swing(p, kMiddle, kMiddle, 5.0);
+  p.mesh.role[static_cast<std::size_t>(at(kMiddle, kMiddle))] = LimiterRole::Bed;
+  const auto beside = static_cast<std::size_t>(at(kMiddle + 1, kMiddle));
+  p.depth[beside] = kPlain + 12.0;
+  CHECK(limitUnchartedExtrema(p.mesh, kTolerance, p.depth).hollows == 1);
+  CHECK(p.depth[beside] <= kPlain + 5.0 + kTolerance);
+}
+
 // Inside a closed isobath the chart itself says that the bottom goes on past the level.
 LL_TEST(limiter_keeps_the_water_inside_a_closed_line)
 {
