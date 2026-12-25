@@ -201,4 +201,4 @@ Commands: `tools/demo/survey_check.sh` as before into `H13770/check262`; then, w
 ### The same check on #267 (749e6d50)
 
 Same scripts and settings, output in `H13770/check267`. Channel: median error 1.19 m, deeper by more than 1 m 8.0 %, shallower by more than 1 m 48.6 %, median distance of isobaths 16.8 m: the same as #262.
-Against `check262/export.txt` 14 vertices of the export differ, and no node of the survey in the channel changes sides at 1 m. Not for the author of #262 and #267.
+The product surface (`on`) is identical to that of `check262/export.txt`; only 14 vertices of `off`, all by the shore near (5070, 290), differ. Not for the author of #262 and #267.
