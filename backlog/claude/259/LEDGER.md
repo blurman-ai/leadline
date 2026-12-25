@@ -202,3 +202,17 @@ Commands: `tools/demo/survey_check.sh` as before into `H13770/check262`; then, w
 
 Same scripts and settings, output in `H13770/check267`. Channel: median error 1.19 m, deeper by more than 1 m 8.0 %, shallower by more than 1 m 48.6 %, median distance of isobaths 16.8 m: the same as #262.
 The product surface (`on`) is identical to that of `check262/export.txt`; only 14 vertices of `off`, all by the shore near (5070, 290), differ. Not for the author of #262 and #267.
+
+### The same check on #265 (7489bc4a, on #262, without #267)
+
+Built in a temporary copy (`git archive 7489bc4a`, plus `tools/demo_export.cpp` of this branch), not merged here. Output in `H13770/check265`. The base is fair: `naive` and `off` are identical to
+those of `check262`, and `on` of #262 is identical to `on` of #267. Channel: median error 1.15 m, deeper by more than 1 m 7.8 %, shallower by more than 1 m 47.2 %, median distance of isobaths 17.2 m.
+Mean error less than of #262 by 0.031 m, 95 % 0.008..0.057. Too deep by more than 1 m: 62652 nodes, 3668 new, 5160 gone.
+
+The two bends, median error, deeper, shallower, #262 -> #265 (windows 1400..1950, 1850..2500 and 100..600, 7600..8250):
+- (1679, 2109): 3.20 -> 3.31 m, 37.8 -> 37.1 %, 50.4 -> 50.7 %. The bed of the 3.6 m channel did not move there; the deepest water of the survey is about 30 m to the west. The deepest sounding votes west, the steeper
+  bank east; from y = 2155 on the outer bank votes west too, and one vote of difference is not enough. No dredged area. At (1853, 1806)..(1805, 1880), beside it, the bed moved 4..12 m east on the votes of the steeper and the outer bank; the river is about 25 m to the west.
+- (292, 7928): 2.51 -> 2.53 m, 16.0 -> 16.1 %, 60.4 -> 60.9 %. The bed moved 1 m or less. The deepest water of the survey is about 30 m to the outer bank, south-west. Only the outer bank votes so; the deepest
+  sounding and the steeper bank vote for the inner side. No dredged area.
+
+The votes were read by printing them from the temporary copy; the surface of that build is identical to the clean one. `check265/probe.txt` holds them. Not for the author of #265.
