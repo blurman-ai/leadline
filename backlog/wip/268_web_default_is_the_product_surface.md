@@ -22,7 +22,7 @@ work on the product surface: no channel bed (#258), no closed bays of the last m
 
 - Client (`web/client/src/methods.ts`) and gateway start with `tension`. The worker took the product default already. Old links with `method=canonical` open as `canonical`.
 - **Service and `/recompute` against `leadline densify` and `export`**, with the isobaths of #261 and #266, on AU5HIN01, AU5HAS01, US5BALAF, 8T62BD06, RU5NTL01, US5VA1WE and US5HPWCM: same nodes, depths equal
-  within the rounding of the GLB (1e-6 m), the same isobath segments with ends equal within 5e-9 m, the same `params_hash`.
+  within the rounding of the GLB (1e-6 m), the same isobath segments with ends equal within 5e-9 m (up to 5e-8 m where coordinates reach 30 km: the scene has 12 digits), the same `params_hash`.
 - **`/recompute` of the old viewer had drifted** in two ways: isobaths with a step of 2 m of its own, and their ends cut to whole grid units (review). It now slices by the function of the product,
   `sliceBuiltSurface`, and keeps the fraction.
 - **A solve with another parameter of the mesh** (`channelBeds`, `densityFactor` and the like) used the mesh of the session and reported the new `params_hash` (review). Now the surface is built anew. The list of these

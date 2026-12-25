@@ -1,3 +1,31 @@
+# PAUSED 2026-12-25, work in progress
+
+The surface goes first. The branch sits on #268 (`0eeabe9a`). **Sections below this one describe the first model; where they differ, this one is right.** The branch is not ready to merge.
+
+Closed in code and tests (review findings by number):
+1. Borders of depth areas are no evidence. 2. Neatline support is no evidence. 3. Between soundings is assumed and stays under 2/3; "at a sounding" is 20 m (CATZOC A2).
+4. The strip between a shore and an isobath is assumed.
+6. The router keeps the field of #173 and takes the lesser of the two; Go also needs green on the map. Real router, master against branch: the 35 charts compared before the run was stopped (list of 104) have 0 faces
+   Caution -> Go and the same geometry. The price: 693129 faces went from Go to Caution. The threshold is not justified yet.
+7. Class and number are in ISO2 (7th column), FGB, GeoJSON, GLB, VTK, `/recompute`, service and web client. The format documents and the web client tests are still to be written.
+8. The second hold-out of the first model was not independent.
+10. Cost: `densify` GR3CFQQK 58 s -> 28 s on a loaded machine (sounding search nearest first, no restart of the face search, 4 threads). Not measured against #268 on a quiet machine.
+
+New hidden soundings, model frozen at `4a7ef4e2`, a **blind** run: 62 charts of `data/demo259/cand` never used for tuning (US5VA1WE and US5HPWCM left out: used for #268), folds 0 and 4 of 8. 55 charts scored; the other 7
+cannot be read by master either (crossing features). Error, green / amber / red: median 0.29 / 0.36 / 0.83 m, 90 % 0.92 / 1.10 / 5.36 m, 518 / 982 / 4556 points. Of 21 charts with 20 points in two bands 2 have the order broken.
+Worst green: US5CA1FJ 7.14 m at 2711.1 85.7, 1 m from an isobath. These charts are no longer blind for the next change.
+
+Open:
+- **5, only partly closed.** "At most 58 m" was wrong. The assumed flat of the review is no longer green and no assumed face is green beyond 20 m from a sounding, but bounded ground is still green far from data where the
+  levels are close: JP44MONC 658 m at 5700 14665, US5BALAE 442 m at 1357 1372, JP34NC8G 439 m at 28434 7379. Decide whether that is allowed. The search covers part of the corpus only.
+- 9: tests for the browser GLB and GeoJSON round trip, mutations of the new tests.
+- DECISIONS, GLOSSARY and the ticket still describe the first model. Format documents. Pictures of the changed places, parity of service and `/recompute` with `densify` after the change, `scripts/check.sh` (not run on this branch).
+
+Commands, from the repository root, `B=build/release` of this branch, `M` a release build of `0eeabe9a` (the paths at the top of the scripts point to `/tmp/257w` and `/tmp/268m`; change them):
+- `FOLDS="0 4" T=400 bash backlog/claude/257/scripts/hide.sh OUT data/demo259/cand CHART...`, then `python3 backlog/claude/257/scripts/score.py OUT`
+- `ls data/enc/crossband/*.chart data/demo259/cand/*.chart | xargs -P 5 -n 1 bash backlog/claude/257/scripts/routes_and_green.sh` (over 10 minutes; statuses 0 NoGo, 1 Caution, 2 Go)
+- `$B/leadline_tests` (832 pass; run one at a time, two share files), `scripts/check.sh`
+
 # 257 — ledger
 
 ## 1. The field before the change (measured first)
@@ -47,7 +75,7 @@ points: green 0.44 [0.42, 0.47] n 3885, amber 0.72 [0.69, 0.75] n 3169, red 2.32
 
 `confidence_probe --rows pockets`: product faces where the chart's own TIN is flat between lines and no corner is a sounding. 28 charts, 849 587 faces.
 Before the rule above 4208 of them were green because of a sounding in sight, 1379 of these also bends. After it, none of the wide ones: what is green is the bend of a line (angle over 135 degrees, 60812 faces), which
-belongs to the strip in front of it, and 199 faces beside an isobath, a median of 2 to 27 m and at most 58 m from it with the next level farther (seven charts measured), where a sounding
+belongs to the strip in front of it, and 199 faces beside an isobath, a median of 2 to 27 m and, on the seven charts measured (refuted for the corpus, see the top), at most 58 m from it with the next level farther (seven charts measured), where a sounding
 turned the chart triangles.
 
 ## 5. The bed of #258
@@ -70,4 +98,3 @@ known, no possible miss, no departure, service without the layer, service withou
 - On steep charts almost all water is red (GR4APP12 96 %): with 1 m + 2 % as the ruler a slope of 1:10 is lost after 10 m. That is what the hidden soundings say as well, but the map is little help there.
 - Triangles outside the charted water (hull of the TIN) are drawn, red.
 - The river scene of the tests is slow because the channel search of the product takes seconds even on a few hundred nodes; not caused here.
-- The web client still starts with the method `canonical`, not with the product default `tension`.
