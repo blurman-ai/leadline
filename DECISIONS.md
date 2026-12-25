@@ -4255,6 +4255,27 @@ believed only if they hold every sounding, and that a face at a quay stays close
 
 **Rollback condition.** An isobath on land on a chart not seen so far: slice by `shoreFaceMask` again and reopen #261.
 
+## 2026-12-25 — The bed is held by soundings, not by the depth area (#262)
+
+**Decision.** Four rules in the product surface, on by default, no flag. (1) A bound of a depth area that a charted sounding inside it breaks moves to that sounding; the other bound stays. (2) A free node beside
+a bed takes its first depth, and with it the charted levels it may not leave, from the triangulation of the chart with its beds. (3) It keeps the deeper of that depth and the old one: a bed opens a dam and
+builds none. (4) A bed node is no deeper than the deepest sounding near it. Old default: the clamp to DRVAL1..DRVAL2 as charted, levels from the chart alone. No charted depth changes, no computed one is fixed.
+
+**Why.** On US5VA1WE the bed stood at 9.1 m between soundings of 13.4 and 12.4 m, because the area said 3.6 to 9.1. Beside a wall whose isobath lies on one side only the bed was a slot with teeth. Mean error on
+hidden soundings: US5VA1VG 1.92 -> 1.48 m, US5VA1WE 1.33 -> 1.14, US5VA1VF 0.94 -> 0.81, no chart worse by more than 0.001. Wall-to-wall edges do not grow.
+
+**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/262/holdout/`. Against the plain TIN: **MET** (shape 0.921, interval 0.833 to 0.991, worst depth cell 1.003). Against the product the axis is level
+(0.9991, interval 0.997 to 1.002, worst depth cell 1.0007), so the strict rule is not met there: the pairs have few channels of this kind. No rule was chosen by the gate.
+
+**Rejected.** The broken bound opened without end: the spline went to 15.4 m beside a sounding of 14.0. The depth area left out altogether: where no sounding breaks it, it is the only bound. The new first depth
+taken also where it is shallower: a ridge of 56 m across a bay of JP34NC8G.
+
+**Known loss.** US3EC08M (23588, 266918): 14.1 m between soundings of 10.9 and 11.2. The old bound had hidden a dive of the spline; #267.
+
+**Public source.** IHO S-57 Appendix B.1 Annex A (UOC), 5.4.3: DRVAL1 and DRVAL2 are the shallowest and deepest depth of the area. Hutchinson (1989) for the bed as a breakline (#258). The four rules are our own.
+
+**Rollback condition.** A survey not used here that shows the new bed deeper than the bottom by more than the old one was shallower: put back the clamp to the charted span and reopen #262.
+
 ## 2026-12-25 — Isobaths below the deepest charted contour (#266)
 
 **Decision.** Below the deepest contour of a chart isobaths go on at whole multiples of the interval, the first at least half an interval below the contour, down to the deepest sounding or `maxDepth`.

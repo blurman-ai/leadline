@@ -15,7 +15,7 @@ cell() {
   [ "$variant" = old ] && bin=$OLD
   [ "$variant" = naive ] && surface=naive
   local log=$OUT/$pair.$variant.txt
-  grep -q '^TIME' "$log" 2>/dev/null && return
+  grep -q '^TIME' "$log" 2>/dev/null && ! grep -q 'non-zero status' "$log" && return
   /usr/bin/time -f "TIME wall=%e rss=%M" "$bin" --coarse "${DATA:-data/enc/crossband}/${pair%__*}.chart" \
     --truth "${DATA:-data/enc/crossband}/${pair#*__}.chart" --variant "$surface" --holdout 0 \
     --records "$OUT/$pair.$variant.records.tsv" >/dev/null 2>"$log" || echo "FAIL $pair $variant"

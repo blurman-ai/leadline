@@ -993,3 +993,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: narrow creeks have isobaths, and isobaths go on below the deepest charted contour where a sounding supports them. No depth changed.
 - Where we got stuck / what was unexpected: the old mask was closed for a reason nobody had written at the code; and the new deep isobaths showed a dive of the surface that no table had shown.
 - Main takeaway in plain words: draw what the surface holds. What is not drawn is not checked.
+
+## 2026-12-25 — #262: the bed is held by soundings, not by the depth area
+- Time: one session
+- Iterations: 2 forms of the broken bound, 3 of the first depth beside a bed
+- What was done: a depth area no longer cuts the bed where its own soundings are deeper; teeth and sills beside the bed are gone; the bed is never deeper than the soundings near it.
+- Where we got stuck / what was unexpected: each repair freed the spline to make a new fault, an overshoot of 1.4 m and a ridge of 56 m. The table of errors was green both times.
+- Main takeaway in plain words: when a wrong bound goes, ask what else it was holding. List every place that got deeper and what on the chart supports it.

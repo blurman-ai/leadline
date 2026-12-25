@@ -36,7 +36,6 @@ do not start dependency-blocked tickets early.
 | [#257](new/257_confidence_layer_green_to_red.md) | Confidence layer from green to red; flat bays always uncertain | none (#258 done) | confidence layer, viewer |
 | [#259](new/259_demo_film_and_interactive_page.md) | Demo film and interactive page from real program output | none | `web/`, `tools/viewer/` |
 | [#260](new/260_delaunay_drops_a_thin_convex_quad.md) | `delaunay` drops a thin convex quadrilateral | none | `src/delaunay.*`, tests |
-| [#262](wip/262_bed_held_up_by_depth_area_and_sills.md) | The bed held up by the depth area, sills, teeth | in work | `depare_index`, `channel_bed_mesh`, `tension_surface` |
 | [#263](new/263_shore_without_a_line.md) | Shore without a coastline in the chart | none | ingest, `land_mask` |
 | [#264](new/264_foot_of_a_quay.md) | Depth at the foot of a quay | none | surface at walls |
 | [#267](new/267_surface_dives_where_no_sounding_is.md) | The surface dives below every sounding in open water | none | `tension_surface` |
@@ -48,6 +47,7 @@ do not start dependency-blocked tickets early.
 
 | Ticket | Outcome |
 |---|---|
+| [#262](completed/262_bed_held_up_by_depth_area_and_sills.md) | The bed is held by soundings, not by the depth area; sills and teeth are gone. |
 | #261 | Isobaths up to the shore: three land masks, narrow creeks are drawn. |
 | #266 | Isobaths below the deepest charted contour, only round hollows a sounding reaches. |
 | [#258](completed/258_channel_bed_along_the_middle.md) | Bed along the middle of every channel, in the product by default |
