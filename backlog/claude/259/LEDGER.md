@@ -197,3 +197,8 @@ new. The rest, 10 % and 3 %, has no such depth within 50 m; the survey is in str
 
 Commands: `tools/demo/survey_check.sh` as before into `H13770/check262`; then, with the same `uv` packages, `tools/demo/survey_compare.py CHART SURVEY.bag check262 'plain=check/export.txt:naive' 'before #258=check/export.txt:off'
 'product 1.25=check/export.txt:on' '#262=check262/export.txt:on'` and `tools/demo/survey_places.py CHART SURVEY.bag check262/export.txt check262 1_bend:1400,1850,1950,2500:1500,2050,1850,2150` (one argument for each picture).
+
+### The same check on #267 (749e6d50)
+
+Same scripts and settings, output in `H13770/check267`. Channel: median error 1.19 m, deeper by more than 1 m 8.0 %, shallower by more than 1 m 48.6 %, median distance of isobaths 16.8 m: the same as #262.
+Against `check262/export.txt` 14 vertices of the export differ, and no node of the survey in the channel changes sides at 1 m. Not for the author of #262 and #267.
