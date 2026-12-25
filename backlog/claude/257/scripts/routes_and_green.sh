@@ -1,9 +1,10 @@
-c=$1; n=$(basename $c .chart); W=$(mktemp -d /tmp/r9.XXXX); trap 'rm -r "$W"' EXIT
+# args: CHART. MASTER and NEW are the directories of the two release builds.
+c=$1; n=$(basename $c .chart); W=$(mktemp -d); trap 'rm -r "$W"' EXIT
 read x0 y0 x1 y1 <<< "$(awk '$1=="META"{print $4,$5,$4+10,$5+10;exit}' $c)"
 A="--from ${x0:-0} ${y0:-0} --to ${x1:-10} ${y1:-10} --draft 0 --ukc 0"
-timeout 300 /tmp/268m/build/release/leadline route $c $W/m $A >/dev/null 2>&1
-timeout 300 /tmp/257w/build/release/leadline route $c $W/b $A >/dev/null 2>&1
-timeout 300 /tmp/257w/build/release/confidence_probe --chart $c > $W/f 2>/dev/null
+timeout 600 $MASTER/leadline route $c $W/m $A >/dev/null 2>&1
+timeout 600 $NEW/leadline route $c $W/b $A >/dev/null 2>&1
+timeout 600 $NEW/confidence_probe --chart $c > $W/f 2>/dev/null
 python3 - $n $W <<'P'
 import sys,csv,os
 n,W=sys.argv[1:]
@@ -11,7 +12,6 @@ try:
     a=list(csv.reader(open(W+'/m/faces_advisory.csv')));b=list(csv.reader(open(W+'/b/faces_advisory.csv')))
 except OSError: print(n,'UNREADABLE');sys.exit()
 h=a[0];
-if not hasattr(sys,'x'): pass
 i={k:j for j,k in enumerate(h)};st=[k for k in i if 'status' in k][0];cf=[k for k in i if 'conf' in k][0]
 keep=[j for k,j in i.items() if k not in(st,cf)]
 geo=len(a)!=len(b) or any(any(x[j]!=y[j] for j in keep) for x,y in zip(a,b))

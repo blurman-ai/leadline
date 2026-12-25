@@ -44,17 +44,17 @@ shore and stays there. The map has to say where it guesses.
 ## Definition of Done
 
 - [x] Flat pockets and bays without soundings are never green on any chart of the corpus (test on the class, not on a picture).
-- [x] Hidden soundings: the mean error grows from the green to the red class on charts not used for tuning. Hiding by the corrected rule of #254 (no scored point
+- [ ] Hidden soundings: the error grows from the green to the red class on charts not used for tuning. Red against the rest: yes. Green against amber: no (blind, 2026-12-26). Hiding by the corrected rule of #254 (no scored point
   left in the chart).
 - [x] Constructed scenes: empty bay, bay with one sounding, narrow river between two 0 m isobaths, ordinary strip, sounding beside the coast.
 - [ ] Pictures of GR4APP12 bay 190, AU5HIN01 river and one ordinary slope, looked at by the author.
 - [x] No depth, vertex or isobath changes: geometry byte-identical with the layer on and off.
 - [ ] `scripts/check.sh` green.
 
-## Result (2026-12-25, awaiting review)
+## Result (2026-12-26, awaiting review)
 
-Measurements, literature and open points: `backlog/claude/257/LEDGER.md`; decision: DECISIONS 2026-12-25 (#257). The pictures are made and wait for the author's look. The order green to red
-holds for the hidden soundings of the unseen charts together; on single charts with few green points it does not.
+Decision: DECISIONS 2026-12-26 (#257). Measurements and commands: top section of `backlog/claude/257/LEDGER.md`. Names and columns in the outputs: `docs/CONFIDENCE_FORMATS.md`.
+Red stands apart from the rest on hidden soundings of unseen charts; green and amber do not. Open for the author: two colours instead of three, and a map that is mostly red.
 
 ## Do NOT
 

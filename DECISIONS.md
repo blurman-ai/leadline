@@ -4349,30 +4349,34 @@ The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. 
 
 **Rollback condition.** A new product default (#161 rule) moves all entry points together; the tests of #268 fail when one stays behind.
 
-## 2026-12-25 — Confidence says what the chart knows: evidence class, then possible miss in metres (#257)
+## 2026-12-26 — Confidence says what the chart knows: evidence class, then possible miss in metres (#257)
 
-**Decision.** (1) Every place gets a class first: measured, bounded, assumed or land. The class comes from a triangulation of the charted lines alone, without soundings and without computed vertices:
-a triangle between two levels is bounded, a flat one is assumed unless it is a mere bend of a line (angle over 135 degrees). (2) The number is `C = h / (1 + (m/r)^2)`, with `m = g·d + |z - z1|` the
-possible miss in metres, `r = 1 m + 2 %` of the depth, and `h` the hold of the nearest sounding in sight, 1 on bounded ground (GLOSSARY). A place is green from 2/3 on, and assumed ground stays
-below 2/3 by construction. (3) A coast is no depth: it neither holds nor bounds a sounding's reach. (4) A vertex takes the least value of the faces around it. (5) The layer goes to all exports and to
-every method of the service worker, and to the web client as a map of its own. The old formula is removed; there is no flag, because no depth depends on it. (6) Where the chart's own
-triangle is flat between lines and touches no sounding, assumed ground stays below green even with a sounding in sight.
+**Decision.** (1) Every place gets a class: measured, bounded, assumed or land. It comes from a triangulation of the charted lines alone. Between two isobaths of different level the ground is bounded, a flat
+triangle is assumed unless it is a mere bend of a line (over 135 degrees). A shore is no level, borders of depth areas and support points of the neatline are no evidence. Between soundings the ground is
+assumed; "at a sounding" ends at 20 m. (2) The number is `C = min(h / (1 + (m/r)^2), L / (L + d))` with `m = g·sqrt(d^2 + p^2) + |z - z1|`: `d` the distance to the nearest charted sounding or isobath,
+`p` = 20 m its error in position, `g` the slope of the chart, `z1` its linear depth, `r` = 1 m + 2 % of the depth, `L` = 3 depths or 25 m, whichever is greater, the widest spacing of depths a
+survey may have (GLOSSARY for `h`). (3) Green from 2/3, amber from 1/3; assumed ground stays below 2/3. So nothing is green more than half a survey spacing from the data, however flat it looks. (4) Where the limiter of #267
+moved the surface, the place is assumed. (5) A vertex takes the least value of the faces around it. (6) The layer is on by default in all exports, the service worker and the web client; no depth depends on it.
+(7) The advisory router keeps its field of #173 and takes the lesser of the two; Go also needs green on the map.
 
-**Why.** The old field was 1 on every charted line, coast included. In assumed areas of US5BALAF its mean was 0.83 and 89 % of the area was above 0.55. On hidden soundings it told hardly anything:
-rank correlation with the error between 0 and 0.1.
+**Why.** The old field was 1 on every charted line, coast included: in assumed areas of US5BALAF its mean was 0.83. On hidden soundings its rank correlation with the error was between 0 and 0.1. The distance limit: ground between close
+levels was green up to 658 m from any charted depth (JP44MONC). The error in position: the worst green error of the previous blind run was 7.14 m (US5CA1FJ), a sounding of 43.8 m one metre from the 36.6 m
+line on a slope of 0.26, where 20 m in the plane are 5 m of depth. That is a class and not one odd chart: the next five worst places (AU5HAS01, JP54MONC, JP54MOND, RU5NTL01) also lay beside a line, three of them on slopes over 0.1.
 
-**Evidence.** Hidden soundings on 14 charts not used for tuning, 20246 points, mean error in green / amber / red: old 1.18 / 1.59 / 2.72 m, new 0.44 / 0.71 / 2.33 m in the one blind run. After it
-the maps showed a green flat triangle, and rule (6) was added; the second run gives 0.44 / 0.72 / 2.32 m. Single charts with few green points do not keep the order (AU5HAS01, NO5D1311, AU5HIN01). Vertices,
-depths, triangles and isobaths of 28 charts are unchanged. Details: `backlog/claude/257/LEDGER.md`.
+**Evidence.** Blind, one run with the model frozen at 7b2fb1e0: 80 NOAA cells drawn at random from those that no file of the project names, folds 0 and 4 of 8, 75 of them with soundings to hide, 8749 points. Error in green / amber / red: median 0.20 / 0.13 / 0.72 m,
+90 % 1.49 / 0.77 / 8.64 m, 41 / 779 / 7929 points. Red stands clearly apart (in every one of 1000 bootstrap draws of the charts); **green and amber do not differ** (green is below amber in 37 % of the draws), and green is so rare that hidden soundings can
+hardly test it. On 13309 points of the working charts the medians were 0.20 / 0.32 / 0.78 m. Isobaths, vertices and depths do not change. No green face where #267 moved the surface (263966 faces of 80 charts), no face goes from Caution to Go. Details: `backlog/claude/257/LEDGER.md`.
 
-**Rejected.** Distance to data alone: rank correlation with the error near 0 on the tune charts. Straight class colours without a number: the possible miss inside one class spans a factor of ten.
-Classes from the full chart TIN: a sounding in a bay turns its flat triangles into slopes and the bay looks bounded. The mean of the faces at a vertex: interpolation then paints an empty pocket green.
+**Open, for the author.** Three colours claim more than the soundings show. Proposal: two colours, sure from 1/3 on where the ground is measured or bounded, not sure elsewhere. On the working charts that gives 0.31 against 0.77 m (90 %: 0.92 against 4.95). It has to be checked once on cells not seen yet.
+
+**Rejected.** Distance to data alone: rank correlation with the error near 0. The sum of slope terms `d + p` instead of the root of squares: no better order, a third fewer green places. A multiplied distance factor: the
+order green to red gets worse (rank correlation 0.33 against 0.37). Other limits between the bands: 0.50 to 0.70 and 0.20 to 0.33 tried on the working charts, none better than 2/3 and 1/3 in the order of the charts and the 90 % error together.
 Estimated beds of #258 as evidence: they are computed.
 
-**Public source.** Amante & Eakins (2016), DOI 10.2112/SI76-011: error grows with distance to the nearest sounding, thinner soundings and rougher ground. IHO S-57 Ed. 3.1, CATZOC: 1 m + 2 % is the
-depth accuracy of zones A2 and B. GEBCO Type Identifier grid: source class beside the value. MacEachren et al. (2012), IEEE TVCG 18(12):2496-2505: colour value reads as uncertainty. Ours: the
-composition, the limits 1/3 and 2/3, 135 degrees (the #119 bend limit), the hold of one local width.
+**Public source.** IHO S-57 Ed. 3.1, CATZOC: 1 m + 2 % of depth (zones A2 and B) and 20 m of position (A2). IHO S-44 Ed. 6.1.0, 3.5.2, and Ed. 5, Table 1: 3 depths or 25 m. Amante & Eakins (2016), DOI 10.2112/SI76-011: the error grows with
+distance to the nearest sounding and with rougher ground. GEBCO Type Identifier grid: a source class beside the value. MacEachren et al. (2012), IEEE TVCG 18(12):2496-2505. Ours: the composition, the form `L/(L+d)`, the limits 1/3 and 2/3,
+135 degrees (#119), the hold of one local width, applying survey spacing to charted depths.
 
-**Side effect.** The advisory router reads this field; its cut at 0.55 now marks assumed water as Caution where the old field let it pass.
+**Side effect.** Few places stay green, so the advisory router says Go far less often than before (numbers in the ledger); it never says Go where it said Caution.
 
 **Rollback condition.** Hidden soundings of new charts whose pooled error does not grow from green to red, or an empty bay found green: reopen #257 and revert to the field of #208.
