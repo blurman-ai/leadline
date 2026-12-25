@@ -293,8 +293,7 @@ private:
                                 dist(place[i], place[j]) <= 0.5 * at(nodes[i]).width;
          ++j)
     {
-      const bool seen = charted_.clear(place[i], place[j]);
-      next = seen && !charted_.descent(place[i], place[j], at(nodes[i]).told).climbs ? j : next;
+      next = charted_.clear(place[i], place[j]) ? j : next;
     }
     return next;
   }
@@ -343,9 +342,7 @@ private:
     }
     if ((placeOf(first) == at(first).at && placeOf(second) == at(second).at) ||
         (charted_.staysWet(from, placeOf(second)) && !net_.crosses(from, placeOf(second)) &&
-         (first == second ||
-          (charted_.holds(from, placeOf(second), surely(std::min(at(first).told, at(second).told))) &&
-           !charted_.descent(from, placeOf(second), at(first).told).climbs))))
+         (first == second || charted_.holds(from, placeOf(second), surely(std::min(at(first).told, at(second).told))))))
     {
       return false;
     }
@@ -362,8 +359,7 @@ private:
       const bool told = at(nodes[i]).width == 0.0 && at(nodes[i - 1]).width == 0.0 && at(nodes[i + 1]).width == 0.0;
       const bool around = charted_.passesBy(place[i - 1], place[i], place[i + 1]) ||
                           (at(nodes[i]).width > 0.0 && charted_.widensEvenly(place[i - 1], place[i + 1]));
-      if (fixed_[node(nodes[i])] == 0 && !told && around &&
-          !charted_.descent(place[i - 1], place[i + 1], at(nodes[i - 1]).told).climbs)
+      if (fixed_[node(nodes[i])] == 0 && !told && around)
       {
         nodes.erase(nodes.begin() + static_cast<std::ptrdiff_t>(i));
         place.erase(place.begin() + static_cast<std::ptrdiff_t>(i));
