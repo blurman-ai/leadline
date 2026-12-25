@@ -6,6 +6,7 @@
 #include <functional>
 #include <limits>
 #include <numeric>
+#include <optional>
 #include <queue>
 #include <utility>
 #include <vector>
@@ -484,8 +485,149 @@ bool visitClosedRingNeighbour(RingPocketScan &scan, int u)
   return true;
 }
 
-// Surrounding side of a closed ring: 1 = shallower outside (confirmed deep ring), -1 = deeper outside (shoal),
-// 0 = ambiguous or no off-level exterior evidence.
+// Face-dual adjacency for exact 2-colouring of regions separated by level-L constrained edges.
+struct FaceDual
+{
+  std::vector<std::array<std::pair<int, int>, 3>> adj; // (neighbourFace, isSameLevelEdge), neighbourFace=-1 if none
+
+  FaceDual(const LimiterMesh &mesh, const std::vector<double> &depth) : adj(mesh.faces.size())
+  {
+    for (auto &row : adj)
+      row.fill({-1, 0});
+    std::vector<std::pair<std::pair<int, int>, int>> inc;
+    inc.reserve(mesh.faces.size() * 3);
+    for (int f = 0; f < static_cast<int>(mesh.faces.size()); ++f)
+    {
+      const auto &t = mesh.faces[static_cast<std::size_t>(f)];
+      inc.push_back({std::minmax(t[0], t[1]), f});
+      inc.push_back({std::minmax(t[1], t[2]), f});
+      inc.push_back({std::minmax(t[2], t[0]), f});
+    }
+    std::sort(inc.begin(), inc.end());
+    for (std::size_t i = 0; i + 1 < inc.size(); ++i)
+    {
+      if (inc[i].first != inc[i + 1].first)
+        continue;
+      const int f0 = inc[i].second;
+      const int f1 = inc[i + 1].second;
+      const bool isConstrained = std::binary_search(mesh.levelEdges.begin(), mesh.levelEdges.end(), inc[i].first);
+      const int sameLvl = isConstrained && depth[static_cast<std::size_t>(inc[i].first.first)] ==
+                                               depth[static_cast<std::size_t>(inc[i].first.second)]
+                              ? 1
+                              : 0;
+      putEdge(f0, f1, sameLvl);
+      putEdge(f1, f0, sameLvl);
+    }
+  }
+
+  void putEdge(int f, int nbr, int isConstrained)
+  {
+    for (auto &slot : adj[static_cast<std::size_t>(f)])
+    {
+      if (slot.first < 0)
+      {
+        slot = {nbr, isConstrained};
+        return;
+      }
+    }
+  }
+};
+
+// Single-sided chart evidence on a face for level L: +1 deeper, -1 shallower, 0 none/mixed/exact.
+int faceEvidenceForLevel(const LimiterMesh &mesh, const std::vector<double> &depth, int f, double level)
+{
+  bool deeper = false;
+  bool shallower = false;
+  for (const int v : mesh.faces[static_cast<std::size_t>(f)])
+  {
+    const auto vi = static_cast<std::size_t>(v);
+    if (mesh.role[vi] != LimiterRole::Sounding && mesh.role[vi] != LimiterRole::Line)
+      continue;
+    if (depth[vi] > level + 1e-9)
+      deeper = true;
+    else if (depth[vi] < level - 1e-9)
+      shallower = true;
+  }
+  return deeper == shallower ? 0 : (deeper ? 1 : -1);
+}
+
+// Check if edge e = (u, v) is a constrained edge at exact level `level`.
+bool isFlipEdge(const LimiterMesh &mesh, const std::vector<double> &depth, int f0, int f1, double level)
+{
+  const auto &a = mesh.faces[static_cast<std::size_t>(f0)];
+  const auto &b = mesh.faces[static_cast<std::size_t>(f1)];
+  int shared[2]{-1, -1};
+  int n = 0;
+  for (const int va : a)
+    for (const int vb : b)
+      if (va == vb && n < 2)
+        shared[n++] = va;
+  if (n < 2)
+    return false;
+  const auto e = std::minmax(shared[0], shared[1]);
+  return std::binary_search(mesh.levelEdges.begin(), mesh.levelEdges.end(), e) &&
+         std::abs(depth[static_cast<std::size_t>(e.first)] - level) <= 1e-9 &&
+         std::abs(depth[static_cast<std::size_t>(e.second)] - level) <= 1e-9;
+}
+
+void seedPocketFaces(const RingPocketScan &scan, std::vector<signed char> &color, std::vector<int> &q)
+{
+  auto inQ = [&](int v) { return isFree(scan.mesh, v) && scan.seen[static_cast<std::size_t>(v)] != 0; };
+  for (int f = 0; f < static_cast<int>(scan.mesh.faces.size()); ++f)
+  {
+    const auto &t = scan.mesh.faces[static_cast<std::size_t>(f)];
+    if (inQ(t[0]) || inQ(t[1]) || inQ(t[2]))
+    {
+      color[static_cast<std::size_t>(f)] = 1;
+      q.push_back(f);
+    }
+  }
+}
+
+bool propagateFaceColor(const RingPocketScan &scan, const FaceDual &dual, int f, std::vector<signed char> &color,
+                        std::vector<int> &q)
+{
+  const int c = color[static_cast<std::size_t>(f)];
+  for (const auto &[nbr, sameLvl] : dual.adj[static_cast<std::size_t>(f)])
+  {
+    if (nbr < 0)
+      continue;
+    const int nc = (sameLvl != 0 && isFlipEdge(scan.mesh, scan.depth, f, nbr, scan.rimLevel)) ? -c : c;
+    auto &col = color[static_cast<std::size_t>(nbr)];
+    if (col == 0)
+    {
+      col = static_cast<signed char>(nc);
+      q.push_back(nbr);
+    }
+    else if (col != nc)
+      return false;
+  }
+  return true;
+}
+
+// Exact 2-colouring of the face dual for level L.
+// Returns: +1 deep inside, -1 shoal inside, 0 no evidence, 2 contradiction/open merge.
+int twoColorRingSide(const RingPocketScan &scan, const FaceDual &dual)
+{
+  std::vector<signed char> color(scan.mesh.faces.size(), 0);
+  std::vector<int> q;
+  seedPocketFaces(scan, color, q);
+  bool sawDeep = false;
+  bool sawShallow = false;
+  for (std::size_t k = 0; k < q.size(); ++k)
+  {
+    const int f = q[k];
+    if (const int ev = faceEvidenceForLevel(scan.mesh, scan.depth, f, scan.rimLevel); ev != 0)
+    {
+      (ev * color[static_cast<std::size_t>(f)] > 0 ? sawDeep : sawShallow) = true;
+      continue; // stop at chart data; do not walk into unrelated parts of the chart
+    }
+    if (!propagateFaceColor(scan, dual, f, color, q))
+      return 2;
+  }
+  return sawDeep && sawShallow ? 2 : (sawDeep ? 1 : (sawShallow ? -1 : 0));
+}
+
 int exteriorRingSide(const RingPocketScan &scan, const Star &star)
 {
   bool sawShallower = false;
@@ -505,6 +647,11 @@ int exteriorRingSide(const RingPocketScan &scan, const Star &star)
                 });
   }
   return sawShallower == sawDeeper ? 0 : (sawShallower ? 1 : -1);
+}
+
+int ringSide(const RingPocketScan &scan, const Star &star, const FaceDual *dual)
+{
+  return dual != nullptr ? twoColorRingSide(scan, *dual) : exteriorRingSide(scan, star);
 }
 
 struct RampState
@@ -544,6 +691,18 @@ double pocketRingDistances(const RingPocketScan &scan, const Star &star, std::ve
   return maxDist;
 }
 
+// Largest chart contour depth strictly shallower than `level`, or -1 if none exists.
+double nextShallowerChartLevel(const std::vector<double> &levels, double level)
+{
+  double best = -1.0;
+  for (const double z : levels)
+  {
+    if (z < level - 1e-9)
+      best = std::max(best, z);
+  }
+  return best;
+}
+
 int applyPocketRamp(const RingPocketScan &scan, const std::vector<double> &dist, double maxDist, RampState &ramp)
 {
   int moved = 0;
@@ -562,12 +721,27 @@ int applyPocketRamp(const RingPocketScan &scan, const std::vector<double> &dist,
   return moved;
 }
 
+int applyShoalRamp(const RingPocketScan &scan, const std::vector<double> &dist, double maxDist, double apexDepth,
+                   RampState &ramp)
+{
+  int moved = 0;
+  for (const int m : scan.q)
+  {
+    const auto idx = static_cast<std::size_t>(m);
+    const double frac = maxDist > 0.0 ? std::min(1.0, dist[idx] / maxDist) : 0.0;
+    ramp.depth[idx] = scan.rimLevel - (scan.rimLevel - apexDepth) * frac;
+    ramp.share[idx] = 0.0;
+    ++moved;
+  }
+  return moved;
+}
+
 bool collectClosedRingPocket(const LimiterMesh &mesh, const Star &star, const std::vector<double> &depth,
                              const UnchartedExtremum &e, RingPocketScan &scan)
 {
-  if (e.sign <= 0.0 || !e.inLine || mesh.closedLine.empty())
+  if (!e.inLine || mesh.closedLine.empty())
     return false;
-  scan.rimLevel = depth[static_cast<std::size_t>(e.top)] - e.excess;
+  scan.rimLevel = depth[static_cast<std::size_t>(e.top)] - e.sign * e.excess;
   if (scan.rimLevel <= 0.0 || !seedClosedRingPocket(scan, e.members))
     return false;
   for (std::size_t k = 0; k < scan.q.size(); ++k)
@@ -580,29 +754,60 @@ bool collectClosedRingPocket(const LimiterMesh &mesh, const Star &star, const st
   return scan.sawClosedLine;
 }
 
-// #270: inside the innermost closed deep isobath with no sounding, bed, or deeper contour, apply a tiny gradient
-// (0..stepM, S-57 SOMF=10 -> 0.1 m) from the ring inward to its skeleton so no flat plateau at L remains and no
-// unsupported depth below L + 0.1 m is invented. Ambiguous sides are left untouched and counted.
-void capClosedRingHollows(const LimiterMesh &mesh, const Star &star, RampState ramp)
+void rampDeepOrShoal(const RingPocketScan &scan, const Star &star, int side, RampState &ramp)
 {
-  for (const UnchartedExtremum &e : LevelSweep(mesh, star, ramp.depth, 1.0).run())
+  std::vector<double> dist(ramp.depth.size(), std::numeric_limits<double>::infinity());
+  const double maxDist = pocketRingDistances(scan, star, dist);
+  if (side > 0)
   {
-    RingPocketScan scan{mesh, ramp.depth, 0.0, std::vector<char>(mesh.role.size(), 0), {}, {}, false};
-    if (!collectClosedRingPocket(mesh, star, ramp.depth, e, scan))
-      continue;
-    const int side = exteriorRingSide(scan, star);
-    if (side <= 0)
-    {
-      ramp.stats.ambiguousClosedRings += side == 0 ? 1 : 0;
-      continue;
-    }
-    std::vector<double> dist(ramp.depth.size(), std::numeric_limits<double>::infinity());
-    const int moved = applyPocketRamp(scan, dist, pocketRingDistances(scan, star, dist), ramp);
-    if (moved > 0)
+    if (const int moved = applyPocketRamp(scan, dist, maxDist, ramp); moved > 0)
     {
       ++ramp.stats.closedRingHollows;
       ramp.stats.closedRingNodes += moved;
     }
+    return;
+  }
+  const double nextShallow = nextShallowerChartLevel(scan.mesh.chartLevels, scan.rimLevel);
+  if (nextShallow < 0.0 || nextShallow + ramp.stepM >= scan.rimLevel - 1e-9)
+  {
+    ++ramp.stats.closedRingNoNextLevel;
+    return;
+  }
+  if (const int moved = applyShoalRamp(scan, dist, maxDist, nextShallow + ramp.stepM, ramp); moved > 0)
+  {
+    ++ramp.stats.closedRingShoals;
+    ramp.stats.closedRingShoalNodes += moved;
+  }
+}
+
+void processOneClosedRing(const LimiterMesh &mesh, const Star &star, const FaceDual *dual, const UnchartedExtremum &e,
+                          RampState &ramp)
+{
+  RingPocketScan scan{mesh, ramp.depth, 0.0, std::vector<char>(mesh.role.size(), 0), {}, {}, false};
+  if (!collectClosedRingPocket(mesh, star, ramp.depth, e, scan))
+    return;
+  const int side = ringSide(scan, star, dual);
+  if (side == 2 || side == 0)
+  {
+    ++(side == 2 ? ramp.stats.closedRingContradictions : ramp.stats.ambiguousClosedRings);
+    return;
+  }
+  rampDeepOrShoal(scan, star, side, ramp);
+}
+
+// #270: inside the innermost closed isobath with no sounding, bed, or deeper/shallower contour:
+// - deep ring (side > 0): ramp L -> L + 0.1 m toward its skeleton (S-57 UOC §5.3 SOMF=10)
+// - shoal ring (side < 0): ramp L -> nextShallower + 0.1 m toward its skeleton (safe side)
+// Side is determined by exact 2-colouring of the face dual when mesh.faces is provided.
+void capClosedRingHollows(const LimiterMesh &mesh, const Star &star, RampState ramp)
+{
+  const std::optional<FaceDual> dual =
+      !mesh.faces.empty() ? std::optional<FaceDual>(FaceDual(mesh, ramp.depth)) : std::nullopt;
+  const FaceDual *dualPtr = dual ? &*dual : nullptr;
+  for (const double sign : {1.0, -1.0})
+  {
+    for (const UnchartedExtremum &e : LevelSweep(mesh, star, ramp.depth, sign).run())
+      processOneClosedRing(mesh, star, dualPtr, e, ramp);
   }
 }
 

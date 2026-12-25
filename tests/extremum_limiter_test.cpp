@@ -484,12 +484,122 @@ LL_TEST(limiter_keeps_open_and_shore_and_frame_rings)
   }
 }
 
-// #270: shoal closed isobaths (shallower inside than outside) stay untouched.
+// Build triangle list and constrained level edges for a square Pool (for exact 2-colouring tests).
+void attachGridFaces(Pool &p)
+{
+  p.mesh.faces.clear();
+  p.mesh.levelEdges.clear();
+  for (int y = 0; y < kSide - 1; ++y)
+  {
+    for (int x = 0; x < kSide - 1; ++x)
+    {
+      const int a = at(x, y), b = at(x + 1, y), c = at(x + 1, y + 1), d = at(x, y + 1);
+      const bool lineA = p.mesh.role[static_cast<std::size_t>(a)] == LimiterRole::Line;
+      const bool lineC = p.mesh.role[static_cast<std::size_t>(c)] == LimiterRole::Line;
+      if (lineA && lineC)
+      {
+        p.mesh.faces.push_back({a, b, d});
+        p.mesh.faces.push_back({b, c, d});
+      }
+      else
+      {
+        p.mesh.faces.push_back({a, b, c});
+        p.mesh.faces.push_back({a, c, d});
+      }
+    }
+  }
+  for (const LimiterEdge &e : p.mesh.edges)
+  {
+    const auto u = static_cast<std::size_t>(e.u);
+    const auto v = static_cast<std::size_t>(e.v);
+    if (p.mesh.role[u] == LimiterRole::Line && p.mesh.role[v] == LimiterRole::Line &&
+        std::abs(p.depth[u] - p.depth[v]) <= 1e-9)
+      p.mesh.levelEdges.push_back(std::minmax(e.u, e.v));
+  }
+  std::sort(p.mesh.levelEdges.begin(), p.mesh.levelEdges.end());
+}
+
+// #270: shoal closed isobath with no shallower chart level stays untouched and is counted.
 LL_TEST(limiter_keeps_shoal_closed_ring)
 {
   Pool p = poolWithClosedRing(5, kPlain, -5.0);
   const std::vector<double> before = p.depth;
   const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingShoals == 0);
+  CHECK(stats.closedRingNoNextLevel == 1);
+  CHECK(p.depth == before);
+}
+
+// #270: shoal closed ring (5 m) with next shallower chart level 2 m ramps from 5.0 m to 2.1 m at its skeleton.
+LL_TEST(limiter_ramps_shoal_closed_ring_to_next_level_minus_01)
+{
+  Pool p = poolWithClosedRing(5, 5.0, -3.0);
+  for (int y = kMiddle - 4; y <= kMiddle + 4; ++y)
+    for (int x = kMiddle - 4; x <= kMiddle + 4; ++x)
+      p.depth[static_cast<std::size_t>(at(x, y))] = 4.0; // interior strictly shallower than 5.0 m
+  p.mesh.chartLevels = {2.0, 5.0, 10.0};
+  const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  const auto nearRim = static_cast<std::size_t>(at(kMiddle + 4, kMiddle));
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingShoals == 1);
+  CHECK(stats.closedRingShoalNodes > 0);
+  CHECK(std::abs(p.depth[top] - 2.1) < 1e-12);
+  CHECK(p.depth[nearRim] > p.depth[top]);
+  CHECK(p.depth[nearRim] < 5.0);
+}
+
+// #270: 2-colouring resolves a closed ring surrounded by an empty ring of the SAME level.
+LL_TEST(limiter_two_colors_ring_among_same_level_rings)
+{
+  Pool p = poolWithClosedRing(4, 10.0, 5.0);
+  // Add an outer empty closed ring at the exact same level 10.0 (radius 8); set annulus (5..7) to 10.0 (no evidence).
+  for (int y = 0; y < kSide; ++y)
+  {
+    for (int x = 0; x < kSide; ++x)
+    {
+      const int r = std::max(std::abs(x - kMiddle), std::abs(y - kMiddle));
+      const auto idx = static_cast<std::size_t>(at(x, y));
+      if (r == 8)
+      {
+        p.mesh.role[idx] = LimiterRole::Line;
+        p.mesh.closedLine[idx] = 1;
+        p.depth[idx] = 10.0;
+      }
+      else if (r > 4 && r < 8)
+      {
+        p.mesh.role[idx] = LimiterRole::Free;
+        p.depth[idx] = 10.0;
+      }
+      else if (r > 8)
+      {
+        // Beyond the outer 10 m ring: deeper water (15 m) -> annulus is shallower (<10), inner ring is DEEP (>10).
+        p.depth[idx] = 15.0;
+      }
+    }
+  }
+  // Place an exact 10.0 m sounding inside the annulus: must NOT vote for either side.
+  const auto exactSnd = static_cast<std::size_t>(at(kMiddle + 6, kMiddle));
+  p.mesh.role[exactSnd] = LimiterRole::Sounding;
+  p.depth[exactSnd] = 10.0;
+  attachGridFaces(p);
+  const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingContradictions == 0);
+  CHECK(stats.closedRingHollows == 1);
+  CHECK(std::abs(p.depth[top] - 10.1) < 1e-12);
+}
+
+// #270: contradictory 2-colouring evidence outside a ring is counted and left untouched.
+LL_TEST(limiter_counts_contradictory_closed_ring_with_faces)
+{
+  Pool p = poolWithClosedRing(5, kPlain, 5.0);
+  const auto conflict = static_cast<std::size_t>(at(kMiddle + 6, kMiddle));
+  p.mesh.role[conflict] = LimiterRole::Sounding;
+  p.depth[conflict] = kPlain + 3.0;
+  attachGridFaces(p);
+  const std::vector<double> before = p.depth;
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
   CHECK(stats.closedRingHollows == 0);
+  CHECK(stats.closedRingContradictions == 1);
   CHECK(p.depth == before);
 }

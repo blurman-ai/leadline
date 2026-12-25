@@ -2182,9 +2182,36 @@ void logExtremaStats(const LimiterStats &s)
   if (std::getenv("LL_DIAG") != nullptr)
     std::fprintf(stderr,
                  "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d closed_hollows=%d "
-                 "closed_nodes=%d closed_ambiguous=%d\n",
+                 "closed_nodes=%d closed_shoals=%d closed_shoal_nodes=%d closed_contradictions=%d "
+                 "closed_no_next_level=%d closed_ambiguous=%d\n",
                  s.hollows, s.humps, s.rounds, s.movedNodes, s.outOfRounds, s.closedRingHollows, s.closedRingNodes,
+                 s.closedRingShoals, s.closedRingShoalNodes, s.closedRingContradictions, s.closedRingNoNextLevel,
                  s.ambiguousClosedRings);
+}
+
+void fillClosedRingTopology(const GeomorphCtx &gctx, const TensionSurfaceResult &out, LimiterMesh &mesh)
+{
+  const std::vector<bool> shore = shoreFaceMask(out.tin, *gctx.chart);
+  mesh.faces.reserve(out.tin.ct.mesh.triangles.size());
+  for (std::size_t f = 0; f < out.tin.ct.mesh.triangles.size(); ++f)
+  {
+    if (f < shore.size() && shore[f])
+      continue;
+    const Triangle &t = out.tin.ct.mesh.triangles[f];
+    mesh.faces.push_back({t.a, t.b, t.c});
+  }
+  mesh.levelEdges.reserve(out.input.constraints.size());
+  for (const ConstraintSegment &c : out.input.constraints)
+    mesh.levelEdges.push_back(std::minmax(c.u, c.v));
+  std::sort(mesh.levelEdges.begin(), mesh.levelEdges.end());
+  mesh.levelEdges.erase(std::unique(mesh.levelEdges.begin(), mesh.levelEdges.end()), mesh.levelEdges.end());
+  for (const Contour &c : gctx.chart->contours)
+  {
+    if (c.level > 0.0)
+      mesh.chartLevels.push_back(c.level);
+  }
+  std::sort(mesh.chartLevels.begin(), mesh.chartLevels.end());
+  mesh.chartLevels.erase(std::unique(mesh.chartLevels.begin(), mesh.chartLevels.end()), mesh.chartLevels.end());
 }
 
 // #267: no hollow and no hump without a charted depth in it.
@@ -2199,6 +2226,7 @@ void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const
   mesh.role = limiterRoles(gctx, out);
   mesh.onFrame = frameVertices(out);
   mesh.closedLine = closedLineVertices(out, mesh.onFrame);
+  fillClosedRingTopology(gctx, out, mesh);
   std::transform(out.input.nodes.begin(), out.input.nodes.end(), std::back_inserter(mesh.worldAt),
                  [&](Point p) { return std::array<double, 2>{gctx.q->toWorldX(p.x), gctx.q->toWorldY(p.y)}; });
   std::transform(g.edges.begin(), g.edges.end(), std::back_inserter(mesh.edges),

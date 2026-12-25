@@ -25,11 +25,14 @@ struct LimiterEdge
 
 struct LimiterMesh
 {
-  std::vector<LimiterEdge> edges;             // every edge in the water, once
-  std::vector<LimiterRole> role;              // by vertex
-  std::vector<std::array<double, 2>> worldAt; // by vertex, metres
-  std::vector<char> closedLine;               // optional (#270): 1 for a Line vertex on a closed isobath (>0 m)
-  std::vector<char> onFrame;                  // optional (#270): 1 for a vertex on the outer hull boundary
+  std::vector<LimiterEdge> edges;              // every edge in the water, once
+  std::vector<LimiterRole> role;               // by vertex
+  std::vector<std::array<double, 2>> worldAt;  // by vertex, metres
+  std::vector<char> closedLine;                // optional (#270): 1 for a Line vertex on a closed isobath (>0 m)
+  std::vector<char> onFrame;                   // optional (#270): 1 for a vertex on the outer hull boundary
+  std::vector<std::array<int, 3>> faces;       // optional (#270): water triangles for exact 2-colouring
+  std::vector<std::pair<int, int>> levelEdges; // optional (#270): sorted unique constrained edges (min, max)
+  std::vector<double> chartLevels;             // optional (#270): sorted unique chart contour depths > 0
 };
 
 struct LimiterStats
@@ -38,10 +41,14 @@ struct LimiterStats
   int humps = 0;
   int rounds = 0;
   int movedNodes = 0;
-  int outOfRounds = 0;          // extrema still there after the last round, whose waters then got the harmonic function
-  int closedRingHollows = 0;    // #270: deep hollows inside closed isobaths ramped gently above their ring level
-  int closedRingNodes = 0;      // #270: free vertices moved inside those closed isobaths
-  int ambiguousClosedRings = 0; // #270: closed rings whose surrounding side is ambiguous (left untouched)
+  int outOfRounds = 0;              // extrema still there after the last round, whose waters then got the harmonic
+  int closedRingHollows = 0;        // #270: deep hollows inside closed isobaths ramped L -> L + 0.1 m
+  int closedRingNodes = 0;          // #270: free vertices moved inside those deep closed isobaths
+  int closedRingShoals = 0;         // #270: shoal humps ramped L -> nextShallower + 0.1 m
+  int closedRingShoalNodes = 0;     // #270: free vertices moved inside those shoal closed isobaths
+  int closedRingContradictions = 0; // #270: rings whose 2-colouring hit a contradiction or open merge
+  int closedRingNoNextLevel = 0;    // #270: shoal rings with no shallower chart contour level
+  int ambiguousClosedRings = 0;     // #270: rings with no reachable off-level evidence
 };
 
 struct LimiterRun
