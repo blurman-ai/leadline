@@ -49,7 +49,7 @@ shore and stays there. The map has to say where it guesses.
 - [x] Constructed scenes: empty bay, bay with one sounding, narrow river between two 0 m isobaths, ordinary strip, sounding beside the coast.
 - [ ] Pictures of GR4APP12 bay 190, AU5HIN01 river and one ordinary slope, looked at by the author.
 - [x] No depth, vertex or isobath changes: geometry byte-identical with the layer on and off.
-- [ ] `scripts/check.sh` green.
+- [x] `scripts/check.sh` green.
 
 ## Result (2026-12-26, awaiting review)
 

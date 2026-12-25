@@ -4365,7 +4365,7 @@ line on a slope of 0.26, where 20 m in the plane are 5 m of depth. That is a cla
 
 **Evidence.** Blind, one run with the model frozen at 7b2fb1e0: 80 NOAA cells drawn at random from those that no file of the project names, folds 0 and 4 of 8, 75 of them with soundings to hide, 8749 points. Error in green / amber / red: median 0.20 / 0.13 / 0.72 m,
 90 % 1.49 / 0.77 / 8.64 m, 41 / 779 / 7929 points. Red stands clearly apart (in every one of 1000 bootstrap draws of the charts); **green and amber do not differ** (green is below amber in 37 % of the draws), and green is so rare that hidden soundings can
-hardly test it. On 13309 points of the working charts the medians were 0.20 / 0.32 / 0.78 m. Isobaths, vertices and depths do not change. No green face where #267 moved the surface (263966 faces of 80 charts), no face goes from Caution to Go. Details: `backlog/claude/257/LEDGER.md`.
+hardly test it. On 13309 points of the working charts the medians were 0.20 / 0.32 / 0.78 m. Isobaths, vertices and depths do not change. No green face where #267 moved the surface (309698 faces of 85 charts), no face goes from Caution to Go. Details: `backlog/claude/257/LEDGER.md`.
 
 **Open, for the author.** Three colours claim more than the soundings show. Proposal: two colours, sure from 1/3 on where the ground is measured or bounded, not sure elsewhere. On the working charts that gives 0.31 against 0.77 m (90 %: 0.92 against 4.95). It has to be checked once on cells not seen yet.
 
@@ -4377,6 +4377,6 @@ Estimated beds of #258 as evidence: they are computed.
 distance to the nearest sounding and with rougher ground. GEBCO Type Identifier grid: a source class beside the value. MacEachren et al. (2012), IEEE TVCG 18(12):2496-2505. Ours: the composition, the form `L/(L+d)`, the limits 1/3 and 2/3,
 135 degrees (#119), the hold of one local width, applying survey spacing to charted depths.
 
-**Side effect.** Few places stay green, so the advisory router says Go far less often than before (numbers in the ledger); it never says Go where it said Caution.
+**Side effect.** Few places stay green, so 98.6 % of the faces that the advisory router called Go are now Caution (85 charts); it never says Go where it said Caution.
 
 **Rollback condition.** Hidden soundings of new charts whose pooled error does not grow from green to red, or an empty bay found green: reopen #257 and revert to the field of #208.

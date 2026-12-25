@@ -4,18 +4,19 @@ On #262/#267 (`4c625654`). **This section is the current one; the older ones bel
 
 What changed: `C = min(h / (1 + (m/r)^2), L / (L + d))`, `L` = 3 depths or 25 m (IHO S-44), and `m` counts 20 m of error in the position of the nearest charted depth (CATZOC A2).
 
-1. **Finding 5.** JP44MONC 5700 14665 is now 0.04 (was green, 658 m from data). The farthest green face of the 80 charts measured lies 379 m from an isobath at 263 m of depth (`trench_80`), next 96 m at 198 m (GR4APP12);
+1. **Finding 5.** JP44MONC 5700 14665 is now 0.04 (was green, 658 m from data). The farthest green face of the 85 charts lies 379 m from an isobath at 263 m of depth (`trench_80`), next 248 m at 350 m (NO3B1208);
    half a survey spacing at those depths is 395 and 297 m. In less than 8 m of water green ends at 12.5 m.
 2. **Bands.** Choice of the model on 60 working charts, median green / amber / red: before 0.27 / 0.28 / 0.76; with position error 0.18 / 0.26 / 0.70; with distance limit too 0.18 / 0.31 / 0.59. All 80 working charts, 13309 points: 0.20 / 0.32 / 0.78.
-   **Blind** (80 NOAA cells drawn with seed 257 from cells no project file names, frozen at `7b2fb1e0`, one run, 75 with points): 0.20 / 0.13 / 0.72 m, 90 % 1.49 / 0.77 / 8.64, 41 / 779 / 7929 points. Green and amber do not differ. Two bands
+   **Blind** (80 NOAA cells drawn with seed 257 from cells no project file names, list in `scripts/blind_cells_20261226.txt`, frozen at `7b2fb1e0`, one run, 75 with points): 0.20 / 0.13 / 0.72 m, 90 % 1.49 / 0.77 / 8.64, 41 / 779 / 7929 points. Green and amber do not differ. Two bands
    (1/3, measured or bounded ground against the rest): working 0.31 / 0.77, 90 % 0.92 / 4.95; the same blind cells, no longer blind for this, 0.29 / 0.65, 90 % 0.94 / 8.16. Order broken on 2 of 5 charts with 20 points in two bands.
 3. **US5CA1FJ 7.14 m:** a class, not one chart. A sounding of 43.8 m lies 1 m from the 36.6 m line on a slope of 0.26; 20 m in the plane are 5 m of depth there. Closed by the position error.
-4. **#267:** faces that its limiter moves by more than 5 cm: 47235 on the first 43 charts, 473 of them green under the first version of this model. Now the surface tells which vertices it moved and such places are assumed: 263966 faces on 80 charts, 0 green. A charted sounding there
+4. **#267:** faces that its limiter moves by more than 5 cm: 47235 on the first 43 charts, 473 of them green under the first version of this model. Now the surface tells which vertices it moved and such places are assumed: 309698 faces on 85 charts, 0 green. A charted sounding there
    stays measured.
-5. **Router**, master `4c625654` against the branch, all charts of the two folders (92): @@ROUTES@@
+5. **Router**, master `4c625654` against the branch, all charts of the two folders (92): 85 compared, the other 7 no version can read (crossing features). Caution to Go: 0 faces; no confidence rises; geometry the same.
+   The price: 2296947 of 2329427 Go faces (98.6 %) become Caution. In practice the advisory router no longer says Go.
 6. **Parity:** `densify`, worker `solve` and `recompute` on US5BALAE, US5CA1FJ, AU5HIN01, JP44MONC: all 98782 segments found, numbers equal to 5e-13, no class differs (`scripts/parity.py`).
 7. **Browser export:** GLB and GeoJSON are read back and compared value by value; 5 mutations of the exporter caught. 6 mutations of the engine caught (distance limit, position error, limiter rule and its exception, both conditions of the router).
-8. **Cost**, loaded machine: `densify` GR4APP12 29 s, master 52 s.
+8. **Cost**, loaded machine: `densify` GR4APP12 29 and 28 s, master 52 and 42 s. `scripts/check.sh` at `d824274c`: all gates green; 859 tests.
 
 **What the map looks like now:** 75 to 99 % of the water area is red on the six charts of the picture, green 0 to 2 %. A chart gives soundings hundreds of metres apart, and a survey spacing is 25 m in shallow water.
 
