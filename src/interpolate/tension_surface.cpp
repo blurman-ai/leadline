@@ -1998,21 +1998,30 @@ struct ClampPass
   const std::vector<double> *bedMost = nullptr;
 };
 
-// Clamp against the bracket of zRef; the coplanarity audit always measures departure from the original-TIN P1
-// (#195: a proposal height is not P1, so comparing against it misreports shape coverage).
-void clampAndAuditFreeDepths(TensionSurfaceResult &out, const ClampPass &pass)
+// Clamp against the bracket of zRef.
+void clampFreeDepths(const TensionSurfaceResult &out, const ClampPass &pass, TensionSurfaceStats &stats,
+                     std::vector<double> &depth)
 {
-  const ClampCtx ctx{pass.levels, pass.depare, &out.stats, pass.boundDeviation};
-  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.depth.size(); ++i)
+  const ClampCtx ctx{pass.levels, pass.depare, &stats, pass.boundDeviation};
+  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < depth.size(); ++i)
   {
     const FreeClampTarget t{out.input.nodes[i], (*pass.zRef)[i], (*pass.trueP1)[i]};
-    clampOneFreeVertex(t, ctx, out.input.depth[i]);
+    clampOneFreeVertex(t, ctx, depth[i]);
     // Beside a charted sounding the spline overshoots. A bed deeper than every sounding near it is nobody's depth.
-    if (pass.bedMost != nullptr && i < pass.bedMost->size() && (*pass.bedMost)[i] < out.input.depth[i])
+    if (pass.bedMost != nullptr && i < pass.bedMost->size() && (*pass.bedMost)[i] < depth[i])
     {
-      out.input.depth[i] = (*pass.bedMost)[i];
+      depth[i] = (*pass.bedMost)[i];
     }
-    if (std::abs(out.input.depth[i] - (*pass.trueP1)[i]) <= height_evidence::kCoplanarEpsM)
+  }
+}
+
+// The coplanarity audit always measures departure from the original-TIN P1 (#195: a proposal height is not P1, so
+// comparing against it misreports shape coverage).
+void auditFreeDepths(const std::vector<double> &trueP1, TensionSurfaceResult &out)
+{
+  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.depth.size(); ++i)
+  {
+    if (std::abs(out.input.depth[i] - trueP1[i]) <= height_evidence::kCoplanarEpsM)
     {
       ++out.stats.coplanarFreeNodes;
       out.heightEvidence[i] |= height_evidence::kP1ResolutionOnly;
@@ -2022,6 +2031,27 @@ void clampAndAuditFreeDepths(TensionSurfaceResult &out, const ClampPass &pass)
       ++out.stats.nonP1FreeNodes;
     }
   }
+}
+
+// Diagnostic (LL_DIAG env): what a second clamp would still move after the limiter, which runs last.
+void reportPastBounds(const TensionSurfaceResult &out, const ClampPass &pass)
+{
+  if (std::getenv("LL_DIAG") == nullptr)
+  {
+    return;
+  }
+  TensionSurfaceStats unused;
+  std::vector<double> bounded = out.input.depth;
+  clampFreeDepths(out, pass, unused, bounded);
+  int count = 0;
+  double worst = 0.0;
+  for (std::size_t i = 0; i < bounded.size(); ++i)
+  {
+    const double off = std::abs(bounded[i] - out.input.depth[i]);
+    count += off > 1e-6 ? 1 : 0;
+    worst = std::max(worst, off);
+  }
+  std::fprintf(stderr, "DIAG past bounds nodes=%d worst=%.3f\n", count, worst);
 }
 
 // Diagnostic (LL_DIAG env): depth power and the honest P1 audit of one solve.
@@ -2073,8 +2103,8 @@ void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, Tensi
   const LimiterStats stats = limitUnchartedExtrema(mesh, kHalfDecimetre, out.input.depth);
   if (std::getenv("LL_DIAG") != nullptr)
   {
-    std::fprintf(stderr, "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d\n", stats.hollows, stats.humps,
-                 stats.rounds, stats.movedNodes);
+    std::fprintf(stderr, "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d\n", stats.hollows,
+                 stats.humps, stats.rounds, stats.movedNodes, stats.outOfRounds);
   }
 }
 
@@ -2097,8 +2127,11 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   initializeHeightEvidence(out, origN);
   solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, &trueP1, effPower}, out);
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
-  clampAndAuditFreeDepths(out, ClampPass{&zRef, &trueP1, &levels, &depare, p.bracketDeviation, gctx.bedMost});
+  const ClampPass bounds{&zRef, &trueP1, &levels, &depare, p.bracketDeviation, gctx.bedMost};
+  clampFreeDepths(out, bounds, out.stats, out.input.depth);
   takeOutUnchartedExtrema(gctx, g, out);
+  reportPastBounds(out, bounds);
+  auditFreeDepths(trueP1, out);
   reportSolveAudit(out, effPower, p.referenceFromOriginals);
   out.tin = buildTinField(ct, out.input.depth);
 }

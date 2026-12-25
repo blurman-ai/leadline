@@ -171,6 +171,22 @@ LL_TEST(limiter_holds_the_water_beside_a_bed_to_the_bed)
   CHECK(p.depth[beside] <= kPlain + 5.0 + kTolerance);
 }
 
+// Review of #267: out of rounds the extremum stayed and nobody was told.
+LL_TEST(limiter_out_of_rounds_leaves_no_extremum)
+{
+  Pool p = pool();
+  swing(p, kMiddle, kMiddle, 5.0);
+  Pool enough = p;
+  CHECK(limitUnchartedExtrema(enough.mesh, kTolerance, enough.depth).outOfRounds == 0);
+  CHECK(limitUnchartedExtrema(p.mesh, kTolerance, p.depth, 1).outOfRounds > 0);
+  for (const double sign : {1.0, -1.0})
+  {
+    const std::vector<UnchartedExtremum> left = unchartedExtrema(p.mesh, p.depth, sign);
+    CHECK(std::all_of(left.begin(), left.end(),
+                      [](const UnchartedExtremum &e) { return e.inLine || e.excess <= kTolerance; }));
+  }
+}
+
 // Inside a closed isobath the chart itself says that the bottom goes on past the level.
 LL_TEST(limiter_keeps_the_water_inside_a_closed_line)
 {

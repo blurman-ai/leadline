@@ -35,6 +35,7 @@ struct LimiterStats
   int humps = 0;
   int rounds = 0;
   int movedNodes = 0;
+  int outOfRounds = 0; // extrema still there after the last round, whose waters then got the harmonic function
 };
 
 // A hollow of the surface that no charted vertex lies in: free vertices joined by water no shallower than the vertex
@@ -56,7 +57,9 @@ struct UnchartedExtremum
 // (Ciarlet & Raviart 1973), so its extrema are all charted. It says where extrema may be (Jacobson, Weinkauf & Sorkine
 // 2012), and as in flux-corrected transport (Zalesak 1979) the surface is that function plus as much of the difference
 // as brings no new extremum. Free vertices away from such an extremum keep their depth. An extremum within `tolerance`
-// stays, and so does one inside a charted line.
-LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, std::vector<double> &depth);
+// stays, and so does one inside a charted line. Where `mostRounds` are not enough, the water between the charted
+// vertices around gets the harmonic function whole; the corpus needs 27.
+LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, std::vector<double> &depth,
+                                   int mostRounds = 100);
 
 } // namespace leadline

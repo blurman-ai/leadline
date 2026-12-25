@@ -452,27 +452,36 @@ std::vector<Stretch> stretchesOf(const BedLine &line, double level, const Charte
   return out;
 }
 
-// Deepest that the soundings of a stretch say themselves: no line lies between them and the bed.
-double deepestOf(const Stretch &s, const BedLine &line, const std::vector<Reading> &all, double level,
-                 const ChartedFaces &faces)
+// The vertex of the line next to the place of a reading.
+std::size_t vertexBeside(const BedLine &line, const Reading &r)
 {
-  double out = -std::numeric_limits<double>::infinity();
-  for (const Reading &r : all)
+  const auto next = std::lower_bound(line.along.begin(), line.along.end(), r.along) - line.along.begin();
+  const std::size_t i = std::min(static_cast<std::size_t>(next), line.at.size() - 1);
+  return i > 0 && r.along - line.along[i - 1] < line.along[i] - r.along ? i - 1 : i;
+}
+
+// How deep a sounding lets the bed on a stretch be. In the same water, all of its depth: no line lies between it and
+// the line beside it, or there is a way round the end of the line. Else the depth of the line that parts them.
+double toldBy(const Reading &r, const Stretch &s, const BedLine &line, double level, ChartedFaces &faces)
+{
+  const double depth = level + r.below;
+  const std::size_t near = vertexBeside(line, r);
+  if (near >= s.from && near < s.to && std::isinf(faces.lineAcross(r.at, line.at[near], level)))
   {
-    const auto next = std::lower_bound(line.along.begin(), line.along.end(), r.along) - line.along.begin();
-    const std::size_t i = std::min(static_cast<std::size_t>(next), line.at.size() - 1);
-    const std::size_t near = i > 0 && r.along - line.along[i - 1] < line.along[i] - r.along ? i - 1 : i;
-    if (near >= s.from && near < s.to && std::isinf(faces.lineAcross(r.at, line.at[near], level)))
-    {
-      out = std::max(out, level + r.below);
-    }
+    return depth;
+  }
+  double out = s.next;
+  for (std::size_t i = s.from; i < s.to && out < depth; ++i)
+  {
+    out = std::max(out, std::min(depth, faces.lineBetween(r.at, line.at[i], s.next, depth)));
   }
   return out;
 }
 
 // Between two isobaths the bottom is no deeper than the next one (#262). Where the line has come out of a pool through
-// the isobath round it, a sounding inside that pool tells nothing of a depth past the isobath; one outside does.
-// Infinity where the line crosses no such isobath or is inside one.
+// the isobath round it, a sounding inside that pool tells nothing of a depth past the isobath; one outside does, and
+// so does one with open water round the end of the isobath. Infinity where the line crosses no such isobath or is
+// inside one.
 std::vector<double> nextIsobath(const BedLine &line, const std::vector<Reading> &all, double level, ChartedFaces &faces)
 {
   std::vector<double> out(line.at.size(), std::numeric_limits<double>::infinity());
@@ -482,7 +491,11 @@ std::vector<double> nextIsobath(const BedLine &line, const std::vector<Reading> 
     const auto to = line.at.begin() + static_cast<std::ptrdiff_t>(s.to);
     if (std::isfinite(s.next) && std::any_of(from, to, [&](Point p) { return faces.besideShallower(p, s.next); }))
     {
-      const double most = std::max(s.next, deepestOf(s, line, all, level, faces));
+      double most = s.next;
+      for (const Reading &r : all)
+      {
+        most = level + r.below > most ? std::max(most, toldBy(r, s, line, level, faces)) : most;
+      }
       std::fill(out.begin() + static_cast<std::ptrdiff_t>(s.from), out.begin() + static_cast<std::ptrdiff_t>(s.to),
                 most);
     }

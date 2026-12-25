@@ -47,6 +47,11 @@ public:
   // The triangle at `p` has a corner on a line shallower than `depth`, so `p` is not inside a line of that depth.
   [[nodiscard]] bool besideShallower(Point p, double depth);
 
+  // The shallowest charted line from `from` up to, but not, `to` that parts a sounding from `p`, or infinity: no way
+  // over the triangles joins them but across that line, a shallower one, or a triangle on which the chart itself passes
+  // the depth of the line. A line that ends in the water between two of its own places has a way round its end.
+  [[nodiscard]] double lineBetween(Point sounding, Point p, double from, double to);
+
   // The faces fall into parts that no line at `level` or shallower divides. Those along the inner side of a
   // counter-clockwise ring are its water; an island or a bank inside the ring is not.
   [[nodiscard]] std::set<int> waterOf(const std::vector<Point> &ring, double level);
@@ -62,6 +67,8 @@ private:
   [[nodiscard]] std::optional<double> depthOver(const std::map<int, int> &ids,
                                                 const std::vector<ConstraintSegment> &rim, Point p) const;
   [[nodiscard]] const std::vector<int> &partsAt(double level);
+  [[nodiscard]] const std::vector<int> &watersAt(double level);
+  void spreadParts(std::vector<int> &part, double level) const;
   void spreadPart(std::vector<int> &part, int from, double level) const;
   [[nodiscard]] bool divides(const HalfEdge &he, double level) const;
 
@@ -77,7 +84,9 @@ private:
   std::vector<std::pair<Point, Point>> lines_; // of the chart
   std::vector<double> lineDepth_;              // at the shallower end
   SegmentIndex lineIndex_;
-  std::map<double, std::vector<int>> parts_; // per level: the part of every face
+  std::vector<double> lineLevels_;            // all the depths of lines, rising
+  std::map<double, std::vector<int>> parts_;  // per level: the part of every face
+  std::map<double, std::vector<int>> waters_; // the same without the faces that pass the level
   int last_ = 0;
 };
 

@@ -369,6 +369,24 @@ std::vector<UnchartedExtremum> toLimitOnBothSides(const LimiterMesh &mesh, const
   return out;
 }
 
+double &at(std::vector<double> &v, int i) { return v[static_cast<std::size_t>(i)]; }
+
+double mixed(double harmonic, double spline, double share)
+{
+  return share < 1.0 ? harmonic + share * (spline - harmonic) : spline;
+}
+
+// The last resort: no extremum can be left in water that has the harmonic function whole.
+void takeHarmonic(const std::vector<int> &waters, const std::vector<double> &harmonic, std::vector<double> &share,
+                  std::vector<double> &depth)
+{
+  for (const int i : waters)
+  {
+    share[static_cast<std::size_t>(i)] = 0.0;
+    depth[static_cast<std::size_t>(i)] = harmonic[static_cast<std::size_t>(i)];
+  }
+}
+
 } // namespace
 
 std::vector<UnchartedExtremum> unchartedExtrema(const LimiterMesh &mesh, const std::vector<double> &depth, double sign)
@@ -376,9 +394,9 @@ std::vector<UnchartedExtremum> unchartedExtrema(const LimiterMesh &mesh, const s
   return LevelSweep(mesh, Star(mesh), depth, sign).run();
 }
 
-LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, std::vector<double> &depth)
+LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, std::vector<double> &depth,
+                                   int mostRounds)
 {
-  constexpr int kMostRounds = 100; // the corpus needs 27
   const Star star(mesh);
   LimiterStats stats;
   std::vector<UnchartedExtremum> left = toLimitOnBothSides(mesh, star, depth, tolerance, stats);
@@ -386,22 +404,21 @@ LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, st
   {
     return stats;
   }
-  const std::vector<double> spline = depth;
+  std::vector<double> spline = depth;
   std::vector<double> harmonic = depth;
   const std::vector<int> waters = watersOf(mesh, star, left);
   Harmonic(star, waters, harmonic).solve(0.01 * tolerance);
   std::vector<double> share(depth.size(), 1.0);
-  while (!left.empty() && stats.rounds < kMostRounds)
+  while (!left.empty() && stats.rounds < mostRounds)
   {
     ++stats.rounds;
     std::for_each(left.begin(), left.end(), [&](const UnchartedExtremum &e) { lowerShare(mesh, star, e, share); });
-    for (const int i : waters)
-    {
-      const auto n = static_cast<std::size_t>(i);
-      depth[n] = share[n] < 1.0 ? harmonic[n] + share[n] * (spline[n] - harmonic[n]) : spline[n];
-    }
+    std::for_each(waters.begin(), waters.end(),
+                  [&](int i) { at(depth, i) = mixed(at(harmonic, i), at(spline, i), at(share, i)); });
     left = toLimitOnBothSides(mesh, star, depth, tolerance, stats);
   }
+  stats.outOfRounds = static_cast<int>(left.size());
+  takeHarmonic(watersOf(mesh, star, left), harmonic, share, depth);
   stats.movedNodes = static_cast<int>(std::count_if(share.begin(), share.end(), [](double v) { return v < 1.0; }));
   return stats;
 }

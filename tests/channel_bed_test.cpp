@@ -481,6 +481,43 @@ LL_TEST(channel_bed_between_two_isobaths_is_no_deeper_than_the_next_one)
   CHECK(deepestInNeck(chart) <= 14.0);
 }
 
+// The isobath of the first pool ends on both sides of a way 25 m wide, and the bed crosses the line beside that way.
+SparseChart openPoolWithNeck()
+{
+  SparseChart chart = poolsWithNeck();
+  std::vector<Point> line{{1600, -10}};
+  for (std::int64_t x = 1600; x >= 400; x -= 40)
+  {
+    line.push_back({x, middleAt(x) - kHalf / 2});
+  }
+  for (std::int64_t x = 400; x <= 1600; x += 40)
+  {
+    line.push_back({x, middleAt(x) + kHalf / 2});
+  }
+  chart.contours[2].segments = lineSegments(line);
+  return chart;
+}
+
+// Review of #267: the limit took any isobath that the bed crosses for a closed one.
+LL_TEST(channel_bed_goes_round_the_end_of_an_isobath) { CHECK(deepestInNeck(openPoolWithNeck()) > 20.0); }
+
+// The same line drawn up to the wall of the channel but not joined to it, as at a steep bank: no way round.
+LL_TEST(channel_bed_finds_no_way_where_the_isobath_stops_at_the_wall)
+{
+  SparseChart chart = poolsWithNeck();
+  std::vector<Point> line{{1600, middleAt(1600) - kHalf + 4}};
+  for (std::int64_t x = 400; x <= 1600; x += 40)
+  {
+    line.push_back({x, middleAt(x) + kHalf / 2});
+  }
+  line.front() = {400, middleAt(400) - kHalf + 4};
+  line.push_back({1600, middleAt(1600) - kHalf + 4});
+  chart.contours[2].segments = lineSegments(line);
+  const double neck = deepestInNeck(chart);
+  CHECK(neck > 5.0);
+  CHECK(neck <= 10.0);
+}
+
 // The same on the finished surface, for the bed and for the free nodes beside it.
 LL_TEST(channel_bed_does_not_deepen_the_water_between_two_isobaths)
 {

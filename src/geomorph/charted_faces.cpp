@@ -17,6 +17,7 @@ namespace
 
 constexpr double kUnknown = std::numeric_limits<double>::quiet_NaN();
 constexpr double kNoLimit = std::numeric_limits<double>::infinity();
+constexpr int kSlope = std::numeric_limits<int>::max(); // the part of a face that passes the level
 
 } // namespace
 
@@ -55,6 +56,9 @@ void ChartedFaces::collectLines()
         std::min(base_.depth[static_cast<std::size_t>(c.u)], base_.depth[static_cast<std::size_t>(c.v)]));
   }
   lineIndex_.build(lines_);
+  lineLevels_ = lineDepth_;
+  std::sort(lineLevels_.begin(), lineLevels_.end());
+  lineLevels_.erase(std::unique(lineLevels_.begin(), lineLevels_.end()), lineLevels_.end());
 }
 
 void ChartedFaces::collectShots()
@@ -221,15 +225,62 @@ const std::vector<int> &ChartedFaces::partsAt(double level)
   if (fresh)
   {
     part.assign(base_.ct.mesh.triangles.size(), -1);
-    for (std::size_t f = 0; f < part.size(); ++f)
-    {
-      if (part[f] < 0)
-      {
-        spreadPart(part, static_cast<int>(f), level);
-      }
-    }
+    spreadParts(part, level);
   }
   return part;
+}
+
+// A triangle with one corner deeper than the level and one shallower is the slope that the line runs along. Where the
+// line is not drawn there, at a steep wall or at the frame, it is still no way from one side of the line to the other.
+const std::vector<int> &ChartedFaces::watersAt(double level)
+{
+  const auto [it, fresh] = waters_.try_emplace(level);
+  std::vector<int> &part = it->second;
+  if (fresh)
+  {
+    for (const Triangle &t : base_.ct.mesh.triangles)
+    {
+      const auto [least, most] =
+          std::minmax({base_.depth[static_cast<std::size_t>(t.a)], base_.depth[static_cast<std::size_t>(t.b)],
+                       base_.depth[static_cast<std::size_t>(t.c)]});
+      part.push_back(least < level && most > level ? kSlope : -1);
+    }
+    spreadParts(part, level);
+  }
+  return part;
+}
+
+double ChartedFaces::lineBetween(Point sounding, Point p, double from, double to)
+{
+  const std::vector<int> ofSounding = facesAt(sounding);
+  const std::vector<int> ofPlace = facesAt(p);
+  const auto parted = [&](double level)
+  {
+    const std::vector<int> &water = watersAt(level);
+    const auto joined = [&](int f)
+    {
+      const int own = water[static_cast<std::size_t>(f)];
+      return own != kSlope && std::any_of(ofSounding.begin(), ofSounding.end(),
+                                          [&](int s) { return water[static_cast<std::size_t>(s)] == own; });
+    };
+    return ofPlace.empty() || !std::all_of(ofPlace.begin(), ofPlace.end(), joined);
+  };
+  const auto first = std::lower_bound(lineLevels_.begin(), lineLevels_.end(), from);
+  const auto last = std::lower_bound(first, lineLevels_.end(), to);
+  const auto found = std::find_if(first, last, parted);
+  return found == last ? kNoLimit : *found;
+}
+
+// Numbers every face that has no part yet.
+void ChartedFaces::spreadParts(std::vector<int> &part, double level) const
+{
+  for (std::size_t f = 0; f < part.size(); ++f)
+  {
+    if (part[f] < 0)
+    {
+      spreadPart(part, static_cast<int>(f), level);
+    }
+  }
 }
 
 // Gives the number of its first face to everything that can be reached from it.
