@@ -119,6 +119,90 @@ double deepestUnchartedHollow(bool limit)
   return most(unchartedExtrema(mesh, surface.tin.depth, 1.0));
 }
 
+// Two deep soundings a kilometre apart on a flat floor of 100 m, shore 3 km off: how far the surface one step from the
+// first is above it. #267 put it at the foot of a pit.
+SparseChart fjord()
+{
+  SparseChart chart;
+  for (int k = 0; k < 48; ++k)
+  {
+    const double angle = k * std::acos(-1.0) / 24.0;
+    chart.soundings.push_back(
+        {{std::llround(3000.0 * std::cos(angle)), std::llround(3000.0 * std::sin(angle))}, k % 2 == 0 ? 5.0 : 10.0});
+  }
+  for (const auto &[x, y] : {std::pair{-500, 13}, std::pair{500, -13}, std::pair{11, 700}, std::pair{-11, -700}})
+  {
+    chart.soundings.push_back({{x, y}, 100.0});
+  }
+  return chart;
+}
+
+double pitAtSounding(bool limit)
+{
+  SurfaceParams params;
+  params.tension.limitExtrema = limit;
+  const TinField tin = buildSurface(fjord(), surface::SurfaceMethod::Tension, params).tin;
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const auto at = std::find_if(v.begin(), v.end(), [](const Point &p) { return p.x == -500 && p.y == 13; });
+  const int me = static_cast<int>(at - v.begin());
+  double shallowest = 1e9;
+  for (const Triangle &t : tin.ct.mesh.triangles)
+  {
+    if (t.a == me || t.b == me || t.c == me)
+    {
+      for (const int i : {t.a, t.b, t.c})
+      {
+        shallowest = std::min(shallowest, tin.depth[static_cast<std::size_t>(i)]);
+      }
+    }
+  }
+  return 100.0 - shallowest;
+}
+
+// Helper for #270 tests: square pool with a closed Line ring of radius `half` around (kMiddle, kMiddle) at `level`.
+Pool poolWithClosedRing(int half, double level, double swingHeight)
+{
+  Pool p = pool();
+  p.mesh.closedLine.assign(p.depth.size(), 0);
+  p.mesh.onFrame.assign(p.depth.size(), 0);
+  for (int y = 0; y < kSide; ++y)
+  {
+    for (int x = 0; x < kSide; ++x)
+    {
+      if (x == 0 || y == 0 || x == kSide - 1 || y == kSide - 1)
+      {
+        p.mesh.onFrame[static_cast<std::size_t>(at(x, y))] = 1;
+      }
+    }
+  }
+  swing(p, kMiddle, kMiddle, swingHeight);
+  // Mark exterior of the ring shallower for deep rings (swingHeight > 0) or deeper for shoals (swingHeight < 0),
+  // matching a real chart where surrounding water confirms the ring's side.
+  const double extDepth = swingHeight > 0.0 ? std::max(0.0, level - 2.0) : level + 2.0;
+  for (int y = 0; y < kSide; ++y)
+  {
+    for (int x = 0; x < kSide; ++x)
+    {
+      if (std::abs(x - kMiddle) > half || std::abs(y - kMiddle) > half)
+      {
+        p.depth[static_cast<std::size_t>(at(x, y))] = extDepth;
+      }
+    }
+  }
+  for (int k = -half; k <= half; ++k)
+  {
+    for (const int i : {at(kMiddle + k, kMiddle - half), at(kMiddle + k, kMiddle + half),
+                        at(kMiddle - half, kMiddle + k), at(kMiddle + half, kMiddle + k)})
+    {
+      const auto idx = static_cast<std::size_t>(i);
+      p.mesh.role[idx] = LimiterRole::Line;
+      p.mesh.closedLine[idx] = 1;
+      p.depth[idx] = level;
+    }
+  }
+  return p;
+}
+
 } // namespace
 
 LL_TEST(limiter_takes_out_a_hollow_and_a_hump_without_a_sounding)
@@ -171,79 +255,70 @@ LL_TEST(limiter_holds_the_water_beside_a_bed_to_the_bed)
   CHECK(p.depth[beside] <= kPlain + 5.0 + kTolerance);
 }
 
-// Review of #267: out of rounds the extremum stayed and nobody was told.
+// Review of #267: out of rounds the extremum stayed and nobody was told. This solve never listens to the bounds.
 LL_TEST(limiter_out_of_rounds_leaves_no_extremum)
 {
   Pool p = pool();
   swing(p, kMiddle, kMiddle, 5.0);
-  Pool enough = p;
-  CHECK(limitUnchartedExtrema(enough.mesh, kTolerance, enough.depth).outOfRounds == 0);
-  CHECK(limitUnchartedExtrema(p.mesh, kTolerance, p.depth, LimiterRun{1, {}}).outOfRounds > 0);
-  for (const double sign : {1.0, -1.0})
+  const std::vector<double> spline = p.depth;
+  LimiterRun run;
+  run.solve = [&](const LimiterBounds &, std::vector<double> &depth) { depth = spline; };
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, run);
+  CHECK(stats.outOfRounds == 1);
+  CHECK(stats.rounds < 3); // the same rim again binds nothing new
+  CHECK(most(unchartedExtrema(p.mesh, p.depth, 1.0)) <= kTolerance);
+}
+
+// The spline as far as its bounds let it: enough of a solver for the order of cut and solve.
+LimiterRun clampingRun(const std::vector<double> &spline)
+{
+  LimiterRun run;
+  run.solve = [spline](const LimiterBounds &b, std::vector<double> &depth)
   {
-    const std::vector<UnchartedExtremum> left = unchartedExtrema(p.mesh, p.depth, sign);
-    CHECK(std::all_of(left.begin(), left.end(),
-                      [](const UnchartedExtremum &e) { return e.inLine || e.excess <= kTolerance; }));
-  }
+    for (std::size_t i = 0; i < depth.size(); ++i)
+    {
+      depth[i] = std::clamp(spline[i], b.least[i], b.most[i]);
+    }
+  };
+  return run;
 }
 
 // Review of #267: the limiter ran last and took water from past an isobath back to the other side of it. A bound holds,
-// but not where it is the bound that makes the extremum.
-LL_TEST(limiter_stays_in_the_bounds_that_make_no_extremum)
-{
-  const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
-  const auto limited = [&](double least)
-  {
-    Pool p = pool();
-    swing(p, kMiddle, kMiddle, 5.0);
-    LimiterRun run;
-    run.bound = [&](std::vector<double> &depth) { depth[top] = std::max(depth[top], least); };
-    CHECK(limitUnchartedExtrema(p.mesh, kTolerance, p.depth, run).outOfRounds == 0);
-    return p.depth[top];
-  };
-  CHECK(limited(kPlain + 0.8 * kTolerance) >= kPlain + 0.8 * kTolerance);
-  CHECK(limited(kPlain + 1.0) <= kPlain + kTolerance);
-}
-
-// Second review: a bound that makes no extremum yielded with its neighbour, and everywhere when the rounds ran out.
+// but not where it is the bound that makes the extremum, and then its neighbours keep theirs.
 LL_TEST(limiter_keeps_the_bounds_beside_one_that_yields)
 {
   const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
-  const auto beside = static_cast<std::size_t>(at(kMiddle + 1, kMiddle));
   const auto far = static_cast<std::size_t>(at(5, 5));
   const double least = kPlain + 0.6 * kTolerance;
-  for (const int rounds : {1, 100})
-  {
-    Pool p = pool();
-    swing(p, kMiddle, kMiddle, 5.0);
-    LimiterRun run;
-    run.mostRounds = rounds;
-    run.bound = [&](std::vector<double> &depth)
-    {
-      depth[top] = std::max(depth[top], kPlain + 1.0);
-      depth[beside] = std::max(depth[beside], least);
-      depth[far] = std::max(depth[far], least);
-    };
-    run.bound(p.depth);
-    CHECK((limitUnchartedExtrema(p.mesh, kTolerance, p.depth, run).outOfRounds > 0) == (rounds == 1));
-    CHECK(p.depth[beside] >= least);
-    CHECK(p.depth[far] >= least);
-    CHECK((p.depth[top] <= kPlain + kTolerance) == (rounds == 100));
-  }
+  Pool p = pool();
+  swing(p, kMiddle, kMiddle, 5.0);
+  LimiterRun run = clampingRun(p.depth);
+  run.bounds.least.assign(p.depth.size(), 0.0);
+  run.bounds.most.assign(p.depth.size(), 100.0);
+  run.bounds.least[top] = kPlain + 1.0;
+  run.bounds.least[far] = least;
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, run);
+  CHECK(stats.rounds > 0);
+  CHECK(stats.outOfRounds == 0);
+  CHECK(p.depth[top] <= kPlain + kTolerance);
+  CHECK(p.depth[far] >= least);
 }
 
-// Vertices all at one place have no radius to spread the share over.
-LL_TEST(limiter_ends_on_an_extremum_without_a_radius)
+// #280: the solve after the cut may not take the inside of a closed isobath (#270) back to the spline.
+LL_TEST(limiter_holds_a_closed_ring_through_the_solve)
 {
-  LimiterMesh mesh;
-  mesh.edges = {{0, 1, 1.0}, {1, 2, 1.0}};
-  mesh.role = {LimiterRole::Sounding, LimiterRole::Free, LimiterRole::Sounding};
-  mesh.worldAt.assign(3, {0.0, 0.0});
-  std::vector<double> depth{10.0, 20.0, 10.0};
-  const LimiterStats stats = limitUnchartedExtrema(mesh, kTolerance, depth);
-  CHECK(stats.outOfRounds == 0);
-  CHECK(stats.rounds < 10);
-  CHECK(std::abs(depth[1] - 10.0) <= kTolerance);
+  Pool p = poolWithClosedRing(5, kPlain, 5.0);
+  const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  for (int y = 1; y < 12; ++y) // open water with a hollow of its own, so there is a round after the ring
+  {
+    p.depth[static_cast<std::size_t>(at(5, y))] += y == 6 ? 5.0 : 0.0;
+  }
+  LimiterRun run = clampingRun(p.depth);
+  run.limitClosedRingHollows = true;
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, run);
+  CHECK(stats.rounds > 0);
+  CHECK(stats.closedRingHollows == 1);
+  CHECK(std::abs(p.depth[top] - (kPlain + 0.1)) < 1e-12);
 }
 
 // Inside a closed isobath the chart itself says that the bottom goes on past the level.
@@ -267,7 +342,7 @@ LL_TEST(limiter_keeps_the_water_inside_a_closed_line)
   CHECK(p.depth == before);
 }
 
-// A slope that the chart does have goes through: the surface is not pulled to the harmonic function away from extrema.
+// A slope that the chart does have goes through: nothing is cut away from extrema.
 LL_TEST(limiter_leaves_a_surface_without_extrema_alone)
 {
   Pool p = pool();
@@ -283,55 +358,14 @@ LL_TEST(limiter_leaves_a_surface_without_extrema_alone)
   CHECK(p.depth == before);
 }
 
+// #280: taking a false hollow out may not leave the soundings beside it in pits of their own.
+LL_TEST(tension_surface_leaves_no_pit_at_a_sounding) { CHECK(pitAtSounding(true) <= pitAtSounding(false) + 1.0); }
+
 LL_TEST(tension_surface_does_not_dive_where_no_sounding_is)
 {
   CHECK(TensionSurfaceParams{}.limitExtrema);
   CHECK(deepestUnchartedHollow(false) > 0.5);
   CHECK(deepestUnchartedHollow(true) <= kTolerance + 1e-6);
-}
-
-// Helper for #270 tests: square pool with a closed Line ring of radius `half` around (kMiddle, kMiddle) at `level`.
-Pool poolWithClosedRing(int half, double level, double swingHeight)
-{
-  Pool p = pool();
-  p.mesh.closedLine.assign(p.depth.size(), 0);
-  p.mesh.onFrame.assign(p.depth.size(), 0);
-  for (int y = 0; y < kSide; ++y)
-  {
-    for (int x = 0; x < kSide; ++x)
-    {
-      if (x == 0 || y == 0 || x == kSide - 1 || y == kSide - 1)
-      {
-        p.mesh.onFrame[static_cast<std::size_t>(at(x, y))] = 1;
-      }
-    }
-  }
-  swing(p, kMiddle, kMiddle, swingHeight);
-  // Mark exterior of the ring shallower for deep rings (swingHeight > 0) or deeper for shoals (swingHeight < 0),
-  // matching a real chart where surrounding water confirms the ring's side.
-  const double extDepth = swingHeight > 0.0 ? std::max(0.0, level - 2.0) : level + 2.0;
-  for (int y = 0; y < kSide; ++y)
-  {
-    for (int x = 0; x < kSide; ++x)
-    {
-      if (std::abs(x - kMiddle) > half || std::abs(y - kMiddle) > half)
-      {
-        p.depth[static_cast<std::size_t>(at(x, y))] = extDepth;
-      }
-    }
-  }
-  for (int k = -half; k <= half; ++k)
-  {
-    for (const int i : {at(kMiddle + k, kMiddle - half), at(kMiddle + k, kMiddle + half),
-                        at(kMiddle - half, kMiddle + k), at(kMiddle + half, kMiddle + k)})
-    {
-      const auto idx = static_cast<std::size_t>(i);
-      p.mesh.role[idx] = LimiterRole::Line;
-      p.mesh.closedLine[idx] = 1;
-      p.depth[idx] = level;
-    }
-  }
-  return p;
 }
 
 LimiterRun closedRingRun()

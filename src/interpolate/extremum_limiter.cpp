@@ -184,123 +184,6 @@ std::vector<UnchartedExtremum> toLimit(const LimiterMesh &mesh, const Star &star
   return out;
 }
 
-// Free vertices joined to one of `from` without passing a charted one.
-std::vector<int> watersOf(const LimiterMesh &mesh, const Star &star, const std::vector<UnchartedExtremum> &from)
-{
-  std::vector<char> seen(mesh.role.size(), 0);
-  std::vector<int> out;
-  const auto take = [&](int i)
-  {
-    if (isFree(mesh, i) && seen[static_cast<std::size_t>(i)] == 0)
-    {
-      seen[static_cast<std::size_t>(i)] = 1;
-      out.push_back(i);
-    }
-  };
-  for (const UnchartedExtremum &e : from)
-  {
-    take(e.top);
-  }
-  for (std::size_t k = 0; k < out.size(); ++k)
-  {
-    star.around(out[k], [&](int u, double) { take(u); });
-  }
-  return out;
-}
-
-// The harmonic function on `free`, all other vertices held: conjugate gradients with the diagonal.
-class Harmonic
-{
-public:
-  Harmonic(const Star &star, const std::vector<int> &free, std::vector<double> &h)
-      : star_(star), free_(free), h_(h), slot_(h.size(), -1)
-  {
-    for (std::size_t k = 0; k < free.size(); ++k)
-    {
-      slot_[static_cast<std::size_t>(free[k])] = static_cast<int>(k);
-    }
-  }
-
-  void solve(double tolerance)
-  {
-    const std::size_t n = free_.size();
-    std::vector<double> r = residual();
-    std::vector<double> p(n), q(n);
-    double before = 1.0; // p is nothing yet, so the first direction is the residual
-    for (std::size_t it = 0; it < 10 * n && largestStep(r) >= tolerance; ++it)
-    {
-      double rz = 0.0;
-      for (std::size_t k = 0; k < n; ++k)
-      {
-        rz += r[k] * r[k] / diagonal(k);
-      }
-      for (std::size_t k = 0; k < n; ++k)
-      {
-        p[k] = r[k] / diagonal(k) + rz / before * p[k];
-      }
-      const double step = rz / apply(p, q);
-      for (std::size_t k = 0; k < n; ++k)
-      {
-        h_[static_cast<std::size_t>(free_[k])] += step * p[k];
-        r[k] -= step * q[k];
-      }
-      before = rz;
-    }
-  }
-
-private:
-  [[nodiscard]] double largestStep(const std::vector<double> &r) const
-  {
-    double most = 0.0;
-    for (std::size_t k = 0; k < r.size(); ++k)
-    {
-      most = std::max(most, std::abs(r[k]) / diagonal(k));
-    }
-    return most;
-  }
-
-  [[nodiscard]] std::vector<double> residual() const
-  {
-    std::vector<double> r(free_.size());
-    for (std::size_t k = 0; k < free_.size(); ++k)
-    {
-      const double own = h_[static_cast<std::size_t>(free_[k])];
-      star_.around(free_[k], [&](int u, double w) { r[k] += w * (h_[static_cast<std::size_t>(u)] - own); });
-    }
-    return r;
-  }
-
-  [[nodiscard]] double diagonal(std::size_t k) const
-  {
-    double sum = 0.0;
-    star_.around(free_[k], [&](int, double w) { sum += w; });
-    return sum;
-  }
-
-  double apply(const std::vector<double> &p, std::vector<double> &q) const
-  {
-    double pq = 0.0;
-    for (std::size_t k = 0; k < free_.size(); ++k)
-    {
-      double sum = 0.0;
-      star_.around(free_[k],
-                   [&](int u, double w)
-                   {
-                     const int s = slot_[static_cast<std::size_t>(u)];
-                     sum += w * (p[k] - (s >= 0 ? p[static_cast<std::size_t>(s)] : 0.0));
-                   });
-      q[k] = sum;
-      pq += p[k] * sum;
-    }
-    return pq;
-  }
-
-  const Star &star_;
-  const std::vector<int> &free_;
-  std::vector<double> &h_;
-  std::vector<int> slot_;
-};
-
 double distance(const LimiterMesh &mesh, int a, int b)
 {
   const std::array<double, 2> &p = mesh.worldAt[static_cast<std::size_t>(a)];
@@ -308,128 +191,14 @@ double distance(const LimiterMesh &mesh, int a, int b)
   return std::hypot(p[0] - q[0], p[1] - q[1]);
 }
 
-// Lowers the share to `target` on `core`; from there it rises back to one over `radius`. A charted vertex ends the way.
-void spreadShare(const LimiterMesh &mesh, const Star &star, const std::vector<int> &core,
-                 const std::array<double, 2> &targetAndRadius, std::vector<double> &share)
-{
-  const auto [target, radius] = targetAndRadius;
-  using Entry = std::pair<double, int>;
-  std::priority_queue<Entry, std::vector<Entry>, std::greater<>> queue;
-  const auto offer = [&, target = target, radius = radius](int i, double d)
-  {
-    double &s = share[static_cast<std::size_t>(i)];
-    const double wanted = d > 0.0 ? target + (1.0 - target) * d / radius : target;
-    if (isFree(mesh, i) && wanted < s)
-    {
-      s = wanted;
-      queue.emplace(d, i);
-    }
-  };
-  std::for_each(core.begin(), core.end(), [&](int i) { offer(i, 0.0); });
-  while (!queue.empty())
-  {
-    const auto [d, i] = queue.top();
-    queue.pop();
-    star.around(i, [&, d = d, i = i](int u, double) { offer(u, d + distance(mesh, i, u)); });
-  }
-}
-
-// The vertices past the rim and the ring beside them.
-std::vector<int> coreOf(const Star &star, const UnchartedExtremum &e)
-{
-  std::vector<int> core = e.members;
-  for (const int i : e.members)
-  {
-    star.around(i, [&](int u, double) { core.push_back(u); });
-  }
-  return core;
-}
-
-// Halves the share of the spline in an extremum and in the ring of vertices beside it, down to nothing, and lets it
-// rise back over a length equal to the radius of the extremum, so the surface gets no step. Every call lowers the
-// share somewhere, so the rounds end, at the latest with the harmonic function. False where that is reached already.
-bool lowerShare(const LimiterMesh &mesh, const Star &star, const UnchartedExtremum &e, std::vector<double> &share)
-{
-  constexpr double kLeast = 0.1;
-  const std::vector<int> core = coreOf(star, e);
-  double radius = 0.0;
-  double most = 0.0;
-  for (const int i : core)
-  {
-    radius = std::max(radius, distance(mesh, e.top, i));
-    most = isFree(mesh, i) ? std::max(most, share[static_cast<std::size_t>(i)]) : most;
-  }
-  spreadShare(mesh, star, core, {most > kLeast ? 0.5 * most : 0.0, radius}, share);
-  return most > 0.0;
-}
-
-// Hollows and humps together; the first call, before any round, also counts them.
+// Hollows and humps together.
 std::vector<UnchartedExtremum> toLimitOnBothSides(const LimiterMesh &mesh, const Star &star,
-                                                  const std::vector<double> &depth, double tolerance,
-                                                  LimiterStats &stats)
+                                                  const std::vector<double> &depth, double tolerance)
 {
   std::vector<UnchartedExtremum> out = toLimit(mesh, star, depth, 1.0, tolerance);
   std::vector<UnchartedExtremum> humps = toLimit(mesh, star, depth, -1.0, tolerance);
-  if (stats.rounds == 0)
-  {
-    stats.hollows = static_cast<int>(out.size());
-    stats.humps = static_cast<int>(humps.size());
-  }
   out.insert(out.end(), std::make_move_iterator(humps.begin()), std::make_move_iterator(humps.end()));
   return out;
-}
-
-double &at(std::vector<double> &v, int i) { return v[static_cast<std::size_t>(i)]; }
-
-double mixed(double harmonic, double spline, double share)
-{
-  return share < 1.0 ? harmonic + share * (spline - harmonic) : spline;
-}
-
-bool lowerShares(const LimiterMesh &mesh, const Star &star, const std::vector<UnchartedExtremum> &all,
-                 std::vector<double> &share)
-{
-  return std::count_if(all.begin(), all.end(),
-                       [&](const UnchartedExtremum &e) { return lowerShare(mesh, star, e, share); }) > 0;
-}
-
-// Lets the bounds go that push one of `all` the way of `sign`. False if there are none.
-bool letGo(const std::vector<int> &all, double sign, const std::vector<double> &unbound, std::vector<double> &harmonic)
-{
-  bool changed = false;
-  for (const int i : all)
-  {
-    const double wanted = unbound[static_cast<std::size_t>(i)];
-    if (sign * (at(harmonic, i) - wanted) > 0.0)
-    {
-      at(harmonic, i) = wanted;
-      changed = true;
-    }
-  }
-  return changed;
-}
-
-// Where the harmonic function brought into the bounds still has an uncharted extremum, a bound makes it, and that one
-// yields: one that pushes the extremum out, or else one that pushes the ring beside it back. False if there was none.
-bool yield(const Star &star, const std::vector<UnchartedExtremum> &all, const std::vector<double> &unbound,
-           std::vector<double> &harmonic)
-{
-  return std::count_if(all.begin(), all.end(),
-                       [&](const UnchartedExtremum &e) {
-                         return letGo(e.members, e.sign, unbound, harmonic) ||
-                                letGo(coreOf(star, e), -e.sign, unbound, harmonic);
-                       }) > 0;
-}
-
-// The last resort: in water that has the harmonic function whole only a bound can still make an extremum.
-void takeHarmonic(const std::vector<int> &waters, const std::vector<double> &harmonic, std::vector<double> &share,
-                  std::vector<double> &depth)
-{
-  for (const int i : waters)
-  {
-    share[static_cast<std::size_t>(i)] = 0.0;
-    depth[static_cast<std::size_t>(i)] = harmonic[static_cast<std::size_t>(i)];
-  }
 }
 
 struct RingPocketScan
@@ -658,7 +427,7 @@ struct RampState
 {
   double stepM = 0.1;
   std::vector<double> &depth;
-  std::vector<double> &share;
+  std::vector<char> &told; // vertices of the pockets looked at already, for each is told and counted once
   LimiterStats &stats;
 };
 
@@ -714,7 +483,6 @@ int applyPocketRamp(const RingPocketScan &scan, const std::vector<double> &dist,
     if (ramp.depth[idx] > target || ramp.depth[idx] == scan.rimLevel)
     {
       ramp.depth[idx] = target;
-      ramp.share[idx] = 0.0;
       ++moved;
     }
   }
@@ -730,7 +498,6 @@ int applyShoalRamp(const RingPocketScan &scan, const std::vector<double> &dist, 
     const auto idx = static_cast<std::size_t>(m);
     const double frac = maxDist > 0.0 ? std::min(1.0, dist[idx] / maxDist) : 0.0;
     ramp.depth[idx] = scan.rimLevel - (scan.rimLevel - apexDepth) * frac;
-    ramp.share[idx] = 0.0;
     ++moved;
   }
   return moved;
@@ -783,9 +550,13 @@ void rampDeepOrShoal(const RingPocketScan &scan, const Star &star, int side, Ram
 void processOneClosedRing(const LimiterMesh &mesh, const Star &star, const FaceDual *dual, const UnchartedExtremum &e,
                           RampState &ramp)
 {
+  if (ramp.told[static_cast<std::size_t>(e.top)] != 0)
+    return;
   RingPocketScan scan{mesh, ramp.depth, 0.0, std::vector<char>(mesh.role.size(), 0), {}, {}, false};
   if (!collectClosedRingPocket(mesh, star, ramp.depth, e, scan))
     return;
+  for (const int i : scan.q)
+    ramp.told[static_cast<std::size_t>(i)] = 1;
   const int side = ringSide(scan, star, dual);
   if (side == 2 || side == 0)
   {
@@ -811,6 +582,136 @@ void capClosedRingHollows(const LimiterMesh &mesh, const Star &star, RampState r
   }
 }
 
+double rimOf(const std::vector<double> &depth, const UnchartedExtremum &e)
+{
+  return depth[static_cast<std::size_t>(e.top)] - e.sign * e.excess;
+}
+
+class Limiter
+{
+public:
+  Limiter(const LimiterMesh &mesh, double tolerance, const LimiterRun &run, std::vector<double> &depth)
+      : mesh_(mesh), star_(mesh), tolerance_(tolerance), run_(run), depth_(depth), spline_(depth), bounds_(run.bounds),
+        told_(depth.size(), 0)
+  {
+    constexpr double kNone = std::numeric_limits<double>::infinity();
+    bounds_.least.resize(depth.size(), -kNone);
+    bounds_.most.resize(depth.size(), kNone);
+    for (std::size_t i = 0; i < depth.size(); ++i)
+    {
+      if (!isFree(mesh, static_cast<int>(i)))
+      {
+        bounds_.least[i] = bounds_.most[i] = depth[i];
+      }
+    }
+  }
+
+  LimiterStats run()
+  {
+    solve();
+    std::vector<UnchartedExtremum> left = find();
+    for (const UnchartedExtremum &e : left)
+    {
+      ++(e.sign > 0.0 ? stats_.hollows : stats_.humps);
+    }
+    while (!left.empty() && run_.solve && stats_.rounds < run_.mostRounds && bind(left))
+    {
+      ++stats_.rounds;
+      solve();
+      left = find();
+    }
+    stats_.outOfRounds = run_.solve ? static_cast<int>(left.size()) : 0;
+    cut(std::move(left));
+    for (std::size_t i = 0; i < depth_.size(); ++i)
+    {
+      stats_.movedNodes += std::abs(depth_[i] - spline_[i]) > tolerance_ ? 1 : 0;
+    }
+    return stats_;
+  }
+
+private:
+  void solve()
+  {
+    if (run_.solve)
+    {
+      run_.solve(bounds_, depth_);
+    }
+  }
+
+  // The pockets of #270 get their depths here, for good.
+  std::vector<UnchartedExtremum> find()
+  {
+    if (run_.limitClosedRingHollows)
+    {
+      const std::vector<double> before = depth_;
+      capClosedRingHollows(mesh_, star_, RampState{run_.closedRingStepM, depth_, told_, stats_});
+      for (std::size_t i = 0; i < depth_.size(); ++i)
+      {
+        if (depth_[i] != before[i])
+        {
+          bounds_.least[i] = bounds_.most[i] = depth_[i];
+        }
+      }
+    }
+    return toLimitOnBothSides(mesh_, star_, depth_, tolerance_);
+  }
+
+  // Makes the rims bounds. False if they are that already.
+  bool bind(const std::vector<UnchartedExtremum> &all)
+  {
+    bool changed = false;
+    for (const UnchartedExtremum &e : all)
+    {
+      const double rim = rimOf(depth_, e);
+      std::vector<double> &near = e.sign > 0.0 ? bounds_.most : bounds_.least;
+      std::vector<double> &far = e.sign > 0.0 ? bounds_.least : bounds_.most;
+      for (const int m : e.members)
+      {
+        const auto i = static_cast<std::size_t>(m);
+        if (e.sign * (near[i] - rim) > 0.0)
+        {
+          near[i] = rim;
+          changed = true;
+        }
+        if (e.sign * (far[i] - rim) > 0.0)
+        {
+          far[i] = -e.sign * std::numeric_limits<double>::infinity();
+        }
+      }
+    }
+    return changed;
+  }
+
+  // A cut hollow is level with its rim, so a cut makes no new extremum of its own; hollows and humps that lie in one
+  // another take more than one.
+  void cut(std::vector<UnchartedExtremum> left)
+  {
+    for (std::size_t k = 0; !left.empty() && k < depth_.size(); ++k)
+    {
+      for (const UnchartedExtremum &e : left)
+      {
+        const double rim = rimOf(depth_, e);
+        for (const int m : e.members)
+        {
+          double &z = depth_[static_cast<std::size_t>(m)];
+          z = e.sign * (z - rim) > 0.0 ? rim : z;
+        }
+      }
+      left = toLimitOnBothSides(mesh_, star_, depth_, tolerance_);
+    }
+  }
+
+  const LimiterMesh &mesh_;
+  Star star_;
+  double tolerance_;
+  const LimiterRun &run_;
+  std::vector<double> &depth_;
+  std::vector<double> spline_;
+  LimiterBounds bounds_;
+  std::vector<char> told_;
+  LimiterStats stats_;
+};
+
 } // namespace
 
 std::vector<UnchartedExtremum> unchartedExtrema(const LimiterMesh &mesh, const std::vector<double> &depth, double sign)
@@ -821,31 +722,7 @@ std::vector<UnchartedExtremum> unchartedExtrema(const LimiterMesh &mesh, const s
 LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, std::vector<double> &depth,
                                    const LimiterRun &run)
 {
-  const Star star(mesh);
-  LimiterStats stats;
-  std::vector<UnchartedExtremum> left = toLimitOnBothSides(mesh, star, depth, tolerance, stats);
-  const std::vector<int> waters = watersOf(mesh, star, left);
-  std::vector<double> spline = depth;
-  std::vector<double> unbound = depth;
-  Harmonic(star, waters, unbound).solve(0.01 * tolerance);
-  std::vector<double> harmonic = unbound;
-  if (run.bound)
-    run.bound(harmonic);
-  std::vector<double> share(depth.size(), 1.0);
-  while (!left.empty() && stats.rounds < run.mostRounds &&
-         (lowerShares(mesh, star, left, share) || yield(star, left, unbound, harmonic)))
-  {
-    ++stats.rounds;
-    std::for_each(waters.begin(), waters.end(),
-                  [&](int i) { at(depth, i) = mixed(at(harmonic, i), at(spline, i), at(share, i)); });
-    left = toLimitOnBothSides(mesh, star, depth, tolerance, stats);
-  }
-  stats.outOfRounds = static_cast<int>(left.size());
-  takeHarmonic(watersOf(mesh, star, left), harmonic, share, depth);
-  if (run.limitClosedRingHollows)
-    capClosedRingHollows(mesh, star, RampState{run.closedRingStepM, depth, share, stats});
-  stats.movedNodes = static_cast<int>(std::count_if(share.begin(), share.end(), [](double v) { return v < 1.0; }));
-  return stats;
+  return Limiter(mesh, tolerance, run, depth).run();
 }
 
 } // namespace leadline
