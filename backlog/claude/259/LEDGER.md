@@ -171,3 +171,29 @@ the survey to the nearest isobath of the surface at the same level, cut at 100 m
   3.6 m, so slicing found no crossing. Levels of the chart are now taken from the chart. Its 1.8 m line has only 0.6 km in the survey.
 - **The product does not draw these isobaths**: `leadline densify` on this chart writes levels 1 and 3 only. `densifiedLevels` fills
   between charted levels and nothing below the deepest one, so the deeper isobaths here are sliced by the check from the surface.
+
+## 2026-12-25 — survey H13770 again, engine of #262
+
+Engine 7e8543f8 (`src` equal to 1606a8ce). Same chart, survey, rules and nodes as before; the plain surface gives the old numbers. The first three surfaces are the kept export of engine f79f75f.
+These numbers are for the check only and do not go to the author of #262.
+
+| Surface (channel, 803047 nodes) | median error, m | deeper by > 1 m | shallower by > 1 m | isobath distance, median, m |
+|---|---:|---:|---:|---:|
+| plain triangulation | 1.93 | 2.4 % | 67.4 % | 46.5 |
+| product before #258 | 1.67 | 3.3 % | 63.4 % | 42.0 |
+| product of the last report | 1.25 | 6.2 % | 51.9 % | 21.8 |
+| #262 | 1.19 | 8.0 % | 48.6 % | 16.8 |
+
+Isobaths: levels the chart does not draw, all covered water. Mean error of #262 less than of the last product by 0.155 m, 95 % 0.088..0.234. Where #262 lowered the bottom it came closer to the survey on 80 % of the nodes.
+
+Too deep by more than 1 m: 64144 nodes, of them 14398 new and 49746 old. The survey is shallower than the depth area of the chart on 53 % of all, 20 % of the new. The survey has the depth within 50 m on 37 % of all, 77 % of the
+new. The rest, 10 % and 3 %, has no such depth within 50 m; the survey is in strips, so that depth may lie between them. Across the bed at the same distance (58 % of the new surveyed there) the surface is too shallow on 80 %.
+
+- (1679, 2109), with (1581, 2176): 43 % of the new nodes lie in the window 1400..1950, 1850..2500. The bed runs in the middle, the river runs at the outer bank, about 65 m to the west on the section. The soundings that
+  #262 now obeys are deeper than the survey too: 12.4 against 10.1, 11.5 against 9.0. Median error in the window 2.94 -> 3.20 m: worse here.
+- (292, 7928): 12 % of the new. The same shift of the bed to the inner bank; median in the window 2.77 -> 2.51 m.
+- (3922, 1528), (3061, 2546), (248, 5248): old places. A shoal of the survey, 3 m, inside the charted 3.6 m area.
+- (5082, 715): old. The same shoal, and a sounding of 5.1 where the survey has 2.8.
+
+Commands: `tools/demo/survey_check.sh` as before into `H13770/check262`; then, with the same `uv` packages, `tools/demo/survey_compare.py CHART SURVEY.bag check262 'plain=check/export.txt:naive' 'before #258=check/export.txt:off'
+'product 1.25=check/export.txt:on' '#262=check262/export.txt:on'` and `tools/demo/survey_places.py CHART SURVEY.bag check262/export.txt check262 1_bend:1400,1850,1950,2500:1500,2050,1850,2150` (one argument for each picture).
