@@ -216,3 +216,45 @@ The two bends, median error, deeper, shallower, #262 -> #265 (windows 1400..1950
   sounding and the steeper bank vote for the inner side. No dredged area.
 
 The votes were read by printing them from the temporary copy; the surface of that build is identical to the clean one. `check265/probe.txt` holds them. Not for the author of #265.
+
+## Three places without a river (2026-12-26, engine at `origin/master` 73e99559)
+
+The demo shows no river any more. Looked for: strong relief, islands, many soundings, a public survey that the chart does not already hold.
+
+| Place, cell | Chart | Deepest | Bank to bank: plain → product | Pits > 0.5 m not on a sounding: plain → product | Pits on soundings: plain → product (> 5 m) | Sharp corners of isobaths per km |
+|---|---|---:|---:|---:|---:|---:|
+| Lituya Bay, US5AK1NB | 692 soundings, sources to 2014 | 143 m | 92 → 0 | 1 → 2 | 18 → 52 (0 → 19) | 1.15 → 0.76 |
+| Valdez Narrows, US5VDZGF | 842 soundings, 822 of them from the survey | 247 m | 25 → 0 | 0 → 0 | 18 → 152 (8 → 20) | 1.03 → 0.72 |
+| Tongass Narrows, US5KTNHD | 2410 soundings, sources to 2020 | 210 m | 243 → 1 | 3 → 11 | 120 → 136 (36 → 31) | 3.34 → 2.69 |
+| Metlakatla, US5KTNFD (spare) | 1666 soundings, sources to 2015 | 269 m | 276 → 5 | 2 → 17 | not counted | 4.59 → 2.98 |
+
+Bank to bank is `all_levels` of `demo_export`. #118 writes its lines to `<out>.thalwegs` and leaves the surface alone: the exports before and after it are the same file for Lituya Bay, the counts are the same on all four.
+At Tongass Narrows two of the 11 pits come with the channel beds (absent in `off`): (1867, 7488), 16.1 m, and (5959, 1497), 13.5 m. Not looked into.
+
+### Surveys (BAG, https://data.ngdc.noaa.gov/platforms/ocean/nos/coast/)
+
+| Place | Survey | Seen by the chart? | Covers of the water | Median absolute error, m: plain → product |
+|---|---|---|---:|---:|
+| Lituya Bay | H14228, 2025 | no, cell of 2024-07-12 | 63 % | 1.93 → 1.92 |
+| Tongass Narrows | E01002, 2024, an outside source: read its terms before use | no | 32 % | 1.31 → 1.21 |
+| Valdez Narrows | H14136, 2025, 4 m and 8 m grids | **yes**, 822 soundings | see below | see below |
+| Metlakatla | H14299, 2026 | no | 79 % | 4.77 → 4.92 |
+
+Valdez Narrows: the 8 m grid (deep water) covers 69 % of the water, plain 1.77 m → product **2.60 m, worse**; the 4 m grid covers 19 %, 5.87 → 5.60 m. On the deep floor the product is too shallow
+(bias -2.43 m against -1.66 m).
+
+So the product looks much better than the plain triangulation, but on these places it is not measurably closer to the survey. Scene 8 must not promise more.
+
+### Fault of the engine that shows in the frame
+
+**A sharp cone under a deep sounding on a flat floor.** The sounding is met exactly, and the surface comes back up within 50 m.
+- US5AK1NB (5875, 6526): 137.1 m charted, 115 to 123 m at 43 to 56 m from it; cone 16.6 m. Also (6888, 6200), (7230, 6397), (6511, 5858).
+- US5VDZGF (3472, 3795): 238 m charted, 206 to 231 m at 38 to 49 m; cone 19.0 m. The highest is at (1121, 1225), 80 m, a basin between two isobaths rather than a cone; not looked at closer.
+- US5KTNHD (7919, 2371): 29.9 m high, slopes gently: no cone there.
+The surfaces `off` and `on` agree there, so the channel beds of #258 do not make it. The cause was not looked for.
+At Lituya Bay the 40 new pits under the survey: 40 to 90 m from them the product is 1.8 m too shallow, the plain triangulation 1.1 m too deep.
+
+### Commands
+
+`sites_check.py`, `dimples.py`, `around.py` (measures), `stills.sh` with `render_still.py` (pairs of stills, Blender, EEVEE). Chosen by hand: camera, light, colours, vertical scale.
+Both surfaces are shaded flat, alike. The land is flat, the chart has no heights. Not taken: Carmel Canyon (US4CA1OH, 1595 m), no BAG in the NOAA index there; the held-out surveys stay unopened.
