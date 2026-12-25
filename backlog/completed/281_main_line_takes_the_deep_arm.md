@@ -42,5 +42,5 @@ The first count gave 43 channels with an arm deeper than the way taken, over nes
 
 ## Left
 
-- 14 places. In 8 of them two channels found apart meet, and the deeper one is called the branch; the lines on the map are the same either way. The other 6 are deep water beside the axis of a wide channel (#272).
+- 14 places. In 9 of them two channels found apart meet, and the deeper one is called the branch; the lines on the map are the same either way. The other 5 are deep water beside the axis, as in #272; only two of them were looked at on the map.
 - `slope` on GR3CFQQK (69048, 96855): a line from a head now joins a nearer channel line and passes a slope, 29.0 > 20.1 m.
