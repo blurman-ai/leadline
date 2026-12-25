@@ -346,6 +346,121 @@ LL_TEST(channel_bed_keeps_edges_from_joining_the_walls_of_the_product_surface)
   CHECK(drift.maxZ == 0.0);
 }
 
+// #262: the depth area says 2 to 5 m, the soundings inside it say 10.
+LL_TEST(channel_bed_is_not_held_up_by_a_depth_area_that_the_soundings_break)
+{
+  SparseChart chart = channelWithBed(10.0);
+  DeparePolygon area;
+  area.zmin = kWall;
+  area.zmax = 5.0;
+  std::vector<Point> ring = along(kHalf);
+  const std::vector<Point> back = along(-kHalf);
+  ring.insert(ring.end(), back.rbegin(), back.rend());
+  ring.push_back(ring.front());
+  area.boundary = lineSegments(ring);
+  chart.depare = {area};
+  const SurfaceBuild built = surfaceOf(chart, true);
+  const std::vector<Point> &nodes = built.tin.ct.mesh.vertices;
+  int onBed = 0;
+  for (std::size_t i = 0; i < nodes.size(); ++i)
+  {
+    if (nodes[i].x > 200 && nodes[i].x < 3800 && std::abs(nodes[i].y - middleAt(nodes[i].x)) < 5)
+    {
+      ++onBed;
+      CHECK(built.tin.depth[i] > 8.0); // the bed is soft, it may sag a little
+    }
+  }
+  CHECK(onBed > 40);
+}
+
+// #262: a free node beside the bed was held between the charted levels of the dam that the bed had cut.
+LL_TEST(channel_bed_frees_the_nodes_beside_it_from_the_levels_of_the_dam)
+{
+  constexpr std::int64_t kWide = 300;
+  SparseChart chart;
+  for (const std::int64_t y : {kWide, -kWide})
+  {
+    chart.contours.push_back({kWall, lineSegments({{0, y}, {1000, y}, {2000, y}, {3000, y}, {4000, y}})});
+    chart.soundings.push_back({{2000, 5 * y}, 1.0});
+  }
+  chart.contours.push_back({5.0, lineSegments({{6000, -100}, {6200, -100}, {6200, 100}, {6000, 100}, {6000, -100}})});
+  chart.soundings.push_back({{1000, 0}, 12.0});
+  chart.soundings.push_back({{3000, 0}, 12.0});
+  const SurfaceBuild built = surfaceOf(chart, true);
+  const std::vector<ChannelBed> beds = bedsOf(chart);
+  std::set<std::pair<std::int64_t, std::int64_t>> onBed;
+  for (const ChannelBed &bed : beds)
+  {
+    std::transform(bed.line.begin(), bed.line.end(), std::inserter(onBed, onBed.end()),
+                   [](Point p) { return std::pair{p.x, p.y}; });
+  }
+  const std::vector<Point> &nodes = built.tin.ct.mesh.vertices;
+  int beside = 0;
+  for (std::size_t i = static_cast<std::size_t>(built.originalNodeCount); i < nodes.size(); ++i)
+  {
+    const bool near = nodes[i].x > 1200 && nodes[i].x < 2800 && std::abs(nodes[i].y) < kWide / 3;
+    if (near && onBed.count({nodes[i].x, nodes[i].y}) == 0)
+    {
+      ++beside;
+      CHECK(built.tin.depth[i] > 5.0);
+    }
+  }
+  CHECK(beside > 0);
+}
+
+// #262: beside a deep sounding the spline overshot, and the bed was deeper than every sounding of the channel.
+LL_TEST(channel_bed_is_no_deeper_than_the_soundings_near_it)
+{
+  SparseChart chart = channelWithBed(10.0);
+  for (Sounding &s : chart.soundings)
+  {
+    s.depth += s.depth > kWall && s.pos.x > 1500 && s.pos.x < 2500 ? 4.0 : 0.0;
+  }
+  const TinField base = buildMeshFromChart(chart).tin;
+  const TensionSurfaceParams params = SurfaceParams{}.tension;
+  const TensionOdtCache cache = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  const TensionSurfaceResult solved = solveTensionSurface(cache, base, chart, params);
+  int onBed = 0;
+  for (auto i = static_cast<std::size_t>(cache.originalNodes); i < cache.bedMost.size(); ++i)
+  {
+    if (std::isfinite(cache.bedMost[i]))
+    {
+      ++onBed;
+      CHECK(cache.bedMost[i] <= 14.0);
+      CHECK(solved.tin.depth[i] <= cache.bedMost[i]);
+    }
+  }
+  CHECK(onBed > 40);
+}
+
+// #262: a bed turns the edges of the water beside it too, and a node there took the depth of a new dam.
+LL_TEST(channel_bed_opens_a_dam_and_builds_none)
+{
+  constexpr std::int64_t kWide = 300;
+  SparseChart chart;
+  for (const std::int64_t y : {kWide, -kWide})
+  {
+    chart.contours.push_back({kWall, lineSegments({{0, y}, {1000, y}, {2000, y}, {3000, y}, {4000, y}})});
+    chart.soundings.push_back({{2000, 5 * y}, 1.0});
+  }
+  chart.contours.push_back({5.0, lineSegments({{6000, -100}, {6200, -100}, {6200, 100}, {6000, 100}, {6000, -100}})});
+  chart.soundings.push_back({{200, 150}, 10.0});
+  chart.soundings.push_back({{3200, 50}, 10.0});
+  const TinField base = buildMeshFromChart(chart).tin;
+  TensionSurfaceParams params = SurfaceParams{}.tension;
+  const TensionOdtCache with = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  params.channelBeds = false;
+  const TensionOdtCache without = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  REQUIRE(with.input.nodes.size() > without.input.nodes.size());
+  int opened = 0;
+  for (std::size_t i = 0; i < without.input.nodes.size(); ++i)
+  {
+    CHECK(std::isfinite(with.bedTarget[i]) || with.input.depth[i] >= without.input.depth[i]);
+    opened += with.input.depth[i] > without.input.depth[i] + 1.0 ? 1 : 0;
+  }
+  CHECK(opened > 0);
+}
+
 LL_TEST(channel_bed_leaves_a_chart_without_channels_alone)
 {
   SparseChart chart;
@@ -571,7 +686,8 @@ LL_TEST(channel_bed_joins_two_soundings_and_keeps_the_target_of_a_free_node)
 {
   TensionOdtCache cache = squareWithLine({50, 60});
   cache.input.constraints.clear();
-  insertChannelBeds({{{{50, 0}, {50, 60}}, {7.0, 8.0}, {1.0, 2.0}}, {{{50, 0}, {0, 50}}, {7.0, 7.0}, {1.0, 5.0}}},
+  insertChannelBeds({{{{50, 0}, {50, 60}}, {7.0, 8.0}, {9.0, 9.0}, {1.0, 2.0}},
+                     {{{50, 0}, {0, 50}}, {7.0, 7.0}, {9.0, 9.0}, {1.0, 5.0}}},
                     cache);
   CHECK(cache.input.constraints.size() == 2); // the second one between two charted nodes
   CHECK(cache.bedTarget[4] == 8.0);

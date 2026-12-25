@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "land_mask.h"
+#include "validate/isobath_land_check.h"
 
 namespace leadline
 {
@@ -111,13 +112,6 @@ bool endpointLegit(const TinField &tin, const std::map<EdgeKey, EdgeInfo> &edges
 
 double normZero(double v) { return v == 0.0 ? 0.0 : v; }
 
-bool segmentOnLand(const LandQuery &land, const IsoSeg &s)
-{
-  const double mx = 0.5 * (s.ax + s.bx);
-  const double my = 0.5 * (s.ay + s.by);
-  return land.contains(mx, my) || land.contains(s.ax, s.ay) || land.contains(s.bx, s.by);
-}
-
 void addEnd(std::map<std::pair<double, double>, EndInfo> &ends, double x, double y, int face)
 {
   EndInfo &e = ends[std::make_pair(normZero(x), normZero(y))];
@@ -125,18 +119,14 @@ void addEnd(std::map<std::pair<double, double>, EndInfo> &ends, double x, double
   e.face = face;
 }
 
-void accumulateLevel(const TinField &tin, const LandQuery &land, const std::map<EdgeKey, EdgeInfo> &edges,
-                     const IsoLevel &level, IsobathInvariantStats &out)
+void accumulateLevel(const TinField &tin, const std::map<EdgeKey, EdgeInfo> &edges, const IsoLevel &level,
+                     IsobathInvariantStats &out)
 {
   ++out.levels;
   out.segments += static_cast<long>(level.segs.size());
   std::map<std::pair<double, double>, EndInfo> ends;
   for (const IsoSeg &s : level.segs)
   {
-    if (level.level > 0.0 && segmentOnLand(land, s))
-    {
-      ++out.isobathOnLand;
-    }
     addEnd(ends, s.ax, s.ay, s.face);
     addEnd(ends, s.bx, s.by, s.face);
   }
@@ -159,13 +149,13 @@ void accumulateLevel(const TinField &tin, const LandQuery &land, const std::map<
 IsobathInvariantStats checkIsobathInvariants(const TinField &tin, const SparseChart &chart,
                                              const std::vector<IsoLevel> &isos, const std::vector<bool> &landMask)
 {
-  const std::vector<bool> mask = landMask.empty() ? landFaceMask(tin, chart) : landMask;
+  const std::vector<bool> mask = landMask.empty() ? isobathFaceMask(tin, chart) : landMask;
   const std::map<EdgeKey, EdgeInfo> edges = buildEdgeInfo(tin, mask);
-  const LandQuery land(chart.land);
   IsobathInvariantStats out;
+  out.isobathOnLand = isobathSegmentsOnLand(chart.land, isos);
   for (const IsoLevel &level : isos)
   {
-    accumulateLevel(tin, land, edges, level, out);
+    accumulateLevel(tin, edges, level, out);
   }
   return out;
 }

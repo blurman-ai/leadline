@@ -422,12 +422,13 @@ struct BedDepths
   std::vector<char> deep;    // not told to be shallower than the walls
   std::vector<char> open;    // the chart does not have a slope there already
   std::vector<double> depth; // NaN where not told
+  std::vector<double> most;  // deepest the soundings near the place allow; NaN where not told
 };
 
 BedDepths depthsOn(const BedLine &line, const std::vector<Reading> &all, double level, ChartedFaces &faces)
 {
   BedDepths out{std::vector<char>(line.at.size(), 1), std::vector<char>(line.at.size(), 1),
-                std::vector<double>(line.at.size(), kUnknown)};
+                std::vector<double>(line.at.size(), kUnknown), std::vector<double>(line.at.size(), kUnknown)};
   std::vector<Reading> below;
   std::copy_if(all.begin(), all.end(), std::back_inserter(below), [](const Reading &r) { return r.below > 0.0; });
   const Profile profile = below.empty() ? Profile{} : bestProfile(below);
@@ -443,16 +444,16 @@ BedDepths depthsOn(const BedLine &line, const std::vector<Reading> &all, double 
     out.open[i] = closed ? 0 : 1;
     if (reached && !closed)
     {
-      const double z = level + std::min(most, profileAt(below, profile, line.along[i]));
-      out.depth[i] = std::isnan(limit) ? kUnknown : std::min(z, limit);
+      const double z = level + profileAt(below, profile, line.along[i]);
+      out.most[i] = std::isnan(limit) ? kUnknown : std::min(level + most, limit);
+      out.depth[i] = std::isnan(limit) ? kUnknown : std::min(z, out.most[i]);
     }
   }
   return out;
 }
 
 // The runs of needed edges; edge i goes from vertex i to the next one.
-std::vector<ChannelBed> piecesOf(const std::vector<Point> &at, const std::vector<double> &depth,
-                                 const std::vector<char> &needed)
+std::vector<ChannelBed> piecesOf(const std::vector<Point> &at, const BedDepths &told, const std::vector<char> &needed)
 {
   std::vector<ChannelBed> out;
   for (std::size_t i = 0; i < needed.size(); ++i)
@@ -463,10 +464,11 @@ std::vector<ChannelBed> piecesOf(const std::vector<Point> &at, const std::vector
     }
     if (i == 0 || needed[i - 1] == 0)
     {
-      out.push_back({{at[i]}, {depth[i]}, {}});
+      out.push_back({{at[i]}, {told.depth[i]}, {told.most[i]}, {}});
     }
     out.back().line.push_back(at[i + 1]);
-    out.back().depth.push_back(depth[i + 1]);
+    out.back().depth.push_back(told.depth[i + 1]);
+    out.back().most.push_back(told.most[i + 1]);
   }
   return out;
 }
@@ -493,7 +495,7 @@ std::vector<ChannelBed> bedsIn(const SparseChart &chart, const IsobathPair &pair
   {
     needed.push_back(dams(i) && wet(i) && wet(i + 1) ? 1 : 0);
   }
-  return piecesOf(line.at, told.depth, needed);
+  return piecesOf(line.at, told, needed);
 }
 
 // What the chart says along the bed, and its shots are cut.

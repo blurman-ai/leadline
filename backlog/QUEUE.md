@@ -37,6 +37,9 @@ do not start dependency-blocked tickets early.
 | [#259](wip/259_demo_film_and_interactive_page.md) | Demo film and interactive page from real program output | none | `web/`, `tools/viewer/` |
 | [#265](new/265_channel_section_and_bend.md) | Channel bed: fuller section, and the deepest place on the right side of a bend | #262 | `src/geomorph/channel_bed.*`, tension surface |
 | [#260](new/260_delaunay_drops_a_thin_convex_quad.md) | `delaunay` drops a thin convex quadrilateral | none | `src/delaunay.*`, tests |
+| [#263](new/263_shore_without_a_line.md) | Shore without a coastline in the chart | none | ingest, `land_mask` |
+| [#264](new/264_foot_of_a_quay.md) | Depth at the foot of a quay | none | surface at walls |
+| [#267](new/267_surface_dives_where_no_sounding_is.md) | The surface dives below every sounding in open water | none | `tension_surface` |
 | [#256](new/256_recheck_rejected_ideas_by_their_test.md) | Recheck ideas rejected by a wrong test | on hold (author) | research |
 
 ---
@@ -45,6 +48,9 @@ do not start dependency-blocked tickets early.
 
 | Ticket | Outcome |
 |---|---|
+| [#262](completed/262_bed_held_up_by_depth_area_and_sills.md) | The bed is held by soundings, not by the depth area; sills and teeth are gone. |
+| #261 | Isobaths up to the shore: three land masks, narrow creeks are drawn. |
+| #266 | Isobaths below the deepest charted contour, only round hollows a sounding reaches. |
 | [#258](completed/258_channel_bed_along_the_middle.md) | Bed along the middle of every channel, in the product by default |
 | [#255](completed/255_channel_from_parallel_isobaths.md) | Channels between any two walls; in the product through #258 |
 | [#119](completed/119_embayment_corridor_geometry_detection.md) | Bays and corridors from chart geometry; library and probe |

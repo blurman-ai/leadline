@@ -43,6 +43,7 @@ public:
     }
     index_.build(charted_);
     cache.bedTarget.resize(cache.input.nodes.size(), std::numeric_limits<double>::quiet_NaN());
+    cache.bedMost.resize(cache.input.nodes.size(), std::numeric_limits<double>::quiet_NaN());
   }
 
   void insert(const ChannelBed &bed)
@@ -50,7 +51,7 @@ public:
     int last = -1;
     for (std::size_t i = 0; i < bed.line.size(); ++i)
     {
-      const int here = nodeFor(bed.line[i], bed.depth[i], bed.charted[i]);
+      const int here = nodeFor(bed, i);
       if (last >= 0)
       {
         join(last, here);
@@ -67,8 +68,10 @@ private:
   [[nodiscard]] Point node(int i) const { return cache_.input.nodes[static_cast<std::size_t>(i)]; }
 
   // Node at `p`, new unless the mesh has one there.
-  int nodeFor(Point p, double target, double charted)
+  int nodeFor(const ChannelBed &bed, std::size_t at)
   {
+    const Point p = bed.line[at];
+    const double target = bed.depth[at];
     const auto known = nodeAt_.find(keyOf(p));
     if (known != nodeAt_.end())
     {
@@ -76,6 +79,7 @@ private:
       if (known->second >= cache_.originalNodes && std::isfinite(target))
       {
         cache_.bedTarget[i] = target; // a free node of the density field; a charted one keeps its depth
+        cache_.bedMost[i] = bed.most[at];
         cache_.input.depth[i] = target;
       }
       return known->second;
@@ -83,12 +87,13 @@ private:
     const int id = static_cast<int>(cache_.input.nodes.size());
     nodeAt_.emplace(keyOf(p), id);
     cache_.input.nodes.push_back(p);
-    cache_.input.depth.push_back(std::isfinite(target) ? target : charted);
+    cache_.input.depth.push_back(std::isfinite(target) ? target : bed.charted[at]);
     if (!cache_.input.wallNode.empty())
     {
       cache_.input.wallNode.push_back(false);
     }
     cache_.bedTarget.push_back(target);
+    cache_.bedMost.push_back(bed.most[at]);
     ++cache_.freeNodes;
     return id;
   }

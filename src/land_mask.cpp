@@ -4,7 +4,11 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <limits>
+#include <map>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -48,6 +52,33 @@ bool inBbox(const Bbox &b, double x, double y)
 
 // Even-odd ray-cast for one LandArea (exterior + hole segments in one list).
 bool insideArea(const LandArea &area, double qx, double qy) { return boundaryContainsPoint(area.boundary, qx, qy); }
+
+// Even-odd ray-cast of q against the boundary scaled by `scale`, exact.
+bool insideScaled(const std::vector<Segment> &boundary, const Point &q, std::int64_t scale)
+{
+  bool inside = false;
+  for (const Segment &s : boundary)
+  {
+    const Point a{scale * s.a.x, scale * s.a.y};
+    const Point b{scale * s.b.x, scale * s.b.y};
+    if ((a.y > q.y) != (b.y > q.y) && (orient2d(a, b, q) > 0) == (b.y > a.y))
+    {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+bool onBoundary(const std::vector<Segment> &boundary, const Point &q)
+{
+  return std::any_of(boundary.begin(), boundary.end(),
+                     [&q](const Segment &s)
+                     {
+                       return orient2d(s.a, s.b, q) == 0 && std::min(s.a.x, s.b.x) <= q.x &&
+                              q.x <= std::max(s.a.x, s.b.x) && std::min(s.a.y, s.b.y) <= q.y &&
+                              q.y <= std::max(s.a.y, s.b.y);
+                     });
+}
 
 int slabOf(double y, double miny, double slabH, int nSlabs)
 {
@@ -94,23 +125,50 @@ LandQuery::LandQuery(const std::vector<LandArea> &land) : land_(&land)
   }
 }
 
+const std::vector<Segment> &LandQuery::boundaryAt(std::size_t area, double y) const
+{
+  const YSlabs &ys = slabs_[area];
+  return ys.slabs.empty()
+             ? (*land_)[area].boundary
+             : ys.slabs[static_cast<std::size_t>(slabOf(y, ys.miny, ys.slabH, static_cast<int>(ys.slabs.size())))];
+}
+
 bool LandQuery::contains(double x, double y) const
 {
   LL_PROFILE_SCOPE("land_query.contains");
   for (std::size_t i = 0; i < land_->size(); ++i)
   {
-    if (!inBbox(boxes_[i], x, y))
+    if (inBbox(boxes_[i], x, y) && boundaryContainsPoint(boundaryAt(i, y), x, y))
     {
-      continue;
+      return true;
     }
-    const YSlabs &ys = slabs_[i];
-    const bool hit =
-        ys.slabs.empty()
-            ? insideArea((*land_)[i], x, y)
-            : boundaryContainsPoint(
-                  ys.slabs[static_cast<std::size_t>(slabOf(y, ys.miny, ys.slabH, static_cast<int>(ys.slabs.size())))],
-                  x, y);
-    if (hit)
+  }
+  return false;
+}
+
+bool LandQuery::containsCentroid(const std::array<Point, 3> &t) const
+{
+  // Three times the centroid is a grid point; the boundary is scaled alike, so every sign is exact.
+  const Point q{t[0].x + t[1].x + t[2].x, t[0].y + t[1].y + t[2].y};
+  const double x = static_cast<double>(q.x) / 3.0;
+  const double y = static_cast<double>(q.y) / 3.0;
+  for (std::size_t i = 0; i < land_->size(); ++i)
+  {
+    if (inBbox(boxes_[i], x, y) && insideScaled(boundaryAt(i, y), q, 3))
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool LandQuery::covers(Point q) const
+{
+  const double x = static_cast<double>(q.x);
+  const double y = static_cast<double>(q.y);
+  for (std::size_t i = 0; i < land_->size(); ++i)
+  {
+    if (inBbox(boxes_[i], x, y) && (insideScaled(boundaryAt(i, y), q, 1) || onBoundary(boundaryAt(i, y), q)))
     {
       return true;
     }
@@ -123,45 +181,32 @@ bool LandQuery::contains(Point q) const { return contains(static_cast<double>(q.
 namespace
 {
 
-// Triangle vertices are CCW (cdt invariant), so all three exact orientations are >= 0 inside.
-bool pointInTriangle(const Point &a, const Point &b, const Point &c, const Point &p)
+enum class Contact : std::uint8_t
 {
-  return orient2d(a, b, p) >= 0 && orient2d(b, c, p) >= 0 && orient2d(c, a, p) >= 0;
-}
+  Interior, // the segment enters the open triangle
+  Touch,    // it meets the closed triangle: a shared corner or a shared edge counts
+};
 
-bool onSegment(const Point &a, const Point &b, const Point &p)
+// Both ends beyond one side of the CCW triangle, or the triangle on one side of the line: for a segment and a
+// triangle these four lines are all that can separate them (separating axes, Gottschalk et al. 1996).
+bool separated(const Segment &s, const std::array<Point, 3> &t, Contact contact)
 {
-  return orient2d(a, b, p) == 0 && std::min(a.x, b.x) <= p.x && p.x <= std::max(a.x, b.x) &&
-         std::min(a.y, b.y) <= p.y && p.y <= std::max(a.y, b.y);
-}
-
-bool straddles(int oa, int ob) { return (oa > 0 && ob < 0) || (oa < 0 && ob > 0); }
-
-bool touchesEndpoint(int o, const Point &a, const Point &b, const Point &p) { return o == 0 && onSegment(a, b, p); }
-
-// Closed segment intersection (touch and collinear overlap count): masking a face that only grazes
-// the coastline is what keeps extracted isobath endpoints from landing exactly on a land edge.
-bool segmentsIntersect(const Point &a, const Point &b, const Point &c, const Point &d)
-{
-  const int o1 = orient2d(a, b, c);
-  const int o2 = orient2d(a, b, d);
-  const int o3 = orient2d(c, d, a);
-  const int o4 = orient2d(c, d, b);
-  if (straddles(o1, o2) && straddles(o3, o4))
+  const int touch = contact == Contact::Touch ? 0 : 1;
+  int left = -1;
+  int right = -1;
+  for (std::size_t i = 0; i < 3; ++i)
   {
-    return true;
+    const Point &u = t[i];
+    const Point &v = t[(i + 1) % 3];
+    if (std::max(orient2d(u, v, s.a), orient2d(u, v, s.b)) < touch)
+    {
+      return true;
+    }
+    const int o = orient2d(s.a, s.b, u);
+    left = std::max(left, o);
+    right = std::max(right, -o);
   }
-  return touchesEndpoint(o1, a, b, c) || touchesEndpoint(o2, a, b, d) || touchesEndpoint(o3, c, d, a) ||
-         touchesEndpoint(o4, c, d, b);
-}
-
-bool segmentHitsTriangle(const Segment &s, const Point &a, const Point &b, const Point &c)
-{
-  if (pointInTriangle(a, b, c, s.a) || pointInTriangle(a, b, c, s.b))
-  {
-    return true;
-  }
-  return segmentsIntersect(s.a, s.b, a, b) || segmentsIntersect(s.a, s.b, b, c) || segmentsIntersect(s.a, s.b, c, a);
+  return s.a != s.b && std::min(left, right) < touch;
 }
 
 // Uniform-grid index over land boundary segments. A sampled-point test misses a thin island that
@@ -180,8 +225,9 @@ public:
     initGrid(all);
   }
 
-  [[nodiscard]] bool overlapsTriangle(const Point &a, const Point &b, const Point &c) const
+  [[nodiscard]] bool meets(const std::array<Point, 3> &t, Contact contact) const
   {
+    const auto &[a, b, c] = t;
     if (segs_.empty())
     {
       return false;
@@ -195,7 +241,7 @@ public:
     {
       for (int cx = cx0; cx <= cx1; ++cx)
       {
-        if (cellHits(cx, cy, a, b, c))
+        if (cellHits(cx, cy, t, contact))
         {
           return true;
         }
@@ -238,7 +284,7 @@ private:
     }
   }
 
-  [[nodiscard]] bool cellHits(int cx, int cy, const Point &a, const Point &b, const Point &c) const
+  [[nodiscard]] bool cellHits(int cx, int cy, const std::array<Point, 3> &t, Contact contact) const
   {
     const std::vector<int> &cell =
         cells_[static_cast<std::size_t>(cy) * static_cast<std::size_t>(nx_) + static_cast<std::size_t>(cx)];
@@ -249,7 +295,7 @@ private:
         continue;
       }
       marks_[static_cast<std::size_t>(si)] = stamp_;
-      if (segmentHitsTriangle(*segs_[static_cast<std::size_t>(si)], a, b, c))
+      if (!separated(*segs_[static_cast<std::size_t>(si)], t, contact))
       {
         return true;
       }
@@ -296,33 +342,29 @@ private:
   int ny_ = 1;
 };
 
-bool faceOnLand(const LandQuery &index, const LandSegmentIndex &segIndex, const TinField &tin, int face)
+std::array<Point, 3> cornersOf(const TinField &tin, std::size_t face)
 {
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const Triangle &t = tin.ct.mesh.triangles[face];
   const std::vector<Point> &v = tin.ct.mesh.vertices;
-  const Point a = v[static_cast<std::size_t>(t.a)];
-  const Point b = v[static_cast<std::size_t>(t.b)];
-  const Point c = v[static_cast<std::size_t>(t.c)];
-  const std::array<Point, 3> pts = {a, b, c};
-  for (const Point &p : pts)
+  return {v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)], v[static_cast<std::size_t>(t.c)]};
+}
+
+// A face that no land boundary enters (touches) lies wholly on one side of it, so one point inside tells the side.
+std::vector<bool> faceMask(const TinField &tin, const SparseChart &chart, Contact contact)
+{
+  std::vector<bool> mask(tin.ct.mesh.triangles.size(), false);
+  if (chart.land.empty())
   {
-    if (index.contains(static_cast<double>(p.x), static_cast<double>(p.y)))
-    {
-      return true;
-    }
+    return mask;
   }
-  const std::array<std::array<double, 2>, 4> mids = {{{0.5 * (a.x + b.x), 0.5 * (a.y + b.y)},
-                                                      {0.5 * (b.x + c.x), 0.5 * (b.y + c.y)},
-                                                      {0.5 * (c.x + a.x), 0.5 * (c.y + a.y)},
-                                                      {(a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0}}};
-  for (const std::array<double, 2> &m : mids)
+  const LandQuery index(chart.land);
+  const LandSegmentIndex segIndex(chart.land);
+  for (std::size_t f = 0; f < mask.size(); ++f)
   {
-    if (index.contains(m[0], m[1]))
-    {
-      return true;
-    }
+    const std::array<Point, 3> pts = cornersOf(tin, f);
+    mask[f] = segIndex.meets(pts, contact) || index.containsCentroid(pts);
   }
-  return segIndex.overlapsTriangle(a, b, c);
+  return mask;
 }
 
 } // namespace
@@ -347,18 +389,133 @@ bool pointInLand(const std::vector<LandArea> &land, double x, double y)
 std::vector<bool> landFaceMask(const TinField &tin, const SparseChart &chart)
 {
   LL_PROFILE_SCOPE("land_face_mask.build");
-  std::vector<bool> mask(tin.ct.mesh.triangles.size(), false);
-  if (chart.land.empty())
+  return faceMask(tin, chart, Contact::Interior);
+}
+
+namespace
+{
+
+using GridKey = std::pair<std::int64_t, std::int64_t>;
+
+std::set<GridKey> quayCorners(const SparseChart &chart)
+{
+  std::set<GridKey> out;
+  for (const Wall &wall : chart.walls)
   {
-    return mask;
+    if (wall.type == WallType::Quay)
+    {
+      std::transform(wall.line.begin(), wall.line.end(), std::inserter(out, out.end()),
+                     [](const Point &p) { return GridKey{p.x, p.y}; });
+    }
   }
-  const LandQuery index(chart.land);
-  const LandSegmentIndex segIndex(chart.land);
-  for (int f = 0; f < static_cast<int>(mask.size()); ++f)
+  return out;
+}
+
+// Land and depth areas, if they hold every sounding of the chart; else they do not tell where its data end.
+std::vector<LandArea> chartedAreas(const SparseChart &chart)
+{
+  std::vector<LandArea> areas = chart.land;
+  std::transform(chart.depare.begin(), chart.depare.end(), std::back_inserter(areas),
+                 [](const DeparePolygon &d) { return LandArea{d.boundary}; });
+  const LandQuery inside(areas);
+  const bool complete = !chart.depare.empty() && !chart.soundings.empty() &&
+                        std::all_of(chart.soundings.begin(), chart.soundings.end(), [&inside](const Sounding &s)
+                                    { return s.role != SoundingRole::Cartographic || inside.covers(s.pos); });
+  return complete ? areas : std::vector<LandArea>{};
+}
+
+using SideFaces = std::map<std::pair<int, int>, std::vector<std::size_t>>;
+
+std::array<std::pair<int, int>, 3> sidesOf(const Triangle &t)
+{
+  return {std::minmax({t.a, t.b}), std::minmax({t.b, t.c}), std::minmax({t.c, t.a})};
+}
+
+// Of the faces listed by side, those with a side that no other face of the triangulation has.
+std::vector<std::size_t> rimFaces(const std::vector<Triangle> &faces, const SideFaces &sides)
+{
+  std::map<std::pair<int, int>, int> uses;
+  for (const Triangle &t : faces)
   {
-    mask[static_cast<std::size_t>(f)] = faceOnLand(index, segIndex, tin, f);
+    for (const auto &side : sidesOf(t))
+    {
+      ++uses[side];
+    }
+  }
+  std::vector<std::size_t> out;
+  for (const auto &[side, listed] : sides)
+  {
+    if (uses[side] == 1)
+    {
+      out.push_back(listed.front());
+    }
+  }
+  return out;
+}
+
+SideFaces facesOutside(const TinField &tin, const std::vector<LandArea> &charted)
+{
+  const LandQuery inside(charted);
+  SideFaces out;
+  for (std::size_t f = 0; !charted.empty() && f < tin.ct.mesh.triangles.size(); ++f)
+  {
+    if (!inside.containsCentroid(cornersOf(tin, f)))
+    {
+      for (const auto &side : sidesOf(tin.ct.mesh.triangles[f]))
+      {
+        out[side].push_back(f);
+      }
+    }
+  }
+  return out;
+}
+
+// Faces outside the charted areas, reached from the rim of the triangulation. A gap inside the data stays water: there
+// an area is missing, not the sea.
+std::vector<bool> pastTheData(const TinField &tin, const SparseChart &chart)
+{
+  const std::vector<Triangle> &faces = tin.ct.mesh.triangles;
+  const SideFaces outside = facesOutside(tin, chartedAreas(chart));
+  std::vector<bool> past(faces.size(), false);
+  std::vector<std::size_t> queue = rimFaces(faces, outside);
+  while (!queue.empty())
+  {
+    const std::size_t f = queue.back();
+    queue.pop_back();
+    if (!past[f])
+    {
+      past[f] = true;
+      for (const auto &side : sidesOf(faces[f]))
+      {
+        const std::vector<std::size_t> &next = outside.at(side);
+        queue.insert(queue.end(), next.begin(), next.end());
+      }
+    }
+  }
+  return past;
+}
+
+} // namespace
+
+std::vector<bool> isobathFaceMask(const TinField &tin, const SparseChart &chart)
+{
+  std::vector<bool> mask = landFaceMask(tin, chart);
+  const std::set<GridKey> quay = quayCorners(chart);
+  const std::vector<bool> past = pastTheData(tin, chart);
+  for (std::size_t f = 0; f < mask.size(); ++f)
+  {
+    const std::array<Point, 3> pts = cornersOf(tin, f);
+    const bool atQuay =
+        std::any_of(pts.begin(), pts.end(), [&quay](const Point &p) { return quay.count({p.x, p.y}) != 0; });
+    mask[f] = mask[f] || past[f] || atQuay;
   }
   return mask;
+}
+
+std::vector<bool> shoreFaceMask(const TinField &tin, const SparseChart &chart)
+{
+  LL_PROFILE_SCOPE("shore_face_mask.build");
+  return faceMask(tin, chart, Contact::Touch);
 }
 
 } // namespace leadline

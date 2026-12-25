@@ -126,6 +126,7 @@ struct TensionSurfaceResult
   CdtInput input; // original nodes/constraints untouched + appended free vertices/depths
   TensionSurfaceStats stats;
   std::vector<std::uint8_t> heightEvidence;
+  std::vector<char> bedNode; // 1 for a vertex that came with the bed of a channel (#258); empty without beds
 };
 
 // Relative true residual of the tensioned-spline PCG (#204 diagnostic support). The ratio is defined only
@@ -142,6 +143,7 @@ struct TensionOdtCache
   // #258: soft depth of a free node on the bed of a channel, by node index; NaN or missing where there is none. Pulls
   // the solve like the closed-contour targets, never fixes a depth.
   std::vector<double> bedTarget;
+  std::vector<double> bedMost; // #262: deepest the soundings near that node allow; as long as bedTarget
   int chartedConstraints = -1; // #258: input.constraints of the chart, before those of beds; -1 without beds
   int originalNodes = 0;
   int freeNodes = 0;

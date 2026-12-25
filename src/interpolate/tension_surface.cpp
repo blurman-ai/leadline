@@ -1174,6 +1174,7 @@ struct GeomorphCtx
   const TensionSurfaceParams *params = nullptr;
   double effPower = 1.0;
   const std::vector<double> *bedTarget = nullptr; // #258 soft depths of channel-bed nodes
+  const std::vector<double> *bedMost = nullptr;   // #262 the deepest their soundings allow
   const AxisCorridor *corridor = nullptr;         // #238 channel axes + half-widths (thalwegWeight > 0 only)
 };
 
@@ -1959,7 +1960,9 @@ std::optional<DepareIndex> buildDepareClampIndex(const SparseChart &chart, const
   {
     return std::nullopt;
   }
-  return DepareIndex(filtered, q, std::max(250.0, 2.5 * medianEdgeM));
+  DepareIndex out(filtered, q, std::max(250.0, 2.5 * medianEdgeM));
+  out.widenBrokenBounds(chart.soundings);
+  return out;
 }
 
 // Barycentric P1 of every free node on the original chart TIN (originals keep their own depth). A node
@@ -1988,6 +1991,7 @@ struct ClampPass
   const std::vector<double> *levels = nullptr;
   const std::optional<DepareIndex> *depare = nullptr;
   bool boundDeviation = false;
+  const std::vector<double> *bedMost = nullptr;
 };
 
 // Clamp against the bracket of zRef; the coplanarity audit always measures departure from the original-TIN P1
@@ -1999,6 +2003,11 @@ void clampAndAuditFreeDepths(TensionSurfaceResult &out, const ClampPass &pass)
   {
     const FreeClampTarget t{out.input.nodes[i], (*pass.zRef)[i], (*pass.trueP1)[i]};
     clampOneFreeVertex(t, ctx, out.input.depth[i]);
+    // Beside a charted sounding the spline overshoots. A bed deeper than every sounding near it is nobody's depth.
+    if (pass.bedMost != nullptr && i < pass.bedMost->size() && (*pass.bedMost)[i] < out.input.depth[i])
+    {
+      out.input.depth[i] = (*pass.bedMost)[i];
+    }
     if (std::abs(out.input.depth[i] - (*pass.trueP1)[i]) <= height_evidence::kCoplanarEpsM)
     {
       ++out.stats.coplanarFreeNodes;
@@ -2032,7 +2041,7 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   const std::vector<double> zP1 = out.input.depth;
   const TensionSurfaceParams &p = *gctx.params;
   const std::vector<double> &zRef = p.referenceFromOriginals ? trueP1 : zP1;
-  CotanGraph g = buildCotanGraph(out.tin, landFaceMask(out.tin, *gctx.chart), *gctx.q);
+  CotanGraph g = buildCotanGraph(out.tin, shoreFaceMask(out.tin, *gctx.chart), *gctx.q);
   if (p.anisoGain > 1e-6)
     applyStrikeAnisotropy(out.input, *gctx.q, p.anisoGain, g);
   if (p.thalwegWeight > 1e-6)
@@ -2044,7 +2053,7 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   initializeHeightEvidence(out, origN);
   solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, &trueP1, effPower}, out);
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
-  clampAndAuditFreeDepths(out, ClampPass{&zRef, &trueP1, &levels, &depare, p.bracketDeviation});
+  clampAndAuditFreeDepths(out, ClampPass{&zRef, &trueP1, &levels, &depare, p.bracketDeviation, gctx.bedMost});
   reportSolveAudit(out, effPower, p.referenceFromOriginals);
   out.tin = buildTinField(ct, out.input.depth);
 }
@@ -2072,6 +2081,79 @@ std::optional<double> pcgRelativeResidual(double residualNorm, double rhsNorm)
 namespace
 {
 
+// The mesh without the free nodes that no bed uses. `at` gives the place of a node of the cache in it, or -1.
+struct BedMesh
+{
+  TinField tin;
+  std::vector<int> at;
+};
+
+// Nodes of the chart, nodes that came with the beds, and nodes a bed runs through.
+std::vector<char> nodesOfBeds(std::size_t seedEnd, const TensionOdtCache &cache)
+{
+  std::vector<char> used(cache.input.nodes.size(), 0);
+  std::fill(used.begin(), used.begin() + cache.originalNodes, 1);
+  std::fill(used.begin() + static_cast<std::ptrdiff_t>(seedEnd), used.end(), 1);
+  for (const ConstraintSegment &c : cache.input.constraints)
+  {
+    used[static_cast<std::size_t>(c.u)] = used[static_cast<std::size_t>(c.v)] = 1;
+  }
+  return used;
+}
+
+BedMesh meshOfBeds(std::size_t seedEnd, const TensionOdtCache &cache)
+{
+  const std::vector<Point> &nodes = cache.input.nodes;
+  const std::vector<char> used = nodesOfBeds(seedEnd, cache);
+  BedMesh out;
+  out.at.assign(nodes.size(), -1);
+  CdtInput in;
+  for (std::size_t i = 0; i < nodes.size(); ++i)
+  {
+    if (used[i] != 0)
+    {
+      out.at[i] = static_cast<int>(in.nodes.size());
+      in.nodes.push_back(nodes[i]);
+      in.depth.push_back(cache.input.depth[i]);
+    }
+  }
+  for (const ConstraintSegment &c : cache.input.constraints)
+  {
+    in.constraints.push_back({out.at[static_cast<std::size_t>(c.u)], out.at[static_cast<std::size_t>(c.v)], c.wall});
+  }
+  out.tin = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  return out;
+}
+
+// A free node takes its depth, and with it the charted levels it may not leave, from the triangles of the chart. Where
+// a bed cut those triangles they were a dam: there the node takes them from the chart and the beds together (#262).
+// Nodes from `seedEnd` on came with the beds.
+void referToBeds(std::size_t seedEnd, TensionOdtCache &cache)
+{
+  if (cache.chartedConstraints < 0)
+  {
+    return;
+  }
+  const BedMesh mesh = meshOfBeds(seedEnd, cache);
+  const Dcel dcel = buildDcel(mesh.tin.ct);
+  int hint = 0;
+  for (auto i = static_cast<std::size_t>(cache.originalNodes); i < seedEnd; ++i)
+  {
+    const int face = mesh.at[i] < 0 ? locateFace(dcel, cache.input.nodes[i], hint) : -1;
+    if (face < 0)
+    {
+      continue;
+    }
+    hint = face;
+    const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+    if (std::max({t.a, t.b, t.c}) >= cache.originalNodes) // the charted nodes come first in both
+    {
+      // Deeper only: a bed also turns edges in the water beside it, and one from shore to shore is a new dam.
+      cache.input.depth[i] = std::max(cache.input.depth[i], baryDepth(mesh.tin, face, cache.input.nodes[i]));
+    }
+  }
+}
+
 void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const TensionSurfaceParams &params,
                     TensionOdtCache &cache)
 {
@@ -2079,7 +2161,9 @@ void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const Ten
   {
     IsobathPairParams channels;
     channels.channelsOnly = true;
+    const std::size_t seedEnd = cache.input.nodes.size();
     insertChannelBeds(findChannelBeds(chart, baseTin, findIsobathPairs(chart, channels)), cache);
+    referToBeds(seedEnd, cache);
   }
 }
 
@@ -2096,7 +2180,7 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   const Quantizer q = quantizerFromChart(chart);
   const DensityField df =
       buildDensityField(scaleInput(chart, baseIn).nodes, q, strip_detail::medianLinkM(scaleInput(chart, baseIn), q));
-  const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, landFaceMask(baseTin, chart), df, q, params);
+  const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, shoreFaceMask(baseTin, chart), df, q, params);
   cache.input.nodes.reserve(baseIn.nodes.size() + seeds.size());
   cache.input.depth.reserve(baseIn.depth.size() + seeds.size());
   for (const FreeSeed &s : seeds)
@@ -2116,6 +2200,20 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   return cache;
 }
 
+namespace
+{
+
+GeomorphCtx contextOf(const TensionOdtCache &cache, const TinField &baseTin, const SparseChart &chart,
+                      const Quantizer &q, const TensionSurfaceParams &params)
+{
+  GeomorphCtx out{&baseTin, &chart, &q, &params};
+  out.bedTarget = cache.bedTarget.empty() ? nullptr : &cache.bedTarget;
+  out.bedMost = cache.bedMost.empty() ? nullptr : &cache.bedMost;
+  return out;
+}
+
+} // namespace
+
 TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const TinField &baseTin,
                                          const SparseChart &chart, const TensionSurfaceParams &params,
                                          const std::vector<channels::ChannelAxis> *channelAxes)
@@ -2129,8 +2227,7 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
   if (cache.freeNodes > 0)
   {
     const Quantizer q = quantizerFromChart(chart);
-    GeomorphCtx gctx{&baseTin, &chart, &q, &params};
-    gctx.bedTarget = cache.bedTarget.empty() ? nullptr : &cache.bedTarget;
+    GeomorphCtx gctx = contextOf(cache, baseTin, chart, q, params);
     AxisCorridor corridor;
     if (params.thalwegWeight > 1e-6)
     {
@@ -2138,6 +2235,11 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
       gctx.corridor = &corridor;
     }
     solveAndClampDepths(gctx, cache.ct, out);
+  }
+  out.bedNode.assign(cache.bedTarget.size(), 0);
+  for (auto n = static_cast<std::size_t>(cache.originalNodes); n < cache.bedTarget.size(); ++n)
+  {
+    out.bedNode[n] = std::isfinite(cache.bedTarget[n]) ? 1 : 0;
   }
   return out;
 }

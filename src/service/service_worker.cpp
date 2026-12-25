@@ -429,8 +429,8 @@ ServiceWorker::SolveRecord ServiceWorker::solve(const PreparedChart &prepared, s
     out.surface.originalNodeCount = tension.stats.originalNodes;
     out.surface.input = std::move(tension.input);
     out.surface.tin = std::move(tension.tin);
-    out.surface.isobaths = sliceChartSurface(out.surface.tin, prepared.chart, params.densify, params.densify.adaptive,
-                                             &out.surface.landMask);
+    out.surface.bedNode = std::move(tension.bedNode);
+    sliceBuiltSurface(out.surface, prepared.chart, params);
   }
   else
   {

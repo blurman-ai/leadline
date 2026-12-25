@@ -4239,3 +4239,58 @@ position of the deepest point in a bend, read and not used. One width of reach, 
 
 **Rollback condition.** A chart where the bed puts water on land or deeper than the soundings on either side of it, or a hold-out cell above the guard on charts not seen so far: set `channelBeds` to
 false and reopen #258.
+
+## 2026-12-25 — Isobaths up to the shore: three land masks (#261)
+
+**Decision.** An isobath is drawn on every face of water, also one that touches the shore. Old default: a face that touches the shore at one corner had no isobath. New default, no flag: a face is closed if land
+enters its interior (exact predicates), if a corner is on a quay, or if it lies past the end of the data. Relaxation, seeding and routing keep the old, wider mask under its own name, `shoreFaceMask`.
+
+**Why.** Where the water is one or two faces wide every face touches the shore: the creek of US5HPWCM, 100 m wide, had no isobath at all. It has about 6000 segments at 0.5 m now. On 32 charts no isobath is
+on land and none ends in the water. Relaxation with the open mask is worse on hidden soundings (NO5D1211 2.87 -> 3.27 m), and routing must not come closer to the shore.
+
+**Hold-out gate (#161).** Not run: every depth is the same, and the bench of the gate slices without a mask.
+
+**Public source.** IHO S-57 Appendix B.1, group 1: areas of depth, land and the like cover all data of a cell, which gives the end of the data. Separating lines for convex shapes: textbook. That the areas are
+believed only if they hold every sounding, and that a face at a quay stays closed, are our own.
+
+**Rollback condition.** An isobath on land on a chart not seen so far: slice by `shoreFaceMask` again and reopen #261.
+
+## 2026-12-25 — The bed is held by soundings, not by the depth area (#262)
+
+**Decision.** Four rules in the product surface, on by default, no flag. (1) A bound of a depth area that a charted sounding inside it breaks moves to that sounding; the other bound stays. (2) A free node beside
+a bed takes its first depth, and with it the charted levels it may not leave, from the triangulation of the chart with its beds. (3) It keeps the deeper of that depth and the old one: a bed opens a dam and
+builds none. (4) A bed node is no deeper than the deepest sounding near it. Old default: the clamp to DRVAL1..DRVAL2 as charted, levels from the chart alone. No charted depth changes, no computed one is fixed.
+
+**Why.** On US5VA1WE the bed stood at 9.1 m between soundings of 13.4 and 12.4 m, because the area said 3.6 to 9.1. Beside a wall whose isobath lies on one side only the bed was a slot with teeth. Mean error on
+hidden soundings: US5VA1VG 1.92 -> 1.48 m, US5VA1WE 1.33 -> 1.14, US5VA1VF 0.94 -> 0.81, no chart worse by more than 0.001. Wall-to-wall edges do not grow.
+
+**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/262/holdout/`. Against the plain TIN: **MET** (shape 0.921, interval 0.833 to 0.991, worst depth cell 1.003). Against the product the axis is level
+(0.9991, interval 0.997 to 1.002, worst depth cell 1.0007), so the strict rule is not met there: the pairs have few channels of this kind. No rule was chosen by the gate.
+
+**Rejected.** The broken bound opened without end: the spline went to 15.4 m beside a sounding of 14.0. The depth area left out altogether: where no sounding breaks it, it is the only bound. The new first depth
+taken also where it is shallower: a ridge of 56 m across a bay of JP34NC8G.
+
+**Known loss.** US3EC08M (23588, 266918): 14.1 m between soundings of 10.9 and 11.2. The old bound had hidden a dive of the spline; #267.
+
+**Public source.** IHO S-57 Appendix B.1 Annex A (UOC), 5.4.3: DRVAL1 and DRVAL2 are the shallowest and deepest depth of the area. Hutchinson (1989) for the bed as a breakline (#258). The four rules are our own.
+
+**Rollback condition.** A survey not used here that shows the new bed deeper than the bottom by more than the old one was shallower: put back the clamp to the charted span and reopen #262.
+
+## 2026-12-25 — Isobaths below the deepest charted contour (#266)
+
+**Decision.** Below the deepest contour of a chart isobaths go on at whole multiples of the interval, the first at least half an interval below the contour, down to the deepest sounding or `maxDepth`.
+Old default: levels only between two charted contours (#022). New default, no flag. An isobath below the last contour is drawn only round a hollow the chart knows: two soundings
+deeper than the level lie in it, or one and the bed of a channel (#258). On every surface of the product. No depth and no isobath above the last contour changes.
+
+**Why.** On US5VA1WE the last contour is 3.6 m and the soundings go to 13.4 m: the bed of #258 was in the surface and not on the map. The old limit was made for a comparison with truth, not for a reason in the
+data. Below the last contour nothing but soundings holds the surface: without the condition eight rings stood round one sounding on US5HPWCM, and rings to 50 m where the deepest sounding is 43 on JP54NC8H.
+
+**Rejected.** A smallest size of ring: a constant per chart. One sounding and more than one vertex, the first form of the rule: it depended on the mesh, and a lone sounding of 9.5 m in a square of 5 m kept its
+rings at 6 and 7 m (review). The same condition for shoals: a ring round a shoal must stay. Whole metres between the contours too: 9 m beside a charted 9.1.
+
+**Hold-out gate (#161).** Not run: every depth is the same, and the gate measures hidden isobaths at a cap of 0.
+
+**Public source.** #082 (nothing finer than the data support); Carr, Snoeyink & Axen (2003), *Comput. Geom.* 24(2):75-94, for a level set as the border of connected parts of deeper vertices; Edelsbrunner &
+Mucke (1990) for vertices exactly at the level. The two conditions on a hollow and the half interval are our own.
+
+**Rollback condition.** If the author finds the new lines misleading in water with few soundings: remove `appendLevelsBelow`; nothing else depends on it.

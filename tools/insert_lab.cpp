@@ -268,8 +268,7 @@ int main(int argc, char **argv)
   report.levels = levelList(rungs);
   const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
   report.linkM = strip_detail::medianLinkM(in, quant);
-  const std::vector<IsoLevel> isos =
-      densifyAdaptive(tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(tin, chart));
+  const std::vector<IsoLevel> isos = sliceChartSurface(tin, chart, DensifyParams{}, true); // as in the product
   report.iso = checkIsobathInvariants(tin, chart, isos);
   report.checkSeconds = secondsSince(t1) - report.runSeconds;
   countInitial(sched.audit(), report);

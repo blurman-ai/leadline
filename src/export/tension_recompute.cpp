@@ -383,12 +383,14 @@ DensifyParams recomputeDensifyParams()
   return dp;
 }
 
-void emitAdaptiveSynthetic(SceneProbe &probe, const TinField &tin, const SparseChart &chart,
+void emitAdaptiveSynthetic(SceneProbe &probe, const TensionSurfaceResult &surface, const SparseChart &chart,
                            const std::vector<bool> &mask, const Quantizer &q)
 {
   const DensifyParams dp = recomputeDensifyParams();
   const std::vector<double> levels = densifiedLevels(chart, dp);
-  emitIsoLevelsLayer(probe, "synthetic/live", densifyAdaptive(tin, chart.scaleX, dp, levels, mask), q, "#38bdf8");
+  std::vector<IsoLevel> isos = densifyAdaptive(surface.tin, chart.scaleX, dp, levels, mask);
+  dropUnchartedHollows(surface.tin, chart, surface.bedNode, isos);
+  emitIsoLevelsLayer(probe, "synthetic/live", isos, q, "#38bdf8");
 }
 
 TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, const TensionSurfaceParams &params)
@@ -411,7 +413,7 @@ TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, 
     entry.workChart = std::move(full);
   }
   entry.naiveMesh.emplace(buildMeshFromChart(entry.workChart));
-  entry.landMask = landFaceMask(entry.naiveMesh->tin, entry.workChart);
+  entry.landMask = isobathFaceMask(entry.naiveMesh->tin, entry.workChart);
   if (entry.hasHoldout)
   {
     entry.naiveIsoSegments = isoToSegments(contourLevel(entry.naiveMesh->tin, spec.holdout, entry.landMask));
@@ -521,7 +523,7 @@ RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest
   std::string presetId;
   const CachedScene &c = getOrPrepare(req, presetId);
   const TensionSurfaceResult res = solveTensionSurface(c.odtCache, c.naiveMesh->tin, c.workChart, req.params);
-  const std::vector<bool> tensMask = landFaceMask(res.tin, c.workChart);
+  const std::vector<bool> tensMask = isobathFaceMask(res.tin, c.workChart);
   const Quantizer &q = c.naiveMesh->quant;
 
   RecomputeOutput out;
@@ -541,7 +543,7 @@ RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest
   if (c.hasHoldout)
     populateHoldoutLayerAndMetrics(probe, c, res.tin, tensMask, out.metrics);
   else
-    emitAdaptiveSynthetic(probe, res.tin, c.workChart, tensMask, q);
+    emitAdaptiveSynthetic(probe, res, c.workChart, tensMask, q);
   out.scene = probe.scene();
   out.metrics.wallMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
   return out;
