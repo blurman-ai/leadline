@@ -28,6 +28,7 @@
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/contour_hinge.h"
 #include "interpolate/depare_index.h"
+#include "interpolate/extremum_limiter.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
 #include "interpolate/source_spacing.h"
@@ -2034,6 +2035,46 @@ void reportSolveAudit(const TensionSurfaceResult &out, double effPower, bool ref
   }
 }
 
+std::vector<LimiterRole> limiterRoles(const GeomorphCtx &gctx, const TensionSurfaceResult &out)
+{
+  std::vector<LimiterRole> role(out.input.nodes.size(), LimiterRole::Free);
+  std::fill(role.begin(), role.begin() + out.stats.originalNodes, LimiterRole::Sounding);
+  for (const ConstraintSegment &c : out.input.constraints)
+  {
+    role[static_cast<std::size_t>(c.u)] = role[static_cast<std::size_t>(c.v)] = LimiterRole::Line;
+  }
+  for (std::size_t i = 0; gctx.bedTarget != nullptr && i < gctx.bedTarget->size(); ++i)
+  {
+    if (static_cast<int>(i) >= out.stats.originalNodes && std::isfinite((*gctx.bedTarget)[i]))
+    {
+      role[i] = LimiterRole::Bed;
+    }
+  }
+  return role;
+}
+
+// #267: no hollow and no hump without a charted depth in it.
+void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, TensionSurfaceResult &out)
+{
+  constexpr double kHalfDecimetre = 0.05; // a sounding is charted to 0.1 m
+  if (!gctx.params->limitExtrema)
+  {
+    return;
+  }
+  LimiterMesh mesh;
+  mesh.role = limiterRoles(gctx, out);
+  std::transform(out.input.nodes.begin(), out.input.nodes.end(), std::back_inserter(mesh.worldAt),
+                 [&](Point p) { return std::array<double, 2>{gctx.q->toWorldX(p.x), gctx.q->toWorldY(p.y)}; });
+  std::transform(g.edges.begin(), g.edges.end(), std::back_inserter(mesh.edges),
+                 [](const CotanGraph::Edge &e) { return LimiterEdge{e.u, e.v, e.w}; });
+  const LimiterStats stats = limitUnchartedExtrema(mesh, kHalfDecimetre, out.input.depth);
+  if (std::getenv("LL_DIAG") != nullptr)
+  {
+    std::fprintf(stderr, "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d\n", stats.hollows, stats.humps,
+                 stats.rounds, stats.movedNodes);
+  }
+}
+
 void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)
 {
   const int origN = out.stats.originalNodes;
@@ -2054,6 +2095,7 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, &trueP1, effPower}, out);
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
   clampAndAuditFreeDepths(out, ClampPass{&zRef, &trueP1, &levels, &depare, p.bracketDeviation, gctx.bedMost});
+  takeOutUnchartedExtrema(gctx, g, out);
   reportSolveAudit(out, effPower, p.referenceFromOriginals);
   out.tin = buildTinField(ct, out.input.depth);
 }

@@ -111,6 +111,7 @@ add_library(leadline_product
   src/interpolate/insert_generators.cpp
   src/interpolate/tension_surface.cpp
   src/interpolate/channel_bed_mesh.cpp
+  src/interpolate/extremum_limiter.cpp
   src/interpolate/closed_contour_guide.cpp
   src/interpolate/contour_hinge.cpp
   src/validate/error_metrics.cpp
@@ -586,6 +587,7 @@ add_executable(leadline_tests
   tests/corridor_test.cpp
   tests/embayment_test.cpp
   tests/channel_bed_test.cpp
+  tests/extremum_limiter_test.cpp
   tests/isobath_channels_test.cpp
   tests/water_reach_test.cpp
   tests/ring_topology_test.cpp

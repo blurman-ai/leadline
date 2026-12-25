@@ -71,6 +71,8 @@ struct TensionSurfaceParams
   // edge from wall to wall can cross, pulled towards the depth that the channel's own soundings give it. Mesh-shape
   // field: it changes the prepared mesh.
   bool channelBeds = true;
+  // #267: take out hollows and humps that hold no charted depth (interpolate/extremum_limiter).
+  bool limitExtrema = true;
   // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
   // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
   double thalwegMaxCorridorM = 0.0;
