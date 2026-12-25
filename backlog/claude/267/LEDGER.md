@@ -79,7 +79,7 @@ there. Wall-to-wall edges are the same on every chart.
 | NO3B1208, NO5D1211 | 402 | 1 | 5.43 -> 5.45 | 16 -> 16 | 349 -> 349 |
 | AU439145, AU5HIN01 | 349 | 1 | 0.15 -> 0.21 | 0 -> 0 | 73 -> 73 |
 
-The other six measured pairs did not move. A coarse chart shows the shallowest soundings of its water, so the real bottom between them is often deeper than all of them. A dive of the spline is sometimes nearer to it, but nothing on the chart says so.
+The other four measured pairs did not move. A coarse chart shows the shallowest soundings of its water, so the real bottom between them is often deeper than all of them. A dive of the spline is sometimes nearer to it, but nothing on the chart says so.
 
 **Tests.** Each new test fails under a mutant: humps not limited, lines not kept, ties at one level in any order, the harmonic function everywhere, beds not kept, no call in the product.
 
