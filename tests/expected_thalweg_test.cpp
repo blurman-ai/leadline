@@ -489,3 +489,35 @@ LL_TEST(thalweg_of_a_narrow_channel_goes_down_into_a_deeper_one)
   CHECK(lines[1].line.front().y > mouth + 1000);
   CHECK(lines[1].joins == 0);
 }
+
+LL_TEST(thalweg_of_a_channel_goes_down_at_one_end_only)
+{
+  // An arch 30 wide between 3 m isobaths, both ends 125 above bends of the deeper channel.
+  SparseChart chart = channel(false);
+  for (const std::int64_t half : {770, 800})
+  {
+    const std::int64_t left = 1571 - half;
+    const std::int64_t right = 1571 + half;
+    const std::int64_t top = 1000 + half;
+    chart.contours.push_back({3.0, lineSegments(dense({{left, middleAt(left) + 125},
+                                                       {left, top - 100},
+                                                       {left + 100, top},
+                                                       {right - 100, top},
+                                                       {right, top - 100},
+                                                       {right, middleAt(right) + 125}},
+                                                      20.0))});
+  }
+  for (std::int64_t y = 500; y <= 1600; y += 100)
+  {
+    chart.soundings.push_back({{786, y}, 4.0});
+    chart.soundings.push_back({{2356, y}, 4.0});
+    chart.soundings.push_back({{600, y}, 1.0});
+    chart.soundings.push_back({{1571, y}, 1.0});
+    chart.soundings.push_back({{2550, y}, 1.0});
+  }
+  const std::vector<ThalwegLine> lines = findThalwegs(chart, buildMeshFromChart(chart).tin, channelsOf(chart));
+  REQUIRE(countOf(lines, ThalwegRank::Channel) == 2);
+  const std::vector<Point> &deep = lines[0].line;
+  const auto meets = [&](Point p) { return std::find(deep.begin(), deep.end(), p) != deep.end() ? 1 : 0; };
+  CHECK(meets(lines[1].line.front()) + meets(lines[1].line.back()) == 1);
+}

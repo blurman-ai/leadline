@@ -390,8 +390,8 @@ void ChannelNet::closeGaps()
 {
   for (std::size_t l = 0; l < lines_.size(); ++l)
   {
+    joinEnd(l, true); // first: joining the front of a line that joins nothing yet turns it around
     joinEnd(l, false);
-    joinEnd(l, true);
   }
 }
 
@@ -424,8 +424,8 @@ void ChannelNet::joinEnd(std::size_t line, bool last)
 }
 
 // The nearest line in sight before an open end, not farther than both are wide together; the gap is shorter than either
-// line and, unless the isobaths on the way tell that it goes down into a deeper channel, than four times the narrower
-// one is wide (ours).
+// line and than four times the narrower one is wide (ours). It may be longer where the isobaths on the way tell that it
+// goes down into a deeper channel, but only at one end: water does not leave a channel both ways.
 std::optional<ChannelNet::Junction> ChannelNet::ahead(std::size_t line, bool last) const
 {
   const ThalwegLine &own = lines_[line];
@@ -455,7 +455,8 @@ std::optional<ChannelNet::Junction> ChannelNet::ahead(std::size_t line, bool las
 bool ChannelNet::leadsDown(std::size_t line, Point end, const Junction &to) const
 {
   const double level = states_[line].level;
-  return states_[static_cast<std::size_t>(to.line)].level > level && charted_.descends(end, at(to), level);
+  return lines_[line].joins < 0 && states_[static_cast<std::size_t>(to.line)].level > level &&
+         charted_.descends(end, at(to), level);
 }
 
 double ChannelNet::widthAt(const Junction &j) const { return lines_[static_cast<std::size_t>(j.line)].width[j.vertex]; }
