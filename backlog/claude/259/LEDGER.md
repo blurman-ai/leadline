@@ -258,3 +258,20 @@ At Lituya Bay the 40 new pits under the survey: 40 to 90 m from them the product
 
 `sites_check.py`, `dimples.py`, `around.py` (measures), `stills.sh` with `render_still.py` (pairs of stills, Blender, EEVEE). Chosen by hand: camera, light, colours, vertical scale.
 Both surfaces are shaded flat, alike. The land is flat, the chart has no heights. Not taken: Carmel Canyon (US4CA1OH, 1595 m), no BAG in the NOAA index there; the held-out surveys stay unopened.
+
+## Lituya Bay: bottom lines, camera, land (2026-12-26)
+
+**Lines of #118** (`leadline densify US5AK1NB.chart out 5 10 --uniform` -> `out.thalwegs`, 21 lines, drawn by `render_still.py` with `"lines"` in the camera file). Not fit for scene 3 yet:
+- Line 0 runs from (8023, 6588) along the foot of the south wall, turns north across the basin, climbs its slope and passes north of the island to (7633, 8029). On the product surface it goes
+  from 136 m to 18 m and climbs 179 m in all. All of it has source 0, middle of a channel: it is the middle of the ring of water round the island.
+- The deep way from the basin west to the mouth has no line.
+- The 18 lines from heads are short, at the shore. Good ones: (4840, 7844) to (5474, 7286), 5 to 37 m, and (6752, 5408) to (6879, 5890), 18 to 124 m.
+
+**Camera.** `stills/lituya_wide.json` looks from the east to the mouth: mouth, ocean and island are in the frame, the cut of the chart lies under the camera. The chart ends at 137.55 W; the head of the
+bay is on US5AK1NC and US5AK1OC, 37 and 111 soundings, not joined.
+
+**Land, found only, not downloaded.** USGS 3DEP, IfSAR 5 m terrain, 2012, one GeoTIFF of 411.8 MB, its box covers the whole chart:
+https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/Copper_River_and_Glacier_Bay_AK_Mid_Accuracy_DEM/AK_IFSAR-GB-337_2012/TIFF/USGS_AK5M_Copper_River_and_Glacier_Bay_AK_Mid_Accuracy_DEM_20.tif
+Spare: 1/3 arc second (10 m), `USGS_13_n59w138_20220103.tif`, 209.8 MB. Lidar of 2019 exists as point clouds only, 245 files. Terms: public domain, credit asked for
+(https://www.usgs.gov/faqs/are-there-any-costs-or-restrictions-usage-data-downloaded-national-map, read through a search summary, the site refuses automatic reading: open it by hand before publishing).
+Heights are not on the datum of the chart (MLLW): the shore will need care.

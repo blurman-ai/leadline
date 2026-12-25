@@ -191,6 +191,42 @@ shore = rim(ccw(wet))
 seg = flat[shore]
 draw("shore", seg, 1.6, (.85, .82, .70), 1.6)
 
+if C.get("lines"):  # expected bottom lines of #118, laid on the surface shown: "x y width source" from the head down
+    corner = v[ccw(wet)]
+    a, b, c = corner[:, 0], corner[:, 1], corner[:, 2]
+    det = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+    good = np.abs(det) > 1e-6
+    a, b, c, det = a[good], b[good], c[good], det[good]
+
+    def drape(p):
+        s = ((p[0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (p[1] - a[:, 1]) * (c[:, 0] - a[:, 0])) / det
+        t = ((b[:, 0] - a[:, 0]) * (p[1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (p[0] - a[:, 0])) / det
+        k = int(np.argmax(np.minimum(np.minimum(s, t), 1 - s - t)))
+        if min(s[k], t[k], 1 - s[k] - t[k]) < -1e-3:
+            return None
+        return a[k, 2] + s[k] * (b[k, 2] - a[k, 2]) + t[k] * (c[k, 2] - a[k, 2])
+
+    rows = [w.split() for w in open(C["lines"]) if not w.startswith("#")]
+    segs, i, off = {0: [], 1: [], 2: []}, 0, 0
+    while i < len(rows):
+        n_pts, rank = int(rows[i][1]), int(rows[i][2])
+        p = np.array(rows[i + 1:i + 1 + n_pts], float)
+        i += 1 + n_pts
+        q = []
+        for j in range(len(p) - 1):
+            m = max(1, int(np.ceil(np.hypot(*(p[j + 1, :2] - p[j, :2])) / 15)))
+            q += [p[j, :2] + (p[j + 1, :2] - p[j, :2]) * h / m for h in range(m)]
+        q = [(*x, drape(x)) for x in q + [p[-1, :2]]]
+        off += sum(x[2] is None for x in q)
+        d = [x[2] for x in q if x[2] is not None]
+        print("LINE", rank, "source", sorted(set(p[:, 3].astype(int))), "from", p[0, :2].round(), "to", p[-1, :2].round(),
+              "depth %.0f to %.0f, climbs %.1f m" % (d[0], d[-1], sum(max(0, y - z) for y, z in zip(d, d[1:]))))
+        segs[rank] += [(x, y) for x, y in zip(q, q[1:]) if x[2] is not None and y[2] is not None]
+    print("points off the water", off)
+    for rank, px, rgb in ((0, 5.0, (1., .55, .08)), (1, 3.2, (1., .74, .30)), (2, 2.4, (1., .86, .60))):
+        if segs[rank]:
+            draw(f"way{rank}", np.array(segs[rank], float), px, rgb, 2.0)
+
 sun = bpy.data.lights.new("sun", "SUN")
 sun.energy, sun.angle, sun.color = C.get("sun", 4.2), math.radians(1.5), (1.0, .93, .82)
 sun_ob = bpy.data.objects.new("sun", sun)
