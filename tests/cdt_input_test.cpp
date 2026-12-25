@@ -192,8 +192,9 @@ LL_TEST(cdt_input_audit_counts_degenerate_segment)
   CHECK(audit.uncommittedSegments == 0);
 }
 
-// #263: A LAND edge shared with DEPARE/DRGARE and lacking a WALL is added as a 0 m wall constraint
-// regardless of segment direction. Unshared LAND edges (e.g. chart neatline) are not added.
+// #263: A LAND edge shared with DEPARE/DRGARE and lacking a WALL is added as a wall constraint
+// regardless of segment direction, with foot depth = max(0, DRVAL1). Unshared LAND edges (neatline)
+// are not added.
 LL_TEST(cdt_input_adds_bare_land_depare_shore_at_zero_m)
 {
   SparseChart chart;
@@ -210,8 +211,39 @@ LL_TEST(cdt_input_adds_bare_land_depare_shore_at_zero_m)
   const CdtInput in = cdtInputFromChart(chart);
   CHECK(countWallConstraints(in) == 1);
   CHECK(in.nodes.size() == 2);
+  CHECK(depthAt(in, Point{10, 0}) == 5.0);
+  CHECK(depthAt(in, Point{10, 10}) == 5.0);
+}
+
+// #263: Drying DRVAL1 <= 0 maps to 0 m; a shared vertex takes the shallower DRVAL1; a shallower
+// sounding wins over DRVAL1.
+LL_TEST(cdt_input_bare_shore_uses_shallower_foot_or_sounding)
+{
+  SparseChart chart;
+  leadline::LandArea land;
+  land.boundary = {Segment{Point{0, 0}, Point{10, 0}}, Segment{Point{10, 0}, Point{20, 0}},
+                   Segment{Point{20, 0}, Point{30, 0}}};
+  leadline::DeparePolygon drying;
+  drying.zmin = -2.0;
+  drying.zmax = 0.0;
+  drying.boundary = {Segment{Point{0, 0}, Point{10, 0}}};
+  leadline::DeparePolygon shallow;
+  shallow.zmin = 2.0;
+  shallow.zmax = 5.0;
+  shallow.boundary = {Segment{Point{10, 0}, Point{20, 0}}};
+  leadline::DeparePolygon deep;
+  deep.zmin = 10.0;
+  deep.zmax = 15.0;
+  deep.boundary = {Segment{Point{20, 0}, Point{30, 0}}};
+  chart.land = {land};
+  chart.depare = {drying, shallow, deep};
+  chart.soundings = {Sounding{Point{30, 0}, 6.0}};
+  const CdtInput in = cdtInputFromChart(chart);
+  CHECK(countWallConstraints(in) == 3);
+  CHECK(depthAt(in, Point{0, 0}) == 0.0);
   CHECK(depthAt(in, Point{10, 0}) == 0.0);
-  CHECK(depthAt(in, Point{10, 10}) == 0.0);
+  CHECK(depthAt(in, Point{20, 0}) == 2.0);
+  CHECK(depthAt(in, Point{30, 0}) == 6.0);
 }
 
 // #263: Existing WALL on a LAND/DEPARE edge is not duplicated and keeps its quay dry-side height.

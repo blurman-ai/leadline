@@ -1,6 +1,7 @@
 #include "cdt_input.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <map>
@@ -59,7 +60,7 @@ EdgeCoords canonicalEdge(const Point &a, const Point &b)
   return pa < pb ? EdgeCoords{pa, pb} : EdgeCoords{pb, pa};
 }
 
-std::set<EdgeCoords> collectWallAndDepareEdges(const SparseChart &chart, std::set<EdgeCoords> &depareEdges)
+std::set<EdgeCoords> collectWallEdges(const SparseChart &chart)
 {
   std::set<EdgeCoords> wallEdges;
   for (const Wall &w : chart.walls)
@@ -72,29 +73,43 @@ std::set<EdgeCoords> collectWallAndDepareEdges(const SparseChart &chart, std::se
       }
     }
   }
+  return wallEdges;
+}
+
+// Shallowest safe foot depth (max(0, DRVAL1)) for each DEPARE/DRGARE boundary edge.
+std::map<EdgeCoords, double> collectDepareFoot(const SparseChart &chart)
+{
+  std::map<EdgeCoords, double> depareFoot;
   for (const DeparePolygon &d : chart.depare)
   {
+    const double foot = (std::isfinite(d.zmin) && d.zmin > 0.0) ? d.zmin : 0.0;
     for (const Segment &s : d.boundary)
     {
       if (s.a != s.b)
       {
-        depareEdges.insert(canonicalEdge(s.a, s.b));
+        const EdgeCoords key = canonicalEdge(s.a, s.b);
+        const auto [it, inserted] = depareFoot.emplace(key, foot);
+        if (!inserted && foot < it->second)
+        {
+          it->second = foot;
+        }
       }
     }
   }
-  return wallEdges;
+  return depareFoot;
 }
 
 // #263: Under S-57 App. B.1 Group 1, a LAND edge shared with DEPARE/DRGARE separates land from water
-// (not an open pile pier over water). Add any such edge lacking a WALL as a 0 m coastline constraint.
+// (not an open pile pier over water). Add any such edge lacking a WALL using the safe foot depth
+// max(0, DRVAL1) of the adjacent depth area(s); shallower depth wins at shared edges/vertices.
 void addMissingLandShore(CdtInput &in, NodeIndex &idx, const SparseChart &chart)
 {
   if (chart.land.empty() || chart.depare.empty())
   {
     return;
   }
-  std::set<EdgeCoords> depareEdges;
-  const std::set<EdgeCoords> wallEdges = collectWallAndDepareEdges(chart, depareEdges);
+  const std::set<EdgeCoords> wallEdges = collectWallEdges(chart);
+  const std::map<EdgeCoords, double> depareFoot = collectDepareFoot(chart);
   std::set<EdgeCoords> added;
   for (const LandArea &l : chart.land)
   {
@@ -105,9 +120,10 @@ void addMissingLandShore(CdtInput &in, NodeIndex &idx, const SparseChart &chart)
         continue;
       }
       const EdgeCoords key = canonicalEdge(s.a, s.b);
-      if (depareEdges.count(key) != 0 && wallEdges.count(key) == 0 && added.insert(key).second)
+      const auto depIt = depareFoot.find(key);
+      if (depIt != depareFoot.end() && wallEdges.count(key) == 0 && added.insert(key).second)
       {
-        addConstraint(in, idx, s, 0.0, true);
+        addConstraint(in, idx, s, depIt->second, true);
       }
     }
   }
