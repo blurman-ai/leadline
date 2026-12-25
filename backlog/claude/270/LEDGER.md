@@ -104,3 +104,14 @@ The flat-triangle concern in #227, #254, and #266 targets false terraces between
 - `closed_no_next_level`: **31** (`NO3B1208` 30, `US5HPWCM` 1 — follow-up #274).
 - `closed_ambiguous`: **1** (`GR5QQK08`).
 - Follow-up tickets filed without expanding code: `#273` (per-vertex flag for `#257`), `#274` (`0 m` shore level for shoal rings).
+
+### SWE review fixes (narrow edits, `extremum_limiter.h` unchanged for #280)
+
+1. **DEPARE closure now live in code** (`src/interpolate/tension_surface.cpp`, `addDepareClosuresForOpenEnds`): open contour endpoints (`deg == 1`, `L > 0`) are connected by exact integer-grid DEPARE edges shared by two DEPARE polygons whose ranges bracket `L` (only when both endpoints carry depth `L`, so edges from other levels never close it). On `AU439145`, `closed_hollows` rose from `12 (217 nodes)` to **`15 (238 nodes)`**, `closed_shoals=2 (2)`, `closed_contradictions=6` (was 5).
+2. **Pit profile fixed** (`src/interpolate/extremum_limiter.cpp`, `applyPocketRamp`): every free vertex in the pocket receives `L + 0.1 * d / d_max`, including uniform `10.05 m` pockets (tested by `limiter_ramps_uniform_10_05_pocket_to_10_1`).
+3. **Island inside a ring**: shore (`z == 0`) is chart data, so such a pocket is left untouched (tested by `limiter_keeps_closed_ring_with_island`).
+4. **Exact sounding on the ring**: tested by `limiter_handles_exact_sounding_on_ring` (no contradiction, sounding unchanged).
+5. **Determinism**: `AU439145` with `OMP_NUM_THREADS=1` vs `OMP_NUM_THREADS=20` is byte-identical (`DIAG extrema` and `.iso` output `cmp` identical).
+6. **What is in code vs offline calculation**:
+   - **In code:** DEPARE closure of open contour ends (`addDepareClosuresForOpenEnds`), 2-colour side check stopping at data, deep `L -> L + 0.1 m` ramp for all pocket nodes, shoal `L -> nextShallower + 0.1 m` ramp, island exclusion.
+   - **Offline calculation only (not in product code):** the 31-chart hide-the-sounding experiment, the 17 DEPARE-vs-sounding contradiction table, and the `DEPARE` side-confirmation check (not duplicated into `faceEvidenceForLevel` so `extremum_limiter.h` stays untouched for #280).

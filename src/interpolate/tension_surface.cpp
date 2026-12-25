@@ -2149,21 +2149,89 @@ int findRoot(std::vector<int> &parent, int x)
   return x;
 }
 
-std::vector<char> closedLineVertices(const TensionSurfaceResult &out, const std::vector<char> &onFrame)
+// Exact integer-grid DEPARE split edges: edges shared by two DEPARE polygons whose ranges [a, b] and [c, d]
+// meet at a contour level L > 0 (S-57 UOC Group 1; #270). Used ONLY as closure/partition, never as depth (#262).
+bool depareRangesSplitLevel(const std::pair<double, double> &r0, const std::pair<double, double> &r1, double level)
+{
+  const bool a = r0.first < level && r0.second >= level && r1.first <= level && r1.second > level;
+  const bool b = r1.first < level && r1.second >= level && r0.first <= level && r0.second > level;
+  return (a || b) && r0 != r1;
+}
+
+using DepareEdgeInc = std::vector<std::pair<std::pair<int, int>, std::pair<double, double>>>;
+
+DepareEdgeInc collectDepareEdgeInc(const SparseChart &chart, const std::vector<Point> &nodes)
+{
+  auto key = [](Point p) { return std::pair<std::int64_t, std::int64_t>{p.x, p.y}; };
+  std::vector<std::pair<std::pair<std::int64_t, std::int64_t>, int>> nodeIdx;
+  nodeIdx.reserve(nodes.size());
+  for (int i = 0; i < static_cast<int>(nodes.size()); ++i)
+    nodeIdx.push_back({key(nodes[static_cast<std::size_t>(i)]), i});
+  std::sort(nodeIdx.begin(), nodeIdx.end());
+  auto findNode = [&](Point p) -> int
+  {
+    const auto k = key(p);
+    const auto it = std::lower_bound(nodeIdx.begin(), nodeIdx.end(), std::pair{k, -1});
+    return (it != nodeIdx.end() && it->first == k) ? it->second : -1;
+  };
+  DepareEdgeInc inc;
+  for (const DeparePolygon &d : chart.depare)
+    for (const Segment &s : d.boundary)
+      if (const int u = findNode(s.a), v = findNode(s.b); u >= 0 && v >= 0 && u != v)
+        inc.push_back({std::minmax(u, v), {d.zmin, d.zmax}});
+  std::sort(inc.begin(), inc.end());
+  return inc;
+}
+
+void addDepareClosuresForOpenEnds(const GeomorphCtx &gctx, const TensionSurfaceResult &out,
+                                  std::vector<std::pair<int, int>> &edges, std::vector<int> &deg)
+{
+  if (gctx.chart == nullptr || gctx.chart->depare.empty())
+    return;
+  std::vector<double> openLvls;
+  for (std::size_t i = 0; i < out.input.nodes.size(); ++i)
+    if (deg[i] == 1 && out.input.depth[i] > 0.0)
+      openLvls.push_back(out.input.depth[i]);
+  if (openLvls.empty())
+    return;
+  std::sort(openLvls.begin(), openLvls.end());
+  openLvls.erase(std::unique(openLvls.begin(), openLvls.end()), openLvls.end());
+  const DepareEdgeInc inc = collectDepareEdgeInc(*gctx.chart, out.input.nodes);
+  for (std::size_t i = 0, j = 0; i < inc.size(); i = j)
+  {
+    for (j = i + 1; j < inc.size() && inc[j].first == inc[i].first; ++j)
+      ;
+    const auto [u, v] = inc[i].first;
+    const double zu = out.input.depth[static_cast<std::size_t>(u)];
+    if (j - i == 2 && zu == out.input.depth[static_cast<std::size_t>(v)] &&
+        std::binary_search(openLvls.begin(), openLvls.end(), zu) &&
+        depareRangesSplitLevel(inc[i].second, inc[i + 1].second, zu))
+    {
+      edges.push_back(inc[i].first);
+      ++deg[static_cast<std::size_t>(u)];
+      ++deg[static_cast<std::size_t>(v)];
+    }
+  }
+}
+
+std::vector<char> closedLineVertices(const GeomorphCtx &gctx, const TensionSurfaceResult &out,
+                                     const std::vector<char> &onFrame)
 {
   const std::size_t n = out.input.nodes.size();
   std::vector<int> parent(n);
   std::iota(parent.begin(), parent.end(), 0);
   std::vector<char> badNode(n, 0);
-  const std::vector<std::pair<int, int>> edges = equalDepthEdges(out, badNode);
+  std::vector<std::pair<int, int>> edges = equalDepthEdges(out, badNode);
   std::vector<int> deg(n, 0);
   for (const auto &e : edges)
   {
     ++deg[static_cast<std::size_t>(e.first)];
     ++deg[static_cast<std::size_t>(e.second)];
-    const int ra = findRoot(parent, e.first);
-    const int rb = findRoot(parent, e.second);
-    if (ra != rb)
+  }
+  addDepareClosuresForOpenEnds(gctx, out, edges, deg);
+  for (const auto &e : edges)
+  {
+    if (const int ra = findRoot(parent, e.first), rb = findRoot(parent, e.second); ra != rb)
       parent[static_cast<std::size_t>(ra)] = rb;
   }
   std::vector<char> badComp(n, 0);
@@ -2225,7 +2293,7 @@ void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const
   LimiterMesh mesh;
   mesh.role = limiterRoles(gctx, out);
   mesh.onFrame = frameVertices(out);
-  mesh.closedLine = closedLineVertices(out, mesh.onFrame);
+  mesh.closedLine = closedLineVertices(gctx, out, mesh.onFrame);
   fillClosedRingTopology(gctx, out, mesh);
   std::transform(out.input.nodes.begin(), out.input.nodes.end(), std::back_inserter(mesh.worldAt),
                  [&](Point p) { return std::array<double, 2>{gctx.q->toWorldX(p.x), gctx.q->toWorldY(p.y)}; });

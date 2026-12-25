@@ -710,13 +710,9 @@ int applyPocketRamp(const RingPocketScan &scan, const std::vector<double> &dist,
   {
     const auto idx = static_cast<std::size_t>(m);
     const double frac = maxDist > 0.0 ? std::min(1.0, dist[idx] / maxDist) : 0.0;
-    const double target = scan.rimLevel + ramp.stepM * frac;
-    if (ramp.depth[idx] > target || ramp.depth[idx] == scan.rimLevel)
-    {
-      ramp.depth[idx] = target;
-      ramp.share[idx] = 0.0;
-      ++moved;
-    }
+    ramp.depth[idx] = scan.rimLevel + ramp.stepM * frac;
+    ramp.share[idx] = 0.0;
+    ++moved;
   }
   return moved;
 }
