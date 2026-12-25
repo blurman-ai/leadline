@@ -705,6 +705,20 @@ LL_TEST(thalweg_passes_a_quay_that_closes_a_gap_in_the_isobath)
   CHECK(lines[0].line.back().x >= 3000);
 }
 
+LL_TEST(thalweg_does_not_run_along_the_shore_of_an_island_wider_than_its_water)
+{
+  // A bay of the 5 m isobath, all but filled by an island: 200 m on each side, where the ground slopes from one to the
+  // other.
+  SparseChart chart;
+  chart.land.push_back({lineSegments(dense({{300, -500}, {1700, -500}, {1700, 500}, {300, 500}, {300, -500}}))});
+  chart.contours.push_back(
+      {kBank,
+       lineSegments(dense({{2000, 2000}, {2000, 700}, {100, 700}, {0, 0}, {100, -700}, {2000, -700}, {2000, -2000}}))});
+  addShoalsAndSea(chart);
+  const std::vector<ThalwegLine> lines = linesOf(chart);
+  CHECK(std::none_of(lines.begin(), lines.end(), [](const ThalwegLine &l) { return l.line.front().x < 1700; }));
+}
+
 LL_TEST(thalweg_way_over_an_island_from_corner_to_corner_is_not_wet)
 {
   SparseChart chart = bay();
