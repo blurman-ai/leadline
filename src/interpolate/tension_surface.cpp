@@ -1174,6 +1174,7 @@ struct GeomorphCtx
   const TensionSurfaceParams *params = nullptr;
   double effPower = 1.0;
   const std::vector<double> *bedTarget = nullptr; // #258 soft depths of channel-bed nodes
+  const std::vector<double> *bedMost = nullptr;   // #262 the deepest their soundings allow
   const AxisCorridor *corridor = nullptr;         // #238 channel axes + half-widths (thalwegWeight > 0 only)
 };
 
@@ -1960,7 +1961,7 @@ std::optional<DepareIndex> buildDepareClampIndex(const SparseChart &chart, const
     return std::nullopt;
   }
   DepareIndex out(filtered, q, std::max(250.0, 2.5 * medianEdgeM));
-  out.openBrokenBounds(chart.soundings);
+  out.widenBrokenBounds(chart.soundings);
   return out;
 }
 
@@ -1990,6 +1991,7 @@ struct ClampPass
   const std::vector<double> *levels = nullptr;
   const std::optional<DepareIndex> *depare = nullptr;
   bool boundDeviation = false;
+  const std::vector<double> *bedMost = nullptr;
 };
 
 // Clamp against the bracket of zRef; the coplanarity audit always measures departure from the original-TIN P1
@@ -2001,6 +2003,11 @@ void clampAndAuditFreeDepths(TensionSurfaceResult &out, const ClampPass &pass)
   {
     const FreeClampTarget t{out.input.nodes[i], (*pass.zRef)[i], (*pass.trueP1)[i]};
     clampOneFreeVertex(t, ctx, out.input.depth[i]);
+    // Beside a charted sounding the spline overshoots. A bed deeper than every sounding near it is nobody's depth.
+    if (pass.bedMost != nullptr && i < pass.bedMost->size() && (*pass.bedMost)[i] < out.input.depth[i])
+    {
+      out.input.depth[i] = (*pass.bedMost)[i];
+    }
     if (std::abs(out.input.depth[i] - (*pass.trueP1)[i]) <= height_evidence::kCoplanarEpsM)
     {
       ++out.stats.coplanarFreeNodes;
@@ -2046,7 +2053,7 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   initializeHeightEvidence(out, origN);
   solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, &trueP1, effPower}, out);
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
-  clampAndAuditFreeDepths(out, ClampPass{&zRef, &trueP1, &levels, &depare, p.bracketDeviation});
+  clampAndAuditFreeDepths(out, ClampPass{&zRef, &trueP1, &levels, &depare, p.bracketDeviation, gctx.bedMost});
   reportSolveAudit(out, effPower, p.referenceFromOriginals);
   out.tin = buildTinField(ct, out.input.depth);
 }
@@ -2192,6 +2199,20 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   return cache;
 }
 
+namespace
+{
+
+GeomorphCtx contextOf(const TensionOdtCache &cache, const TinField &baseTin, const SparseChart &chart,
+                      const Quantizer &q, const TensionSurfaceParams &params)
+{
+  GeomorphCtx out{&baseTin, &chart, &q, &params};
+  out.bedTarget = cache.bedTarget.empty() ? nullptr : &cache.bedTarget;
+  out.bedMost = cache.bedMost.empty() ? nullptr : &cache.bedMost;
+  return out;
+}
+
+} // namespace
+
 TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const TinField &baseTin,
                                          const SparseChart &chart, const TensionSurfaceParams &params,
                                          const std::vector<channels::ChannelAxis> *channelAxes)
@@ -2205,8 +2226,7 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
   if (cache.freeNodes > 0)
   {
     const Quantizer q = quantizerFromChart(chart);
-    GeomorphCtx gctx{&baseTin, &chart, &q, &params};
-    gctx.bedTarget = cache.bedTarget.empty() ? nullptr : &cache.bedTarget;
+    GeomorphCtx gctx = contextOf(cache, baseTin, chart, q, params);
     AxisCorridor corridor;
     if (params.thalwegWeight > 1e-6)
     {

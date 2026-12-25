@@ -143,18 +143,15 @@ std::optional<DepareRange> DepareIndex::containing(const Point &p) const
   return area.has_value() ? std::optional<DepareRange>(bounds_[*area]) : std::nullopt;
 }
 
-void DepareIndex::openBrokenBounds(const std::vector<Sounding> &soundings)
+void DepareIndex::widenBrokenBounds(const std::vector<Sounding> &soundings)
 {
   for (const Sounding &s : soundings)
   {
     const std::optional<std::size_t> area = s.role == SoundingRole::Cartographic ? areaAt(s.pos) : std::nullopt;
-    if (area.has_value() && s.depth > areas_[*area].zmax)
+    if (area.has_value())
     {
-      bounds_[*area].zmax = std::numeric_limits<double>::infinity();
-    }
-    if (area.has_value() && s.depth < areas_[*area].zmin)
-    {
-      bounds_[*area].zmin = -std::numeric_limits<double>::infinity();
+      bounds_[*area].zmax = std::max(bounds_[*area].zmax, s.depth);
+      bounds_[*area].zmin = std::min(bounds_[*area].zmin, s.depth);
     }
   }
 }

@@ -109,7 +109,7 @@ LL_TEST(depare_index_empty_chart_is_empty)
 
 // #262: an area with a deeper sounding inside does not bound the water between its soundings; its other bound and the
 // neighbour stay as charted.
-LL_TEST(depare_index_opens_the_bound_that_a_sounding_breaks)
+LL_TEST(depare_index_moves_the_bound_to_the_sounding_that_breaks_it)
 {
   const auto box = [](std::int64_t x0, std::int64_t x1, double zmin, double zmax)
   {
@@ -127,16 +127,16 @@ LL_TEST(depare_index_opens_the_bound_that_a_sounding_breaks)
                     100.0);
   Sounding support{Point{150, 50}, 20.0};
   support.role = SoundingRole::NeatlineSupport;
-  index.openBrokenBounds(
+  index.widenBrokenBounds(
       {Sounding{Point{50, 50}, 13.4}, Sounding{Point{50, 60}, 9.1}, support, Sounding{Point{250, 50}, 2.0}});
   const std::optional<DepareRange> deep = index.containing(Point{20, 20});
   const std::optional<DepareRange> kept = index.containing(Point{120, 20});
   const std::optional<DepareRange> shoal = index.containing(Point{220, 20});
   REQUIRE(deep.has_value() && kept.has_value() && shoal.has_value());
-  CHECK(std::isinf(deep->zmax));
+  CHECK(deep->zmax == 13.4);
   CHECK(deep->zmin == 3.6);
   CHECK(kept->zmin == 3.6);
   CHECK(kept->zmax == 9.1);
-  CHECK(std::isinf(shoal->zmin));
+  CHECK(shoal->zmin == 2.0);
   CHECK(shoal->zmax == 9.1);
 }

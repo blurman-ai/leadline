@@ -16,6 +16,7 @@ struct ChannelBed
 {
   std::vector<Point> line;     // from the near end to the far end; free points, not chart vertices
   std::vector<double> depth;   // positive down; NaN where the chart itself shapes the section or no sounding tells
+  std::vector<double> most;    // no deeper than this: the deepest sounding near the place; NaN where `depth` is
   std::vector<double> charted; // what the triangles of the chart say there
 };
 

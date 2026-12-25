@@ -36,10 +36,10 @@ public:
 
   [[nodiscard]] bool empty() const { return areas_.empty(); }
 
-  // Opens each bound that a sounding inside the area breaks (#262). DRVAL1 and DRVAL2 are to be the shallowest and
-  // deepest depth of the area (S-57 UOC 5.4.3), so an area with a deeper sounding was given the value of a contour, and
-  // how deep it is between the soundings it does not say. The other bound stays.
-  void openBrokenBounds(const std::vector<Sounding> &soundings);
+  // Moves each bound that a sounding inside the area breaks to that sounding (#262). DRVAL1 and DRVAL2 are to be the
+  // shallowest and deepest depth of the area (S-57 UOC 5.4.3); an area with a deeper sounding was given the value of a
+  // contour instead. The other bound stays.
+  void widenBrokenBounds(const std::vector<Sounding> &soundings);
 
   // Most-specific containing area bracket; nullopt when the point is outside every area.
   [[nodiscard]] std::optional<DepareRange> containing(const Point &p) const;

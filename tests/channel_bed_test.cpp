@@ -408,6 +408,31 @@ LL_TEST(channel_bed_frees_the_nodes_beside_it_from_the_levels_of_the_dam)
   CHECK(beside > 0);
 }
 
+// #262: beside a deep sounding the spline overshot, and the bed was deeper than every sounding of the channel.
+LL_TEST(channel_bed_is_no_deeper_than_the_soundings_near_it)
+{
+  SparseChart chart = channelWithBed(10.0);
+  for (Sounding &s : chart.soundings)
+  {
+    s.depth += s.depth > kWall && s.pos.x > 1500 && s.pos.x < 2500 ? 4.0 : 0.0;
+  }
+  const TinField base = buildMeshFromChart(chart).tin;
+  const TensionSurfaceParams params = SurfaceParams{}.tension;
+  const TensionOdtCache cache = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  const TensionSurfaceResult solved = solveTensionSurface(cache, base, chart, params);
+  int onBed = 0;
+  for (auto i = static_cast<std::size_t>(cache.originalNodes); i < cache.bedMost.size(); ++i)
+  {
+    if (std::isfinite(cache.bedMost[i]))
+    {
+      ++onBed;
+      CHECK(cache.bedMost[i] <= 14.0);
+      CHECK(solved.tin.depth[i] <= cache.bedMost[i]);
+    }
+  }
+  CHECK(onBed > 40);
+}
+
 LL_TEST(channel_bed_leaves_a_chart_without_channels_alone)
 {
   SparseChart chart;
@@ -633,7 +658,8 @@ LL_TEST(channel_bed_joins_two_soundings_and_keeps_the_target_of_a_free_node)
 {
   TensionOdtCache cache = squareWithLine({50, 60});
   cache.input.constraints.clear();
-  insertChannelBeds({{{{50, 0}, {50, 60}}, {7.0, 8.0}, {1.0, 2.0}}, {{{50, 0}, {0, 50}}, {7.0, 7.0}, {1.0, 5.0}}},
+  insertChannelBeds({{{{50, 0}, {50, 60}}, {7.0, 8.0}, {9.0, 9.0}, {1.0, 2.0}},
+                     {{{50, 0}, {0, 50}}, {7.0, 7.0}, {9.0, 9.0}, {1.0, 5.0}}},
                     cache);
   CHECK(cache.input.constraints.size() == 2); // the second one between two charted nodes
   CHECK(cache.bedTarget[4] == 8.0);
