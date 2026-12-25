@@ -191,3 +191,62 @@ LL_TEST(cdt_input_audit_counts_degenerate_segment)
   CHECK(audit.contourConstraints == 0);
   CHECK(audit.uncommittedSegments == 0);
 }
+
+// #263: A LAND edge shared with DEPARE/DRGARE and lacking a WALL is added as a 0 m wall constraint
+// regardless of segment direction. Unshared LAND edges (e.g. chart neatline) are not added.
+LL_TEST(cdt_input_adds_bare_land_depare_shore_at_zero_m)
+{
+  SparseChart chart;
+  leadline::LandArea land;
+  land.boundary = {Segment{Point{0, 0}, Point{10, 0}}, Segment{Point{10, 10}, Point{10, 0}},
+                   Segment{Point{10, 10}, Point{0, 10}}, Segment{Point{0, 10}, Point{0, 0}}};
+  leadline::DeparePolygon dep;
+  dep.zmin = 5.0;
+  dep.zmax = 10.0;
+  dep.boundary = {Segment{Point{10, 0}, Point{20, 0}}, Segment{Point{20, 0}, Point{20, 10}},
+                  Segment{Point{20, 10}, Point{10, 10}}, Segment{Point{10, 0}, Point{10, 10}}};
+  chart.land = {land};
+  chart.depare = {dep};
+  const CdtInput in = cdtInputFromChart(chart);
+  CHECK(countWallConstraints(in) == 1);
+  CHECK(in.nodes.size() == 2);
+  CHECK(depthAt(in, Point{10, 0}) == 0.0);
+  CHECK(depthAt(in, Point{10, 10}) == 0.0);
+}
+
+// #263: Existing WALL on a LAND/DEPARE edge is not duplicated and keeps its quay dry-side height.
+LL_TEST(cdt_input_does_not_duplicate_existing_wall_on_land_depare_edge)
+{
+  SparseChart chart;
+  leadline::LandArea land;
+  land.boundary = {Segment{Point{10, 0}, Point{10, 10}}};
+  leadline::DeparePolygon dep;
+  dep.zmin = 5.0;
+  dep.zmax = 10.0;
+  dep.boundary = {Segment{Point{10, 0}, Point{10, 10}}};
+  Wall quay;
+  quay.type = WallType::Quay;
+  quay.drySideHeightM = 3.0;
+  quay.line = {Point{10, 0}, Point{10, 10}};
+  chart.land = {land};
+  chart.depare = {dep};
+  chart.walls = {quay};
+  const CdtInput in = cdtInputFromChart(chart);
+  CHECK(countWallConstraints(in) == 1);
+  CHECK(depthAt(in, Point{10, 0}) == -3.0);
+  CHECK(depthAt(in, Point{10, 10}) == -3.0);
+}
+
+// #263: A chart without LAND behaves exactly as before (no shore constraints added from DEPARE).
+LL_TEST(cdt_input_without_land_adds_no_shore_constraints)
+{
+  SparseChart chart;
+  leadline::DeparePolygon dep;
+  dep.zmin = 5.0;
+  dep.zmax = 10.0;
+  dep.boundary = {Segment{Point{10, 0}, Point{10, 10}}};
+  chart.depare = {dep};
+  const CdtInput in = cdtInputFromChart(chart);
+  CHECK(countWallConstraints(in) == 0);
+  CHECK(in.nodes.empty());
+}

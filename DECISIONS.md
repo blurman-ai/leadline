@@ -4346,3 +4346,15 @@ The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. 
 **Public source.** None needed: no method changes.
 
 **Rollback condition.** A new product default (#161 rule) moves all entry points together; the tests of #268 fail when one stays behind.
+
+## 2026-12-25 — Shore of LNDARE without COALNE/SLCONS (`#263`, held on branch by #161)
+
+**Decision.** `cdtInputFromChart` adds every edge of `chart.land ∩ chart.depare` lacking a `WALL` as a 0 m coastline constraint (exact integer coordinate match; charts without `LAND` are unchanged; `DEPARE` depths are not used). Kept on branch `t/263-shore-without-line` and **not promoted** because the blind #161 hold-out gate against the current product returned `rule=NOT MET`.
+
+**Public source.** IHO S-57 Appendix B.1 Annex A (UOC Ed. 4.3.0), Group 1 ("Skin of the Earth") and §4.5 (`COALNE`/`SLCONS`): an open pile pier over water lies over `DEPARE`/`DRGARE`, not on a `LNDARE` boundary.
+
+**Evidence.** See `backlog/claude/263/LEDGER.md`. All 14 ticket charts build with 0 crossings and 0 duplicate vertices; closed-face count in water drops sharply (`0.00 ha` on `RU5NTL01`, `US5BALAF`, `AU439145`, `AU5HAS01`, `US5HPWCM`); all three `US5HPWCM` creek gaps run through. `dangling_interior_ends=0` and `isobath_on_land=0` on `US5HPWCM`, `JP44MONC`, `RU5NTL01`, `JP34NC8G`, `US3EC08M`. On steep port walls (`JP44MONC`, `RU5NTL01`), 0 m produces the same fake wall-stack tracked by #264. Hold-out #161 vs product: `shape_geomean=1.0001 CI=[0.9857,1.0109]`, `guard_worst=1.0246` (`GR3CFQQK__GR5QQK08`, `AU439145__AU5HAS01` 1.0236), `rule=NOT MET` (2 cells > +2%).
+
+**Old and new defaults.** Product default (`master`) is unchanged. Branch replaces bare `LAND ∩ DEPARE` gaps with 0 m constraints.
+
+**Rollback condition.** Do not merge until #264 resolves the quay-foot slope (or bare port walls are excluded without breaking natural shore gaps).

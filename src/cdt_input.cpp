@@ -50,6 +50,69 @@ void addConstraint(CdtInput &in, NodeIndex &idx, const Segment &seg, double d, b
   }
 }
 
+using EdgeCoords = std::pair<std::pair<std::int64_t, std::int64_t>, std::pair<std::int64_t, std::int64_t>>;
+
+EdgeCoords canonicalEdge(const Point &a, const Point &b)
+{
+  const auto pa = std::make_pair(a.x, a.y);
+  const auto pb = std::make_pair(b.x, b.y);
+  return pa < pb ? EdgeCoords{pa, pb} : EdgeCoords{pb, pa};
+}
+
+std::set<EdgeCoords> collectWallAndDepareEdges(const SparseChart &chart, std::set<EdgeCoords> &depareEdges)
+{
+  std::set<EdgeCoords> wallEdges;
+  for (const Wall &w : chart.walls)
+  {
+    for (std::size_t i = 0; i + 1 < w.line.size(); ++i)
+    {
+      if (w.line[i] != w.line[i + 1])
+      {
+        wallEdges.insert(canonicalEdge(w.line[i], w.line[i + 1]));
+      }
+    }
+  }
+  for (const DeparePolygon &d : chart.depare)
+  {
+    for (const Segment &s : d.boundary)
+    {
+      if (s.a != s.b)
+      {
+        depareEdges.insert(canonicalEdge(s.a, s.b));
+      }
+    }
+  }
+  return wallEdges;
+}
+
+// #263: Under S-57 App. B.1 Group 1, a LAND edge shared with DEPARE/DRGARE separates land from water
+// (not an open pile pier over water). Add any such edge lacking a WALL as a 0 m coastline constraint.
+void addMissingLandShore(CdtInput &in, NodeIndex &idx, const SparseChart &chart)
+{
+  if (chart.land.empty() || chart.depare.empty())
+  {
+    return;
+  }
+  std::set<EdgeCoords> depareEdges;
+  const std::set<EdgeCoords> wallEdges = collectWallAndDepareEdges(chart, depareEdges);
+  std::set<EdgeCoords> added;
+  for (const LandArea &l : chart.land)
+  {
+    for (const Segment &s : l.boundary)
+    {
+      if (s.a == s.b)
+      {
+        continue;
+      }
+      const EdgeCoords key = canonicalEdge(s.a, s.b);
+      if (depareEdges.count(key) != 0 && wallEdges.count(key) == 0 && added.insert(key).second)
+      {
+        addConstraint(in, idx, s, 0.0, true);
+      }
+    }
+  }
+}
+
 void addWalls(CdtInput &in, NodeIndex &idx, const std::vector<Wall> &walls)
 {
   for (const Wall &w : walls)
@@ -102,6 +165,7 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
     }
   }
   addWalls(in, idx, chart.walls);
+  addMissingLandShore(in, idx, chart);
   return in;
 }
 
