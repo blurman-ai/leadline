@@ -49,3 +49,13 @@ The flat-triangle concern in #227, #254, and #266 targets false terraces between
 - **Note on #266 & intermediate whole-metre levels inside shoals:** #266 only governs levels *below* the deepest contour of the chart; shoal rings sit *above* it, so intermediate whole-metre levels inside a shoal are drawn normally between `nextShallower + 0.1` and `L`, while no new *chart* contour (`nextShallower`) ever appears inside.
 - **Depth resolution source:** IHO S-57 App. B.1 Annex A (UOC) Ed. 4.3.0 (2022), §5.3: *"As the sounding multiplication factor (SOMF) for ENC is always 10, soundings must only be encoded to one decimal place of a metre."* Gradient precedent: Barnes, Lehman & Mulla (2014), *Comput. Geosci.* 62:128–135 ([arXiv:1511.04433](https://arxiv.org/pdf/1511.04433)), building on Garbrecht & Martz (1997), *J. Hydrol.* 193(1–4):204–213.
 - **Skeleton choice:** existing free vertices inside the pocket with multi-source Dijkstra distance from the ring boundary suffice without inserting new vertices; any interior vertex sitting flat at `L` is lifted to `L + 0.1 * d / d_max`.
+
+### DEPARE closure and side check (31 charts)
+
+- **Open contour endpoints (`deg == 1`):** 12 576 total
+  - Closed by DEPARE split (`DRVAL1 < L <= DRVAL2` vs `L <= DRVAL1 < DRVAL2`): **12 073 (96.0%)** (`AU439145`: 1 194/1 194; `NO3B1208`: 623/640; `JP34NC8G`: 1 152/1 298).
+  - On shore / chart frame (1-sided DEPARE edge): **196 (1.6%)**.
+  - Inside a single DEPARE (no range split, intermediate/floating contour): **307 (2.4%)**.
+    - Examples: `8T62B201 level=2.0 (1497, 12923) [(0, 4)]`, `8T62B201 level=4.0 (4353, 14408) [(0, 4)]`, `8T62BD06 level=2.0 (1726, 0) [(0, 2)]`.
+- **DEPARE side vs hidden sounding truth on closed rings:** `agree=1419`, `disagree=17` (1.2%, sounding wins per #262), `ambig_depare=3`, `no_depare=0`.
+  - Disagree examples: `AU439145 level=5.0 (4.1, 5.0) snd=5.2`, `JP54NC8H level=20.0 (10.0, 20.0) snd=24.0`, `NO3B1208 level=150.0 (100.0, 150.0) snd=174.0`.
