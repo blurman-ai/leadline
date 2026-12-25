@@ -4379,3 +4379,29 @@ The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. 
 **Public source.** None needed: no method changes.
 
 **Rollback condition.** A new product default (#161 rule) moves all entry points together; the tests of #268 fail when one stays behind.
+
+## 2026-12-26 — Deferred: the bed on the side the chart tells (#265)
+
+**Decision.** Deferred: not taken into the product, the bed stays in the middle of the channel (#258, #262). Bends hardly gain (mean error 1.454 -> 1.430 m on H13685, level on the others), and there the share of water
+deeper than the survey by more than 1 m rises on H14216 and H13685. The held-out surveys were not opened and are kept for a stronger method. The code stays on the branch `t/265-bed-side`.
+
+**What was tried.** Four signs of the chart vote on the side of the bed: the deepest sounding within two widths, the wall that is 1.5 times steeper, the outer bank
+where R/W < 10, the dredged area. With two votes more on one side the bed goes 0.2 of the width that way, else it stays in the middle. The move fades along the channel over two
+widths; it goes back to the middle where the line would fold, touch a bank or leave the water, and where it would give up an edge from wall to wall that the middle cuts. It lays no bed where the middle needs none. Where the bed is moved, a node half way
+to each bank takes the depth of the beta section; elsewhere the section stays a wedge. Soundings, isobaths and depth areas stay as charted; no computed depth is fixed.
+
+**What it gave.** A bed in the middle of a bend is too deep by the inner bank, which is the dangerous side, and too shallow by the outer one. Against five surveys the water deeper than the survey by more than 1 m falls
+in the channel on four (-0.08 to -0.40 points; the interval leaves out zero on H14216 only) and is level on F00880 (+0.01). The gain is small: mean error -0.001 to -0.019 m, level on F00880. What is left is the greatest depth, which the chart does not give.
+
+**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/265/holdout/`. Against the plain TIN: **MET** (shape 0.921, interval 0.833 to 0.991, worst depth cell 1.003). Against the product the axis is level (0.9998, interval 0.9994 to
+1.0001, worst depth cell 1.0007), so the strict rule is not met there, as with #262. The first run stopped the change: 1.025 on AU439145 / AU5HAS01, over the 2 % of the guard. The moved line had laid a bed in a
+mouth where the middle needs none, and lifted it from 13 to 10.7 m. The last rule of the decision came from that fault; it has no number in it. So on this pair the gate is no longer blind.
+
+**Rejected.** Measured before the last two rules: the wedge at the moved place, on H13780 it raises the dangerous share by 0.11 points, the beta section lowers it by 0.40, elsewhere they are level. The line through the deepest sounding:
+H14216 +0.21 points. A move only where a depth sign votes: no gain. The bend alone: right on 52 % of the sections, wrong on 22 %.
+
+**Why not taken.** In the bends alone of H14216 the dangerous share rises by 0.21 points (+0.06 to +0.46), of H13685 by 0.47 (-0.74 to +2.05, not certain). On US5SC1LO the isobaths are 0.3 m farther from the survey, on US5PDXOM 0.2 m.
+
+**Public source.** Merwade & Maidment (2004) for the beta section and the shift; Deutsch & Wang (1996) for a channel section with its deepest place off the middle. The votes, 0.2 of the width, the fade and the return to the middle are our own.
+
+**Reopen when** a method tells the greatest depth of a channel or its side on more sections, and the dangerous share does not rise in the bends of any working survey. Then the held-out surveys, once.
