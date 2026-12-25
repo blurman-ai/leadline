@@ -461,12 +461,53 @@ std::size_t vertexBeside(const BedLine &line, const Reading &r)
   return i > 0 && r.along - line.along[i - 1] < line.along[i] - r.along ? i - 1 : i;
 }
 
-// A triangle is not wholly past one of two places along the line.
-bool reachesBetween(const BedLine &line, const std::array<Point, 3> &corners, double one, double other)
+// Places along the line of points of the chart, each looked for once.
+class PlaceAlong
 {
-  const auto placeOf = [&](Point p) { return footOn(line.at, 0, line.at.size(), p).along; };
-  const auto [first, last] = std::minmax({placeOf(corners[0]), placeOf(corners[1]), placeOf(corners[2])});
-  return first <= std::max(one, other) && last >= std::min(one, other);
+public:
+  explicit PlaceAlong(const BedLine &line) : line_(line) {}
+
+  // A triangle is not wholly past one of two places along the line.
+  bool between(const std::array<Point, 3> &corners, double one, double other)
+  {
+    const auto [first, last] = std::minmax({of(corners[0]), of(corners[1]), of(corners[2])});
+    return first <= std::max(one, other) && last >= std::min(one, other);
+  }
+
+private:
+  double of(Point p)
+  {
+    const auto [it, fresh] = known_.try_emplace({p.x, p.y});
+    if (fresh)
+    {
+      it->second = footOn(line_.at, 0, line_.at.size(), p).along;
+    }
+    return it->second;
+  }
+
+  const BedLine &line_;
+  std::map<std::pair<std::int64_t, std::int64_t>, double> known_;
+};
+
+// The readings that speak for some place of a stretch, as in deepestNear().
+std::vector<Reading> readingsFor(const Stretch &s, const BedLine &line, const std::vector<Reading> &all)
+{
+  double half = 0.0;
+  for (std::size_t i = s.from; i < s.to; ++i)
+  {
+    half = std::max(half, 0.5 * line.width[i]);
+  }
+  const auto before = [](const Reading &r, double value) { return r.along < value; };
+  auto first = std::lower_bound(all.begin(), all.end(), line.along[s.from], before);
+  auto last = std::lower_bound(all.begin(), all.end(), line.along[s.to - 1], before);
+  first = std::min(first == all.begin() ? first : std::prev(first),
+                   std::lower_bound(all.begin(), all.end(), line.along[s.from] - half, before));
+  last = last == all.end() ? last : std::next(last);
+  while (last != all.end() && last->along <= line.along[s.to - 1] + half)
+  {
+    ++last;
+  }
+  return {first, last};
 }
 
 // How deep a sounding lets the bed on a stretch be. In the same water, all of its depth: no line lies between it and
@@ -480,14 +521,13 @@ double toldBy(const Reading &r, const Stretch &s, const BedLine &line, double le
   {
     return depth;
   }
-  double out = s.next;
-  for (std::size_t i = s.from; i < s.to && out < depth; ++i)
-  {
-    const auto within = [&](const std::array<Point, 3> &corners)
-    { return reachesBetween(line, corners, r.along, line.along[i]); };
-    out = std::max(out, std::min(depth, faces.lineBetween(r.at, line.at[i], s.next, depth, within)));
-  }
-  return out;
+  PlaceAlong place(line);
+  const double from = std::min(r.along, line.along[s.from]);
+  const double to = std::max(r.along, line.along[s.to - 1]);
+  const std::vector<Point> bed(line.at.begin() + static_cast<std::ptrdiff_t>(s.from),
+                               line.at.begin() + static_cast<std::ptrdiff_t>(s.to));
+  const auto within = [&](const std::array<Point, 3> &corners) { return place.between(corners, from, to); };
+  return std::max(s.next, std::min(depth, faces.lineBetween(r.at, bed, s.next, depth, within)));
 }
 
 // Between two isobaths the bottom is no deeper than the next one (#262). Where the line has come out of a pool through
@@ -504,7 +544,7 @@ std::vector<double> nextIsobath(const BedLine &line, const std::vector<Reading> 
     if (std::isfinite(s.next) && std::any_of(from, to, [&](Point p) { return faces.besideShallower(p, s.next); }))
     {
       double most = s.next;
-      for (const Reading &r : all)
+      for (const Reading &r : readingsFor(s, line, all))
       {
         most = level + r.below > most ? std::max(most, toldBy(r, s, line, level, faces)) : most;
       }

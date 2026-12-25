@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <limits>
 
 #include "cdt.h"
@@ -250,28 +251,46 @@ const std::vector<int> &ChartedFaces::watersAt(double level)
   return part;
 }
 
-double ChartedFaces::lineBetween(Point sounding, Point p, double from, double to, const Within &within)
+double ChartedFaces::lineBetween(Point sounding, const std::vector<Point> &places, double from, double to,
+                                 const Within &within)
 {
   const auto first = std::lower_bound(lineLevels_.begin(), lineLevels_.end(), from);
   const auto last = std::lower_bound(first, lineLevels_.end(), to);
-  const auto found = std::find_if(first, last, [&](double level) { return !joined(sounding, p, level, within); });
+  const auto found = std::find_if(first, last, [&](double level) { return !joined(sounding, places, level, within); });
   return found == last ? kNoLimit : *found;
 }
 
-// All faces at `p` can be reached from the sounding. The parts of the whole chart rule most places out at once.
-bool ChartedFaces::joined(Point sounding, Point p, double level, const Within &within)
+// All faces at one of the places can be reached from the sounding. The parts of the whole chart rule most out at once.
+bool ChartedFaces::joined(Point sounding, const std::vector<Point> &places, double level, const Within &within)
 {
   const std::vector<int> &water = watersAt(level);
   const auto partOf = [&](int f) { return water[static_cast<std::size_t>(f)]; };
-  const std::vector<int> goal = facesAt(p);
   std::vector<int> open = facesAt(sounding);
   open.erase(std::remove_if(open.begin(), open.end(), [&](int f) { return partOf(f) == kSlope; }), open.end());
-  const auto sameWater = [&](int f)
-  { return std::any_of(open.begin(), open.end(), [&](int s) { return partOf(s) == partOf(f); }); };
-  if (goal.empty() || !std::all_of(goal.begin(), goal.end(), sameWater))
+  std::set<int> parts;
+  std::transform(open.begin(), open.end(), std::inserter(parts, parts.end()), partOf);
+  const auto anyPlace = [&](const std::function<bool(int)> &reached)
+  {
+    return std::any_of(places.begin(), places.end(),
+                       [&](Point p)
+                       {
+                         const std::vector<int> at = facesAt(p);
+                         return !at.empty() && std::all_of(at.begin(), at.end(), reached);
+                       });
+  };
+  if (!anyPlace([&](int f) { return parts.count(partOf(f)) > 0; }))
   {
     return false;
   }
+  const std::set<int> seen =
+      reachedFrom(open, level, [&](int f) { return partOf(f) != kSlope && within(cornersOf(f)); });
+  return anyPlace([&](int f) { return seen.count(f) > 0; });
+}
+
+// The faces of `open` and all that can be reached from them over faces that `takes` takes.
+std::set<int> ChartedFaces::reachedFrom(std::vector<int> open, double level,
+                                        const std::function<bool(int)> &takes) const
+{
   std::set<int> seen(open.begin(), open.end());
   while (!open.empty())
   {
@@ -279,14 +298,14 @@ bool ChartedFaces::joined(Point sounding, Point p, double level, const Within &w
     open.pop_back();
     for (const int next : nextTo(face, level))
     {
-      if (partOf(next) != kSlope && seen.count(next) == 0 && within(cornersOf(next)))
+      if (seen.count(next) == 0 && takes(next))
       {
         seen.insert(next);
         open.push_back(next);
       }
     }
   }
-  return std::all_of(goal.begin(), goal.end(), [&](int f) { return seen.count(f) > 0; });
+  return seen;
 }
 
 std::array<Point, 3> ChartedFaces::cornersOf(int face) const
