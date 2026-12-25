@@ -167,38 +167,11 @@ private:
   std::vector<UnchartedExtremum> found_;
 };
 
-// Extrema past the tolerance, each with only those of its vertices that are past it.
-std::vector<UnchartedExtremum> toLimit(const LimiterMesh &mesh, const Star &star, const std::vector<double> &depth,
-                                       double sign, double tolerance)
-{
-  std::vector<UnchartedExtremum> out = LevelSweep(mesh, star, depth, sign).run();
-  out.erase(std::remove_if(out.begin(), out.end(),
-                           [&](const UnchartedExtremum &e) { return e.inLine || e.excess <= tolerance; }),
-            out.end());
-  for (UnchartedExtremum &e : out)
-  {
-    const double rim = sign * depth[static_cast<std::size_t>(e.top)] - e.excess;
-    const auto near = [&](int m) { return sign * depth[static_cast<std::size_t>(m)] - rim <= tolerance; };
-    e.members.erase(std::remove_if(e.members.begin(), e.members.end(), near), e.members.end());
-  }
-  return out;
-}
-
 double distance(const LimiterMesh &mesh, int a, int b)
 {
   const std::array<double, 2> &p = mesh.worldAt[static_cast<std::size_t>(a)];
   const std::array<double, 2> &q = mesh.worldAt[static_cast<std::size_t>(b)];
   return std::hypot(p[0] - q[0], p[1] - q[1]);
-}
-
-// Hollows and humps together.
-std::vector<UnchartedExtremum> toLimitOnBothSides(const LimiterMesh &mesh, const Star &star,
-                                                  const std::vector<double> &depth, double tolerance)
-{
-  std::vector<UnchartedExtremum> out = toLimit(mesh, star, depth, 1.0, tolerance);
-  std::vector<UnchartedExtremum> humps = toLimit(mesh, star, depth, -1.0, tolerance);
-  out.insert(out.end(), std::make_move_iterator(humps.begin()), std::make_move_iterator(humps.end()));
-  return out;
 }
 
 struct RingPocketScan
@@ -423,11 +396,14 @@ int ringSide(const RingPocketScan &scan, const Star &star, const FaceDual *dual)
   return dual != nullptr ? twoColorRingSide(scan, *dual) : exteriorRingSide(scan, star);
 }
 
+constexpr char kLeftAlone = 1; // the chart does not say what is inside
+constexpr char kSettled = 2;
+
 struct RampState
 {
   double stepM = 0.1;
   std::vector<double> &depth;
-  std::vector<char> &told; // vertices of the pockets looked at already, for each is told and counted once
+  std::vector<char> &told; // by vertex: 0, or kLeftAlone or kSettled for a pocket looked at, each counted once
   LimiterStats &stats;
 };
 
@@ -538,6 +514,8 @@ void rampDeepOrShoal(const RingPocketScan &scan, const Star &star, int side, Ram
   if (nextShallow < 0.0 || nextShallow + ramp.stepM >= scan.rimLevel - 1e-9)
   {
     ++ramp.stats.closedRingNoNextLevel;
+    for (const int i : scan.q)
+      ramp.told[static_cast<std::size_t>(i)] = kLeftAlone;
     return;
   }
   if (const int moved = applyShoalRamp(scan, dist, maxDist, nextShallow + ramp.stepM, ramp); moved > 0)
@@ -554,10 +532,15 @@ void processOneClosedRing(const LimiterMesh &mesh, const Star &star, const FaceD
     return;
   RingPocketScan scan{mesh, ramp.depth, 0.0, std::vector<char>(mesh.role.size(), 0), {}, {}, false};
   if (!collectClosedRingPocket(mesh, star, ramp.depth, e, scan))
+  {
+    // Which lines shut a water in does not depend on the computed depths, so the answer is for good.
+    for (const int i : e.members)
+      ramp.told[static_cast<std::size_t>(i)] = kLeftAlone;
     return;
-  for (const int i : scan.q)
-    ramp.told[static_cast<std::size_t>(i)] = 1;
+  }
   const int side = ringSide(scan, star, dual);
+  for (const int i : scan.q)
+    ramp.told[static_cast<std::size_t>(i)] = side == 1 || side == -1 ? kSettled : kLeftAlone;
   if (side == 2 || side == 0)
   {
     ++(side == 2 ? ramp.stats.closedRingContradictions : ramp.stats.ambiguousClosedRings);
@@ -570,15 +553,12 @@ void processOneClosedRing(const LimiterMesh &mesh, const Star &star, const FaceD
 // - deep ring (side > 0): ramp L -> L + 0.1 m toward its skeleton (S-57 UOC §5.3 SOMF=10)
 // - shoal ring (side < 0): ramp L -> nextShallower + 0.1 m toward its skeleton (safe side)
 // Side is determined by exact 2-colouring of the face dual when mesh.faces is provided.
-void capClosedRingHollows(const LimiterMesh &mesh, const Star &star, RampState ramp)
+void capClosedRingHollows(const LimiterMesh &mesh, const Star &star, const FaceDual *dual, RampState ramp)
 {
-  const std::optional<FaceDual> dual =
-      !mesh.faces.empty() ? std::optional<FaceDual>(FaceDual(mesh, ramp.depth)) : std::nullopt;
-  const FaceDual *dualPtr = dual ? &*dual : nullptr;
   for (const double sign : {1.0, -1.0})
   {
     for (const UnchartedExtremum &e : LevelSweep(mesh, star, ramp.depth, sign).run())
-      processOneClosedRing(mesh, star, dualPtr, e, ramp);
+      processOneClosedRing(mesh, star, dual, e, ramp);
   }
 }
 
@@ -592,8 +572,12 @@ class Limiter
 public:
   Limiter(const LimiterMesh &mesh, double tolerance, const LimiterRun &run, std::vector<double> &depth)
       : mesh_(mesh), star_(mesh), tolerance_(tolerance), run_(run), depth_(depth), spline_(depth), bounds_(run.bounds),
-        told_(depth.size(), 0)
+        told_(depth.size(), 0), contested_(depth.size(), 0)
   {
+    if (run.limitClosedRingHollows && !mesh.faces.empty())
+    {
+      dual_.emplace(mesh, depth);
+    }
     constexpr double kNone = std::numeric_limits<double>::infinity();
     bounds_.least.resize(depth.size(), -kNone);
     bounds_.most.resize(depth.size(), kNone);
@@ -643,20 +627,59 @@ private:
   {
     if (run_.limitClosedRingHollows)
     {
-      const std::vector<double> before = depth_;
-      capClosedRingHollows(mesh_, star_, RampState{run_.closedRingStepM, depth_, told_, stats_});
+      const std::vector<char> before = told_;
+      capClosedRingHollows(mesh_, star_, dual_ ? &*dual_ : nullptr,
+                           RampState{run_.closedRingStepM, depth_, told_, stats_});
       for (std::size_t i = 0; i < depth_.size(); ++i)
       {
-        if (depth_[i] != before[i])
+        if (told_[i] == kSettled && before[i] != kSettled)
         {
           bounds_.least[i] = bounds_.most[i] = depth_[i];
         }
       }
     }
-    return toLimitOnBothSides(mesh_, star_, depth_, tolerance_);
+    return pastCaps();
   }
 
-  // Makes the rims bounds. False if they are that already.
+  // Where vertex `m` of an extremum has to end: at the rim. Behind a charted line the chart says that the bottom goes
+  // on, not how far or on which side, so there it is where the spline was, if that is past the rim: the bounds of one
+  // place make the spline swing the other way in the next.
+  [[nodiscard]] double capOf(const UnchartedExtremum &e, double rim, int m) const
+  {
+    const double was = spline_[static_cast<std::size_t>(m)];
+    return e.inLine && e.sign * (was - rim) > 0.0 ? was : rim;
+  }
+
+  // Extrema on both sides, each with only those of its vertices that are past their caps by more than the tolerance.
+  [[nodiscard]] std::vector<UnchartedExtremum> pastCaps() const
+  {
+    std::vector<UnchartedExtremum> out;
+    for (const double sign : {1.0, -1.0})
+    {
+      for (UnchartedExtremum &e : LevelSweep(mesh_, star_, depth_, sign).run())
+      {
+        if (e.inLine && std::any_of(e.members.begin(), e.members.end(),
+                                    [&](int m) { return contested_[static_cast<std::size_t>(m)] != 0; }))
+        {
+          continue;
+        }
+        const double rim = rimOf(depth_, e);
+        const auto fine = [&](int m)
+        {
+          const auto i = static_cast<std::size_t>(m);
+          return told_[i] == kSettled || sign * (depth_[i] - capOf(e, rim, m)) <= tolerance_;
+        };
+        e.members.erase(std::remove_if(e.members.begin(), e.members.end(), fine), e.members.end());
+        if (!e.members.empty())
+        {
+          out.push_back(std::move(e));
+        }
+      }
+    }
+    return out;
+  }
+
+  // Makes the caps bounds. False if they are that already.
   bool bind(const std::vector<UnchartedExtremum> &all)
   {
     bool changed = false;
@@ -668,14 +691,16 @@ private:
       for (const int m : e.members)
       {
         const auto i = static_cast<std::size_t>(m);
-        if (e.sign * (near[i] - rim) > 0.0)
+        const double cap = capOf(e, rim, m);
+        if (e.sign * (near[i] - cap) > 0.0)
         {
-          near[i] = rim;
+          near[i] = cap;
           changed = true;
         }
-        if (e.sign * (far[i] - rim) > 0.0)
+        if (e.sign * (far[i] - cap) > 0.0)
         {
           far[i] = -e.sign * std::numeric_limits<double>::infinity();
+          contested_[i] = e.inLine ? contested_[i] : 1;
         }
       }
     }
@@ -693,11 +718,11 @@ private:
         const double rim = rimOf(depth_, e);
         for (const int m : e.members)
         {
-          double &z = depth_[static_cast<std::size_t>(m)];
-          z = e.sign * (z - rim) > 0.0 ? rim : z;
+          depth_[static_cast<std::size_t>(m)] = capOf(e, rim, m);
+          contested_[static_cast<std::size_t>(m)] = 1;
         }
       }
-      left = toLimitOnBothSides(mesh_, star_, depth_, tolerance_);
+      left = pastCaps();
     }
   }
 
@@ -709,6 +734,8 @@ private:
   std::vector<double> spline_;
   LimiterBounds bounds_;
   std::vector<char> told_;
+  std::vector<char> contested_;  // the rim of an extremum in open water goes before the spline behind a line
+  std::optional<FaceDual> dual_; // the depths of lines are all it reads
   LimiterStats stats_;
 };
 

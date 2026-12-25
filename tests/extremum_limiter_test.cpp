@@ -277,6 +277,7 @@ LimiterRun clampingRun(const std::vector<double> &spline)
   {
     for (std::size_t i = 0; i < depth.size(); ++i)
     {
+      CHECK(b.least[i] <= b.most[i]);
       depth[i] = std::clamp(spline[i], b.least[i], b.most[i]);
     }
   };
@@ -302,6 +303,45 @@ LL_TEST(limiter_keeps_the_bounds_beside_one_that_yields)
   CHECK(stats.outOfRounds == 0);
   CHECK(p.depth[top] <= kPlain + kTolerance);
   CHECK(p.depth[far] >= least);
+}
+
+// #280: held down in one place the spline swung up in the next, 69 m into a basin behind an isobath (NO3B1208).
+LL_TEST(limiter_takes_no_new_hump_behind_a_line_from_the_solve)
+{
+  for (const double was : {3.0, 0.0, -2.0}) // how far past the line the spline went before the solve
+  {
+    Pool p = pool();
+    for (int k = -5; k <= 5; ++k)
+    {
+      for (const int i : {at(kMiddle + k, kMiddle - 5), at(kMiddle + k, kMiddle + 5), at(kMiddle - 5, kMiddle + k),
+                          at(kMiddle + 5, kMiddle + k)})
+      {
+        p.mesh.role[static_cast<std::size_t>(i)] = LimiterRole::Line;
+      }
+    }
+    Pool swung = p;
+    swing(p, kMiddle, kMiddle, was);
+    swing(swung, kMiddle, kMiddle, -5.0);
+    const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, clampingRun(swung.depth));
+    CHECK(stats.outOfRounds == 0);
+    CHECK(p.depth[static_cast<std::size_t>(at(kMiddle, kMiddle))] >= kPlain + std::min(was, 0.0) - kTolerance);
+  }
+}
+
+// A line at 10 m, water behind it that the spline had at 10.5 m, and in it a sounding of 9 m: below the sounding is too
+// deep, above the line too shallow, and the two caps took turns for ever (NO3B1208).
+LL_TEST(limiter_ends_where_two_caps_want_the_same_water)
+{
+  LimiterMesh mesh;
+  mesh.edges = {{0, 1, 1.0}, {1, 2, 1.0}, {2, 3, 1.0}, {3, 4, 1.0}};
+  mesh.role = {LimiterRole::Line, LimiterRole::Free, LimiterRole::Free, LimiterRole::Sounding, LimiterRole::Sounding};
+  mesh.worldAt = {{0.0, 0.0}, {100.0, 0.0}, {200.0, 0.0}, {300.0, 0.0}, {400.0, 0.0}};
+  std::vector<double> depth{10.0, 9.0, 10.5, 9.0, 9.0};
+  const std::vector<double> swung{10.0, 8.0, 10.5, 9.0, 9.0};
+  const LimiterStats stats = limitUnchartedExtrema(mesh, kTolerance, depth, clampingRun(swung));
+  CHECK(stats.rounds < 10);
+  CHECK(stats.outOfRounds == 0);
+  CHECK(depth[2] <= 9.0 + kTolerance);
 }
 
 // #280: the solve after the cut may not take the inside of a closed isobath (#270) back to the spline.
