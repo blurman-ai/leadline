@@ -4247,6 +4247,13 @@ In flat water, triangles with all corners on one charted line, the line follows 
 depths. It ends on a channel, on another line, at a deeper isobath, in open water, or at the next deep place. Every stretch says what tells it: channel, charted depths, or shape only. No depth is
 assigned and the isobaths do not change.
 
+A line never climbs, so that #252 can hang depths on it: every isobath it meets is deeper than the one before, it ends on a deeper isobath instead of running along it, and the edge of the chart is neither a bank
+nor a way. A head takes the shorter of the way to a line that is there and the way out. A way between two banks counts only if one of them has no line beside it: one way around a shoal, not two. An end of a
+channel is led on over a longer gap only where the isobaths tell that it goes down into a deeper channel; otherwise the gap stays.
+
+No line touches land, not even at a vertex, and an island that stands in the water, and is not wider than the water beside it, is passed around. The depth of the chart as triangulated along a way is never shallower than
+where the way began. A bridge has one place for all lines.
+
 **Why.** The older branches of this ticket built an axis per compartment of #119 and repaired it with special cases: zigzag in wide water, comb teeth, isobaths crossed in any direction. The flat
 region is where the chart is silent, so its skeleton is what is missing, and one rule gives it.
 
@@ -4255,9 +4262,10 @@ triangle that is not flat. Prasad (1997), chordal axis, for channels as in #258.
 Our own: the way with the deepest pass first and then the shortest (a priority flood), farthest head first, a bay counts if it is longer than wide and longer than 4 details of #119, coast and 0 m isobath
 are different lines, a gap between channels is closed up to four widths of the narrower one.
 
-**Rejected.** Porting the older branches. A line from every corner. A fixed tolerance for smoothing: a vertex goes only when the straight way keeps farther from the banks. Depth areas as depths: they say only
+**Rejected.** Porting the older branches. A line from every corner. Joining ends over a rise of the ground, as at the river mouth of RU5NTL01. Ground between a mainland coast and an isobath as a valley: lines ran along the shore on JP54NC8J. An island of any size as a bank: lines ran along the shores of NO3B1208. A vote of all depths in a water on which side of the isobath it lies: open isobaths join both sides, and bays of JP54NC8J and GR3CFQQK were lost. A bay told only by sides between two places of one bank: it lost harbours whose coast is
+drawn in pieces. A fixed tolerance for smoothing: a vertex goes only when the straight way keeps farther from the banks. Depth areas as depths: they say only
 where the chart is surveyed.
 
-**Cost.** Up to 25 s on the three largest charts, under 4 s on the others. The channel search is shared with the bed.
+**Cost.** 15 to 45 s on the three largest charts with four runs side by side, up to 10 s on the others. The channel search is shared with the bed.
 
 **Rollback condition.** A line over land, or two lines in one channel, on a chart not seen so far: stop writing the file and reopen #118. Nothing else reads it.

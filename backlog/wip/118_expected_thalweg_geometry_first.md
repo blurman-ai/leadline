@@ -94,5 +94,10 @@ Done on `t/118-expected-thalwegs`, waits for review. Construction: DECISIONS.md,
 `tools/plot_thalwegs.py` (gate PNGs stay out of git). The construction differs from the work split above: flat regions and their skeleton instead of compartments of #119, by decision of the author. A class per stretch
 (`ThalwegSource`) takes the place of a numeric confidence.
 
-The box on crossings stays open: the coast is not crossed on any chart, but isobaths are crossed downwards by design (the line leaves the bay for deeper water), and a few lines climb over one
-(column "climbs" in the ledger).
+After the first look at the maps (2026-12-25): no line climbs or goes a second time around a shoal; the canal of RU5NTL01 joins its channel. The box on crossings stays open
+only for its wording: isobaths are crossed, downwards, by design.
+
+After the review (2026-12-25): land, climbs, joins and overlaps are checked by a tool that shares no code with the lines (`tools/check_thalwegs.py`), 0 on all 27 charts; see the ledger.
+
+Deferred, does not block the merge: where the width and the ends come from as part of the object. A line keeps the width at every vertex, the source of every stretch and the line it joins, but not which two charted
+lines gave the width, nor whether an end is a sounding, a vertex of an isobath or a place on a channel. The drain knows both (`DrainNode::a`, `b`, `banks`); it needs a place in `ThalwegLine` and in the file format.
