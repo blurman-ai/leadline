@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { encodeGlbSurface, isobathsGeoJson } from '../src/exporters';
+import { methodFromLink, surfaceMethods } from '../src/methods';
 import { contourCrossings, interpolateSurface, sampleSurfaceLine } from '../src/section';
 import { buildDeckLayers } from '../src/rendering';
 import { gridToSurface, makeChartProjection } from '../src/scene';
@@ -152,5 +153,17 @@ describe('share URL state', () => {
       swipe: 0.7,
       section: true,
     });
+  });
+
+  it('opens an old link with the method it names', () => {
+    const old = '#preset=us5ny1cm&method=canonical';
+    expect(methodFromLink(readWorkspaceHash(old).method)).toBe('canonical');
+  });
+});
+
+describe('surface method', () => {
+  it('starts with the product surface and offers the others', () => {
+    expect(methodFromLink(readWorkspaceHash('').method)).toBe('tension');
+    expect([...surfaceMethods].sort()).toEqual(['canonical', 'naive', 'strip', 'tension']);
   });
 });

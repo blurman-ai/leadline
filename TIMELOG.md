@@ -1008,3 +1008,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Where we got stuck / what was unexpected: the zigzag bundle of isobaths across the channel of JP34NC8G was the wall of such a dive, not a fault of the lines.
 - After the review of #262: a bed out of a pool stays above the isobath it came out of; the first form of that rule failed because lines are broken at steep walls.
 - Main takeaway in plain words: a smooth surface may invent a pit. Ask of every pit which charted depth lies in it.
+
+## 2026-12-25 — #268: the browser starts with the product surface
+- Time: one session
+- Iterations: one, and one after review
+- What was done: the web client and the gateway compute `tension` when nobody chooses a method; tests compare the service with `leadline densify`.
+- Where we got stuck / what was unexpected: the service agreed with the product at once; the old viewer did not, it drew isobaths with a step of its own. The first test counted segments only and missed that their ends were cut to whole units.
+- Main takeaway in plain words: on by default has to hold for every door into the program, not only the command line.

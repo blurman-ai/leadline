@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "cdt_input.h"
@@ -156,6 +157,10 @@ struct TensionOdtCache
 // stay fixed. Each pass reads one shared triangulation and accepts a move only inside the vertex star kernel
 // at an unoccupied grid point. Used by tension seeding and the #232 lab relocation test.
 void odtRelocateFreeVertices(CdtInput &io, int origN, const Quantizer &q, int iters);
+
+// The parameters prepareTensionMesh reads, as a cache key: two sets with the same key share a prepared mesh. PDE and
+// geomorphology knobs are absent, so that moving one keeps the mesh.
+[[nodiscard]] std::string tensionMeshKey(const TensionSurfaceParams &params);
 
 // Phase 1 of buildTensionSurface: seed water free vertices, run ODT relaxation, and build the
 // constrained Delaunay triangulation. Independent of PDE/geomorphology knobs so interactive callers
