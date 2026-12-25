@@ -77,8 +77,7 @@ SchedulerParams baselineParams()
 void writeSurfaceIso(const SparseChart &chart, const TinField &tin, const char *path)
 {
   const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
-  const std::vector<IsoLevel> isos =
-      densifyAdaptive(tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(tin, chart));
+  const std::vector<IsoLevel> isos = sliceChartSurface(tin, chart, DensifyParams{}, true); // as in the product
   const IsobathInvariantStats inv = checkIsobathInvariants(tin, chart, isos);
   std::ofstream out(path);
   writeIso(out, isos, chart);

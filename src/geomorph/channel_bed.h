@@ -16,6 +16,7 @@ struct ChannelBed
 {
   std::vector<Point> line;     // from the near end to the far end; free points, not chart vertices
   std::vector<double> depth;   // positive down; NaN where the chart itself shapes the section or no sounding tells
+  std::vector<double> most;    // no deeper than this: see below; NaN where `depth` is
   std::vector<double> charted; // what the triangles of the chart say there
 };
 
@@ -25,10 +26,11 @@ struct ChannelBed
 // to the water along its banks, off islands, and stops where the soundings are shallower than the walls.
 // The depth is a profile along the line, fitted to the soundings of the channel: a sounding off the middle is read
 // through a parabolic section between the walls, so one close to a wall says little about the bed. The smoothing is
-// chosen by leave-one-out (Craven & Wahba 1979). The bed is never below the deepest of the soundings near the place
-// and farther than one width past the outermost ones it has no depth, nor where the chart's own triangles tell left-out
-// soundings better than the profile. `base` is the triangulation of the chart as charted. Nothing here is a charted
-// depth; the caller must not fix it.
+// chosen by leave-one-out (Craven & Wahba 1979). The bed is never below the deeper of the two soundings next to the
+// place along the channel, at whatever distance they are, nor, outside a deeper isobath that it crosses, below that
+// isobath, unless a sounding out there is; and farther than one width past the outermost ones it has no depth, nor
+// where the chart's own triangles tell left-out soundings better than the profile. `base` is the triangulation of the
+// chart as charted. Nothing here is a charted depth; the caller must not fix it.
 [[nodiscard]] std::vector<ChannelBed> findChannelBeds(const SparseChart &chart, const TinField &base,
                                                       const std::vector<IsobathPair> &pairs);
 

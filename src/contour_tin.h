@@ -46,6 +46,17 @@ IsoLevel contourLevel(const TinField &tin, double level, const std::vector<bool>
 // Emitted once per mesh edge. Bench/probe surface only until the phase-0 measurement decides.
 [[nodiscard]] IsoLevel contourLevelExactEdges(const TinField &tin, double level);
 
+// Symbolic side of every vertex for the level walk (#151, #223). Off-level vertices keep their sign;
+// an exact-level vertex takes the default tie "z >= level = above", except a free vertex (a sounding
+// or an inserted node, not on a chart constraint) whose off-level neighbours all lie below. Such a
+// vertex only touches the level: around it the level set has zero area. Walking it as "above" draws a
+// zero-width there-and-back sliver along every chain of such vertices (the 93-180 degree spikes of
+// #223 on JP44 hidden 10 m), so it is classified with its neighbours. Constrained vertices keep the
+// default so source contours are reproduced exactly. One sign per vertex in every face keeps the walk
+// a closed 1-manifold (#151). Consistent per-vertex perturbation: Edelsbrunner & Mucke 1990,
+// Simulation of Simplicity.
+std::vector<char> vertexBelowLevel(const TinField &tin, double level);
+
 std::vector<IsoLevel> contourLevels(const TinField &tin, const std::vector<double> &levels);
 
 } // namespace leadline

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "cdt_input.h"
@@ -73,6 +74,8 @@ struct TensionSurfaceParams
   // edge from wall to wall can cross, pulled towards the depth that the channel's own soundings give it. Mesh-shape
   // field: it changes the prepared mesh.
   bool channelBeds = true;
+  // #267: take out hollows and humps that hold no charted depth (interpolate/extremum_limiter).
+  bool limitExtrema = true;
   // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
   // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
   double thalwegMaxCorridorM = 0.0;
@@ -129,6 +132,7 @@ struct TensionSurfaceResult
   TensionSurfaceStats stats;
   std::vector<std::uint8_t> heightEvidence;
   std::shared_ptr<const std::vector<IsobathPair>> channels; // as in TensionOdtCache
+  std::vector<char> bedNode; // 1 for a vertex that came with the bed of a channel (#258); empty without beds
 };
 
 // Relative true residual of the tensioned-spline PCG (#204 diagnostic support). The ratio is defined only
@@ -146,6 +150,7 @@ struct TensionOdtCache
   // the solve like the closed-contour targets, never fixes a depth.
   std::vector<double> bedTarget;
   std::shared_ptr<const std::vector<IsobathPair>> channels; // #255: those with beds; null without `channelBeds`
+  std::vector<double> bedMost; // #262: deepest the soundings near that node allow; as long as bedTarget
   int chartedConstraints = -1; // #258: input.constraints of the chart, before those of beds; -1 without beds
   int originalNodes = 0;
   int freeNodes = 0;
@@ -156,6 +161,10 @@ struct TensionOdtCache
 // stay fixed. Each pass reads one shared triangulation and accepts a move only inside the vertex star kernel
 // at an unoccupied grid point. Used by tension seeding and the #232 lab relocation test.
 void odtRelocateFreeVertices(CdtInput &io, int origN, const Quantizer &q, int iters);
+
+// The parameters prepareTensionMesh reads, as a cache key: two sets with the same key share a prepared mesh. PDE and
+// geomorphology knobs are absent, so that moving one keeps the mesh.
+[[nodiscard]] std::string tensionMeshKey(const TensionSurfaceParams &params);
 
 // Phase 1 of buildTensionSurface: seed water free vertices, run ODT relaxation, and build the
 // constrained Delaunay triangulation. Independent of PDE/geomorphology knobs so interactive callers

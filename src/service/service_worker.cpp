@@ -227,11 +227,7 @@ std::string preparedCacheKey(const ServiceWorker::PreparedKey &key)
     out << (*key.crop)[0] << ',' << (*key.crop)[1] << ',' << (*key.crop)[2] << ',' << (*key.crop)[3];
   out << '|' << key.method;
   if (key.method == "tension")
-  {
-    const TensionSurfaceParams &p = key.params.tension;
-    out << '|' << p.densityFactor << ',' << p.minSpacingM << ',' << p.maxSpacingM << ',' << p.maxFreeNodes << ','
-        << p.odtIters << ',' << p.channelBeds;
-  }
+    out << '|' << tensionMeshKey(key.params.tension);
   return out.str();
 }
 
@@ -404,6 +400,7 @@ const ServiceWorker::PreparedChart &ServiceWorker::prepare(const PreparedKey &ke
   if (it != prepared_.end())
   {
     it->second.lastUsed = ++useCounter_;
+    it->second.params = key.params; // same mesh, but the other parameters are those of this request
     cacheHit = true;
     return it->second;
   }
@@ -422,15 +419,16 @@ ServiceWorker::SolveRecord ServiceWorker::solve(const PreparedChart &prepared, s
   SolveRecord out;
   out.chart = prepared.chart;
   out.provenance = params::makeOutputProvenance(method, params);
-  if (method == surface::SurfaceMethod::Tension && prepared.tensionCache)
+  // The cached mesh serves only parameters that leave the mesh as it is; for others the surface is built anew.
+  if (prepared.tensionCache && tensionMeshKey(params.tension) == tensionMeshKey(prepared.params.tension))
   {
     TensionSurfaceResult tension =
         solveTensionSurface(*prepared.tensionCache, prepared.baseTin, prepared.chart, params.tension);
     out.surface.originalNodeCount = tension.stats.originalNodes;
     out.surface.input = std::move(tension.input);
     out.surface.tin = std::move(tension.tin);
-    out.surface.isobaths = sliceChartSurface(out.surface.tin, prepared.chart, params.densify, params.densify.adaptive,
-                                             &out.surface.landMask);
+    out.surface.bedNode = std::move(tension.bedNode);
+    sliceBuiltSurface(out.surface, prepared.chart, params);
   }
   else
   {

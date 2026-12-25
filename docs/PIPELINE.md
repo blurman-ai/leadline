@@ -161,7 +161,7 @@ angularity/terraces intentional (Stage 4 motivation).
 | `contour_tin.{h,cpp}` | `contourLevel` — face-marching: level crosses exactly 2 edges on face → one `IsoSeg{double}`; tie-rule `z≥L="above"`; walls — barriers |
 
 **CLI.** `densify <chart> <out.iso> [interval]` — chart → CDT → resolve depths → TinField → dense
-isobaths strictly between source-levels (default 1 m).
+isobaths strictly between source-levels (default 1 m), and below the deepest one down to the deepest sounding (#266).
 
 **Gate.** `gates/stage3_naive_isobaths.png` (before/after/truth + zoom).
 

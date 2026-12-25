@@ -353,7 +353,7 @@ std::vector<bool> sliceSkipFaces(const LiveCdt &mesh, const std::vector<LandArea
   }
   SparseChart chart;
   chart.land = land;
-  return landFaceMask(mesh.snapshot(), chart);
+  return isobathFaceMask(mesh.snapshot(), chart);
 }
 
 } // namespace

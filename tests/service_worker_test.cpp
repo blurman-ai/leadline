@@ -1,8 +1,17 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "chart_quantizer.h"
+#include "chart_reader.h"
 #include "chart_writer.h"
+#include "densify.h"
+#include "export/tension_recompute.h"
 #include "params/param_schema.h"
 #include "service/service_worker.h"
 #include "test_harness.h"
@@ -94,6 +103,29 @@ std::string writeContourChart()
   return path;
 }
 
+// Two winding 2 m isobaths with soundings along the middle: the product lays a channel bed here. The 6 m isobath apart
+// gives levels to draw in between.
+std::string writeChannelChart()
+{
+  SparseChart chart;
+  const auto middleAt = [](int x) { return static_cast<int>(std::lround(250.0 * std::sin(x / 500.0))); };
+  for (const int side : {60, -60})
+  {
+    Contour wall{2.0, {}};
+    for (int x = 0; x < 2000; x += 40)
+      wall.segments.push_back({Point{x, middleAt(x) + side}, Point{x + 40, middleAt(x + 40) + side}});
+    chart.contours.push_back(wall);
+    for (int x = 200; x < 2000; x += 400)
+      chart.soundings.push_back(Sounding{Point{x, middleAt(x) + side * 6}, 1.0});
+  }
+  for (int x = 200; x < 2000; x += 400)
+    chart.soundings.push_back(Sounding{Point{x, middleAt(x)}, 8.0});
+  chart.contours.push_back(Contour{6.0, {Segment{Point{0, 1000}, Point{2000, 1000}}}});
+  const std::string path = lltest::scratchPath("service_worker_channel.chart");
+  writeChart(chart, path);
+  return path;
+}
+
 std::string prepareJson(const std::string &chartPath, const std::string &crop)
 {
   return "{\"protocol\":1,\"id\":\"prep\",\"op\":\"prepare\",\"chart\":\"" + chartPath +
@@ -117,6 +149,73 @@ std::string recomputeJson(const std::string &chartPath)
   return "{\"protocol\":1,\"id\":\"rec\",\"op\":\"recompute\",\"chart\":\"" + chartPath +
          "\",\"holdout\":18.0,\"crop\":[0,0,1000,1000],\"params\":{\"densityFactor\":0.2,"
          "\"maxFreeNodes\":20,\"tension\":{\"odtIters\":0,\"harmonicWarmIters\":0,\"pcgIters\":0}}}";
+}
+
+using WorldPoints = std::vector<std::array<double, 3>>;
+
+// The ends of all isobath segments in metres, in the order of the product.
+WorldPoints isobathPoints(const SurfaceBuild &surface, const SparseChart &chart)
+{
+  const Quantizer q = quantizerFromChart(chart);
+  WorldPoints out;
+  for (const IsoLevel &level : surface.isobaths)
+  {
+    for (const IsoSeg &s : level.segs)
+    {
+      out.push_back({gridToWorldX(q, s.ax), gridToWorldY(q, s.ay), level.level});
+      out.push_back({gridToWorldX(q, s.bx), gridToWorldY(q, s.by), level.level});
+    }
+  }
+  return out;
+}
+
+WorldPoints drawnIsobaths(const JsonValue &scene)
+{
+  WorldPoints out;
+  for (const JsonValue &layer : member(scene, "layers")->array)
+  {
+    if (member(layer, "name")->string.rfind("synthetic/", 0) != 0)
+      continue;
+    for (const JsonValue &prim : member(layer, "prims")->array)
+      for (const JsonValue &p : member(prim, "pts")->array)
+        out.push_back({p.array.at(0).number, p.array.at(1).number, p.array.at(2).number});
+  }
+  return out;
+}
+
+double worstDifference(const WorldPoints &a, const WorldPoints &b)
+{
+  if (a.empty() || a.size() != b.size())
+    return std::numeric_limits<double>::infinity();
+  double worst = 0.0;
+  for (std::size_t i = 0; i < a.size(); ++i)
+    for (std::size_t k = 0; k < 3; ++k)
+      worst = std::max(worst, std::abs(a[i][k] - b[i][k]));
+  return worst;
+}
+
+// Solves session p1 with `paramsJson` and compares with the default method of the library under `params`.
+void checkSolveIsProduct(ServiceWorker &worker, const std::string &paramsJson, const std::string &path,
+                         const SurfaceParams &params)
+{
+  const SparseChart chart = readChart(path);
+  const SurfaceBuild product = buildSurface(chart, surface::kDefaultSurfaceMethod, params);
+  const std::string solved = worker.handleLine(solveJson("solve", paramsJson));
+  REQUIRE(responseOk(solved));
+  CHECK(metricString(solved, "params_hash") ==
+        params::makeOutputProvenance(surface::kDefaultSurfaceMethod, params).paramsHash);
+  const JsonValue answer = params::parseJson(solved);
+  const JsonValue exported = params::parseJson(worker.handleLine(
+      R"({"protocol":1,"id":"export","op":"export","solve":")" + member(answer, "solve")->string + "\"}"));
+  const JsonValue *scene = member(exported, "scene");
+  REQUIRE(scene != nullptr);
+  CHECK(worstDifference(drawnIsobaths(*scene), isobathPoints(product, chart)) < 1e-6);
+  const JsonValue *z = member(member(*scene, "surfaces")->array.at(0), "z");
+  REQUIRE(z != nullptr && z->array.size() == product.tin.depth.size());
+  double worst = 0.0;
+  for (std::size_t i = 0; i < z->array.size(); ++i)
+    worst = std::max(worst, std::abs(z->array[i].number - product.tin.depth[i]));
+  CHECK(worst < 1e-9);
 }
 
 } // namespace
@@ -200,6 +299,75 @@ LL_TEST(service_worker_solve_metrics_and_export_contract)
   CHECK(exported.find("\"map/contours\"") != std::string::npos);
   CHECK(exported.find("\"map/soundings\"") != std::string::npos);
   CHECK(exported.find("\"synthetic/isobaths\"") != std::string::npos);
+}
+
+// The default of the service is the product surface. It solves on a cached mesh, the product in one go: the depths and
+// the isobaths have to stay those of `leadline densify`, also when a parameter changes on the cached mesh.
+LL_TEST(service_worker_default_is_the_product_surface)
+{
+  const std::string path = writeChannelChart();
+  SurfaceParams noBeds;
+  noBeds.tension.channelBeds = false;
+  const SparseChart chart = readChart(path);
+  REQUIRE(buildSurface(chart, surface::kDefaultSurfaceMethod, SurfaceParams()).tin.depth !=
+          buildSurface(chart, surface::kDefaultSurfaceMethod, noBeds).tin.depth);
+  ServiceWorker worker;
+  REQUIRE(responseOk(worker.handleLine(R"({"protocol":1,"id":"p","op":"prepare","chart":")" + path + "\"}")));
+  SurfaceParams params;
+  checkSolveIsProduct(worker, "", path, params);
+  params.tension.tensionScale = 5.0;
+  params.densify.interval = 2.0;
+  checkSolveIsProduct(worker, R"(,"params":{"tension":{"tensionScale":5.0},"densify":{"interval":2.0}})", path, params);
+}
+
+// A parameter of the mesh cannot be met by the mesh of the session: the surface has to follow it, not only the hash.
+LL_TEST(service_worker_solve_follows_a_parameter_of_the_mesh)
+{
+  const std::string path = writeChannelChart();
+  ServiceWorker worker;
+  REQUIRE(responseOk(worker.handleLine(R"({"protocol":1,"id":"p","op":"prepare","chart":")" + path + "\"}")));
+  SurfaceParams noBeds;
+  noBeds.tension.channelBeds = false;
+  checkSolveIsProduct(worker, R"(,"params":{"tension":{"channelBeds":false}})", path, noBeds);
+  SurfaceParams dense;
+  dense.tension.densityFactor = 0.5;
+  checkSolveIsProduct(worker, R"(,"params":{"tension":{"densityFactor":0.5}})", path, dense);
+  checkSolveIsProduct(worker, "", path, SurfaceParams());
+}
+
+// A second prepare on the same mesh brings its own other parameters.
+LL_TEST(service_worker_prepare_on_a_cached_mesh_takes_the_new_parameters)
+{
+  const std::string path = writeChannelChart();
+  ServiceWorker worker;
+  const std::string prepare = R"({"protocol":1,"id":"p","op":"prepare","chart":")" + path + "\"";
+  REQUIRE(responseOk(worker.handleLine(prepare + "}")));
+  const std::string again = worker.handleLine(prepare + R"(,"params":{"densify":{"interval":2.0}}})");
+  REQUIRE(again.find("\"cached\":true") != std::string::npos);
+  SurfaceParams params;
+  params.densify.interval = 2.0;
+  checkSolveIsProduct(worker, "", path, params);
+}
+
+// The recompute of the old viewer has a code path of its own.
+LL_TEST(service_worker_recompute_is_the_product_surface)
+{
+  TensionRecomputeRequest request;
+  request.chartPath = writeChannelChart();
+  const RecomputeOutput live = TensionRecomputeSession().recompute(request);
+  const SurfaceParams params;
+  const SparseChart chart = readChart(request.chartPath);
+  const SurfaceBuild product = buildSurface(chart, surface::kDefaultSurfaceMethod, params);
+  CHECK(live.provenance.paramsHash == params::makeOutputProvenance(surface::kDefaultSurfaceMethod, params).paramsHash);
+  REQUIRE(!live.scene.surfaces.empty());
+  CHECK(live.scene.surfaces[0].z == product.tin.depth);
+  WorldPoints drawn;
+  for (const Primitive &prim : live.scene.prims)
+  {
+    if (prim.layer.rfind("synthetic/", 0) == 0)
+      drawn.insert(drawn.end(), prim.pts.begin(), prim.pts.end());
+  }
+  CHECK(worstDifference(drawn, isobathPoints(product, chart)) == 0.0);
 }
 
 // Per-solve generation params are applied to the copied prepared parameters and are visible in the

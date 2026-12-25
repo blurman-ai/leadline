@@ -111,6 +111,7 @@ add_library(leadline_product
   src/interpolate/insert_generators.cpp
   src/interpolate/tension_surface.cpp
   src/interpolate/channel_bed_mesh.cpp
+  src/interpolate/extremum_limiter.cpp
   src/interpolate/closed_contour_guide.cpp
   src/interpolate/contour_hinge.cpp
   src/validate/error_metrics.cpp
@@ -158,6 +159,7 @@ add_library(leadline_product
   src/geomorph/water_mesh.cpp
   src/geomorph/water_reach.cpp
   src/validate/isobath_invariants.cpp
+  src/validate/isobath_land_check.cpp
   src/validate/strip_bench.cpp
   src/routing/passability.cpp
   src/routing/route.cpp
@@ -597,6 +599,7 @@ add_executable(leadline_tests
   tests/embayment_test.cpp
   tests/channel_bed_test.cpp
   tests/expected_thalweg_test.cpp
+  tests/extremum_limiter_test.cpp
   tests/isobath_channels_test.cpp
   tests/water_reach_test.cpp
   tests/ring_topology_test.cpp

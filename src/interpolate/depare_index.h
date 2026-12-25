@@ -36,6 +36,11 @@ public:
 
   [[nodiscard]] bool empty() const { return areas_.empty(); }
 
+  // Moves each bound that a sounding inside the area breaks to that sounding (#262). DRVAL1 and DRVAL2 are to be the
+  // shallowest and deepest depth of the area (S-57 UOC 5.4.3); an area with a deeper sounding was given the value of a
+  // contour instead. The other bound stays.
+  void widenBrokenBounds(const std::vector<Sounding> &soundings);
+
   // Most-specific containing area bracket; nullopt when the point is outside every area.
   [[nodiscard]] std::optional<DepareRange> containing(const Point &p) const;
 
@@ -53,7 +58,8 @@ private:
   static bool crossesRight(const SegY &s, double py, double px);
 
   // Most-specific containing area among the odd-parity ones: smallest span, ties by lower zmin.
-  [[nodiscard]] std::optional<DepareRange> mostSpecific(const std::vector<int> &crossings) const;
+  [[nodiscard]] std::optional<std::size_t> mostSpecific(const std::vector<int> &crossings) const;
+  [[nodiscard]] std::optional<std::size_t> areaAt(const Point &p) const;
 
   [[nodiscard]] SegY makeSegY(const Segment &s, std::size_t area) const;
   void addArea(const DeparePolygon &d, std::size_t area, double &yMin, double &yMax);
@@ -63,7 +69,8 @@ private:
   double cell_ = 100.0;
   double yMin_ = 0.0;
   std::vector<DepareRange> areas_;
-  std::vector<SegY> pending_; // world-frame segments between addArea and buildBands
+  std::vector<DepareRange> bounds_; // what containing() answers; areas_ keeps the charted span for the choice
+  std::vector<SegY> pending_;       // world-frame segments between addArea and buildBands
   double yMinPending_ = 0.0;
   double yMaxPending_ = 0.0;
   std::vector<std::vector<SegY>> bands_; // global y-bands of world-metre rows

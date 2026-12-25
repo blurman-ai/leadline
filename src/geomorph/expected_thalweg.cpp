@@ -500,7 +500,7 @@ std::vector<ThalwegLine> findThalwegs(const SparseChart &chart, const TinField &
   const TinField &base = withLand ? *withLand : asCharted;
   const ChartedLines charted(chart, base, asCharted);
   const std::vector<char> water = offLand(chart, base);
-  const ChannelNet net(charted, ChartedFaces(base, water), pairs);
+  const ChannelNet net(charted, ChartedFaces(base, chart, water), pairs);
   Laid laid;
   std::vector<ThalwegLine> out = net.lines();
   for (const FlatDrain &drain : flatDrains(chart, base, water, rulesOf(charted, net, leastLength(base))))

@@ -1,7 +1,9 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cdt.h"
@@ -14,6 +16,7 @@
 #include "test_harness.h"
 #include "tin_build.h"
 #include "validate/isobath_invariants.h"
+#include "validate/isobath_land_check.h"
 #include "validate/strip_bench.h"
 
 #ifndef LEADLINE_FIXTURES_DIR
@@ -145,6 +148,236 @@ LL_TEST(isobath_land_mask_keeps_underwater_contours_off_lndare)
               masked.segments);
   CHECK(masked.isobathOnLand == 0);
   CHECK(masked.danglingInteriorEnds == 0); // ends at the mask boundary are legitimate
+}
+
+namespace
+{
+
+Wall wallOf(const std::vector<Point> &line, WallType type, double height)
+{
+  Wall w;
+  w.line = line;
+  w.type = type;
+  w.drySideHeightM = height;
+  return w;
+}
+
+LandArea box(std::int64_t x0, std::int64_t y0, std::int64_t x1, std::int64_t y1)
+{
+  const Point a{x0, y0};
+  const Point b{x1, y0};
+  const Point c{x1, y1};
+  const Point d{x0, y1};
+  return LandArea{{Segment{a, b}, Segment{b, c}, Segment{c, d}, Segment{d, a}}};
+}
+
+// A creek 100 wide between two banks: each of its faces has a corner on a bank.
+SparseChart creekChart(WallType north)
+{
+  SparseChart c;
+  c.land = {box(0, -100, 400, 0), box(0, 100, 400, 200)};
+  c.walls = {wallOf({Point{0, 0}, Point{400, 0}}, WallType::Coastline, 0.0),
+             wallOf({Point{0, 100}, Point{400, 100}}, north, north == WallType::Quay ? 3.0 : 0.0)};
+  c.soundings = {Sounding{Point{100, 50}, 5.4}, Sounding{Point{300, 50}, 5.4}};
+  return c;
+}
+
+long segmentsOf(const std::vector<IsoLevel> &isos)
+{
+  long n = 0;
+  for (const IsoLevel &level : isos)
+  {
+    n += static_cast<long>(level.segs.size());
+  }
+  return n;
+}
+
+std::vector<IsoLevel> slicedMasked(const TinField &tin, const SparseChart &chart, double level)
+{
+  return contourLevelsMasked(tin, {level}, isobathFaceMask(tin, chart));
+}
+
+} // namespace
+
+// #261: a face that only shares a corner or an edge with the shore is water. The closed mask left the creek empty.
+LL_TEST(isobath_runs_through_a_creek_where_every_face_touches_the_shore)
+{
+  const SparseChart chart = creekChart(WallType::Coastline);
+  const TinField tin = tinFromChart(chart);
+  const std::vector<bool> shore = shoreFaceMask(tin, chart);
+  CHECK(std::all_of(shore.begin(), shore.end(), [](bool b) { return b; }));
+  const std::vector<IsoLevel> isos = slicedMasked(tin, chart, 2.0);
+  CHECK(segmentsOf(isos) > 0);
+  const IsobathInvariantStats st = checkIsobathInvariants(tin, chart, isos);
+  CHECK(st.isobathOnLand == 0);
+  CHECK(st.danglingInteriorEnds == 0);
+}
+
+// The corner of a quay holds the height of its top: an isobath next to it would draw a slope that nobody charted.
+LL_TEST(isobath_keeps_off_the_faces_of_a_quay)
+{
+  const SparseChart chart = creekChart(WallType::Quay);
+  const TinField tin = tinFromChart(chart);
+  const std::vector<IsoLevel> isos = slicedMasked(tin, chart, 2.0);
+  CHECK(segmentsOf(isos) > 0);
+  for (const IsoSeg &s : isos.front().segs)
+  {
+    CHECK(std::max(s.ay, s.by) <= 50.0);
+  }
+}
+
+// Land that enters a face by less than any tolerance closes it; land that ends on its edge does not.
+LL_TEST(land_face_mask_is_exact_at_the_shore)
+{
+  TinField tin;
+  tin.ct.mesh.vertices = {Point{0, 0}, Point{400000000, 1}, Point{0, 400000000}};
+  tin.ct.mesh.triangles = {Triangle{0, 1, 2}};
+  tin.depth = {5.0, 5.0, 5.0};
+  const auto landUpTo = [](Point tip)
+  {
+    SparseChart c;
+    const Point a{-10, -10};
+    const Point b{400000000, -10};
+    c.land = {LandArea{{Segment{a, b}, Segment{b, tip}, Segment{tip, a}}}};
+    return c;
+  };
+  CHECK(!landFaceMask(tin, landUpTo(Point{0, 0})).front());
+  CHECK(shoreFaceMask(tin, landUpTo(Point{0, 0})).front());
+  CHECK(landFaceMask(tin, landUpTo(Point{200000000, 1})).front()); // half a grid unit above the edge
+  SparseChart inside;
+  inside.land = {box(100, 100, 101, 101)};
+  CHECK(landFaceMask(tin, inside).front());
+  SparseChart around;
+  around.land = {box(-10, -10, 400000010, 400000010)};
+  CHECK(landFaceMask(tin, around).front());
+}
+
+// An end on the shore itself is not on land: the rounded point says nothing there, the face does.
+LL_TEST(isobath_that_ends_on_the_shore_is_not_on_land)
+{
+  SparseChart chart = creekChart(WallType::Coastline);
+  TinField tin = tinFromChart(chart);
+  IsoLevel along;
+  along.level = 1.0;
+  for (int f = 0; f < static_cast<int>(tin.ct.mesh.triangles.size()); ++f)
+  {
+    const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+    for (const auto &[a, b] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
+    {
+      const Point p = tin.ct.mesh.vertices[static_cast<std::size_t>(a)];
+      const Point q = tin.ct.mesh.vertices[static_cast<std::size_t>(b)];
+      if (p.y == q.y && !landFaceMask(tin, chart)[static_cast<std::size_t>(f)])
+      {
+        IsoSeg s;
+        s.ax = static_cast<double>(p.x);
+        s.ay = static_cast<double>(p.y);
+        s.bx = static_cast<double>(q.x);
+        s.by = static_cast<double>(q.y);
+        s.face = f;
+        along.segs.push_back(s);
+      }
+    }
+  }
+  REQUIRE(along.segs.size() >= 2); // one on either bank: the even-odd ray calls one of them land
+  const LandQuery land(chart.land);
+  CHECK(std::any_of(along.segs.begin(), along.segs.end(),
+                    [&land](const IsoSeg &s) { return land.contains(0.5 * (s.ax + s.bx), s.ay); }));
+  CHECK(checkIsobathInvariants(tin, chart, {along}).isobathOnLand == 0);
+}
+
+// The line crosses a strip of land between its ends and its middle; the land polygons alone tell.
+LL_TEST(isobath_over_a_strip_of_land_is_found_wherever_it_crosses)
+{
+  const auto over = [](const LandArea &land)
+  {
+    IsoLevel level;
+    level.level = 1.0;
+    level.segs.resize(1);
+    level.segs[0].bx = 100.0;
+    level.segs[0].face = -1; // no face to ask
+    return isobathSegmentsOnLand({land}, {level});
+  };
+  CHECK(over(box(70, -10, 80, 10)) == 1);
+  CHECK(over(box(70, -10, 71, 0)) == 0);    // the shore runs along the line
+  CHECK(over(box(100, -10, 120, 10)) == 0); // it ends on the shore
+  CHECK(over(box(-10, -10, 110, 10)) == 1);
+}
+
+// A sounding a hair inside the area: a ray cast in doubles puts it outside, and the chart lost the end of its data.
+LL_TEST(isobath_end_of_the_data_is_found_by_exact_signs)
+{
+  const std::array<Point, 3> corner = {Point{0, 0}, Point{0, 77950281}, Point{416983867, 77950281}};
+  const auto pastTheArea = [&corner](Point sounding)
+  {
+    SparseChart mesh;
+    for (const Point &p : corner)
+    {
+      mesh.soundings.push_back({p, 1.0});
+    }
+    mesh.soundings.push_back({Point{416983867, 0}, 1.0});
+    mesh.contours.push_back({1.0, {{corner[0], corner[2]}}}); // the edge of the area is an edge of the mesh
+    const TinField tin = tinFromChart(mesh);
+    SparseChart chart;
+    chart.soundings = {{sounding, 1.0}};
+    DeparePolygon area;
+    area.boundary = {{corner[0], corner[1]}, {corner[1], corner[2]}, {corner[2], corner[0]}};
+    chart.depare = {area};
+    const std::vector<bool> mask = isobathFaceMask(tin, chart);
+    return std::count(mask.begin(), mask.end(), true);
+  };
+  CHECK(pastTheArea(Point{354949714, 66353905}) == 1);
+  CHECK(pastTheArea(Point{354950714, 66353905}) == 1);
+  CHECK(pastTheArea(Point{0, 0}) == 1);                // on the boundary
+  CHECK(pastTheArea(Point{354950715, 66353905}) == 0); // outside: the areas do not cover the chart
+}
+
+// Depth areas end where the data end, but only on a chart whose soundings all lie in them.
+LL_TEST(isobath_stops_where_the_charted_areas_end)
+{
+  SparseChart chart;
+  chart.soundings = {Sounding{Point{0, 0}, 0.0}, Sounding{Point{200, 10}, 10.0}, Sounding{Point{0, 200}, 0.0},
+                     Sounding{Point{10, 100}, 0.0}, Sounding{Point{200, 190}, 10.0}};
+  // A notch between the arms of the area: the hull closes it, the chart has nothing there.
+  DeparePolygon area;
+  area.zmax = 10.0;
+  const std::vector<Point> ring = {Point{-1, -1},   Point{201, -1},  Point{201, 11}, Point{11, 100},
+                                   Point{201, 189}, Point{201, 201}, Point{-1, 201}};
+  for (std::size_t i = 0; i < ring.size(); ++i)
+  {
+    area.boundary.push_back(Segment{ring[i], ring[(i + 1) % ring.size()]});
+  }
+  chart.depare = {area};
+  const TinField tin = tinFromChart(chart);
+  const auto inNotch = [&]()
+  {
+    const std::vector<IsoLevel> isos = slicedMasked(tin, chart, 9.0);
+    return std::any_of(isos.front().segs.begin(), isos.front().segs.end(),
+                       [](const IsoSeg &s) { return std::max(s.ay, s.by) > 60.0 && std::min(s.ay, s.by) < 140.0; });
+  };
+  CHECK(!inNotch());
+  chart.soundings.push_back(Sounding{Point{190, 100}, 10.0});
+  CHECK(inNotch()); // a sounding outside: these areas do not tell where the data end
+}
+
+// The converter leaves out an area without a range: that is a gap amid the data, and the isobath crosses it.
+LL_TEST(isobath_crosses_a_gap_between_the_charted_areas)
+{
+  SparseChart chart;
+  for (int x = 0; x <= 400; x += 100)
+  {
+    for (int y = 0; y <= 400; y += 100)
+    {
+      chart.soundings.push_back(Sounding{Point{x, y}, 0.05 * x});
+    }
+  }
+  DeparePolygon area;
+  area.zmax = 20.0;
+  area.boundary = box(-1, -1, 401, 401).boundary;
+  const LandArea hole = box(110, 110, 190, 190);
+  area.boundary.insert(area.boundary.end(), hole.boundary.begin(), hole.boundary.end());
+  chart.depare = {area};
+  const TinField tin = tinFromChart(chart);
+  CHECK(segmentsOf(slicedMasked(tin, chart, 7.5)) == segmentsOf({contourLevel(tin, 7.5)}));
 }
 
 // Synthetic curved-slope scene through the production strip path: no land, so the check is pure

@@ -211,15 +211,22 @@ class Checker:
                     return True
         return False
 
+    def parted(self, p, q):
+        """There is land between the two: a triangle of the chart may lie across it where no coast is drawn."""
+        rows = self.land.boxed(np.minimum(p, q), np.maximum(p, q))
+        return any(0 < t < 1 for e in rows for t in contacts(p, q, *self.land.ends(e)))
+
     def inside_at(self, p, near):
         """Depth of the chart as triangulated at a vertex of a line inside a triangle, and that triangle. A place as near
-        to a side as it is rounded is on the side."""
+        to a side as it is rounded is on the side. Nothing where land parts it from a corner."""
         for f in self.face_box.boxed(p, p, near):
             c = [tuple(v) for v in self.face[f]]
             part = [(b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) for a, b in ((c[1], c[2]), (c[2], c[0]), (c[0], c[1]))]
             if sum(part) < 0:
                 part = [-v for v in part]
             if all(v * v > (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 and v > 0 for v, a, b in zip(part, (c[1], c[2], c[0]), (c[2], c[0], c[1]))):
+                if any(self.parted(p, v) for v in c):
+                    return None
                 return sum(float(v) * float(z) for v, z in zip(part, self.face_z[f])) / float(sum(part)), int(f)
         return None
 

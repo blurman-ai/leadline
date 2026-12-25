@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <limits>
 #include <vector>
 
@@ -38,17 +39,32 @@ public:
   explicit LandQuery(const std::vector<LandArea> &land);
   [[nodiscard]] bool contains(double x, double y) const;
   [[nodiscard]] bool contains(Point q) const;
+  // The centroid of a triangle, exact; it must not lie on the boundary itself.
+  [[nodiscard]] bool containsCentroid(const std::array<Point, 3> &t) const;
+
+  // A grid point inside an area or on its boundary, exact.
+  [[nodiscard]] bool covers(Point q) const;
 
 private:
+  // The part of the boundary a ray along `y` can meet.
+  [[nodiscard]] const std::vector<Segment> &boundaryAt(std::size_t area, double y) const;
+
   const std::vector<LandArea> *land_ = nullptr;
   std::vector<Box> boxes_;
   std::vector<YSlabs> slabs_;
 };
 
-// Face mask for underwater isobath extraction: true = face overlaps charted LNDARE land and must
-// not carry an L > 0 contour. A face is masked when its centroid, any vertex, or any edge midpoint
-// lies on land (conservative: a face straddling the coastline is cut too, so isobaths terminate at
-// the land boundary instead of spiking inside a land polygon). size == triangles.size().
+// true = some of the face's interior is charted LNDARE land, so no L > 0 isobath may cross it. A face that only
+// shares a corner or an edge with the shore is water (#261). Exact. size == triangles.size().
 [[nodiscard]] std::vector<bool> landFaceMask(const TinField &tin, const SparseChart &chart);
+
+// true = no L > 0 isobath may be drawn on the face: land, a corner on a quay, or beyond the end of the data.
+// The corner of a quay holds the height of its top, so the slope from there to the first sounding is nobody's bottom.
+// Depth and land areas together cover all data of an ENC (S-57 App. B.1, group 1). That is taken from a chart only if
+// each of its soundings lies in such an area, and only from the rim inwards: a gap amid the data is water.
+[[nodiscard]] std::vector<bool> isobathFaceMask(const TinField &tin, const SparseChart &chart);
+
+// true = the face is land or touches it, if only at one corner. For users that must keep off the shore.
+[[nodiscard]] std::vector<bool> shoreFaceMask(const TinField &tin, const SparseChart &chart);
 
 } // namespace leadline

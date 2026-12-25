@@ -41,7 +41,7 @@ waves and file ownership live in [backlog/QUEUE.md](../backlog/QUEUE.md).
     with live A/B compare, sections, confidence hatching, channel axes, and advisory routing.
 - **Landform objects / expected thalwegs.** *(REOPENED IN PARALLEL — author, 2026-12-23)*
   [#119](../backlog/completed/119_embayment_corridor_geometry_detection.md) embayment/corridor geometry;
-  [#118](../backlog/wip/118_expected_thalweg_geometry_first.md) geometry-expected axes;
+  [#118](../backlog/completed/118_expected_thalweg_geometry_first.md) geometry-expected axes;
   [#251](../backlog/completed/251_bank_pit_deep_object_detection.md) bank/pit objects;
   [#252](../backlog/new/252_landform_guided_surface_no_invented_extrema.md) measured surface use;
   [#253](../backlog/new/253_landform_classifier_model_layer_rendering.md) classifier/model-layer rendering.

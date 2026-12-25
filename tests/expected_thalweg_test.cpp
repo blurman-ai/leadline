@@ -501,7 +501,7 @@ LL_TEST(thalweg_does_not_climb_over_a_shoal_on_its_way_into_a_channel)
   chart.soundings.push_back({shoal, 6.0});
   const TinField base = buildMeshFromChart(chart).tin;
   const ChartedLines charted(chart, base, base);
-  const ChannelNet net(charted, ChartedFaces(base, offLand(chart, base)), pairs);
+  const ChannelNet net(charted, ChartedFaces(base, chart, offLand(chart, base)), pairs);
   REQUIRE(net.lines().size() == 1);
   const Point from{2000, middleAt(2000) + 56};
   const auto to = net.from(from, kBank, kBank, kBank);
@@ -687,7 +687,7 @@ LL_TEST(thalweg_does_not_climb_over_depths_on_its_way_into_a_channel)
   }
   const TinField base = buildMeshFromChart(chart).tin;
   const ChartedLines charted(chart, base, base);
-  const ChannelNet net(charted, ChartedFaces(base, offLand(chart, base)), pairs);
+  const ChannelNet net(charted, ChartedFaces(base, chart, offLand(chart, base)), pairs);
   const Point from{2000, middleAt(2000) + 45};
   CHECK(net.from(from, kBank, kBank, kBank).has_value());
   CHECK(!net.from(from, kBank, 9.0, 9.0).has_value());
@@ -839,7 +839,7 @@ LL_TEST(thalweg_does_not_go_up_into_a_channel_from_a_deeper_place)
   const SparseChart chart = channel(false);
   const TinField base = buildMeshFromChart(chart).tin;
   const ChartedLines charted(chart, base, base);
-  const ChannelNet net(charted, ChartedFaces(base, offLand(chart, base)), channelsOf(chart));
+  const ChannelNet net(charted, ChartedFaces(base, chart, offLand(chart, base)), channelsOf(chart));
   const Point from{1000, middleAt(1000) + 30};
   const auto to = net.from(from, kBank, kBank, kBank);
   REQUIRE(to.has_value());

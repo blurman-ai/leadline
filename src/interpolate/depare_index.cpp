@@ -26,9 +26,9 @@ bool DepareIndex::crossesRight(const SegY &s, double py, double px)
   return xc > px;
 }
 
-std::optional<DepareRange> DepareIndex::mostSpecific(const std::vector<int> &crossings) const
+std::optional<std::size_t> DepareIndex::mostSpecific(const std::vector<int> &crossings) const
 {
-  std::optional<DepareRange> best;
+  std::optional<std::size_t> best;
   double bestSpan = std::numeric_limits<double>::infinity();
   for (std::size_t area = 0; area < areas_.size(); ++area)
   {
@@ -38,10 +38,10 @@ std::optional<DepareRange> DepareIndex::mostSpecific(const std::vector<int> &cro
     }
     const DepareRange &r = areas_[area];
     const double span = r.zmax - r.zmin;
-    if (span < bestSpan || (span == bestSpan && best.has_value() && r.zmin < best->zmin))
+    if (span < bestSpan || (span == bestSpan && best.has_value() && r.zmin < areas_[*best].zmin))
     {
       bestSpan = span;
-      best = r;
+      best = area;
     }
   }
   return best;
@@ -106,12 +106,13 @@ DepareIndex::DepareIndex(const std::vector<DeparePolygon> &depare, const Quantiz
   {
     addArea(depare[area], area, yMin, yMax);
   }
+  bounds_ = areas_;
   yMinPending_ = yMin;
   yMaxPending_ = yMax;
   buildBands();
 }
 
-std::optional<DepareRange> DepareIndex::containing(const Point &p) const
+std::optional<std::size_t> DepareIndex::areaAt(const Point &p) const
 {
   if (areas_.empty())
   {
@@ -134,6 +135,25 @@ std::optional<DepareRange> DepareIndex::containing(const Point &p) const
     }
   }
   return mostSpecific(crossings);
+}
+
+std::optional<DepareRange> DepareIndex::containing(const Point &p) const
+{
+  const std::optional<std::size_t> area = areaAt(p);
+  return area.has_value() ? std::optional<DepareRange>(bounds_[*area]) : std::nullopt;
+}
+
+void DepareIndex::widenBrokenBounds(const std::vector<Sounding> &soundings)
+{
+  for (const Sounding &s : soundings)
+  {
+    const std::optional<std::size_t> area = s.role == SoundingRole::Cartographic ? areaAt(s.pos) : std::nullopt;
+    if (area.has_value())
+    {
+      bounds_[*area].zmax = std::max(bounds_[*area].zmax, s.depth);
+      bounds_[*area].zmin = std::min(bounds_[*area].zmin, s.depth);
+    }
+  }
 }
 
 } // namespace leadline

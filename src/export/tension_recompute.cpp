@@ -259,8 +259,8 @@ void emitIsoLevelsLayer(SceneProbe &probe, const std::string &name, const std::v
   {
     for (const IsoSeg &s : lv.segs)
     {
-      pts.push_back(Vec3{q.toWorldX(s.ax), q.toWorldY(s.ay), lv.level});
-      pts.push_back(Vec3{q.toWorldX(s.bx), q.toWorldY(s.by), lv.level});
+      pts.push_back(Vec3{gridToWorldX(q, s.ax), gridToWorldY(q, s.ay), lv.level});
+      pts.push_back(Vec3{gridToWorldX(q, s.bx), gridToWorldY(q, s.by), lv.level});
     }
   }
   if (!pts.empty())
@@ -347,19 +347,15 @@ std::string makeCacheKey(const std::string &chartPath, const std::optional<std::
   oss << std::setprecision(17) << chartPath << "|";
   if (crop)
     oss << (*crop)[0] << "," << (*crop)[1] << "," << (*crop)[2] << "," << (*crop)[3];
-  // Mesh-shape fields only: these are the fields prepareTensionMesh reads. PDE/geomorph knobs are
-  // deliberately absent so interactive knob moves reuse the same ODT/CDT cache entry.
-  oss << "|" << holdout << "|mesh=" << params.densityFactor << "," << params.minSpacingM << "," << params.maxSpacingM
-      << "," << params.maxFreeNodes << "," << params.odtIters << "," << params.channelBeds;
+  oss << "|" << holdout << "|mesh=" << tensionMeshKey(params);
   return oss.str();
 }
 
 void populateHoldoutLayerAndMetrics(SceneProbe &probe, const TensionRecomputeSession::CachedScene &c,
-                                    const TinField &tensTin, const std::vector<bool> &tensMask,
-                                    TensionRecomputeMetrics &metrics)
+                                    const TinField &tensTin, TensionRecomputeMetrics &metrics)
 {
   const Quantizer &q = c.naiveMesh->quant;
-  const IsoLevel synthIso = contourLevel(tensTin, c.holdoutLevel, tensMask);
+  const IsoLevel synthIso = contourLevel(tensTin, c.holdoutLevel, isobathFaceMask(tensTin, c.workChart));
   const std::vector<Segment> synthSegs = isoToSegments(synthIso);
   emitSegmentsLayer(probe, c.truthSegments, q, Attr{"truth/holdout", "#00ff88", 0.0, {}}, c.holdoutLevel);
   emitSegmentsLayer(probe, c.naiveIsoSegments, q, Attr{"naive/isobath", "#ff6b6b", 0.0, {}}, c.holdoutLevel);
@@ -376,19 +372,15 @@ void populateHoldoutLayerAndMetrics(SceneProbe &probe, const TensionRecomputeSes
   metrics.p95M = rStats.p95;
 }
 
-DensifyParams recomputeDensifyParams()
+// The isobaths of the product (`leadline densify`) with its default parameters, by the same function.
+void emitProductIsobaths(SceneProbe &probe, const TensionSurfaceResult &surface, const SparseChart &chart,
+                         const Quantizer &q)
 {
-  DensifyParams dp;
-  dp.interval = 2.0;
-  return dp;
-}
-
-void emitAdaptiveSynthetic(SceneProbe &probe, const TinField &tin, const SparseChart &chart,
-                           const std::vector<bool> &mask, const Quantizer &q)
-{
-  const DensifyParams dp = recomputeDensifyParams();
-  const std::vector<double> levels = densifiedLevels(chart, dp);
-  emitIsoLevelsLayer(probe, "synthetic/live", densifyAdaptive(tin, chart.scaleX, dp, levels, mask), q, "#38bdf8");
+  SurfaceBuild product;
+  product.tin = surface.tin;
+  product.bedNode = surface.bedNode;
+  sliceBuiltSurface(product, chart, SurfaceParams{});
+  emitIsoLevelsLayer(probe, "synthetic/live", product.isobaths, q, "#38bdf8");
 }
 
 TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, const TensionSurfaceParams &params)
@@ -411,7 +403,7 @@ TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, 
     entry.workChart = std::move(full);
   }
   entry.naiveMesh.emplace(buildMeshFromChart(entry.workChart));
-  entry.landMask = landFaceMask(entry.naiveMesh->tin, entry.workChart);
+  entry.landMask = isobathFaceMask(entry.naiveMesh->tin, entry.workChart);
   if (entry.hasHoldout)
   {
     entry.naiveIsoSegments = isoToSegments(contourLevel(entry.naiveMesh->tin, spec.holdout, entry.landMask));
@@ -511,7 +503,6 @@ OutputProvenance recomputeProvenance(const TensionSurfaceParams &tension)
 {
   SurfaceParams surfaceParams;
   surfaceParams.tension = tension;
-  surfaceParams.densify = recomputeDensifyParams();
   return params::makeOutputProvenance(surface::SurfaceMethod::Tension, surfaceParams);
 }
 
@@ -521,7 +512,6 @@ RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest
   std::string presetId;
   const CachedScene &c = getOrPrepare(req, presetId);
   const TensionSurfaceResult res = solveTensionSurface(c.odtCache, c.naiveMesh->tin, c.workChart, req.params);
-  const std::vector<bool> tensMask = landFaceMask(res.tin, c.workChart);
   const Quantizer &q = c.naiveMesh->quant;
 
   RecomputeOutput out;
@@ -539,9 +529,9 @@ RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest
   emitChartBaseLayers(probe, c.workChart, q);
   emitSoundingsLayer(probe, c.workChart, q);
   if (c.hasHoldout)
-    populateHoldoutLayerAndMetrics(probe, c, res.tin, tensMask, out.metrics);
+    populateHoldoutLayerAndMetrics(probe, c, res.tin, out.metrics);
   else
-    emitAdaptiveSynthetic(probe, res.tin, c.workChart, tensMask, q);
+    emitProductIsobaths(probe, res, c.workChart, q);
   out.scene = probe.scene();
   out.metrics.wallMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
   return out;

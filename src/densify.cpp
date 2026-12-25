@@ -7,7 +7,9 @@
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
+#include <limits>
 #include <map>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -42,6 +44,27 @@ std::vector<double> sourceLevels(const SparseChart &chart)
   std::sort(src.begin(), src.end());
   src.erase(std::unique(src.begin(), src.end()), src.end());
   return src;
+}
+
+// Whole multiples of the interval below the deepest charted contour, down to the deepest sounding (#266). The first
+// keeps half an interval from the contour, so the two do not run as one line.
+void appendLevelsBelow(const SparseChart &chart, const std::vector<double> &src, const DensifyParams &p,
+                       std::vector<double> &out)
+{
+  double deepest = 0.0;
+  for (const Sounding &s : chart.soundings)
+  {
+    deepest = s.role == SoundingRole::Cartographic ? std::max(deepest, s.depth) : deepest;
+  }
+  if (src.empty() || p.interval <= 0.0)
+  {
+    return;
+  }
+  const double end = std::min(p.maxDepth + 1e-9, deepest - 1e-9);
+  for (double k = std::ceil(src.back() / p.interval + 0.5 - 1e-9); k * p.interval < end; ++k)
+  {
+    out.push_back(k * p.interval);
+  }
 }
 
 // Ordinal number of level in global grid with step interval from base. One grid per chart
@@ -96,6 +119,7 @@ std::vector<double> densifiedLevels(const SparseChart &chart, const DensifyParam
       }
     }
   }
+  appendLevelsBelow(chart, src, p, out);
   return out;
 }
 
@@ -203,6 +227,156 @@ std::vector<IsoLevel> contourLevelsMasked(const TinField &tin, const std::vector
 namespace
 {
 
+class Links
+{
+public:
+  explicit Links(std::size_t n) : parent_(n) { std::iota(parent_.begin(), parent_.end(), std::size_t{0}); }
+
+  std::size_t rootOf(std::size_t v)
+  {
+    while (parent_[v] != v)
+    {
+      parent_[v] = parent_[parent_[v]];
+      v = parent_[v];
+    }
+    return v;
+  }
+
+  void join(std::size_t a, std::size_t b) { parent_[rootOf(b)] = rootOf(a); }
+
+private:
+  std::vector<std::size_t> parent_;
+};
+
+// What the chart says at a vertex: the depth of its sounding, and whether the bed of a channel was laid through it.
+struct Witness
+{
+  double sounding = std::numeric_limits<double>::lowest();
+  bool bed = false;
+};
+
+std::vector<Witness> witnesses(const TinField &tin, const SparseChart &chart, const std::vector<char> &bedNode)
+{
+  std::map<std::pair<std::int64_t, std::int64_t>, double> at;
+  for (const Sounding &s : chart.soundings)
+  {
+    if (s.role == SoundingRole::Cartographic)
+    {
+      double &deepest = at.try_emplace({s.pos.x, s.pos.y}, s.depth).first->second;
+      deepest = std::max(deepest, s.depth);
+    }
+  }
+  std::vector<Witness> out(tin.depth.size());
+  for (std::size_t i = 0; i < out.size(); ++i)
+  {
+    const Point &p = tin.ct.mesh.vertices[i];
+    const auto found = at.find({p.x, p.y});
+    out[i].sounding = found == at.end() ? out[i].sounding : found->second;
+    out[i].bed = i < bedNode.size() && bedNode[i] != 0;
+  }
+  return out;
+}
+
+// The water deeper than one level: its vertices in connected hollows, and what the chart knows of each.
+class Hollows
+{
+public:
+  Hollows(const TinField &tin, const std::vector<Witness> &known, double level)
+      : below_(vertexBelowLevel(tin, level)), links_(below_.size()), soundings_(below_.size(), 0),
+        bed_(below_.size(), 0)
+  {
+    for (const Triangle &t : tin.ct.mesh.triangles)
+    {
+      for (const auto &[a, b] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
+      {
+        if (deep(a) && deep(b))
+        {
+          links_.join(static_cast<std::size_t>(a), static_cast<std::size_t>(b));
+        }
+      }
+    }
+    for (std::size_t i = 0; i < below_.size(); ++i)
+    {
+      const std::size_t root = links_.rootOf(i);
+      soundings_[root] += known[i].sounding > level ? 1 : 0;
+      bed_[root] = bed_[root] != 0 || (known[i].bed && below_[i] == 0) ? 1 : 0;
+    }
+  }
+
+  // One sounding is a depth without a shape. Two give the hollow an extent, or one and the walls of its channel.
+  bool charted(const Triangle &t)
+  {
+    const int corner = deep(t.a) ? t.a : (deep(t.b) ? t.b : t.c);
+    const std::size_t root = links_.rootOf(static_cast<std::size_t>(corner));
+    return deep(corner) && soundings_[root] + bed_[root] >= 2 && soundings_[root] > 0;
+  }
+
+private:
+  [[nodiscard]] bool deep(int v) const { return below_[static_cast<std::size_t>(v)] == 0; }
+
+  std::vector<char> below_; // the side the isobath itself gave the vertex: `below` is shallower than the level
+  Links links_;
+  std::vector<int> soundings_;
+  std::vector<int> bed_;
+};
+
+// The segments of one level joined end to end.
+Links linesOf(const IsoLevel &iso)
+{
+  Links lines(iso.segs.size());
+  std::map<std::pair<double, double>, std::size_t> ends;
+  for (std::size_t i = 0; i < iso.segs.size(); ++i)
+  {
+    const IsoSeg &s = iso.segs[i];
+    lines.join(ends.try_emplace({s.ax, s.ay}, i).first->second, i);
+    lines.join(ends.try_emplace({s.bx, s.by}, i).first->second, i);
+  }
+  return lines;
+}
+
+// Lines are kept or dropped whole: on a curved surface a line also runs through faces with no deep corner.
+void keepChartedLines(const TinField &tin, Hollows &hollows, IsoLevel &iso)
+{
+  Links lines = linesOf(iso);
+  std::vector<char> keep(iso.segs.size(), 0);
+  for (std::size_t i = 0; i < iso.segs.size(); ++i)
+  {
+    if (hollows.charted(tin.ct.mesh.triangles[static_cast<std::size_t>(iso.segs[i].face)]))
+    {
+      keep[lines.rootOf(i)] = 1;
+    }
+  }
+  std::vector<IsoSeg> kept;
+  for (std::size_t i = 0; i < iso.segs.size(); ++i)
+  {
+    if (keep[lines.rootOf(i)] != 0)
+    {
+      kept.push_back(iso.segs[i]);
+    }
+  }
+  iso.segs = std::move(kept);
+}
+
+} // namespace
+
+void dropUnchartedHollows(const TinField &tin, const SparseChart &chart, const std::vector<char> &bedNode,
+                          std::vector<IsoLevel> &isos)
+{
+  const std::vector<double> levels = sourceLevels(chart);
+  const std::vector<Witness> known = witnesses(tin, chart, bedNode);
+  for (IsoLevel &iso : isos)
+  {
+    if (!levels.empty() && iso.level > levels.back() && !iso.segs.empty())
+    {
+      Hollows hollows(tin, known, iso.level);
+      keepChartedLines(tin, hollows, iso);
+    }
+  }
+}
+
+namespace
+{
+
 struct SliceJob
 {
   const TinField &tin;
@@ -211,21 +385,22 @@ struct SliceJob
   bool adaptive;
   std::vector<bool> *maskOut;
   const C1Surface *c1;
+  const std::vector<char> bedNode;
 };
 
 std::vector<IsoLevel> runSlice(const SliceJob &job)
 {
   const std::vector<double> levels = densifiedLevels(job.chart, job.p);
-  const std::vector<bool> landMask = landFaceMask(job.tin, job.chart);
+  const std::vector<bool> landMask = isobathFaceMask(job.tin, job.chart);
   if (job.maskOut != nullptr)
   {
     *job.maskOut = landMask;
   }
-  if (!job.adaptive)
-  {
-    return contourLevelsMaskedImpl(job.tin, levels, landMask, job.c1);
-  }
-  return densifyAdaptiveImpl(AdaptiveSlice{job.tin, job.chart.scaleX, job.p, levels, landMask, job.c1});
+  std::vector<IsoLevel> out =
+      job.adaptive ? densifyAdaptiveImpl(AdaptiveSlice{job.tin, job.chart.scaleX, job.p, levels, landMask, job.c1})
+                   : contourLevelsMaskedImpl(job.tin, levels, landMask, job.c1);
+  dropUnchartedHollows(job.tin, job.chart, job.bedNode, out);
+  return out;
 }
 
 } // namespace
@@ -233,7 +408,7 @@ std::vector<IsoLevel> runSlice(const SliceJob &job)
 std::vector<IsoLevel> sliceChartSurface(const TinField &tin, const SparseChart &chart, const DensifyParams &p,
                                         bool adaptive, std::vector<bool> *maskOut)
 {
-  return runSlice(SliceJob{tin, chart, p, adaptive, maskOut, nullptr});
+  return runSlice(SliceJob{tin, chart, p, adaptive, maskOut, nullptr, {}});
 }
 
 void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart,
@@ -489,14 +664,14 @@ std::vector<IsoLevel> densifyChartCanonical(const SparseChart &chart, const Dens
   return sliceChartSurface(surfaceOut.tin, chart, p, adaptive, maskOut);
 }
 
-namespace
-{
-
 void sliceBuiltSurface(SurfaceBuild &out, const SparseChart &chart, const SurfaceParams &params)
 {
-  out.isobaths =
-      runSlice(SliceJob{out.tin, chart, params.densify, params.densify.adaptive, &out.landMask, out.c1.get()});
+  out.isobaths = runSlice(
+      SliceJob{out.tin, chart, params.densify, params.densify.adaptive, &out.landMask, out.c1.get(), out.bedNode});
 }
+
+namespace
+{
 
 SurfaceBuild buildNaiveEntry(const SparseChart &chart, const SurfaceParams &params)
 {
@@ -673,6 +848,7 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;
   out.heightEvidence = std::move(tension.heightEvidence);
+  out.bedNode = std::move(tension.bedNode);
   sliceBuiltSurface(out, chart, params);
   return out;
 }

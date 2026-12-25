@@ -4,10 +4,12 @@
 #include <array>
 #include <cstddef>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <queue>
 
 #include "cdt.h"
+#include "chart_reader.h"
 #include "geomorph/ring_topology.h"
 #include "predicates.h"
 
@@ -19,19 +21,41 @@ namespace
 
 constexpr double kUnknown = std::numeric_limits<double>::quiet_NaN();
 constexpr double kNoLimit = std::numeric_limits<double>::infinity();
-constexpr int kDry = std::numeric_limits<int>::max(); // part of the faces without water
+constexpr int kDry = std::numeric_limits<int>::max() - 1; // part of the faces without water
+using Ends = std::pair<std::pair<std::int64_t, std::int64_t>, std::pair<std::int64_t, std::int64_t>>;
+
+Ends endsOf(Point a, Point b)
+{
+  const std::pair<std::int64_t, std::int64_t> p{a.x, a.y};
+  const std::pair<std::int64_t, std::int64_t> q{b.x, b.y};
+  return std::minmax(p, q);
+}
+
+// Depth of every charted isobath segment; of two on one place the shallower.
+std::map<Ends, double> levelsOf(const SparseChart &chart)
+{
+  std::map<Ends, double> out;
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &s : c.segments)
+    {
+      const auto [it, fresh] = out.emplace(endsOf(s.a, s.b), c.level);
+      it->second = std::min(it->second, c.level);
+    }
+  }
+  return out;
+}
+
+constexpr int kSlope = std::numeric_limits<int>::max(); // the part of a face that passes the level
 
 } // namespace
 
-ChartedFaces::ChartedFaces(const TinField &base, std::vector<char> water)
+ChartedFaces::ChartedFaces(const TinField &base, const SparseChart &chart, std::vector<char> water)
     : base_(base), dcel_(buildDcel(base.ct)), water_(std::move(water)), around_(base.ct.mesh.vertices.size()),
       edgeOf_(base.ct.mesh.triangles.size(), -1), drawn_(base.ct.mesh.vertices.size(), 0)
 {
-  for (const ConstraintSegment &c : base.ct.constrained)
-  {
-    drawn_[static_cast<std::size_t>(c.u)] = 1;
-    drawn_[static_cast<std::size_t>(c.v)] = 1;
-  }
+  collectLines(chart);
+  collectLevels();
   for (std::size_t f = 0; f < base.ct.mesh.triangles.size(); ++f)
   {
     const Triangle &t = base.ct.mesh.triangles[f];
@@ -48,6 +72,42 @@ ChartedFaces::ChartedFaces(const TinField &base, std::vector<char> water)
     }
   }
   collectShots();
+}
+
+void ChartedFaces::collectLines(const SparseChart &chart)
+{
+  const std::map<Ends, double> levels = levelsOf(chart);
+  for (const ConstraintSegment &c : base_.ct.constrained)
+  {
+    const auto u = static_cast<std::size_t>(c.u);
+    const auto v = static_cast<std::size_t>(c.v);
+    drawn_[u] = drawn_[v] = 1;
+    lines_.emplace_back(base_.ct.mesh.vertices[u], base_.ct.mesh.vertices[v]);
+    // A piece of a segment that the triangulation has split is not found; its deeper end is not on a shallower line.
+    const auto known = levels.find(endsOf(lines_.back().first, lines_.back().second));
+    const auto [least, most] = std::minmax(base_.depth[u], base_.depth[v]);
+    const double ofEnds = c.wall ? least : most;
+    lineDepth_.push_back(known != levels.end() && !c.wall ? known->second : ofEnds);
+  }
+  lineIndex_.build(lines_);
+  lineLevels_ = lineDepth_;
+  std::sort(lineLevels_.begin(), lineLevels_.end());
+  lineLevels_.erase(std::unique(lineLevels_.begin(), lineLevels_.end()), lineLevels_.end());
+}
+
+void ChartedFaces::collectLevels()
+{
+  std::map<std::pair<int, int>, double> levels;
+  for (std::size_t i = 0; i < lines_.size(); ++i)
+  {
+    levels.emplace(std::minmax(base_.ct.constrained[i].u, base_.ct.constrained[i].v), lineDepth_[i]);
+  }
+  for (const HalfEdge &he : dcel_.halfEdges)
+  {
+    const int to = dcel_.halfEdges[static_cast<std::size_t>(he.next)].origin;
+    const auto it = he.constrained ? levels.find(std::minmax(he.origin, to)) : levels.end();
+    edgeLevel_.push_back(it != levels.end() ? it->second : kNoLimit);
+  }
 }
 
 void ChartedFaces::collectShots()
@@ -148,6 +208,34 @@ double ChartedFaces::limitAt(Point p, double level)
   return lineLeast <= level ? lineMost : inside;
 }
 
+double ChartedFaces::lineAcross(Point a, Point b, double level) const
+{
+  double out = kNoLimit;
+  const auto look = [&](std::size_t i)
+  {
+    if (lineDepth_[i] >= level && lineDepth_[i] < out && segmentsTouch(a, b, lines_[i].first, lines_[i].second))
+    {
+      out = lineDepth_[i];
+    }
+    return false; // go on to the next one
+  };
+  static_cast<void>(lineIndex_.anyAlong(a, b, look));
+  return out;
+}
+
+bool ChartedFaces::besideShallower(Point p, double depth)
+{
+  const auto shallower = [&](int v)
+  { return drawn_[static_cast<std::size_t>(v)] != 0 && base_.depth[static_cast<std::size_t>(v)] < depth; };
+  const std::vector<int> faces = facesAt(p);
+  return std::any_of(faces.begin(), faces.end(),
+                     [&](int f)
+                     {
+                       const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(f)];
+                       return shallower(t.a) || shallower(t.b) || shallower(t.c);
+                     });
+}
+
 std::set<int> ChartedFaces::waterOf(const std::vector<Point> &ring, double level)
 {
   const std::vector<int> &part = partsAt(level);
@@ -188,15 +276,105 @@ const std::vector<int> &ChartedFaces::partsAt(double level)
   {
     part.assign(base_.ct.mesh.triangles.size(), -1);
     std::transform(water_.begin(), water_.end(), part.begin(), [](char wet) { return wet != 0 ? -1 : kDry; });
-    for (std::size_t f = 0; f < part.size(); ++f)
+    spreadParts(part, level);
+  }
+  return part;
+}
+
+// A triangle with one corner deeper than the level and one shallower is the slope that the line runs along. Where the
+// line is not drawn there, at a steep wall or at the frame, it is still no way from one side of the line to the other.
+const std::vector<int> &ChartedFaces::watersAt(double level)
+{
+  const auto [it, fresh] = waters_.try_emplace(level);
+  std::vector<int> &part = it->second;
+  if (fresh)
+  {
+    for (const Triangle &t : base_.ct.mesh.triangles)
     {
-      if (part[f] < 0)
+      const auto [least, most] =
+          std::minmax({base_.depth[static_cast<std::size_t>(t.a)], base_.depth[static_cast<std::size_t>(t.b)],
+                       base_.depth[static_cast<std::size_t>(t.c)]});
+      part.push_back(least < level && most > level ? kSlope : -1);
+    }
+    spreadParts(part, level);
+  }
+  return part;
+}
+
+double ChartedFaces::lineBetween(Point sounding, const std::vector<Point> &places, double from, double to,
+                                 const Within &within)
+{
+  const auto first = std::lower_bound(lineLevels_.begin(), lineLevels_.end(), from);
+  const auto last = std::lower_bound(first, lineLevels_.end(), to);
+  const auto found = std::find_if(first, last, [&](double level) { return !joined(sounding, places, level, within); });
+  return found == last ? kNoLimit : *found;
+}
+
+// All faces at one of the places can be reached from the sounding. The parts of the whole chart rule most out at once.
+bool ChartedFaces::joined(Point sounding, const std::vector<Point> &places, double level, const Within &within)
+{
+  const std::vector<int> &water = watersAt(level);
+  const auto partOf = [&](int f) { return water[static_cast<std::size_t>(f)]; };
+  std::vector<int> open = facesAt(sounding);
+  open.erase(std::remove_if(open.begin(), open.end(), [&](int f) { return partOf(f) == kSlope; }), open.end());
+  std::set<int> parts;
+  std::transform(open.begin(), open.end(), std::inserter(parts, parts.end()), partOf);
+  const auto anyPlace = [&](const std::function<bool(int)> &reached)
+  {
+    return std::any_of(places.begin(), places.end(),
+                       [&](Point p)
+                       {
+                         const std::vector<int> at = facesAt(p);
+                         return !at.empty() && std::all_of(at.begin(), at.end(), reached);
+                       });
+  };
+  if (!anyPlace([&](int f) { return parts.count(partOf(f)) > 0; }))
+  {
+    return false;
+  }
+  const std::set<int> seen =
+      reachedFrom(open, level, [&](int f) { return partOf(f) != kSlope && within(cornersOf(f)); });
+  return anyPlace([&](int f) { return seen.count(f) > 0; });
+}
+
+// The faces of `open` and all that can be reached from them over faces that `takes` takes.
+std::set<int> ChartedFaces::reachedFrom(std::vector<int> open, double level,
+                                        const std::function<bool(int)> &takes) const
+{
+  std::set<int> seen(open.begin(), open.end());
+  while (!open.empty())
+  {
+    const int face = open.back();
+    open.pop_back();
+    for (const int next : nextTo(face, level))
+    {
+      if (seen.count(next) == 0 && takes(next))
       {
-        spreadPart(part, static_cast<int>(f), level);
+        seen.insert(next);
+        open.push_back(next);
       }
     }
   }
-  return part;
+  return seen;
+}
+
+std::array<Point, 3> ChartedFaces::cornersOf(int face) const
+{
+  const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::vector<Point> &v = base_.ct.mesh.vertices;
+  return {v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)], v[static_cast<std::size_t>(t.c)]};
+}
+
+// Numbers every face that has no part yet.
+void ChartedFaces::spreadParts(std::vector<int> &part, double level) const
+{
+  for (std::size_t f = 0; f < part.size(); ++f)
+  {
+    if (part[f] < 0)
+    {
+      spreadPart(part, static_cast<int>(f), level);
+    }
+  }
 }
 
 // Gives the number of its first face to everything that can be reached from it.
@@ -206,18 +384,15 @@ void ChartedFaces::spreadPart(std::vector<int> &part, int from, double level) co
   part[static_cast<std::size_t>(from)] = from;
   while (!open.empty())
   {
-    int h = edgeOf_[static_cast<std::size_t>(open.back())];
+    const int face = open.back();
     open.pop_back();
-    for (int k = 0; k < 3; ++k)
+    for (const int next : nextTo(face, level))
     {
-      const HalfEdge &he = dcel_.halfEdges[static_cast<std::size_t>(h)];
-      const int next = he.twin >= 0 ? dcel_.halfEdges[static_cast<std::size_t>(he.twin)].face : -1;
-      if (next >= 0 && part[static_cast<std::size_t>(next)] < 0 && !divides(he, level))
+      if (part[static_cast<std::size_t>(next)] < 0)
       {
         part[static_cast<std::size_t>(next)] = from;
         open.push_back(next);
       }
-      h = he.next;
     }
   }
 }
@@ -260,7 +435,7 @@ void ChartedFaces::enter(Walk &walk, int face, int from)
     const HalfEdge &he = dcel_.halfEdges[static_cast<std::size_t>(h)];
     const int side = std::max(h, he.twin);
     const double way = before + dist(at, middleOf(h));
-    if (he.twin >= 0 && !divides(he, walk.level) && way < walk.stops[side].way)
+    if (he.twin >= 0 && edgeLevel_[static_cast<std::size_t>(h)] > walk.level && way < walk.stops[side].way)
     {
       walk.stops[side] = {way, from};
       walk.open.emplace(way, side);
@@ -309,11 +484,22 @@ std::vector<Point> ChartedFaces::wayAround(Point a, Point b, const std::set<int>
   return {};
 }
 
-bool ChartedFaces::divides(const HalfEdge &he, double level) const
+// The faces beside one that no line at `level` or shallower divides from it.
+std::vector<int> ChartedFaces::nextTo(int face, double level) const
 {
-  const int to = dcel_.halfEdges[static_cast<std::size_t>(he.next)].origin;
-  return he.constrained && base_.depth[static_cast<std::size_t>(he.origin)] <= level &&
-         base_.depth[static_cast<std::size_t>(to)] <= level;
+  std::vector<int> out;
+  int h = edgeOf_[static_cast<std::size_t>(face)];
+  for (int k = 0; k < 3; ++k)
+  {
+    const HalfEdge &he = dcel_.halfEdges[static_cast<std::size_t>(h)];
+    const int next = he.twin >= 0 ? dcel_.halfEdges[static_cast<std::size_t>(he.twin)].face : -1;
+    if (next >= 0 && edgeLevel_[static_cast<std::size_t>(h)] > level)
+    {
+      out.push_back(next);
+    }
+    h = he.next;
+  }
+  return out;
 }
 
 // Depth at `p` over the triangulated hole with the given rim.

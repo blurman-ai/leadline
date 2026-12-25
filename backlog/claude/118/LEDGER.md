@@ -149,3 +149,15 @@ So this measure tells about the surface, not about the lines; opening these dams
 Depths on the lines: nothing is known on a stretch of source `Shape` but that the bottom is not above its banks. DEST (eq. 1) gives a slope from the bank level at the head to the first charted
 depth. In leadline that can only be a soft target like the bed of #258, never a fixed depth. The nodes must go into the mesh along the line, else edges from bank to bank stay. It changes depths, so
 it needs the hold-out gate of #161, and it can close a new isobath around a bay: count these.
+
+## 2026-12-26 — third review, and master's surface work merged
+
+The review found an end that nobody read: NO3B1208 (34992, 35995), a place on a channel inside the triangle 100/186/100, 108 m after a sounding of 186. `ChartedLines::descent` now reads the way at its end inside a triangle too, so the last
+stretch to a channel (`ChannelNet::from`) keeps to the same rule: soundings of the triangle tell of a climb, corners on charted lines do not. A place within the rounding of the grid from a side is on the side.
+`check_thalwegs.py` reads every vertex of a line inside a triangle, with the cause by the corners, and reads nothing where land parts the place from a corner (JP44MONC (24143, 18964): the triangle lies across an island).
+
+The lines of the second review under the new check on 27 charts had more climbs at soundings, the worst US3EC08M (16350, 175113), 32.6 to 20.8 m. Now, after merging `4c625654` (#261, #262, #266, #267, #268):
+land 0, joins 0, overlap 0, cross 0, isobath 0, over 0, spot 1 (AU439145, 0.13 m, accepted), slope 34, false dams 199, beside 14. The place on NO3B1208 is one of the slopes: both shallow corners are on the isobath of 100 m. Slopes are
+accepted: the chart does not decide them.
+
+Test `thalweg_way_that_ends_inside_a_triangle_is_read_there_too`; it fails without the new reading.

@@ -90,7 +90,7 @@ No depth assignment, carving, insertion or surface guidance in this ticket. No r
 
 ## Result, 2026-12-25
 
-Done on `t/118-expected-thalwegs`, waits for review. Construction: DECISIONS.md, 2026-12-25 (#118). Numbers for all charts, known defects and what #252 needs: `backlog/claude/118/LEDGER.md`. Pictures are drawn by
+Done on `t/118-expected-thalwegs`, done after three reviews. Construction: DECISIONS.md, 2026-12-25 (#118). Numbers for all charts, known defects and what #252 needs: `backlog/claude/118/LEDGER.md`. Pictures are drawn by
 `tools/plot_thalwegs.py` (gate PNGs stay out of git). The construction differs from the work split above: flat regions and their skeleton instead of compartments of #119, by decision of the author. A class per stretch
 (`ThalwegSource`) takes the place of a numeric confidence.
 
@@ -100,6 +100,11 @@ only for its wording: isobaths are crossed, downwards, by design.
 After the review (2026-12-25): land, climbs, joins and overlaps are checked by a tool that shares no code with the lines (`tools/check_thalwegs.py`): no land, no false joins, no overlaps on 27 charts.
 
 After the second review (2026-12-25): climbs are held against the deepest place reached. Those over an isobath or a sounding are fixed but for one of 0.13 m; false dams of the plain triangulation are counted apart, and the product still has them in bays (#252).
+
+After the third review (2026-12-26): a way is read at its end inside a triangle too, by the same rule, also on the last stretch to a channel, and the check does the same at every vertex.
+
+Known and accepted: one climb of 0.13 m over the uncertainty, AU439145 (5870, 48899), and the slopes off a bank with nothing shallower charted, among them NO3B1208 (34992, 35995), 186 to 108 m in a triangle whose other two
+corners are on isobaths of 100 m.
 
 Deferred, does not block the merge: where the width and the ends come from as part of the object. A line keeps the width at every vertex, the source of every stretch and the line it joins, but not which two charted
 lines gave the width, nor whether an end is a sounding, a vertex of an isobath or a place on a channel. The drain knows both (`DrainNode::a`, `b`, `banks`); it needs a place in `ThalwegLine` and in the file format.
