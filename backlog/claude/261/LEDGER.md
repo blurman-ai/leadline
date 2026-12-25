@@ -3,8 +3,8 @@
 ## 2026-12-25 — #261: who used the closed mask, and what is drawn now
 
 **Why the mask was closed (#151, `81ca084`).** First because point samples missed islands inside one face; the overlap test cured that. It was closed (touch counts) so that no isobath ends exactly on
-the shore: the ray cast of the checker answers at random for a rounded point on a land edge. The new checker asks the face: a segment of a face without land inside is not on land. It takes the exact
-mask from the chart itself, not from the slicer. Test: `isobath_that_ends_on_the_shore_is_not_on_land`.
+the shore: the ray cast of the checker answers at random for a rounded point on a land edge. The new checker cuts each segment by the land polygons and asks its parts; it knows
+neither faces nor masks (since the review, see #266). Test: `isobath_that_ends_on_the_shore_is_not_on_land`.
 
 **The masks now** (`src/land_mask.h`):
 

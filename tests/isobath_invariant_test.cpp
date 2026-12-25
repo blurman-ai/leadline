@@ -16,6 +16,7 @@
 #include "test_harness.h"
 #include "tin_build.h"
 #include "validate/isobath_invariants.h"
+#include "validate/isobath_land_check.h"
 #include "validate/strip_bench.h"
 
 #ifndef LEADLINE_FIXTURES_DIR
@@ -282,6 +283,52 @@ LL_TEST(isobath_that_ends_on_the_shore_is_not_on_land)
   CHECK(std::any_of(along.segs.begin(), along.segs.end(),
                     [&land](const IsoSeg &s) { return land.contains(0.5 * (s.ax + s.bx), s.ay); }));
   CHECK(checkIsobathInvariants(tin, chart, {along}).isobathOnLand == 0);
+}
+
+// The line crosses a strip of land between its ends and its middle; the land polygons alone tell.
+LL_TEST(isobath_over_a_strip_of_land_is_found_wherever_it_crosses)
+{
+  const auto over = [](const LandArea &land)
+  {
+    IsoLevel level;
+    level.level = 1.0;
+    level.segs.resize(1);
+    level.segs[0].bx = 100.0;
+    level.segs[0].face = -1; // no face to ask
+    return isobathSegmentsOnLand({land}, {level});
+  };
+  CHECK(over(box(70, -10, 80, 10)) == 1);
+  CHECK(over(box(70, -10, 71, 0)) == 0);    // the shore runs along the line
+  CHECK(over(box(100, -10, 120, 10)) == 0); // it ends on the shore
+  CHECK(over(box(-10, -10, 110, 10)) == 1);
+}
+
+// A sounding a hair inside the area: a ray cast in doubles puts it outside, and the chart lost the end of its data.
+LL_TEST(isobath_end_of_the_data_is_found_by_exact_signs)
+{
+  const std::array<Point, 3> corner = {Point{0, 0}, Point{0, 77950281}, Point{416983867, 77950281}};
+  const auto pastTheArea = [&corner](Point sounding)
+  {
+    SparseChart mesh;
+    for (const Point &p : corner)
+    {
+      mesh.soundings.push_back({p, 1.0});
+    }
+    mesh.soundings.push_back({Point{416983867, 0}, 1.0});
+    mesh.contours.push_back({1.0, {{corner[0], corner[2]}}}); // the edge of the area is an edge of the mesh
+    const TinField tin = tinFromChart(mesh);
+    SparseChart chart;
+    chart.soundings = {{sounding, 1.0}};
+    DeparePolygon area;
+    area.boundary = {{corner[0], corner[1]}, {corner[1], corner[2]}, {corner[2], corner[0]}};
+    chart.depare = {area};
+    const std::vector<bool> mask = isobathFaceMask(tin, chart);
+    return std::count(mask.begin(), mask.end(), true);
+  };
+  CHECK(pastTheArea(Point{354949714, 66353905}) == 1);
+  CHECK(pastTheArea(Point{354950714, 66353905}) == 1);
+  CHECK(pastTheArea(Point{0, 0}) == 1);                // on the boundary
+  CHECK(pastTheArea(Point{354950715, 66353905}) == 0); // outside: the areas do not cover the chart
 }
 
 // Depth areas end where the data end, but only on a chart whose soundings all lie in them.

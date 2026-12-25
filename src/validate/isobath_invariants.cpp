@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "land_mask.h"
+#include "validate/isobath_land_check.h"
 
 namespace leadline
 {
@@ -111,43 +112,11 @@ bool endpointLegit(const TinField &tin, const std::map<EdgeKey, EdgeInfo> &edges
 
 double normZero(double v) { return v == 0.0 ? 0.0 : v; }
 
-bool segmentOnLand(const LandQuery &land, const IsoSeg &s)
-{
-  const double mx = 0.5 * (s.ax + s.bx);
-  const double my = 0.5 * (s.ay + s.by);
-  return land.contains(mx, my) || land.contains(s.ax, s.ay) || land.contains(s.bx, s.by);
-}
-
 void addEnd(std::map<std::pair<double, double>, EndInfo> &ends, double x, double y, int face)
 {
   EndInfo &e = ends[std::make_pair(normZero(x), normZero(y))];
   ++e.degree;
   e.face = face;
-}
-
-// The crossings are rounded, so on a quay the test of the point alone answers at random. A face without land inside
-// proves its segments off land; the exact mask is taken from the chart here, never from the slicer.
-long segmentsOnLand(const TinField &tin, const SparseChart &chart, const std::vector<IsoLevel> &isos)
-{
-  const LandQuery land(chart.land);
-  std::vector<int> suspects;
-  for (const IsoLevel &level : isos)
-  {
-    for (const IsoSeg &s : level.segs)
-    {
-      if (level.level > 0.0 && segmentOnLand(land, s))
-      {
-        suspects.push_back(s.face);
-      }
-    }
-  }
-  if (suspects.empty())
-  {
-    return 0;
-  }
-  const std::vector<bool> overlap = landFaceMask(tin, chart);
-  return static_cast<long>(std::count_if(suspects.begin(), suspects.end(),
-                                         [&overlap](int f) { return f < 0 || overlap[static_cast<std::size_t>(f)]; }));
 }
 
 void accumulateLevel(const TinField &tin, const std::map<EdgeKey, EdgeInfo> &edges, const IsoLevel &level,
@@ -183,7 +152,7 @@ IsobathInvariantStats checkIsobathInvariants(const TinField &tin, const SparseCh
   const std::vector<bool> mask = landMask.empty() ? isobathFaceMask(tin, chart) : landMask;
   const std::map<EdgeKey, EdgeInfo> edges = buildEdgeInfo(tin, mask);
   IsobathInvariantStats out;
-  out.isobathOnLand = segmentsOnLand(tin, chart, isos);
+  out.isobathOnLand = isobathSegmentsOnLand(chart.land, isos);
   for (const IsoLevel &level : isos)
   {
     accumulateLevel(tin, edges, level, out);

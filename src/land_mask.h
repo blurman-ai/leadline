@@ -42,7 +42,13 @@ public:
   // The centroid of a triangle, exact; it must not lie on the boundary itself.
   [[nodiscard]] bool containsCentroid(const std::array<Point, 3> &t) const;
 
+  // A grid point inside an area or on its boundary, exact.
+  [[nodiscard]] bool covers(Point q) const;
+
 private:
+  // The part of the boundary a ray along `y` can meet.
+  [[nodiscard]] const std::vector<Segment> &boundaryAt(std::size_t area, double y) const;
+
   const std::vector<LandArea> *land_ = nullptr;
   std::vector<Box> boxes_;
   std::vector<YSlabs> slabs_;

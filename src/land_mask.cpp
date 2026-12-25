@@ -53,20 +53,31 @@ bool inBbox(const Bbox &b, double x, double y)
 // Even-odd ray-cast for one LandArea (exterior + hole segments in one list).
 bool insideArea(const LandArea &area, double qx, double qy) { return boundaryContainsPoint(area.boundary, qx, qy); }
 
-// Even-odd ray-cast of q against the boundary scaled by three, exact.
-bool thriceInside(const std::vector<Segment> &boundary, const Point &q)
+// Even-odd ray-cast of q against the boundary scaled by `scale`, exact.
+bool insideScaled(const std::vector<Segment> &boundary, const Point &q, std::int64_t scale)
 {
   bool inside = false;
   for (const Segment &s : boundary)
   {
-    const Point a{3 * s.a.x, 3 * s.a.y};
-    const Point b{3 * s.b.x, 3 * s.b.y};
+    const Point a{scale * s.a.x, scale * s.a.y};
+    const Point b{scale * s.b.x, scale * s.b.y};
     if ((a.y > q.y) != (b.y > q.y) && (orient2d(a, b, q) > 0) == (b.y > a.y))
     {
       inside = !inside;
     }
   }
   return inside;
+}
+
+bool onBoundary(const std::vector<Segment> &boundary, const Point &q)
+{
+  return std::any_of(boundary.begin(), boundary.end(),
+                     [&q](const Segment &s)
+                     {
+                       return orient2d(s.a, s.b, q) == 0 && std::min(s.a.x, s.b.x) <= q.x &&
+                              q.x <= std::max(s.a.x, s.b.x) && std::min(s.a.y, s.b.y) <= q.y &&
+                              q.y <= std::max(s.a.y, s.b.y);
+                     });
 }
 
 int slabOf(double y, double miny, double slabH, int nSlabs)
@@ -114,23 +125,20 @@ LandQuery::LandQuery(const std::vector<LandArea> &land) : land_(&land)
   }
 }
 
+const std::vector<Segment> &LandQuery::boundaryAt(std::size_t area, double y) const
+{
+  const YSlabs &ys = slabs_[area];
+  return ys.slabs.empty()
+             ? (*land_)[area].boundary
+             : ys.slabs[static_cast<std::size_t>(slabOf(y, ys.miny, ys.slabH, static_cast<int>(ys.slabs.size())))];
+}
+
 bool LandQuery::contains(double x, double y) const
 {
   LL_PROFILE_SCOPE("land_query.contains");
   for (std::size_t i = 0; i < land_->size(); ++i)
   {
-    if (!inBbox(boxes_[i], x, y))
-    {
-      continue;
-    }
-    const YSlabs &ys = slabs_[i];
-    const bool hit =
-        ys.slabs.empty()
-            ? insideArea((*land_)[i], x, y)
-            : boundaryContainsPoint(
-                  ys.slabs[static_cast<std::size_t>(slabOf(y, ys.miny, ys.slabH, static_cast<int>(ys.slabs.size())))],
-                  x, y);
-    if (hit)
+    if (inBbox(boxes_[i], x, y) && boundaryContainsPoint(boundaryAt(i, y), x, y))
     {
       return true;
     }
@@ -146,13 +154,21 @@ bool LandQuery::containsCentroid(const std::array<Point, 3> &t) const
   const double y = static_cast<double>(q.y) / 3.0;
   for (std::size_t i = 0; i < land_->size(); ++i)
   {
-    const YSlabs &ys = slabs_[i];
-    if (inBbox(boxes_[i], x, y) &&
-        thriceInside(
-            ys.slabs.empty()
-                ? (*land_)[i].boundary
-                : ys.slabs[static_cast<std::size_t>(slabOf(y, ys.miny, ys.slabH, static_cast<int>(ys.slabs.size())))],
-            q))
+    if (inBbox(boxes_[i], x, y) && insideScaled(boundaryAt(i, y), q, 3))
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool LandQuery::covers(Point q) const
+{
+  const double x = static_cast<double>(q.x);
+  const double y = static_cast<double>(q.y);
+  for (std::size_t i = 0; i < land_->size(); ++i)
+  {
+    if (inBbox(boxes_[i], x, y) && (insideScaled(boundaryAt(i, y), q, 1) || onBoundary(boundaryAt(i, y), q)))
     {
       return true;
     }
@@ -404,7 +420,7 @@ std::vector<LandArea> chartedAreas(const SparseChart &chart)
   const LandQuery inside(areas);
   const bool complete = !chart.depare.empty() && !chart.soundings.empty() &&
                         std::all_of(chart.soundings.begin(), chart.soundings.end(), [&inside](const Sounding &s)
-                                    { return s.role != SoundingRole::Cartographic || inside.contains(s.pos); });
+                                    { return s.role != SoundingRole::Cartographic || inside.covers(s.pos); });
   return complete ? areas : std::vector<LandArea>{};
 }
 
