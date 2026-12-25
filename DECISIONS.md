@@ -4257,9 +4257,11 @@ believed only if they hold every sounding, and that a face at a quay stays close
 
 ## 2026-12-25 — The bed is held by soundings, not by the depth area (#262)
 
-**Decision.** Four rules in the product surface, on by default, no flag. (1) A bound of a depth area that a charted sounding inside it breaks moves to that sounding; the other bound stays. (2) A free node beside
-a bed takes its first depth, and with it the charted levels it may not leave, from the triangulation of the chart with its beds. (3) It keeps the deeper of that depth and the old one: a bed opens a dam and
-builds none. (4) A bed node is no deeper than the deepest sounding near it. Old default: the clamp to DRVAL1..DRVAL2 as charted, levels from the chart alone. No charted depth changes, no computed one is fixed.
+**Decision.** Five rules in the product surface, on by default, no flag. (1) A bound of a depth area that a charted sounding inside it breaks moves to that sounding; the other bound stays. This holds for areas that say more than the isobaths; one whose bounds are the isobaths
+around it is dropped before (all but 24 of 1331 on NO3B1208), and there rule 5 holds. (2) A free node beside
+a bed takes its first depth, and with it the charted levels it may not leave, from the triangulation of the chart with its beds. (3) It keeps the deeper of that depth and the old one, so before the solve no node starts shallower
+than it did. (4) A bed node is no deeper than the deepest of the soundings within half a width and of the next one on either side along the channel, at any distance. The bed between two soundings is interpolated: from 10 to 30 m it goes
+down evenly. (5) Where the bed has come out of a deeper isobath, it is no deeper than that isobath until it goes into one again, unless a sounding out there is deeper. Old default: the clamp to DRVAL1..DRVAL2 as charted, levels from the chart alone. No charted depth changes, no computed one is fixed.
 
 **Why.** On US5VA1WE the bed stood at 9.1 m between soundings of 13.4 and 12.4 m, because the area said 3.6 to 9.1. Beside a wall whose isobath lies on one side only the bed was a slot with teeth. Mean error on
 hidden soundings: US5VA1VG 1.92 -> 1.48 m, US5VA1WE 1.33 -> 1.14, US5VA1VF 0.94 -> 0.81, no chart worse by more than 0.001. Wall-to-wall edges do not grow.
@@ -4270,9 +4272,11 @@ hidden soundings: US5VA1VG 1.92 -> 1.48 m, US5VA1WE 1.33 -> 1.14, US5VA1VF 0.94 
 **Rejected.** The broken bound opened without end: the spline went to 15.4 m beside a sounding of 14.0. The depth area left out altogether: where no sounding breaks it, it is the only bound. The new first depth
 taken also where it is shallower: a ridge of 56 m across a bay of JP34NC8G.
 
-**Known loss.** US3EC08M (23588, 266918): 14.1 m between soundings of 10.9 and 11.2. The old bound had hidden a dive of the spline; #267.
+**After review.** Rule 5 is new. On NO3B1208 the bed was more than 1 m deeper than its depth area at 171 vertices, by up to 72 m: 172 m in a neck between two 100 m isobaths, 191 m where the lines say 100 to 150. The depth came from a pool
+behind the isobath. Now 1 is left, where a sounding of 185 m lies in the same water and no line of 150 is drawn. None became shallower than its area. The finished surface is not free of loss: on 136 of 8647 edges of beds the water was more
+than 0.5 m shallower than before, for most of the 25 largest an old overshoot below the next sounding; rule 5 adds 214, all between isobaths. Dives beside the bed: #267.
 
-**Public source.** IHO S-57 Appendix B.1 Annex A (UOC), 5.4.3: DRVAL1 and DRVAL2 are the shallowest and deepest depth of the area. Hutchinson (1989) for the bed as a breakline (#258). The four rules are our own.
+**Public source.** IHO S-57 Appendix B.1 Annex A (UOC), 5.4.3: DRVAL1 and DRVAL2 are the shallowest and deepest depth of the area. Hutchinson (1989) for the bed as a breakline (#258). The five rules are our own; that water between two isobaths lies between their depths is what an isobath means.
 
 **Rollback condition.** A survey not used here that shows the new bed deeper than the bottom by more than the old one was shallower: put back the clamp to the charted span and reopen #262.
 
@@ -4316,7 +4320,7 @@ shallow side: places more than 2 m deeper than the truth go from 934 to 916. No 
 **Rejected.** More tension everywhere (not run): short of the harmonic function it has no maximum principle at any value. The harmonic function everywhere (not run): cones round every sounding. A clamp to the depths around: a flat floor with a sharp edge, and a
 radius to choose. Lowering the share in the extremum only, without the vertices beside it: not finished after 100 rounds on JP54NC8H; with them 27 rounds.
 
-**Known loss.** Hollows on beds and inside closed isobaths remain, almost all on NO3B1208: #269, #270.
+**Known loss.** Hollows on beds and inside closed isobaths remain, most of them on NO3B1208: #269, #270.
 
 **Public source.** Smith & Wessel (1990) for the spline and its false extrema; Ciarlet & Raviart (1973) for the maximum principle with positive weights; Jacobson, Weinkauf & Sorkine (2012), *Comput. Graph. Forum* 31(5), for a harmonic
 function that says where extrema may be; Zalesak (1979), *J. Comput. Phys.* 31, for a monotone solution plus as much of the high-order one as makes no new extremum. The definition by charted vertices, the halving of the share and the way
