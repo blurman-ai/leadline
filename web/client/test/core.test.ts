@@ -249,3 +249,111 @@ describe('surface method', () => {
     expect([...surfaceMethods].sort()).toEqual(['canonical', 'naive', 'strip', 'tension']);
   });
 });
+
+// What the browser saves is read back and compared with the scene value by value (#257).
+describe('confidence round trip', () => {
+  const quad: ProbeSurface = {
+    name: 'surface/quad',
+    vertices: [
+      [0, 0],
+      [100, 0],
+      [0, 100],
+      [100, 100],
+    ],
+    triangles: [
+      [0, 1, 2],
+      [1, 3, 2],
+    ],
+    z: [10, 20, 30, 40],
+    _CONFIDENCE: [1, 0.5, 0.25, 0.001],
+    _EVIDENCE: [2, 1, 0, 3],
+    _FACE_CONFIDENCE: [0.75, 0.125],
+    _FACE_EVIDENCE: [1, 0],
+  };
+
+  function readGlb(glb: ArrayBuffer) {
+    const view = new DataView(glb);
+    const jsonLength = view.getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, jsonLength)));
+    const binStart = 20 + jsonLength + 8;
+    expect(view.getUint32(8, true)).toBe(glb.byteLength);
+    expect(json.buffers[0].byteLength).toBe(glb.byteLength - binStart);
+    const read = (index: number): number[] => {
+      const accessor = json.accessors[index];
+      const span = json.bufferViews[accessor.bufferView];
+      const count = accessor.count * (accessor.type === 'VEC3' ? 3 : 1);
+      expect(span.byteOffset % 4).toBe(0);
+      expect(span.byteLength).toBe(count * 4);
+      expect(span.byteOffset + span.byteLength).toBeLessThanOrEqual(json.buffers[0].byteLength);
+      return Array.from({ length: count }, (_, i) =>
+        accessor.componentType === 5126
+          ? view.getFloat32(binStart + span.byteOffset + 4 * i, true)
+          : view.getUint32(binStart + span.byteOffset + 4 * i, true),
+      );
+    };
+    return { primitive: json.meshes[0].primitives[0], read };
+  }
+
+  it('GLB gives back every vertex and face value with its class', () => {
+    const { primitive, read } = readGlb(encodeGlbSurface(quad));
+    const close = (got: number[], want: number[]) => {
+      expect(got).toHaveLength(want.length);
+      got.forEach((value, i) => expect(value).toBeCloseTo(want[i]!, 6));
+    };
+    close(read(primitive.attributes._DEPTH), quad.z);
+    close(read(primitive.attributes._CONFIDENCE), quad._CONFIDENCE!);
+    close(read(primitive.attributes._EVIDENCE), quad._EVIDENCE!);
+    close(read(primitive.extras.faceConfidence), quad._FACE_CONFIDENCE!);
+    close(read(primitive.extras.faceEvidence), quad._FACE_EVIDENCE!);
+    expect(read(primitive.indices)).toEqual(quad.triangles.flat());
+    expect(primitive.extras.evidenceClasses).toEqual(['assumed', 'bounded', 'measured', 'land']);
+  });
+
+  it('GLB leaves the classes out when the run has none', () => {
+    const { primitive, read } = readGlb(encodeGlbSurface(surface));
+    expect(primitive.attributes._EVIDENCE).toBeUndefined();
+    expect(primitive.extras).toBeUndefined();
+    expect(read(primitive.attributes._CONFIDENCE)).toEqual([1, 0.5, 0]);
+  });
+
+  it('GeoJSON gives back the values of each segment', () => {
+    const scene: ProbeScene = {
+      bbox: [0, 0, 100, 100, 0, 20],
+      layers: [
+        {
+          name: 'synthetic/isobaths',
+          kind: 'line',
+          prims: [
+            {
+              pts: [[0, 0, 5], [10, 0, 5], [10, 0, 5], [20, 0, 5]],
+              color: '#000',
+              _CONFIDENCE: [0.75, 0.5],
+              _MIN_CONFIDENCE: [0.625, 0.25],
+              _EVIDENCE: [2, 1],
+            },
+          ],
+        },
+        {
+          name: 'synthetic/assumed',
+          kind: 'line',
+          prims: [{ pts: [[0, 50, 6], [10, 50, 6]], color: '#000', _CONFIDENCE: [0.125], _MIN_CONFIDENCE: [0.0625], _EVIDENCE: [0] }],
+        },
+      ],
+    };
+    const back = JSON.parse(isobathsGeoJson(scene)).features.map(
+      (f: { geometry: { coordinates: number[][] }; properties: Record<string, unknown> }) => [
+        f.geometry.coordinates[0]![0],
+        f.properties.level,
+        f.properties.assumed,
+        f.properties.mean_confidence,
+        f.properties.min_confidence,
+        f.properties.evidence,
+      ],
+    );
+    expect(back).toEqual([
+      [0, 5, false, 0.75, 0.625, 'measured'],
+      [10, 5, false, 0.5, 0.25, 'bounded'],
+      [0, 6, true, 0.125, 0.0625, 'assumed'],
+    ]);
+  });
+});

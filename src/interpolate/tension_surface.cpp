@@ -2086,15 +2086,24 @@ std::vector<LimiterRole> limiterRoles(const GeomorphCtx &gctx, const TensionSurf
   return role;
 }
 
-// #267: no hollow and no hump without a charted depth in it.
-void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const ClampPass &bounds,
-                             TensionSurfaceResult &out)
+std::vector<char> movedBy(double tolerance, const std::vector<double> &before, const std::vector<double> &after)
+{
+  std::vector<char> out;
+  std::transform(before.begin(), before.end(), after.begin(), std::back_inserter(out),
+                 [&](double a, double b) { return static_cast<char>(std::abs(a - b) > tolerance); });
+  return out;
+}
+
+// #267: no hollow and no hump without a charted depth in it. Returns 1 for the vertices that it moves.
+std::vector<char> takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const ClampPass &bounds,
+                                          TensionSurfaceResult &out)
 {
   constexpr double kHalfDecimetre = 0.05; // a sounding is charted to 0.1 m
   if (!gctx.params->limitExtrema)
   {
-    return;
+    return {};
   }
+  const std::vector<double> before = out.input.depth;
   LimiterMesh mesh;
   mesh.role = limiterRoles(gctx, out);
   std::transform(out.input.nodes.begin(), out.input.nodes.end(), std::back_inserter(mesh.worldAt),
@@ -2113,6 +2122,7 @@ void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const
     std::fprintf(stderr, "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d\n", stats.hollows,
                  stats.humps, stats.rounds, stats.movedNodes, stats.outOfRounds);
   }
+  return movedBy(kHalfDecimetre, before, out.input.depth);
 }
 
 void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)
@@ -2136,11 +2146,12 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
   const ClampPass bounds{&zRef, &trueP1, &levels, &depare, p.bracketDeviation, gctx.bedMost};
   clampFreeDepths(out, bounds, out.stats, out.input.depth);
-  takeOutUnchartedExtrema(gctx, g, bounds, out);
+  std::vector<char> limited = takeOutUnchartedExtrema(gctx, g, bounds, out);
   reportPastBounds(out, bounds);
   auditFreeDepths(trueP1, out);
   reportSolveAudit(out, effPower, p.referenceFromOriginals);
   out.tin = buildTinField(ct, out.input.depth);
+  out.tin.limited = std::move(limited);
 }
 
 } // namespace

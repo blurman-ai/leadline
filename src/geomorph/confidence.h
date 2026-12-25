@@ -61,19 +61,26 @@ struct ConfidenceLayer
 
 // Product confidence model (#171, #208, #257), evaluated at points of the product TIN rather than on a raster.
 //
-//   C = h / (1 + (m / r)^2),   m = g d + |z - z1|,   r = 1 m + 2 % of the depth
+//   C = min(h / (1 + (m / r)^2), L / (L + d)),   m = g sqrt(d^2 + p^2) + |z - z1|,   r = 1 m + 2 % of the depth
 //
 // m is how far the depth can be off, in metres: a slope g times the distance d to the nearest charted sounding or
-// isobath of the same water, plus the departure of the surface from the chart's own linear depth z1. g is the slope of
-// the chart's own triangle; between two isobaths it is at least their difference over the width of the strip, so a flat
-// triangle there does not pass for certain. r is the depth accuracy of zones of confidence A2 and B in S-57 (CATZOC),
-// used as a ruler and not as a claim.
+// isobath of the same water, with the error p = 20 m in the position of that sounding or isobath, plus the departure of
+// the surface from the chart's own linear depth z1. g is the slope of the chart's own triangle; between two isobaths it
+// is at least their difference over the width of the strip, so a flat triangle there does not pass for certain. r is
+// the depth accuracy of zones of confidence A2 and B in S-57 (CATZOC), used as a ruler and not as a claim.
+//
+// L is the greatest spacing of registered depths that a survey may have: 3 depths or 25 m, whichever is greater (IHO
+// S-44). So C is below 2/3 more than half a spacing from the data and below 1/3 beyond two spacings, however flat the
+// ground looks and however close the levels are.
 //
 // h is how far the data hold, a Gaussian of the distance. Between two isobaths the distance is d and the scale the
 // narrower of the strip and the chart-wide median strip width wRef. Elsewhere the depth rests on soundings: s to the
 // nearest one in sight, on the scale w' = w wRef / (w + wRef) of the water there; between a shore and an isobath the
 // isobath holds in the same way. That ground is assumed and h stays below the sure class, but for the spot of a
 // sounding (kSoundingSpotM). Without a sounding or such an isobath C is the least value.
+//
+// Where the surface was taken out of a hollow or hump that the chart does not have (#267), only the charted depths
+// themselves are more than assumed.
 //
 // Slope times distance ranks the error of hidden soundings, distance alone does not; see DECISIONS 2026-12-25.
 class ConfidenceField
@@ -82,6 +89,7 @@ public:
   static constexpr double kLeast = 0.001; // the contract is (0, 1]
   // "At a sounding": horizontal accuracy of zone of confidence A2 (IHO S-57 Ed. 3.1, CATZOC).
   static constexpr double kSoundingSpotM = 20.0;
+  static constexpr double kPositionErrorM = kSoundingSpotM; // of a charted sounding or isobath, the same source
 
   // The faces of the last answer, where the next search starts; for speed only.
   struct Cursor

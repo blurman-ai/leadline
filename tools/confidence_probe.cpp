@@ -7,7 +7,7 @@
 //
 // With --rows pockets: one POCKET row per product face where the chart's own TIN is flat between charted lines.
 //
-// usage: confidence_probe --chart C [--hide K --fold F] [--rows pockets]
+// usage: confidence_probe --chart C [--hide K --fold F] [--rows pockets|moved]
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -125,6 +125,37 @@ void writePockets(const SparseChart &chart)
   }
 }
 
+// #267 takes hollows and humps without a charted depth out of the surface. One MOVED row per water face whose corners it
+// moves by more than 5 cm: the largest move, the depth, confidence, class and distances at the centroid.
+void writeMoved(const SparseChart &chart)
+{
+  SurfaceParams plain{};
+  plain.tension.limitExtrema = false;
+  const SurfaceBuild s = buildSurface(chart, surface::kDefaultSurfaceMethod, {});
+  const SurfaceBuild before = buildSurface(chart, surface::kDefaultSurfaceMethod, plain);
+  const ConfidenceLayer layer = ConfidenceField(chart).layer(s.tin, chart.land);
+  const DepthEvidenceMap map(chart);
+  const Quantizer q = quantizerFromChart(chart);
+  if (s.tin.depth.size() != before.tin.depth.size())
+    std::puts("MESHES DIFFER");
+  int hint = 0;
+  for (std::size_t f = 0; f < s.tin.ct.mesh.triangles.size(); ++f)
+  {
+    const Triangle &t = s.tin.ct.mesh.triangles[f];
+    double move = 0.0;
+    for (const auto v : {t.a, t.b, t.c})
+      move = std::max(move, std::abs(s.tin.depth.at(v) - before.tin.depth.at(v)));
+    if (move <= 0.05 || layer.faces[f].evidence == EvidenceClass::Land)
+      continue;
+    const Point c = faceCentroid(s.tin, static_cast<int>(f));
+    const std::array<double, 2> g{static_cast<double>(c.x), static_cast<double>(c.y)};
+    const DepthEvidence e = map.at(g, g, hint);
+    std::printf("MOVED %.1f %.1f %.2f %.2f %.4f %d %.1f %.1f\n", q.toWorldX(c.x), q.toWorldY(c.y), move,
+                s.tin.depth[t.a], layer.faces[f].value, static_cast<int>(layer.faces[f].evidence), e.soundingM,
+                e.isobathM);
+  }
+}
+
 void hideSoundings(SparseChart chart, std::size_t every, std::size_t fold)
 {
   std::set<Key> onLine;
@@ -166,7 +197,8 @@ void hideSoundings(SparseChart chart, std::size_t every, std::size_t fold)
     const double p1 = bf < 0 ? built : baryDepth(base, bf, p);
     std::printf("HIDDEN %.1f %.1f %.2f %.2f %d %.1f %.1f %.1f %.4f", q.toWorldX(p.x), q.toWorldY(p.y), z, built,
                 static_cast<int>(e.ground), e.widthM, e.soundingM, e.isobathM, field.atGrid(s.tin, f, g, built));
-    std::printf(" %.2f %.5f %.5f %.2f\n", p1, slopeOf(base, bf, q), slopeOf(s.tin, f, q), rangeOf(base, bf));
+    std::printf(" %.2f %.5f %.5f %.2f %.2f %.1f\n", p1, slopeOf(base, bf, q), slopeOf(s.tin, f, q), rangeOf(base, bf),
+                e.stepM, field.referenceWidthM());
   }
 }
 
@@ -176,7 +208,7 @@ int main(int argc, char **argv)
 {
   const char *path = nullptr;
   std::size_t every = 0, fold = 0;
-  bool pockets = false;
+  bool pockets = false, moved = false;
   for (int i = 1; i + 1 < argc; i += 2)
   {
     if (!std::strcmp(argv[i], "--chart"))
@@ -186,11 +218,11 @@ int main(int argc, char **argv)
     else if (!std::strcmp(argv[i], "--fold"))
       fold = static_cast<std::size_t>(std::atoi(argv[i + 1]));
     else if (!std::strcmp(argv[i], "--rows"))
-      pockets = !std::strcmp(argv[i + 1], "pockets");
+      pockets = !std::strcmp(argv[i + 1], "pockets"), moved = !std::strcmp(argv[i + 1], "moved");
   }
   if (!path)
-    return std::fprintf(stderr, "usage: %s --chart C [--hide K --fold F] [--rows pockets]\n", argv[0]), 2;
+    return std::fprintf(stderr, "usage: %s --chart C [--hide K --fold F] [--rows pockets|moved]\n", argv[0]), 2;
   const SparseChart chart = readChart(path);
-  every ? hideSoundings(chart, every, fold) : pockets ? writePockets(chart) : writeFaces(chart);
+  every ? hideSoundings(chart, every, fold) : pockets ? writePockets(chart) : moved ? writeMoved(chart) : writeFaces(chart);
   return 0;
 }

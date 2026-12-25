@@ -114,8 +114,8 @@ LL_TEST(confidence_empty_bay_is_assumed_and_ordinary_strip_is_not)
     }
   const PlaceConfidence strip = built.at(at(-300, 600));
   CHECK(strip.evidence == EvidenceClass::Bounded);
-  CHECK(built.at(at(-300, 420)).value > kSureConfidence);
-  CHECK(built.at(at(-300, 420)).value > strip.value);
+  CHECK(built.at(at(-300, 408)).value > kSureConfidence);
+  CHECK(built.at(at(-300, 408)).value > strip.value);
 }
 
 LL_TEST(confidence_one_sounding_in_a_bay_holds_near_it_only)
@@ -308,10 +308,54 @@ LL_TEST(confidence_sounding_behind_a_spit_does_not_count)
   chart.contours = {
       isobath(0.0, dense({at(0, 0), at(990, 0), at(990, 500), at(1010, 500), at(1010, 0), at(2000, 0)}, 50)),
       isobath(0.0, dense({at(0, 700), at(2000, 700)}, 50))};
-  chart.soundings.push_back({at(960, 200), 4.0});
+  chart.soundings.push_back({at(960, 200), 0.5});
   const Built built(chart);
   CHECK(built.at(at(965, 200)).value > kSureConfidence);
   CHECK(built.at(at(1030, 200)).value < 1.0 / 3.0);
+}
+
+// Levels a decimetre apart leave no doubt by the slope; the distance still counts (IHO S-44: 3 depths or 25 m).
+LL_TEST(confidence_ends_half_a_survey_spacing_from_the_data_on_flat_ground)
+{
+  SparseChart chart = frame();
+  chart.contours = {isobath(20.0, dense({at(0, 0), at(6000, 0)}, 100)),
+                    isobath(20.1, dense({at(0, 1000), at(6000, 1000)}, 100)),
+                    isobath(20.2, dense({at(0, 2000), at(6000, 2000)}, 100))};
+  const Built built(chart);
+  CHECK(built.at(at(3000, 1025)).value > kSureConfidence); // 60 m of spacing at 20 m of depth
+  CHECK(built.at(at(3000, 1035)).value < kSureConfidence);
+  CHECK(built.at(at(3000, 1125)).value < 1.0 / 3.0);
+}
+
+// On a cliff the depth beside a line is not that of the line: 20 m of error in its position are metres of depth.
+LL_TEST(confidence_beside_a_line_on_a_steep_slope_is_not_sure)
+{
+  const auto beside = [](double strip)
+  {
+    SparseChart chart = frame();
+    for (int i = 0; i < 4; ++i)
+      chart.contours.push_back(isobath(20.0 + 10.0 * i, dense({at(0, strip * i), at(3000, strip * i)}, 25)));
+    return Built(chart).at(at(1500, strip + 2)).value;
+  };
+  CHECK(beside(60) < 1.0 / 3.0);
+  CHECK(beside(400) > kSureConfidence);
+}
+
+// #267 moves the surface where the chart says nothing: the place is assumed, a charted depth stays what it is.
+LL_TEST(confidence_ground_taken_out_of_an_uncharted_extremum_is_assumed)
+{
+  SparseChart chart = frame();
+  chart.contours = {isobath(20.0, dense({at(0, 0), at(3000, 0)}, 50)),
+                    isobath(21.0, dense({at(0, 400), at(3000, 400)}, 50))};
+  chart.soundings.push_back({at(1500, 200), 20.5});
+  Built built(chart);
+  const Point beside = at(1503, 203);
+  REQUIRE(built.at(beside).evidence == EvidenceClass::Measured);
+  REQUIRE(built.at(beside).value > kSureConfidence);
+  built.surface.tin.limited.assign(built.surface.tin.depth.size(), 1);
+  CHECK(built.at(beside).evidence == EvidenceClass::Assumed);
+  CHECK(built.at(beside).value < kSureConfidence);
+  CHECK(built.at(at(1500, 200)).evidence == EvidenceClass::Measured);
 }
 
 LL_TEST(confidence_land_has_its_own_class)

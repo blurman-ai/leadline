@@ -108,12 +108,12 @@ LL_TEST(routing_low_confidence_is_caution_never_go)
 // not green on the map is not Go.
 LL_TEST(routing_confidence_map_never_makes_a_face_go)
 {
-  // Isobaths 0.5 m apart in depth and 400 m in the plane: the middle of a strip is known to a quarter of a metre, so it
-  // is green on the map, but the field of #173 finds it too far from the lines.
+  // Isobaths 0.5 m apart in depth and 400 m in the plane, deep enough for that spacing: the middle of a strip is known
+  // to a quarter of a metre, so it is green on the map, but the field of #173 finds it too far from the lines.
   SparseChart chart;
   for (int i = 0; i < 4; ++i)
   {
-    leadline::Contour line{20.0 + 0.5 * i, {}};
+    leadline::Contour line{800.0 + 0.5 * i, {}};
     for (int x = 0; x < 3000; x += 50)
       line.segments.push_back(Segment{{x, 400 * i}, {x + 50, 400 * i}});
     chart.contours.push_back(line);

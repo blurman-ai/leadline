@@ -289,3 +289,21 @@ LL_TEST(tension_surface_does_not_dive_where_no_sounding_is)
   CHECK(deepestUnchartedHollow(false) > 0.5);
   CHECK(deepestUnchartedHollow(true) <= kTolerance + 1e-6);
 }
+
+// The confidence layer (#257) reads from the surface where the limiter was.
+LL_TEST(tension_surface_tells_which_vertices_the_limiter_moved)
+{
+  SurfaceParams plain;
+  plain.tension.limitExtrema = false;
+  const SurfaceBuild before = buildSurface(slopeIntoEmptyWater(), surface::SurfaceMethod::Tension, plain);
+  const SurfaceBuild after = buildSurface(slopeIntoEmptyWater(), surface::SurfaceMethod::Tension, {});
+  CHECK(before.tin.limited.empty());
+  REQUIRE(after.tin.limited.size() == after.tin.depth.size());
+  int moved = 0;
+  for (std::size_t v = 0; v < after.tin.depth.size(); ++v)
+  {
+    CHECK((after.tin.limited[v] != 0) == (std::abs(after.tin.depth[v] - before.tin.depth[v]) > kTolerance));
+    moved += after.tin.limited[v];
+  }
+  CHECK(moved > 0);
+}

@@ -154,6 +154,16 @@ double confidenceAt(const TinField &tin, int face, Point q, double dRef)
 namespace
 {
 
+// Under the sure class, for what the chart does not say.
+constexpr double kMostAssumed = 0.99 * kSureConfidence;
+
+bool touchesLimited(const TinField &tin, int face)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const auto is = [&](int v) { return tin.limited[static_cast<std::size_t>(v)] != 0; };
+  return !tin.limited.empty() && (is(t.a) || is(t.b) || is(t.c));
+}
+
 double chartReferenceWidthM(const SparseChart &chart, const CdtInput &input, const Quantizer &quant)
 {
   const std::map<double, std::vector<std::pair<Point, Point>>> byLevel = contourSegmentsByLevel(chart);
@@ -178,6 +188,10 @@ PlaceConfidence least(const PlaceConfidence &a, const PlaceConfidence &b)
 {
   return {std::min(a.value, b.value), std::min(a.evidence, b.evidence)};
 }
+
+// The greatest spacing of registered depths that a survey may have, 3 depths or 25 m (IHO S-44 Ed. 6.1.0, 3.5.2; Ed. 5,
+// Table 1, Order 1b).
+double surveySpacingM(double depth) { return std::max(25.0, 3.0 * std::abs(depth)); }
 
 // The support points of the neatline carry a depth that nobody measured.
 SparseChart observed(const SparseChart &chart)
@@ -221,7 +235,6 @@ ConfidenceField::ConfidenceField(const SparseChart &chart) : quant_(quantizerFro
 PlaceConfidence ConfidenceField::hold(const DepthEvidence &e, double nearestM, std::array<double, 2> inside,
                                       Cursor &cursor) const
 {
-  constexpr double kMostAssumed = 0.99 * kSureConfidence;
   const double width = e.widthM > 0.0 ? e.widthM * referenceWidthM_ / (e.widthM + referenceWidthM_) : referenceWidthM_;
   const double sounding = gaussian(e.soundingM, width);
   // Where the chart's own triangle is flat between lines, the depth ignores the sounding next to it: never sure.
@@ -258,7 +271,12 @@ PlaceConfidence ConfidenceField::at(const TinField &tin, int face, std::array<do
   PlaceConfidence out = hold(e, nearest, inside, cursor);
   out.value /=
       1.0 + std::pow(possibleMissM({qGrid, inside, depth}, e, nearest, cursor) / zoneOfConfidenceB(depth), 2.0);
-  out.value = std::max(out.value, kLeast);
+  if (nearest > 0.0 && touchesLimited(tin, face))
+  {
+    out = least(out, {kMostAssumed, EvidenceClass::Assumed});
+  }
+  const double spacing = surveySpacingM(depth);
+  out.value = std::max(std::min(out.value, spacing / (spacing + nearest)), kLeast);
   return out;
 }
 
@@ -299,16 +317,17 @@ double ConfidenceField::chartSlope(int face) const
   return std::hypot(zu * v[1] - zv * u[1], zv * u[0] - zu * v[0]) / std::abs(area);
 }
 
-// What the chart's own slope makes of the distance to the nearest charted depth, and how far the surface leaves the
-// chart's own linear depth. Outside the triangulation the chart says neither.
+// What the chart's own slope makes of the distance to the nearest charted depth and of its error in position, and how
+// far the surface leaves the chart's own linear depth. Outside the triangulation the chart says neither.
 double ConfidenceField::possibleMissM(const Place &place, const DepthEvidence &e, double nearestM, Cursor &cursor) const
 {
   const Point p = gridPoint(place.grid);
   const int face = chartFace(gridPoint(place.inside), cursor); // of the two sides of an edge the one that is meant
   const double strip = e.ground == EvidenceClass::Bounded && e.widthM > 0.0 ? e.stepM / e.widthM : 0.0;
+  const double awayM = std::hypot(nearestM, kPositionErrorM);
   return face < 0
-             ? strip * nearestM
-             : std::max(chartSlope(face), strip) * nearestM + std::abs(place.depth - baryDepth(originalTin_, face, p));
+             ? strip * awayM
+             : std::max(chartSlope(face), strip) * awayM + std::abs(place.depth - baryDepth(originalTin_, face, p));
 }
 
 namespace
