@@ -986,3 +986,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Where we got stuck / what was unexpected: the error table was green while the maps were wrong. Drawing the places with the largest change showed eight faults: water on a fort, 8 m beside a
   sounding of 0.2 m, a dam at a fork. The hold-out gate found one more, a bed that made deep water shallower.
 - Main takeaway in plain words: look at the map where the change is largest, not only at the mean error.
+
+## 2026-12-25 — #261, #266: isobaths up to the shore and below the last contour
+- Time: one session
+- Iterations: 4 forms of the land mask, 3 of the rule for hollows
+- What was done: narrow creeks have isobaths, and isobaths go on below the deepest charted contour where a sounding supports them. No depth changed.
+- Where we got stuck / what was unexpected: the old mask was closed for a reason nobody had written at the code; and the new deep isobaths showed a dive of the surface that no table had shown.
+- Main takeaway in plain words: draw what the surface holds. What is not drawn is not checked.

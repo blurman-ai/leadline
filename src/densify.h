@@ -130,7 +130,8 @@ struct SurfaceMethodInfo
 [[nodiscard]] SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod method,
                                         const SurfaceParams &params);
 
-// Base levels STRICTLY between adjacent chart source levels (step interval),
+// Base levels STRICTLY between adjacent chart source levels (step interval), and below the deepest of
+// them whole multiples of the interval down to the deepest sounding (#266),
 // filtered by depth cap (level > maxDepth not emitted). Source levels are not
 // re-emitted. Global list is basis of grid for density-adaptive thinning.
 std::vector<double> densifiedLevels(const SparseChart &chart, const DensifyParams &p);
@@ -150,6 +151,11 @@ std::vector<IsoLevel> densifyAdaptive(const TinField &tin, double scale, const D
 // and strip products so land is cut identically; empty mask = no filtering.
 std::vector<IsoLevel> contourLevelsMasked(const TinField &tin, const std::vector<double> &levels,
                                           const std::vector<bool> &landMask);
+
+// Below the deepest charted contour nothing holds the surface from below but the soundings. An isobath stays there only
+// round a hollow with a sounding deeper than the level in it, and wider than the cone of one vertex, whose shape is
+// that of the mesh (#266). A shoal keeps its ring.
+void dropUnchartedHollows(const TinField &tin, const SparseChart &chart, std::vector<IsoLevel> &isos);
 
 // Shared tail of every densify mode: slice a built surface exactly like the naive product (levels
 // between the chart's own, density-adaptive or uniform, land cut identically). `maskOut`, when given,

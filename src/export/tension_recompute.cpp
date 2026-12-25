@@ -388,7 +388,9 @@ void emitAdaptiveSynthetic(SceneProbe &probe, const TinField &tin, const SparseC
 {
   const DensifyParams dp = recomputeDensifyParams();
   const std::vector<double> levels = densifiedLevels(chart, dp);
-  emitIsoLevelsLayer(probe, "synthetic/live", densifyAdaptive(tin, chart.scaleX, dp, levels, mask), q, "#38bdf8");
+  std::vector<IsoLevel> isos = densifyAdaptive(tin, chart.scaleX, dp, levels, mask);
+  dropUnchartedHollows(tin, chart, isos);
+  emitIsoLevelsLayer(probe, "synthetic/live", isos, q, "#38bdf8");
 }
 
 TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, const TensionSurfaceParams &params)
