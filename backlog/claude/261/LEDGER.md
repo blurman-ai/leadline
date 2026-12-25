@@ -14,8 +14,9 @@ mask from the chart itself, not from the slicer. Test: `isobath_that_ends_on_the
 | `isobathFaceMask` | the same, or a corner is on a quay, or it lies past the end of the data | slicing, `tension_recompute`, slices of the insertion lab |
 | `shoreFaceMask` | it touches the shore: the old meaning | relaxation, seeding, routing |
 
-- **Relaxation** keeps the old mask. Open, it couples the free nodes to the shore. Hidden soundings (10 public charts and 3 river charts, every 8th): no change beyond the error on 9, better on RU5NTL01
-  (2.40 -> 2.35 m, n 20) and US5BALAF (0.45 -> 0.40, n 9), worse on NO5D1211 (0.42 -> 0.62, n 4) and NO5D1311 (0.77 -> 0.84, n 3). Not enough to change depths.
+- **Relaxation** keeps the old mask. Open, it couples the free nodes to the shore. Hidden soundings (13 charts, every 8th in turn), mean error closed -> open: worse on 8T62B201 (1.610 -> 1.752 m,
+  n 2079), NO5D1211 (2.871 -> 3.271, n 235), RU5NTL01 (2.109 -> 2.192, n 914) and US5VA1VF (0.935 -> 0.959, n 52); within 0.01 m on the other nine. The first version of this line had other
+  numbers: the script took soundings of equal depth for one.
 - **Seeding** keeps the old mask. Open, it puts nodes between the bed and the shore and the isobaths of the creek get teeth.
 - **Routing** keeps the old mask, so no route comes closer to the shore than before. It must not take the mask of the build, which is the one for isobaths.
 - So every depth of the product is the same as before; only isobaths are added or taken away.
@@ -34,4 +35,4 @@ S-57 App. B.1 (ENC product specification), group 1: the areas of depth, land and
 believed only where the soundings confirm it, and from the rim only, is ours.
 
 **Segments of the product** (default settings): US5HPWCM 4058 -> 6581 (creek 0 -> about 6000 at 0.5 m), GR4APP12 361917 -> 569524, GR5V6K03 174952 -> 249374, NO5D1211 54595 -> 68083,
-JP34NC8G 257720 -> 358180, US5VA1WE 3336 -> 5548. `dangling_interior_ends` and `isobath_on_land` are 0 on all of them.
+JP34NC8G 257720 -> 358180, US5VA1WE 3336 -> 5548. `dangling_interior_ends` and `isobath_on_land` are 0 on all 32 charts of the corpus.

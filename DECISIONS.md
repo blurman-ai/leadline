@@ -4239,3 +4239,18 @@ position of the deepest point in a bend, read and not used. One width of reach, 
 
 **Rollback condition.** A chart where the bed puts water on land or deeper than the soundings on either side of it, or a hold-out cell above the guard on charts not seen so far: set `channelBeds` to
 false and reopen #258.
+
+## 2026-12-25 — Isobaths up to the shore: three land masks (#261)
+
+**Decision.** An isobath is drawn on every face of water, also one that touches the shore. Old default: a face that touches the shore at one corner had no isobath. New default, no flag: a face is closed if land
+enters its interior (exact predicates), if a corner is on a quay, or if it lies past the end of the data. Relaxation, seeding and routing keep the old, wider mask under its own name, `shoreFaceMask`.
+
+**Why.** Where the water is one or two faces wide every face touches the shore: the creek of US5HPWCM, 100 m wide, had no isobath at all. It has about 6000 segments at 0.5 m now. On 32 charts no isobath is
+on land and none ends in the water. Relaxation with the open mask is worse on hidden soundings (NO5D1211 2.87 -> 3.27 m), and routing must not come closer to the shore.
+
+**Hold-out gate (#161).** Not run: every depth is the same, and the bench of the gate slices without a mask.
+
+**Public source.** IHO S-57 Appendix B.1, group 1: areas of depth, land and the like cover all data of a cell, which gives the end of the data. Separating lines for convex shapes: textbook. That the areas are
+believed only if they hold every sounding, and that a face at a quay stays closed, are our own.
+
+**Rollback condition.** An isobath on land on a chart not seen so far: slice by `shoreFaceMask` again and reopen #261.

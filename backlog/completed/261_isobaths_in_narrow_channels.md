@@ -14,6 +14,6 @@
 - [x] The case the mask was closed for (#151: ends exactly on the shore) keeps working; `isobath_on_land = 0` and `dangling_interior_ends = 0` on the whole corpus.
 - [x] Every user of the mask is looked at.
 - [x] The largest changes on every chart are drawn and looked at.
-- [ ] Hold-out report and entry in `DECISIONS.md`.
+- [x] Entry in `DECISIONS.md`. The hold-out gate has nothing to measure: every depth is the same, and its bench slices without the mask.
 
 Evidence: [ledger](../claude/261/LEDGER.md).
