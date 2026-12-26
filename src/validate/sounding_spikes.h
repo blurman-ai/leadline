@@ -29,12 +29,12 @@ namespace leadline
 // M1. r is the median world length of the TIN edges incident to the site, so it follows the local
 // mesh and charted neighbours; no length is a fixed number of metres. The limit is derived from
 // the same chart: the same n-measure is evaluated at free mesh nodes (TIN vertices that are not
-// chart nodes) lying at least their local spacing from every charted sounding and line. The limit
+// chart nodes) farther than their local spacing from every charted sounding and line. The limit
 // for a sounding is the 99th percentile of |value| among those control nodes whose local slope is
 // comparable (within half to 1.5 times the sounding slope, widened to a quarter of the control
-// population's median slope near zero). If that band holds fewer than 8 controls, the band is
-// widened by halves until it does; if the chart has fewer than 8 control nodes in all, no limit
-// can be derived and every sounding is "not judged" — never silently good.
+// population's median slope near zero). If that band holds fewer than 8 controls, its half-width is
+// doubled until it does; if the chart has fewer than 8 control nodes in all, no limit can be
+// derived and every sounding is "not judged" — never silently good.
 //
 // Near the shore, walls and the chart edge a ray may leave the water (outside the TIN hull, inside
 // or across land or a wall). Such a sounding is "not judged", never good.
