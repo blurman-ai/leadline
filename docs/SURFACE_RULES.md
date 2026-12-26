@@ -29,7 +29,7 @@ product breaks the rule today.
 | S4 | The sounding tells bank from pit, and how high or deep. A bend without a sounding gives no height. A bank takes the shallowest sounding, a pit the deepest. | #042, IHO S-44; #191 | held for the classifier: `bank_lift_target_is_shallowest_not_nearest`, `landform_partial_bend_is_not_an_extremum` |
 | S5 | No hollow and no hump without a charted depth. | #267, #280 | partly: `tension_surface_does_not_dive_where_no_sounding_is`; misses a sag between two soundings of one depth |
 | S6 | Inside a closed isobath without a sounding: a pit goes 0.1 m past the isobath, a shoal up to 0.1 m short of the next shallower isobath. The side can always be told. | author, #270 | held: `limiter_caps_deep_closed_ring_without_sounding`, `limiter_ramps_shoal_closed_ring_to_next_level_minus_01` |
-| S7 | The landform classifier (`src/geomorph/landform_objects.*`) is the **one** place that says bank, pit or neither. The surface, the confidence layer, the viewer and the tests ask it. | #251, #253; author, 2026-12-26 | open: no product code calls it; the surface has its own notion in `extremum_limiter.*` |
+| S7 | **Classification is a stage of its own, before the surface.** Chart, then forms (channels, banks, pits, neither), then surface. One stage finds every form once; the bed, the limiter, the isobaths, the lines, the confidence layer, the router and the viewer read its result and find nothing by themselves. | #251, #253; author, 2026-12-26 | open: two channel detectors in the product, banks and pits not asked at all, #289 |
 
 ## Isobaths
 
@@ -63,7 +63,9 @@ product breaks the rule today.
 1. **S3 against the classifier.** `landform_partial_bend_with_sounding_is_not_a_bank` has a 12 m sounding inside an open
    bend of the 10 m isobath and demands that no extremum is found, "not containment". It is indeed no bank, but by S3 it is
    a pit. `GEOMORPH_PRINCIPLES.md` (P-pi1, P-ba1) asked for closed contours. The page is corrected; test and code are #289.
-2. **S7 against the product.** #252 was to give the classifier to the surface. #266, #267, #270 and #280 went on without it.
+2. **S7 against the product.** Banks and pits: `landform_objects.*` is built and nobody calls it; `extremum_limiter.*` has its own
+   notion. Channels are found twice: `isobath_channels.*` (#255) feeds the beds and the lines, `channel_axes.*` (#238) feeds
+   `.iso.channels` and the router. #252 was to join them; #266, #267, #270 and #280 went on without it.
 3. **J1 against the gates.** The hold-out gate (#161) and older entries of `DECISIONS.md` use the plain TIN as a bar. The
    comparison with the product before the change is the one that counts.
 

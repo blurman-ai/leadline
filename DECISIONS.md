@@ -4542,3 +4542,6 @@ classifier tests. The classifier was built and no product code calls it.
 **Evidence.** `backlog/new/289_only_banks_and_pits_stand_out_at_soundings.md`. No code changed.
 
 **Rollback.** None needed.
+
+**Added the same day (author).** Classification is a stage before the surface: chart, forms, surface. Channels, banks and pits are found
+once and every later step reads the result (rule S7, #289).

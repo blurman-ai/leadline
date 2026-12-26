@@ -1,4 +1,4 @@
-# 289 — Soundings: one definition of banks and pits, and a test that nothing else stands out
+# 289 — Classification as a stage before the surface, and a test that only banks and pits stand out
 
 - Stage: 4
 - Module: GEOMORPH / VALIDATE
@@ -21,6 +21,10 @@ engine: ordinary soundings with a narrow part above 0.5 m (chart extrema and sou
 Mesh nodes far from soundings, same test: 0.1 % / 0.8 % / 1.4 %. #267 made it worse, #280 took most of that back, and the base is older: the spline holds one point and does not bring its neighbours to it.
 
 ## Steps, one commit or more each, no change of the surface
+
+0. **The stage.** One call after the base triangulation returns the forms of the chart: channels (`isobath_channels.*`), axes (`channel_axes.*`), banks and pits (`landform_objects.*`). `densify`, the
+   tension surface, lines, exports, confidence, router and service take it as input and call no detector themselves. Moving code only: output byte-identical, detectors run once. Where the two channel
+   detectors disagree, list the places per chart; do not merge them here. A check fails when a detector is called outside the stage.
 
 1. Classifier: a sounding that an isobath goes round at least partly is a bank or a pit (S3). In `landform_partial_bend_with_sounding_is_not_a_bank` the 12 m sounding inside the open 10 m bend becomes a pit. A winding isobath on a slope still gives no objects.
 2. Small scenes with a known answer: closed ring, open bend, bend cut by the edge of the chart, ordinary sounding on a slope, at the foot of a slope, on a flat floor, in a channel.
