@@ -1,6 +1,28 @@
+# State 2026-12-26, night: merged with master `b16d36e1` (#281, #270, #280)
+
+**This section is the current one for numbers.** Merge `f92afd4d`. The model did not change; what counts as "the limiter decided this depth" did: every vertex that ends more than 5 cm from the clamped spline, by the cut or by the bounded solve of
+#280, and every vertex on a ramp of #270, also where the ramp comes within 5 cm of the spline. All of these are assumed (`LimiterStats::decided`, tests `limiter_ramps_uniform_10_05_pocket_to_10_1` and
+`tension_surface_tells_which_vertices_the_limiter_moved`).
+
+1. **Same bytes as master** in isobaths, GLB positions, depths and indices, and routes: 12 charts, all three the same: US5AK1NB, JP54NC8J, NO5E1209, AU439145, US3EC08M, AU5HIN01, GR4APP12, GR5QQK01, JP44MONC, US5CA1FJ, US5BALAE, US5BALAF (`scripts/same_geometry_and_routes.sh`, routes there at draft 0 from the chart corner). Real routes between soundings, draft 2 and 10 m: 30 of 30 finished runs on 8 charts the same. AU439145 and NO5E1209 real routes not finished; US3EC08M not run.
+2. **Share of water**, green / amber / red, %; in brackets the part that the limiter decided, all of it red: JP44MONC 0 / 83 / 17 (7), US5CA1FJ 2 / 81 / 17 (16), GR4APP12 0 / 76 / 24 (11), AU5HIN01 1 / 36 / 63 (3), US5BALAE 0 / 74 / 26 (13),
+   US5BALAF 1 / 51 / 48 (10), US5AK1NB 3 / 50 / 47 (39). The rivers of AU5HIN01 and US5BALAF are still red.
+3. **Hidden soundings, a regression and not a blind test**: the 80 cells of `scripts/blind_cells_20261226b.txt` had been seen before. The same 6478 points on 70 charts, folds 0 and 4 of 8:
+
+| class | points | median, intervals | 90 %, intervals | over one interval | median, m | 90 %, m | worst, m |
+|---|---|---|---|---|---|---|---|
+| measured | 27 | 0.10 | 0.37 | 3.7 % (1 point) | 0.38 | 1.43 | 10.7, US4WA1IA |
+| bounded | 2673 | 0.10 | 0.41 | 1.1 % | 0.54 | 5.28 | 481, US3NC1AE |
+| assumed | 3778 | 0.22 | 0.95 | 8.9 % | 1.56 | 15.01 | 698, US4VI1DE |
+
+   Assumed is worse than bounded in all of 1000 draws of the charts, measured better than bounded in 40 %. US4AK5GN needs more than 400 s a fold on a loaded machine; its two folds were run apart without that limit.
+4. **scripts/check.sh** on the merge commit: green, exit 0, all tests pass.
+
+Open question: the inner basin of US5AK1NB (Lituya Bay) is red almost throughout although soundings are dense there, because the limiter changed the depths between them by more than 5 cm.
+
 # State 2026-12-26, evening: three classes by evidence, ready for review, on this branch only
 
-On origin/master `fb59bcdb`. **This section is the current one; all sections below describe earlier models.** Decision and sources: DECISIONS 2026-12-26 (#257). Outputs: `docs/CONFIDENCE_FORMATS.md`. Code: classes and number in
+On origin/master `fb59bcdb`. The model as it is now, numbers before the merge above; all sections below describe earlier models. Decision and sources: DECISIONS 2026-12-26 (#257). Outputs: `docs/CONFIDENCE_FORMATS.md`. Code: classes and number in
 `src/geomorph/confidence.cpp`, isobaths in `depth_evidence.cpp`, triangles of charted depths and the local gap in `charted_triangles.cpp`.
 
 1. **Share of water**, green / amber / red, %: JP44MONC 0 / 83 / 17, US5CA1FJ 2 / 81 / 18, GR4APP12 0 / 80 / 20, AU5HIN01 1 / 35 / 64, US5BALAE 0 / 73 / 27, US5BALAF 1 / 48 / 51. The rivers of AU5HIN01 and US5BALAF are red between
