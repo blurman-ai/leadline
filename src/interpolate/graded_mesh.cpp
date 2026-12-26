@@ -11,7 +11,6 @@
 
 #include "dcel_ops.h"
 #include "geomorph/segment_index.h"
-#include "interpolate/chart_object_mesh.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "log.h"
@@ -25,10 +24,7 @@ namespace
 
 using Vec2 = std::array<double, 2>;
 
-constexpr double kGrading = 0.45;            // growth of the cell per metre of distance from a sounding
-constexpr double kWideCells = 4.0;           // cells across the local spacing of the soundings, far from any
-constexpr double kRingReach = 0.5;           // share of the gap that the rings fill
-constexpr double kEquilateral = 0.866;       // height of an equilateral triangle by its side
+constexpr double kGrading = 0.25;            // growth of the cell per metre of distance from a fine place
 constexpr double kMaxRadius = 0.75;          // circumradius by cell size; 0.577 is equilateral
 constexpr double kMaxRadiusEdge = 1.4142136; // circumradius by shortest edge: no angle under 20.7 degrees
 constexpr double kSegmentClearance = 0.35;   // of the cell or the segment, whichever is shorter
@@ -46,12 +42,10 @@ double distanceToSegment(const Vec2 &p, const Vec2 &a, const Vec2 &b)
   return distance(p, {a[0] + t * dx, a[1] + t * dy});
 }
 
-struct RingedSounding
+struct FineSpot
 {
   Vec2 at{};
-  double gapM = 0.0;
   double cellM = 0.0;
-  int node = -1;
 };
 
 struct Circle
@@ -101,7 +95,11 @@ public:
         baseFace_[static_cast<std::size_t>(v)] = static_cast<int>(f);
       }
     }
-    findSoundings();
+    for (const FinePlace &f : in.fine)
+    {
+      fine_.push_back({world(f.at), f.cellM});
+    }
+    std::sort(fine_.begin(), fine_.end(), [](const FineSpot &a, const FineSpot &b) { return a.at < b.at; });
     for (std::size_t i = 0; i < nodes_.size(); ++i)
     {
       cellM_.push_back(cellAt(nodes_[i], baseFace_[i]));
@@ -110,11 +108,6 @@ public:
 
   std::vector<GradedVertex> run()
   {
-    for (const RingedSounding &s : soundings_)
-    {
-      addRings(s);
-    }
-    const std::size_t ringed = nodes_.size() - in_.base->nodes.size();
     int rounds = 0;
     while (rounds < kMaxRounds && refineOnce())
     {
@@ -125,8 +118,7 @@ public:
     {
       out.push_back({nodes_[i], baseFace_[i]});
     }
-    LL_LOG("MESH", "soundings=%zu ring_vertices=%zu refined=%zu rounds=%d", soundings_.size(), ringed,
-           out.size() - ringed, rounds);
+    LL_LOG("MESH", "fine_places=%zu vertices=%zu rounds=%d", fine_.size(), out.size(), rounds);
     return out;
   }
 
@@ -138,67 +130,18 @@ private:
     return in_.maxVertices > 0 && nodes_.size() >= in_.base->nodes.size() + static_cast<std::size_t>(in_.maxVertices);
   }
 
-  void findSoundings()
+  // The cell that the fine places allow; `best` is the size without them.
+  double fineCell(const Vec2 &p, double best) const
   {
-    SegmentIndex lines;
-    std::vector<std::pair<Vec2, Vec2>> segs;
-    for (const ConstraintSegment &c : in_.base->constraints)
-    {
-      segs.emplace_back(worldOf(c.u), worldOf(c.v));
-    }
-    lines.build(segs);
-    std::vector<double> gap(nodes_.size(), std::numeric_limits<double>::infinity());
-    std::vector<char> wet(nodes_.size(), 0);
-    measureNeighbours(gap, wet);
-    for (std::size_t i = 0; i < nodes_.size(); ++i)
-    {
-      if (in_.spacing->isSounding[i] == 0 || wet[i] == 0)
-      {
-        continue;
-      }
-      const Vec2 at = worldOf(static_cast<int>(i));
-      Vec2 foot{};
-      const double toLine = !lines.empty() && lines.nearest(at, foot) ? distance(at, foot) : gap[i];
-      const double g = std::min(gap[i], toLine);
-      if (std::isfinite(g) && g > 0.0)
-      {
-        soundings_.push_back({at, g, g / std::max(1.0, in_.cellsPerGap), static_cast<int>(i)});
-      }
-    }
-    std::sort(soundings_.begin(), soundings_.end(), [](const RingedSounding &a, const RingedSounding &b)
-              { return a.at != b.at ? a.at < b.at : a.node < b.node; });
-  }
-
-  void measureNeighbours(std::vector<double> &gap, std::vector<char> &wet) const
-  {
-    for (std::size_t f = 0; f < in_.baseTin->ct.mesh.triangles.size(); ++f)
-    {
-      const Triangle &t = in_.baseTin->ct.mesh.triangles[f];
-      for (const auto &[u, v] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
-      {
-        const auto a = static_cast<std::size_t>(u);
-        const auto b = static_cast<std::size_t>(v);
-        const double len = distance(worldOf(u), worldOf(v));
-        gap[a] = std::min(gap[a], len);
-        gap[b] = std::min(gap[b], len);
-        wet[a] = !(*in_.land)[f] ? 1 : wet[a];
-        wet[b] = !(*in_.land)[f] ? 1 : wet[b];
-      }
-    }
-  }
-
-  // The cell that the soundings allow at a place; `best` is the size without them.
-  double ringCell(const Vec2 &p, double best) const
-  {
-    const auto from = std::lower_bound(soundings_.begin(), soundings_.end(), p[0],
-                                       [](const RingedSounding &s, double x) { return s.at[0] < x; });
-    const auto offer = [&best, &p](const RingedSounding &s)
+    const auto from =
+        std::lower_bound(fine_.begin(), fine_.end(), p[0], [](const FineSpot &s, double x) { return s.at[0] < x; });
+    const auto offer = [&best, &p](const FineSpot &s)
     { best = std::min(best, std::max(s.cellM, kGrading * distance(s.at, p))); };
-    for (auto it = from; it != soundings_.end() && kGrading * (it->at[0] - p[0]) < best; ++it)
+    for (auto it = from; it != fine_.end() && kGrading * (it->at[0] - p[0]) < best; ++it)
     {
       offer(*it);
     }
-    for (auto it = from; it != soundings_.begin() && kGrading * (p[0] - std::prev(it)->at[0]) < best; --it)
+    for (auto it = from; it != fine_.begin() && kGrading * (p[0] - std::prev(it)->at[0]) < best; --it)
     {
       offer(*std::prev(it));
     }
@@ -209,16 +152,16 @@ private:
   {
     if (baseFace < 0) // a node of no triangle
     {
-      return in_.spacing->soundingFallbackM;
+      return std::numeric_limits<double>::infinity();
     }
     const Triangle &t = in_.baseTin->ct.mesh.triangles[static_cast<std::size_t>(baseFace)];
     const std::vector<Point> &v = in_.baseTin->ct.mesh.vertices;
-    const std::vector<double> &s = in_.spacing->wideSpacingM;
+    const std::vector<double> &s = *in_.spacingM;
     const auto a = static_cast<std::size_t>(t.a);
     const auto b = static_cast<std::size_t>(t.b);
     const auto c = static_cast<std::size_t>(t.c);
     const double spacing = baryDepth(P1Triangle{v[a], v[b], v[c], s[a], s[b], s[c]}, p);
-    return ringCell(world(p), std::max(1e-3, spacing / kWideCells));
+    return fineCell(world(p), std::max(1e-3, spacing / std::max(0.1, in_.cellsPerSpacing)));
   }
 
   bool add(const Point &p, int hint)
@@ -232,25 +175,6 @@ private:
     baseFace_.push_back(face);
     cellM_.push_back(cellAt(p, face));
     return true;
-  }
-
-  // The disc of half the gap holds no charted object and no ring of another sounding.
-  void addRings(const RingedSounding &s)
-  {
-    double turn = 0.0;
-    for (double r = s.cellM; r <= kRingReach * s.gapM;)
-    {
-      const double cell = std::max(s.cellM, kGrading * r);
-      const int count = std::max(6, static_cast<int>(std::lround(2.0 * M_PI * r / cell)));
-      for (int k = 0; k < count && !full(); ++k)
-      {
-        const double angle = 2.0 * M_PI * (k + turn) / count;
-        add(q_.toGrid(s.at[0] + r * std::cos(angle), s.at[1] + r * std::sin(angle)),
-            baseFace_[static_cast<std::size_t>(s.node)]);
-      }
-      turn = 0.5 - turn;
-      r += kEquilateral * cell;
-    }
   }
 
   struct Round
@@ -415,7 +339,7 @@ private:
   std::vector<int> baseFace_;
   std::vector<double> cellM_; // the cell wanted at each node
   std::set<std::pair<std::int64_t, std::int64_t>> taken_;
-  std::vector<RingedSounding> soundings_;
+  std::vector<FineSpot> fine_;
 };
 
 } // namespace

@@ -2541,6 +2541,30 @@ void enforceRuleM3(const SparseChart &chart, const CdtInput &baseIn, const Quant
          m3.remainingConstrained);
 }
 
+// The seabed bends at the top of a bank and at the bottom of a pit. The classification names them; a sounding of the
+// slope, the floor or a channel is none of them.
+std::vector<FinePlace> placesOfForms(const ChartForms &forms, const TinField &baseTin,
+                                     const std::vector<double> &spacingM, const TensionSurfaceParams &p)
+{
+  std::vector<FinePlace> out;
+  if (!(p.formRefinement > 1.0))
+  {
+    return out;
+  }
+  const TinField field{baseTin.ct, spacingM};
+  const Dcel dcel = buildDcel(baseTin.ct);
+  for (const LandformObject &o : forms.landforms.objects)
+  {
+    const bool form = o.kind == LandformKind::Bank || o.kind == LandformKind::Pit;
+    const int face = form && o.hasExtremum ? locateFace(dcel, o.extremum, 0) : -1;
+    if (face >= 0)
+    {
+      out.push_back({o.extremum, baryDepth(field, face, o.extremum) / (p.cellsPerSpacing * p.formRefinement)});
+    }
+  }
+  return out;
+}
+
 // The vertices of the graded mesh, with the depth of the plain triangulation as a first guess (#288 M1/M2).
 void addGradedVertices(const GradedMeshInput &in, TensionOdtCache &cache)
 {
@@ -2553,16 +2577,16 @@ void addGradedVertices(const GradedMeshInput &in, TensionOdtCache &cache)
 }
 
 // The spacing of the soundings at every vertex of the mesh, linear on the triangles of the chart.
-std::vector<double> spacingAtNodes(const TinField &baseTin, const ObjectSpacingField &spacing, const CdtInput &mesh)
+std::vector<double> spacingAtNodes(const TinField &baseTin, const SoundingSpacing &spacing, const CdtInput &mesh)
 {
-  std::vector<double> out = spacing.soundingSpacingM;
-  const TinField field{baseTin.ct, spacing.soundingSpacingM};
+  std::vector<double> out = spacing.atNodeM;
+  const TinField field{baseTin.ct, spacing.atNodeM};
   const Dcel dcel = buildDcel(baseTin.ct);
   int hint = 0;
   for (std::size_t i = out.size(); i < mesh.nodes.size(); ++i)
   {
     const int face = locateFace(dcel, mesh.nodes[i], hint);
-    out.push_back(face < 0 ? spacing.soundingFallbackM : baryDepth(field, face, mesh.nodes[i]));
+    out.push_back(face < 0 ? spacing.typicalM : baryDepth(field, face, mesh.nodes[i]));
     hint = std::max(face, 0);
   }
   return out;
@@ -2573,8 +2597,9 @@ std::vector<double> spacingAtNodes(const TinField &baseTin, const ObjectSpacingF
 std::string tensionMeshKey(const TensionSurfaceParams &params)
 {
   std::ostringstream key;
-  key << std::setprecision(17) << params.cellsPerGap << ',' << params.densityFactor << ',' << params.minSpacingM << ','
-      << params.maxSpacingM << ',' << params.maxFreeNodes << ',' << params.odtIters << ',' << params.channelBeds;
+  key << std::setprecision(17) << params.cellsPerSpacing << ',' << params.formRefinement << ',' << params.densityFactor
+      << ',' << params.minSpacingM << ',' << params.maxSpacingM << ',' << params.maxFreeNodes << ',' << params.odtIters
+      << ',' << params.channelBeds;
   return key.str();
 }
 
@@ -2587,12 +2612,14 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   cache.originalNodes = static_cast<int>(baseIn.nodes.size());
   const Quantizer q = quantizerFromChart(chart);
   const std::vector<bool> baseLand = shoreFaceMask(baseTin, chart);
-  const ObjectSpacingField objSp = buildObjectSpacingField(baseTin, baseLand, labelChartObjects(baseIn), q);
-  addGradedVertices({&baseIn, &baseTin, &baseLand, &objSp, &q, params.cellsPerGap, params.maxFreeNodes}, cache);
+  const SoundingSpacing spacing = measureSoundingSpacing(baseTin, baseLand, labelChartObjects(baseIn), q);
+  addGradedVertices({&baseIn, &baseTin, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
+                     placesOfForms(forms, baseTin, spacing.atNodeM, params)},
+                    cache);
   odtRelocateFreeVertices(cache.input, cache.originalNodes, q, params.odtIters);
   enforceRuleM3(chart, baseIn, q, cache);
   layChannelBeds(chart, baseTin, forms, params, cache);
-  cache.nodeSpacingM = spacingAtNodes(baseTin, objSp, cache.input);
+  cache.nodeSpacingM = spacingAtNodes(baseTin, spacing, cache.input);
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
   forgetBedEdges(cache);
   cache.initTin = buildTinField(cache.ct, cache.input.depth);

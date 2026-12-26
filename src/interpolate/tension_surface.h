@@ -20,17 +20,18 @@ class Quantizer;
 // 1990, Geophysics 55(3):293-305; Bobenko & Springborn 2007 cotangent Laplacian; Chen & Xu 2004 ODT).
 struct TensionSurfaceParams
 {
-  double cellsPerGap = 20.0;   // #288 M1: cells between a sounding and the nearest charted object, at the sounding
-  double densityFactor = 2.0;  // legacy density multiplier (kept for schema/API compatibility)
-  double minSpacingM = 50.0;   // lower floor on free-vertex spacing (world m)
-  double maxSpacingM = 350.0;  // upper cap on free-vertex spacing inside wide strips (world m)
-  int maxFreeNodes = 0;        // cap on density vertices, 0: as many as the charted objects ask for (#288)
-  int odtIters = 1;            // ODT/Lloyd vertex-relocation passes on free vertices only
-  int harmonicWarmIters = 150; // harmonic warm-start sweeps before biharmonic PCG
-  int pcgIters = 5000;         // preconditioned conjugate gradient iteration cap (#288: solve to tolerance)
-  double tensionScale = 1.0;   // #288: tension length L_t(x) = tensionScale * D(x) (independent of mesh edge h)
-  bool depareClamp = true;     // tighten free-vertex brackets by containing DEPARE [DRVAL1, DRVAL2]
-  bool navierContours = true;  // P1: zero curvature (Delta z = 0) at constrained contour vertices
+  double cellsPerSpacing = 6.0; // #288: cells of the even mesh to the local spacing of the soundings
+  double formRefinement = 3.0;  // #288: how many times finer the cells are at the top of a bank and the bottom of a pit
+  double densityFactor = 2.0;   // legacy density multiplier (kept for schema/API compatibility)
+  double minSpacingM = 50.0;    // lower floor on free-vertex spacing (world m)
+  double maxSpacingM = 350.0;   // upper cap on free-vertex spacing inside wide strips (world m)
+  int maxFreeNodes = 0;         // cap on density vertices, 0: as many as the charted objects ask for (#288)
+  int odtIters = 1;             // ODT/Lloyd vertex-relocation passes on free vertices only
+  int harmonicWarmIters = 150;  // harmonic warm-start sweeps before biharmonic PCG
+  int pcgIters = 5000;          // preconditioned conjugate gradient iteration cap (#288: solve to tolerance)
+  double tensionScale = 1.0;    // #288: tension length L_t(x) = tensionScale * D(x) (independent of mesh edge h)
+  bool depareClamp = true;      // tighten free-vertex brackets by containing DEPARE [DRVAL1, DRVAL2]
+  bool navierContours = true;   // P1: zero curvature (Delta z = 0) at constrained contour vertices
   // #195: release contour vertices where the chart's own P1 slope continues across the contour. Off =
   // every constrained vertex is a hinge (Stage-4 behaviour). On = a contour vertex loses the hinge when
   // some incident chart-contour edge has a near-C1 P1 gradient across it (world-unit gradients).

@@ -44,21 +44,16 @@ struct DirectEdgeCheckInput
 [[nodiscard]] DirectObjectEdgeStats splitDirectObjectEdges(const SparseChart &chart, const Quantizer &q,
                                                            const std::vector<int> &objId, CdtInput &io);
 
-// Per-vertex distance to the nearest different charted object on the base water TIN, smoothly
-// graded by Dijkstra relaxation (rules M1/M2: no fixed metres, averaging only makes finer).
-// Also records sounding-only spacing (never shrunk by narrow contour gaps) for gap classification
-// and the tension length L_t(x).
-struct ObjectSpacingField
+// How far apart the soundings lie round every vertex of the triangulation of the chart: sqrt(pi * r * r / k) with r the
+// way over water to the k-th nearest sounding (Loftsgaarden & Quesenberry 1965). A density of a neighbourhood, so an
+// ordinary sounding leaves no trace of its own in it (#288 M4).
+struct SoundingSpacing
 {
-  std::vector<double> nodeSpacingM;     // cross-object distance, indexed by base-TIN vertex [0, origN)
-  std::vector<double> soundingSpacingM; // distance between neighbouring soundings, [0, origN)
-  std::vector<double> wideSpacingM;     // median water edge of the soundings, graded: the size of wide gaps, [0, origN)
-  std::vector<char> isSounding;         // 1 for isolated sounding vertices (not on any constraint)
-  double fallbackM = 1.0;               // global median cross-object water edge length
-  double soundingFallbackM = 1.0;       // global median sounding-to-sounding distance
+  std::vector<double> atNodeM; // by vertex of the triangulation
+  double typicalM = 1.0;       // the median of it; for places that no sounding can be reached from
 };
 
-[[nodiscard]] ObjectSpacingField buildObjectSpacingField(const TinField &baseTin, const std::vector<bool> &baseLand,
-                                                         const std::vector<int> &objId, const Quantizer &q);
+[[nodiscard]] SoundingSpacing measureSoundingSpacing(const TinField &baseTin, const std::vector<bool> &baseLand,
+                                                     const std::vector<int> &objId, const Quantizer &q);
 
 } // namespace leadline

@@ -125,6 +125,7 @@ std::shared_ptr<const SourceSpacing> buildSourceSpacing(const SparseChart &chart
 
 } // namespace leadline
 
+#include <map>
 #include <numeric>
 #include <set>
 
@@ -346,53 +347,7 @@ namespace
 {
 
 using AdjList = std::vector<std::vector<std::pair<int, double>>>;
-
-using SpacingItem = std::pair<double, int>;
-
-std::vector<SpacingItem> initSpacingHeap(const std::vector<double> &dist)
-{
-  std::vector<SpacingItem> heap;
-  heap.reserve(dist.size());
-  for (std::size_t i = 0; i < dist.size(); ++i)
-  {
-    if (std::isfinite(dist[i]))
-    {
-      heap.push_back({dist[i], static_cast<int>(i)});
-    }
-  }
-  std::make_heap(heap.begin(), heap.end(), std::greater<SpacingItem>{});
-  return heap;
-}
-
-void relaxObjectSpacing(const AdjList &adj, std::vector<double> &dist, double fallbackM)
-{
-  constexpr double kGradingSlope = 0.35; // dimensionless: M2 smooth grading (only makes finer)
-  std::vector<SpacingItem> heap = initSpacingHeap(dist);
-  while (!heap.empty())
-  {
-    std::pop_heap(heap.begin(), heap.end(), std::greater<SpacingItem>{});
-    const auto [du, u] = heap.back();
-    heap.pop_back();
-    if (du > dist[static_cast<std::size_t>(u)] + 1e-12)
-    {
-      continue;
-    }
-    for (const auto &[v, len] : adj[static_cast<std::size_t>(u)])
-    {
-      const double cand = du + kGradingSlope * len;
-      if (cand + 1e-12 < dist[static_cast<std::size_t>(v)])
-      {
-        dist[static_cast<std::size_t>(v)] = cand;
-        heap.push_back({cand, v});
-        std::push_heap(heap.begin(), heap.end(), std::greater<SpacingItem>{});
-      }
-    }
-  }
-  for (double &d : dist)
-  {
-    d = std::isfinite(d) ? d : fallbackM;
-  }
-}
+using WayItem = std::pair<double, int>;
 
 std::vector<char> soundingVertexMask(const TinField &baseTin, const std::vector<int> &objId)
 {
@@ -416,34 +371,10 @@ std::vector<char> soundingVertexMask(const TinField &baseTin, const std::vector<
   return mask;
 }
 
-// The nearest object of a sounding says how fine the mesh is beside it; how coarse it may be farther off is for the
-// median of its neighbours.
-void fillWideSpacing(const AdjList &adj, ObjectSpacingField &out)
-{
-  out.wideSpacingM.assign(adj.size(), std::numeric_limits<double>::infinity());
-  for (std::size_t i = 0; i < adj.size(); ++i)
-  {
-    if (out.isSounding[i] != 0 && !adj[i].empty())
-    {
-      std::vector<double> lens;
-      for (const auto &[v, len] : adj[i])
-      {
-        lens.push_back(len);
-      }
-      out.wideSpacingM[i] = medianOf(lens);
-    }
-  }
-  relaxObjectSpacing(adj, out.wideSpacingM, out.soundingFallbackM);
-}
-
-void fillSoundingSpacing(const TinField &baseTin, const std::vector<bool> &baseLand, const Quantizer &q,
-                         ObjectSpacingField &out)
+AdjList waterWays(const TinField &baseTin, const std::vector<bool> &baseLand, const Quantizer &q)
 {
   const auto &verts = baseTin.ct.mesh.vertices;
-  const std::size_t n = verts.size();
-  out.soundingSpacingM.assign(n, std::numeric_limits<double>::infinity());
-  std::vector<double> sndLens;
-  AdjList adj(n);
+  AdjList adj(verts.size());
   for (const EdgeKey &e : uniqueWaterEdges(baseTin, baseLand))
   {
     const auto u = static_cast<std::size_t>(e.first);
@@ -452,48 +383,77 @@ void fillSoundingSpacing(const TinField &baseTin, const std::vector<bool> &baseL
                                                              static_cast<double>(verts[u].y - verts[v].y)));
     adj[u].push_back({e.second, len});
     adj[v].push_back({e.first, len});
-    if (out.isSounding[u] != 0 || out.isSounding[v] != 0)
+  }
+  return adj;
+}
+
+// Offers the neighbours of `u`, `du` away, to the heap where the way through `u` is the shorter one.
+void offerNeighbours(const std::vector<std::pair<int, double>> &next, double du, std::map<int, double> &way,
+                     std::vector<WayItem> &heap)
+{
+  for (const auto &[v, len] : next)
+  {
+    const auto [known, isNew] = way.try_emplace(v, du + len);
+    if (isNew || du + len < known->second)
     {
-      out.soundingSpacingM[u] = std::min(out.soundingSpacingM[u], len);
-      out.soundingSpacingM[v] = std::min(out.soundingSpacingM[v], len);
-      sndLens.push_back(len);
+      known->second = du + len;
+      heap.push_back({du + len, v});
+      std::push_heap(heap.begin(), heap.end(), std::greater<WayItem>{});
     }
   }
-  out.soundingFallbackM = sndLens.empty() ? out.fallbackM : std::max(1e-3, medianOf(sndLens));
-  relaxObjectSpacing(adj, out.soundingSpacingM, out.soundingFallbackM);
-  fillWideSpacing(adj, out);
+}
+
+// Dijkstra from `start` until `want` soundings are met: the spacing they stand for, or a negative number.
+double spacingFrom(int start, const AdjList &adj, const std::vector<char> &isSounding, std::map<int, double> &way)
+{
+  constexpr int kNeighbours = 8; // a ring of them round one
+  way.clear();
+  way[start] = 0.0;
+  std::vector<WayItem> heap{{0.0, start}};
+  int met = 0;
+  double last = 0.0;
+  while (!heap.empty() && met < kNeighbours)
+  {
+    std::pop_heap(heap.begin(), heap.end(), std::greater<WayItem>{});
+    const auto [du, u] = heap.back();
+    heap.pop_back();
+    if (du > way[u])
+    {
+      continue;
+    }
+    if (isSounding[static_cast<std::size_t>(u)] != 0 && u != start)
+    {
+      ++met;
+      last = du;
+    }
+    offerNeighbours(adj[static_cast<std::size_t>(u)], du, way, heap);
+  }
+  return met > 0 ? last * std::sqrt(M_PI / met) : -1.0;
 }
 
 } // namespace
 
-ObjectSpacingField buildObjectSpacingField(const TinField &baseTin, const std::vector<bool> &baseLand,
-                                           const std::vector<int> &objId, const Quantizer &q)
+SoundingSpacing measureSoundingSpacing(const TinField &baseTin, const std::vector<bool> &baseLand,
+                                       const std::vector<int> &objId, const Quantizer &q)
 {
-  const auto &verts = baseTin.ct.mesh.vertices;
-  const std::size_t n = verts.size();
-  ObjectSpacingField out;
-  out.nodeSpacingM.assign(n, std::numeric_limits<double>::infinity());
-  out.isSounding = soundingVertexMask(baseTin, objId);
-  AdjList adj(n);
-  std::vector<double> crossLens;
-  for (const EdgeKey &e : uniqueWaterEdges(baseTin, baseLand))
+  const std::vector<char> isSounding = soundingVertexMask(baseTin, objId);
+  const AdjList adj = waterWays(baseTin, baseLand, q);
+  SoundingSpacing out;
+  std::vector<double> known;
+  std::map<int, double> way;
+  for (std::size_t i = 0; i < adj.size(); ++i)
   {
-    const auto u = static_cast<std::size_t>(e.first);
-    const auto v = static_cast<std::size_t>(e.second);
-    const double len = std::max(1e-3, strip_detail::worldLen(q, static_cast<double>(verts[u].x - verts[v].x),
-                                                             static_cast<double>(verts[u].y - verts[v].y)));
-    adj[u].push_back({e.second, len});
-    adj[v].push_back({e.first, len});
-    if (isCrossObjectEdge(e, static_cast<int>(objId.size()), objId))
+    out.atNodeM.push_back(adj[i].empty() ? -1.0 : spacingFrom(static_cast<int>(i), adj, isSounding, way));
+    if (out.atNodeM.back() > 0.0)
     {
-      out.nodeSpacingM[u] = std::min(out.nodeSpacingM[u], len);
-      out.nodeSpacingM[v] = std::min(out.nodeSpacingM[v], len);
-      crossLens.push_back(len);
+      known.push_back(out.atNodeM.back());
     }
   }
-  out.fallbackM = crossLens.empty() ? 1.0 : std::max(1e-3, medianOf(crossLens));
-  relaxObjectSpacing(adj, out.nodeSpacingM, out.fallbackM);
-  fillSoundingSpacing(baseTin, baseLand, q, out);
+  out.typicalM = known.empty() ? std::max(1.0, strip_detail::medianLinkM(CdtInput{}, q)) : medianOf(known);
+  for (double &s : out.atNodeM)
+  {
+    s = s > 0.0 ? s : out.typicalM;
+  }
   return out;
 }
 

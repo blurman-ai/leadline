@@ -1,0 +1,159 @@
+// #288 rule M4: soundings which are not local extrema must not concentrate anything around themselves.
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+#include "cdt.h"
+#include "chart_ops.h"
+#include "chart_quantizer.h"
+#include "geomorph/chart_forms.h"
+#include "interpolate/tension_surface.h"
+#include "test_harness.h"
+#include "tin_build.h"
+
+using namespace leadline;
+
+namespace
+{
+
+constexpr int kSide = 11;           // soundings in a row
+constexpr double kSpacingM = 200.0; // between them, about
+constexpr double kMiddleM = 0.5 * (kSide - 1) * kSpacingM;
+
+// Soundings on an inclined plane, off a regular grid by up to a third of the spacing.
+SparseChart planeChart()
+{
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 100.0;
+  for (int i = 0; i < kSide * kSide; ++i)
+  {
+    const double x = kSpacingM * (i % kSide + 0.33 * std::sin(12.9 * i));
+    const double y = kSpacingM * (i / kSide + 0.33 * std::sin(78.2 * i + 1.0));
+    chart.soundings.push_back({quantizerFromChart(chart).toGrid(x, y), 30.0 + 0.01 * x + 0.004 * y});
+  }
+  return chart;
+}
+
+// The same with a bank in the middle: a closed isobath, and the shallowest sounding inside it.
+SparseChart bankChart()
+{
+  SparseChart chart = planeChart();
+  const Quantizer q = quantizerFromChart(chart);
+  std::vector<Sounding> kept;
+  for (const Sounding &s : chart.soundings)
+  {
+    if (std::hypot(q.toWorldX(s.pos.x) - kMiddleM, q.toWorldY(s.pos.y) - kMiddleM) > 1.2 * kSpacingM)
+    {
+      kept.push_back(s);
+    }
+  }
+  kept.push_back({q.toGrid(kMiddleM, kMiddleM), 12.0});
+  chart.soundings = kept;
+  const auto onRing = [&q](int k)
+  {
+    const double a = 2.0 * M_PI * (k % 24) / 24.0;
+    return q.toGrid(kMiddleM + 0.7 * kSpacingM * std::cos(a), kMiddleM + 0.7 * kSpacingM * std::sin(a));
+  };
+  std::vector<Segment> ring;
+  for (int k = 0; k < 24; ++k)
+  {
+    ring.push_back({onRing(k), onRing(k + 1)});
+  }
+  chart.contours.push_back(Contour{20.0, ring});
+  return chart;
+}
+
+struct MeshOnChart
+{
+  std::vector<std::array<double, 2>> nodes;
+  std::vector<std::array<double, 2>> soundings;
+};
+
+MeshOnChart meshOf(const SparseChart &chart)
+{
+  const CdtInput in = cdtInputFromChart(chart);
+  const TinField base = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  const TensionOdtCache mesh = prepareTensionMesh(base, in, chart, classifyChart(base, chart));
+  const Quantizer q = quantizerFromChart(chart);
+  MeshOnChart out;
+  for (const Point &p : mesh.input.nodes)
+  {
+    out.nodes.push_back({q.toWorldX(p.x), q.toWorldY(p.y)});
+  }
+  for (const Sounding &s : chart.soundings)
+  {
+    out.soundings.push_back({q.toWorldX(s.pos.x), q.toWorldY(s.pos.y)});
+  }
+  return out;
+}
+
+double fromMiddle(const std::array<double, 2> &p) { return std::hypot(p[0] - kMiddleM, p[1] - kMiddleM); }
+
+double toNearest(const std::vector<std::array<double, 2>> &places, const std::array<double, 2> &p)
+{
+  double best = 1e30;
+  for (const auto &s : places)
+  {
+    best = std::min(best, std::hypot(p[0] - s[0], p[1] - s[1]));
+  }
+  return best;
+}
+
+// Vertices beside a sounding beyond what the density farther from any of them would put there, the mean over the
+// soundings. Only the ring between `inner` and `outer` from the middle counts: the rim of a triangulation is thin, and
+// a bank is the business of the bank.
+double extraVerticesAtSounding(const MeshOnChart &m, double inner, double outer)
+{
+  constexpr double kNearM = 0.25 * kSpacingM;
+  double nodes[2] = {0.0, 0.0};
+  double area[2] = {0.0, 0.0};
+  const auto counts = [&](const std::array<double, 2> &p) { return fromMiddle(p) > inner && fromMiddle(p) < outer; };
+  for (const auto &p : m.nodes)
+  {
+    nodes[toNearest(m.soundings, p) < kNearM ? 0 : 1] += counts(p) ? 1.0 : 0.0;
+  }
+  for (double x = 0.0; x < 2.0 * kMiddleM; x += 5.0)
+  {
+    for (double y = 0.0; y < 2.0 * kMiddleM; y += 5.0)
+    {
+      area[toNearest(m.soundings, {x, y}) < kNearM ? 0 : 1] += counts({x, y}) ? 25.0 : 0.0;
+    }
+  }
+  const double soundings = area[0] / (M_PI * kNearM * kNearM);
+  return (nodes[0] - nodes[1] / area[1] * area[0]) / soundings;
+}
+
+double densityWithin(const MeshOnChart &m, double radius)
+{
+  double count = 0.0;
+  for (const auto &p : m.nodes)
+  {
+    count += fromMiddle(p) < radius ? 1.0 : 0.0;
+  }
+  return count / (M_PI * radius * radius);
+}
+
+} // namespace
+
+// The sounding is a vertex itself: that one it may add, and no other.
+LL_TEST(mesh_is_no_denser_at_an_ordinary_sounding)
+{
+  const double extra = extraVerticesAtSounding(meshOf(planeChart()), 0.0, 0.8 * kMiddleM);
+  std::printf("    vertices that a sounding draws: %.2f\n", extra);
+  CHECK(std::abs(extra) <= 1.1);
+}
+
+LL_TEST(mesh_is_denser_at_a_bank_and_at_no_other_sounding)
+{
+  const MeshOnChart flat = meshOf(planeChart());
+  const MeshOnChart bank = meshOf(bankChart());
+  const double top = densityWithin(bank, 0.3 * kSpacingM) / densityWithin(flat, 0.8 * kMiddleM);
+  const double others = extraVerticesAtSounding(bank, 1.5 * kSpacingM, 0.8 * kMiddleM);
+  std::printf("    density at the top of the bank by that of the plane: %.2f, vertices other soundings draw: %.2f\n",
+              top, others);
+  CHECK(top > 2.0);
+  CHECK(std::abs(others) <= 1.1);
+}
