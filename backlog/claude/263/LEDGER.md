@@ -77,3 +77,15 @@ Relative to the earlier `0 m` variant, `mean |Δ|` and `max |Δ|` drop across ne
 - **Hold-out gate `#161` vs `b16d36e1` (36/36, `failed=0`):**
   - [against_naive.md](holdout/against_naive.md): `shape=0.9085 CI=[0.8274,0.9783]`, `guard_geomean=0.9719`, `guard_worst=1.0127`, `rule=MET`.
   - [against_product.md](holdout/against_product.md): `shape=0.9947 CI=[0.9777,1.0064]` (`better=4 worse=2 unchanged=1`), `guard_geomean=1.0014`, `guard_worst=1.0189` (`GR3CFQQK__GR5QQK08` `1.0009`, `AU439145__AU5HAS01` `1.0189`), `rule=NOT MET`.
+
+### 7. Hidden soundings (8-fold `SOUNDG`, `b16d36e1` vs branch, `crossband_bench --variant tension`)
+
+Every 8th sounding left out per fold (no scored point stays in the chart). Near-shore subset = soundings within `150 m` of a new bare shore edge (`n >= 10`).
+
+| Chart | n | old MAE | new MAE | Δ | 2·SE | deep old→new | near n | near old→new | near 2·SE | near deep old→new |
+|---|---:|---:|---:|---:|---:|---|---:|---|---:|---|
+| US5HPWCM | 159 | 0.795 | 0.795 | +0.000 | 0.001 | 2.40→2.40 | 4 | — | — | — |
+| RU5NTL01 | 3001 | 1.248 | 1.194 | −0.054 | 0.017 | 4.40→4.14 | 831 | 1.829→1.632 | 0.059 | 4.40→3.87 |
+| JP44MONC | 2495 | 0.636 | 0.630 | −0.007 | 0.008 | 5.89→5.61 | 98 | 0.983→0.925 | 0.155 | 4.82→3.26 |
+| AU5HAS01 | 416 | 1.047 | 1.031 | −0.016 | 0.031 | 3.93→3.93 | 41 | 1.045→0.875 | 0.311 | 1.60→1.60 |
+| US5BALAF | 545 | 0.317 | 0.338 | +0.021 | 0.015 | 1.20→1.20 | 183 | 0.351→0.410 | 0.044 | 1.14→1.10 |
