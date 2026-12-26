@@ -86,7 +86,7 @@ def camera(t):
 
 RAMP = [(0, (.56, .52, .38)), (.012, (.48, .66, .52)), (.05, (.24, .56, .50)), (.15, (.06, .36, .43)), (.4, (.015, .16, .32)), (1, (.008, .035, .14))]
 CHART = [(-9, (.022, .062, .092))]  # dim water
-SOUNDING, ISOBATH = (2.4, 1.35, -.45), (1.7, -.25, .30)  # charted data, the same in every scene; below 0: the film curve of the renderer washes bright colours out
+SOUNDING, ISOBATH = (1.25, .72, -.42), (.95, -.08, .20)  # charted data, the same in every scene; below 0: the film curve of the renderer washes bright colours out
 SKY_LOW, SKY_HIGH, HAZE = (.62, .70, .76), (.10, .22, .42), (.50, .61, .70)
 values = {}
 

@@ -52,7 +52,7 @@ for i, t in enumerate(times):
         d.text((64 * k, (116 + down + 38 * n) * k), line, (225, 234, 240, a), font("Regular", 29))
     for n, line in enumerate(FOOT):
         d.text((64 * k, (992 + 34 * n) * k), line, (235, 240, 244, 245) if n == 0 else (190, 203, 212, 235), font("Medium" if n == 0 else "Regular", 23 if n == 0 else 20))
-    legend = [((246, 217, 166), 1, "Charted: sounding", .8), ((253, 136, 165), 0, "Charted: contour", 3.8), ((176, 204, 212), 0, "Computed contour", 43)]
+    legend = [((231, 195, 121), 1, "Charted: sounding", .8), ((235, 88, 138), 0, "Charted: contour", 3.8), ((176, 204, 212), 0, "Computed contour", 43)]
     for n, (rgb, dot, text, since) in enumerate(legend):
         x, y = (1610 * k, (926 + 36 * n) * k)
         if t > since:
