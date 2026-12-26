@@ -1313,9 +1313,10 @@ struct GeomorphCtx
   const ChartForms *forms = nullptr;
   const TensionSurfaceParams *params = nullptr;
   double effPower = 1.0;
-  const std::vector<double> *bedTarget = nullptr; // #258 soft depths of channel-bed nodes
-  const std::vector<double> *bedMost = nullptr;   // #262 the deepest their soundings allow
-  const AxisCorridor *corridor = nullptr;         // #238 channel axes + half-widths (thalwegWeight > 0 only)
+  const std::vector<double> *bedTarget = nullptr;    // #258 soft depths of channel-bed nodes
+  const std::vector<double> *bedMost = nullptr;      // #262 the deepest their soundings allow
+  const std::vector<double> *nodeSpacingM = nullptr; // #288 Step 4: local chart-object spacing D(x)
+  const AxisCorridor *corridor = nullptr;            // #238 channel axes + half-widths (thalwegWeight > 0 only)
 };
 
 // #238: channel-axis corridor from the source-evidence detector (supported axis runs only).
@@ -2009,7 +2010,30 @@ struct PenaltyTerms
   const std::vector<double> *rhs = nullptr;
 };
 
-// Schedules the tensioned-spline solve with the optional flat-sounding (#204) or per-vertex (#213) field.
+CotanGraph objectSpacingTensionGraph(const CotanGraph &g, const std::vector<double> &nodeSpacingM, double tensionScale,
+                                     TensionSurfaceStats &stats)
+{
+  std::vector<double> coeff(g.rowSum.size(), 0.0);
+  std::vector<double> lens;
+  lens.reserve(g.rowSum.size());
+  for (std::size_t i = 0; i < coeff.size(); ++i)
+  {
+    const double d = i < nodeSpacingM.size() ? nodeSpacingM[i] : g.medianEdgeM;
+    const double lt = std::max(1.0, tensionScale * d);
+    coeff[i] = 1.0 / (lt * lt);
+    if (i >= static_cast<std::size_t>(stats.originalNodes))
+    {
+      lens.push_back(lt);
+    }
+  }
+  summarizeFieldLengths(lens, stats);
+  CotanGraph out = g;
+  scaleGraphForTension(out, coeff);
+  return out;
+}
+
+// Schedules the tensioned-spline solve with the optional flat-sounding (#204), per-vertex (#213), or
+// #288 chart-object-spacing tension field (L_t(x) = tensionScale * D(x), independent of mesh edge h).
 SolvedSpline solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g, const PenaltyTerms &terms,
                                    const SolveHeights &h, TensionSurfaceResult &out)
 {
@@ -2026,8 +2050,12 @@ SolvedSpline solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g,
   {
     field = flatSoundingTensionGraph(gctx, out.input, *h.zP1, g, out.stats);
   }
-  const double reportLt =
-      p.tensionScaleField && out.stats.tensionFieldNodes > 0 ? out.stats.tensionFieldMedianM : scalarLt;
+  else if (gctx.nodeSpacingM != nullptr && !gctx.nodeSpacingM->empty())
+  {
+    field = objectSpacingTensionGraph(g, *gctx.nodeSpacingM, p.tensionScale, out.stats);
+    epsHarm = 1.0;
+  }
+  const double reportLt = out.stats.tensionFieldNodes > 0 ? out.stats.tensionFieldMedianM : scalarLt;
   reportTensionLength(p, g, reportLt);
   reportTensionField(p, out.stats);
   const TensionSolveCfg cfg{terms.zeroCurv,          terms.diag, terms.rhs,  field ? &*field : nullptr,
@@ -2712,6 +2740,7 @@ GeomorphCtx contextOf(const TensionOdtCache &cache, const TinField &baseTin, con
   out.params = &params;
   out.bedTarget = cache.bedTarget.empty() ? nullptr : &cache.bedTarget;
   out.bedMost = cache.bedMost.empty() ? nullptr : &cache.bedMost;
+  out.nodeSpacingM = cache.nodeSpacingM.empty() ? nullptr : &cache.nodeSpacingM;
   return out;
 }
 

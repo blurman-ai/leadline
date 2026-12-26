@@ -28,7 +28,7 @@ struct TensionSurfaceParams
   int odtIters = 3;            // ODT/Lloyd vertex-relocation passes on free vertices only
   int harmonicWarmIters = 150; // harmonic warm-start sweeps before biharmonic PCG
   int pcgIters = 5000;         // preconditioned conjugate gradient iteration cap (#288: solve to tolerance)
-  double tensionScale = 2.5;   // dimensionless tension length L_t = tensionScale * medianEdgeM
+  double tensionScale = 1.0;   // #288: tension length L_t(x) = tensionScale * D(x) (independent of mesh edge h)
   bool depareClamp = true;     // tighten free-vertex brackets by containing DEPARE [DRVAL1, DRVAL2]
   bool navierContours = true;  // P1: zero curvature (Delta z = 0) at constrained contour vertices
   // #195: release contour vertices where the chart's own P1 slope continues across the contour. Off =
