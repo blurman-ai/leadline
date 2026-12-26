@@ -166,9 +166,9 @@ struct InsertCandidate
   double benefitM = 0.0;           // the common metric: isobath-error area (m^2) the insertion removes
   bool stripProfileHeight = false; // coarse candidate height came from the sounding-calibrated strip profile
   bool stripWarpedHeight = false;  // strip height passed through the local monotone positional warp (#195)
-  bool forced = false;             // #232 forced plateau vertex: counted separately in SchedulerStats
-  double priority = 0.0;           // resolution score (oversize ratio): ranks the zero-benefit class
-  double meanEdgeM = 0.0;          // priority payload, measured on the live owner face
+  bool forced = false;    // forced insertion (correction loop, poll sources): counted separately in SchedulerStats
+  double priority = 0.0;  // resolution score (oversize ratio): ranks the zero-benefit class
+  double meanEdgeM = 0.0; // priority payload, measured on the live owner face
   double targetM = 0.0;
   double spacingM = 0.0;
   double rank = 0.0;        // the value the queue orders by; equals benefitM unless the need term is on
@@ -191,8 +191,8 @@ struct EvidenceSource
 {
   InsertKind kind = InsertKind::CoarseFace;
   std::function<Proposal(const LiveCdt &tin, int face, const CandidateGate &gate)> propose;
-  // #232 mode 12: optional mesh-global poll. The scheduler calls it before each pop; the returned
-  // candidate owns any current face (a plateau-side face, not necessarily the face being generated).
+  // Optional mesh-global poll (used by tools/wrinkle_lab.cpp forced mode). The scheduler calls it
+  // before each pop; the returned candidate owns any live face and replaces a queued candidate on it.
   std::function<std::optional<InsertCandidate>(const LiveCdt &tin, const CandidateGate &gate)> poll;
 };
 
@@ -252,7 +252,7 @@ struct SchedulerStats
   int insertedEars = 0;
   int insertedPockets = 0;
   int insertedNeed = 0;   // #204: insertions the need term ordered (rank above the measured defect)
-  int insertedForced = 0; // #232: forced exact-level plateau insertions (subset of insertedCoarse)
+  int insertedForced = 0; // forced insertions (correction loop, poll sources; subset of insertedCoarse)
   int generated = 0;      // every proposal admitted to the queue, initial and regenerated
   int regenerated = 0;    // of which at the identity of an invalidated candidate
   int invalidated = 0;    // live candidates dropped because their owner face changed

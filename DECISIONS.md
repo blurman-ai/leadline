@@ -14,8 +14,8 @@ in `scripts/stage_check.sh`. Mode 0 stays and is no longer a mode. The other #22
 `EvidenceSource::poll` / `InsertCandidate::forced` stay.
 
 **Where the results live.** All #228/#232 reports and ledgers stay in `backlog/glm/228/`
-(`BLIND_HOLDOUT_MODE12.md`, `FORCED_232_ITER.md`, `LEDGER.md`, etc.). The last commit that still has
-the placement-law code is `b30513d9` (parent of #290 on `t/289-classification-stage`).
+(`BLIND_HOLDOUT_MODE12.md`, `FORCED_232_ITER.md`, `LEDGER.md`, etc.). The last commit on `master`
+that still has the placement-law code is `b693bd0c`.
 
 **Idea to remember for #288.** In `backlog/glm/228/FORCED_232_ITER.md`, mode 12 (one forced vertex on
 the angle bisector of the above-side plateau face at chart scale `h_base`) lowered an exact-level

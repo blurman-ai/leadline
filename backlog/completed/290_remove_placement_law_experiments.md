@@ -38,7 +38,7 @@ inside `src/interpolate/insert_generators.cpp`.
 
 ## Acceptance
 
-- [ ] `leadline densify` and surfaces `tension`, `canonical`, `strip`, `clough-tocher`, `naive` produce
+- [x] `leadline densify` and surfaces `tension`, `canonical`, `strip`, `clough-tocher`, `naive` produce
   byte-identical output before and after (normalising `git_describe` in `META`).
-- [ ] All unit tests pass and `scripts/stage_check.sh` / `scripts/test-stage-check.sh` pass.
-- [ ] `DECISIONS.md` entry added and `backlog/wip/290_switched_off_experiments.md` written.
+- [x] All unit tests pass and `scripts/stage_check.sh` / `scripts/test-stage-check.sh` pass.
+- [x] `DECISIONS.md` entry added and `backlog/wip/290_switched_off_experiments.md` written.

@@ -1027,6 +1027,64 @@ LL_TEST(insert_scheduler_need_gain_unstarves_a_zero_benefit_face)
   CHECK(identityOf(firstWeak[0]) == kP);
 }
 
+// #290: EvidenceSource::poll stays for forced sources (e.g. tools/wrinkle_lab.cpp); verify it runs
+// before pop, respects gate(), replaces a queued candidate on the same owner face, is deterministic,
+// and is a no-op when it returns std::nullopt.
+LL_TEST(insert_scheduler_evidence_source_poll_forced_and_noop)
+{
+  const CdtInput in = quadInput();
+  const SparseChart chart = blankChart();
+  const Point kQueued{130, 33};
+  const Point kPolled{120, 40};
+  const auto makeParams = []()
+  {
+    SchedulerParams params;
+    params.budget = 1;
+    params.localRelax = false;
+    return params;
+  };
+  const auto runWithPoll = [&](bool emit)
+  {
+    EvidenceSource src = scriptedSource({Scripted{kQueued, 12.0, 5.0, {}, 0.0, 0.0}});
+    int calls = 0;
+    src.poll = [emit, &calls, kPolled](const LiveCdt &tin, const CandidateGate &gate) -> std::optional<InsertCandidate>
+    {
+      ++calls;
+      if (!emit || calls > 1)
+      {
+        return std::nullopt;
+      }
+      const int face = faceContaining(tin, kPolled);
+      if (face < 0)
+      {
+        return std::nullopt;
+      }
+      InsertCandidate cand = candidateAt(Scripted{kPolled, 13.0, 20.0, {}, 0.0, 0.0}, face, tin.version(face));
+      cand.forced = true;
+      return gate(cand) == RejectReason::None ? std::optional<InsertCandidate>(cand) : std::nullopt;
+    };
+    InsertScheduler sched(in, {src}, chart, makeParams());
+    sched.run();
+    return std::make_pair(sched.stats(), sched.audit());
+  };
+  const auto [pStatsA, pAuditA] = runWithPoll(true);
+  const auto [pStatsB, pAuditB] = runWithPoll(true);
+  CHECK(pStatsA.inserted == 1);
+  CHECK(pStatsA.insertedForced == 1);
+  CHECK(pStatsA.invalidated == 1);
+  const std::vector<AuditRow> inserted = rowsOf(pAuditA, AuditEvent::Inserted);
+  REQUIRE(inserted.size() == 1);
+  CHECK(identityOf(inserted[0]) == kPolled);
+  CHECK(sameAudit(pAuditA, pAuditB));
+
+  const auto [nStats, nAudit] = runWithPoll(false);
+  InsertScheduler plain(in, {scriptedSource({Scripted{kQueued, 12.0, 5.0, {}, 0.0, 0.0}})}, chart, makeParams());
+  plain.run();
+  CHECK(nStats.insertedForced == 0);
+  CHECK(nStats.inserted == plain.stats().inserted);
+  CHECK(sameAudit(nAudit, plain.audit()));
+}
+
 // #228 post-loop height stabilization: an opt-in global QP solve on the final scheduler mesh must be
 // deterministic, respect the chart prefix and every inserted vertex's bracket, keep #151 invariants,
 // and actually replace the accumulated in-loop heights (not a no-op).
