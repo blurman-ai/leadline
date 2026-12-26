@@ -114,6 +114,56 @@ Scene radialConeScene(double baseDepth, double height, bool pit, std::int64_t ce
   return scene;
 }
 
+// Plane crease along the row j = 0 of an integer lattice rotated by angleDeg: u = (q, p),
+// v = (-p, q), with p = round(q * tan(angleDeg)). The lattice edges are exact mesh edges, so the
+// P1 surface is two planes meeting along the mesh edge u through the sounding at the centre.
+Scene rotatedCreaseScene(double angleDeg, int half, std::int64_t q, double risePerRow, double baseDepth)
+{
+  const double angle = angleDeg * kPi / 180.0;
+  const std::int64_t p = std::llround(static_cast<double>(q) * std::tan(angle));
+  const std::int64_t side = 2 * half + 1;
+  const std::int64_t offset = static_cast<std::int64_t>(half) * (q + std::llabs(p)) + q;
+  std::vector<Point> vertices;
+  std::vector<double> depth;
+  vertices.reserve(static_cast<std::size_t>(side * side));
+  depth.reserve(static_cast<std::size_t>(side * side));
+  for (int j = -half; j <= half; ++j)
+  {
+    for (int i = -half; i <= half; ++i)
+    {
+      vertices.push_back(Point{offset + i * q - j * p, offset + i * p + j * q});
+      depth.push_back(baseDepth + (j > 0 ? risePerRow * static_cast<double>(j) : 0.0));
+    }
+  }
+  const auto id = [half, side](int i, int j) { return static_cast<int>((j + half) * side + (i + half)); };
+  std::vector<Triangle> triangles;
+  for (int j = -half; j < half; ++j)
+  {
+    for (int i = -half; i < half; ++i)
+    {
+      const int a = id(i, j);
+      const int b = id(i + 1, j);
+      const int c = id(i + 1, j + 1);
+      const int d = id(i, j + 1);
+      triangles.push_back(Triangle{a, b, c});
+      triangles.push_back(Triangle{a, c, d});
+    }
+  }
+  Scene scene;
+  ConstrainedTriangulation ct;
+  ct.mesh.vertices = std::move(vertices);
+  ct.mesh.triangles = std::move(triangles);
+  scene.tin = buildTinField(std::move(ct), std::move(depth));
+  scene.chart.soundings.push_back(Sounding{Point{offset, offset}, baseDepth});
+  for (int i = -half; i <= half; ++i)
+  {
+    if (i == 0)
+      continue;
+    scene.chart.soundings.push_back(Sounding{Point{offset + i * q, offset + i * p}, baseDepth});
+  }
+  return scene;
+}
+
 void scaleScene(Scene &scene, std::int64_t factor)
 {
   for (Point &p : scene.tin.ct.mesh.vertices)
@@ -345,6 +395,26 @@ LL_TEST(sounding_spikes_limit_floor_follows_coarser_charted_depth_step)
     CHECK(!r.standingOut);
     CHECK(std::fabs(r.limit - 0.25) < 1e-9);
   }
+}
+
+LL_TEST(sounding_spikes_plane_crease_at_any_direction_is_not_a_spike)
+{
+  for (const double angleDeg : {0.0, 7.0, 15.0, 22.0, 30.0, 45.0})
+  {
+    const Scene scene = rotatedCreaseScene(angleDeg, 8, 10000, 10.0, 50.0);
+    const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+    REQUIRE(result.records.size() == scene.chart.soundings.size());
+    const SoundingSpikeRecord &centre = recordAt(result, 0);
+    CHECK(centre.judged);
+    CHECK(!centre.standingOut);
+    for (const SoundingSpikeRecord &r : result.records)
+      CHECK(!r.standingOut);
+  }
+  const Scene cone = radialConeScene(20.0, 8.0, false, 5000, 5000, 1000, 24, 8);
+  const SoundingSpikeResult coneResult = measureSoundingSpikes(cone.tin, cone.chart);
+  REQUIRE(coneResult.records.size() == 1);
+  CHECK(coneResult.records[0].judged);
+  CHECK(coneResult.records[0].standingOut);
 }
 
 LL_TEST(sounding_spikes_output_is_deterministic)

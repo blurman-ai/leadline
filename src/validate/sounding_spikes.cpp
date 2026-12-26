@@ -154,6 +154,33 @@ private:
     out[i] = quantile(incident[i], 0.5);
   return out;
 }
+[[nodiscard]] std::vector<std::vector<double>> computeEdgeAngles(const TinField &tin, const Quantizer &q)
+{
+  const std::vector<Point> &vertices = tin.ct.mesh.vertices;
+  std::vector<std::vector<double>> angles(vertices.size());
+  std::set<std::pair<int, int>> seen;
+  for (const Triangle &t : tin.ct.mesh.triangles)
+  {
+    const std::array<int, 3> ids{t.a, t.b, t.c};
+    for (int k = 0; k < 3; ++k)
+    {
+      const int u = ids[static_cast<std::size_t>(k)];
+      const int v = ids[static_cast<std::size_t>((k + 1) % 3)];
+      if (!seen.emplace(std::min(u, v), std::max(u, v)).second)
+        continue;
+      const double wx = static_cast<double>(vertices[v].x - vertices[u].x) / q.scaleX();
+      const double wy = static_cast<double>(vertices[v].y - vertices[u].y) / q.scaleY();
+      double a = std::atan2(wy, wx);
+      if (a < 0.0)
+        a += kPi;
+      else if (a >= kPi)
+        a -= kPi;
+      angles[static_cast<std::size_t>(u)].push_back(a);
+      angles[static_cast<std::size_t>(v)].push_back(a);
+    }
+  }
+  return angles;
+}
 [[nodiscard]] double chartedDepthStepM(const SparseChart &chart)
 {
   std::vector<double> depths;
@@ -192,7 +219,7 @@ struct SiteSample
   const double h2 = 0.5 * (z[2] + z[3]) - z0;
   return h1 - 0.25 * h2;
 }
-[[nodiscard]] double signedNarrowness(const std::array<double, kSoundingSpikeDirections> &parts, double zeroTol)
+[[nodiscard]] double signedNarrowness(const std::vector<double> &parts, double zeroTol)
 {
   bool positive = true;
   bool negative = true;
@@ -210,8 +237,9 @@ struct SiteContext
 {
   SiteContext(const TinField &tinIn, const SparseChart &chartIn, const Quantizer &quantIn)
       : tin(&tinIn), chart(&chartIn), quant(quantIn), guard(chartIn, quantIn), dcel(buildDcel(tinIn.ct)),
-        spacings(computeSpacings(tinIn, quantIn)), faceAt(tinIn.ct.mesh.vertices.size(), -1),
-        depthRange(depthRangeOf(tinIn)), limitFloor(0.5 * chartedDepthStepM(chartIn))
+        spacings(computeSpacings(tinIn, quantIn)), edgeAngles(computeEdgeAngles(tinIn, quantIn)),
+        faceAt(tinIn.ct.mesh.vertices.size(), -1), depthRange(depthRangeOf(tinIn)),
+        limitFloor(0.5 * chartedDepthStepM(chartIn))
   {
     for (int i = 0; i < static_cast<int>(tinIn.ct.mesh.vertices.size()); ++i)
     {
@@ -239,6 +267,7 @@ struct SiteContext
   WaterGuard guard;
   Dcel dcel;
   std::vector<double> spacings;
+  std::vector<std::vector<double>> edgeAngles;
   std::map<PointKey, int> vertexAt;
   std::vector<int> faceAt;
   double depthRange = 0.0;
@@ -248,6 +277,7 @@ struct Ray
 {
   const SiteContext *ctx = nullptr;
   int face = -1;
+  int vertex = -1;
   WorldPoint origin{};
   bool checkWater = false;
 };
@@ -275,16 +305,27 @@ struct Ray
 }
 [[nodiscard]] bool measureDirections(const Ray &ray, double z0, double r, SiteSample &out)
 {
-  std::array<double, kSoundingSpikeDirections> parts{};
+  const std::vector<double> &edges = ray.ctx->edgeAngles[static_cast<std::size_t>(ray.vertex)];
+  std::vector<double> parts;
+  parts.reserve(kSoundingSpikeDirections + edges.size());
   double slopeSum = 0.0;
   for (int k = 0; k < kSoundingSpikeDirections; ++k)
   {
     std::array<double, 4> z{};
     if (!rayFour(ray, k * 2.0 * kPi / kSoundingSpikeDirections, r, z))
       return false;
-    parts[static_cast<std::size_t>(k)] = narrowPart(z0, z);
+    parts.push_back(narrowPart(z0, z));
     const double grad = (z[0] - z[1]) / (2.0 * r);
     slopeSum += grad * grad;
+  }
+  // A P1 surface bends only along mesh edges, so a crease between two fixed rays is found along
+  // the edge direction at the site; add those edge directions to the rays.
+  for (const double angle : edges)
+  {
+    std::array<double, 4> z{};
+    if (!rayFour(ray, angle, r, z))
+      return false;
+    parts.push_back(narrowPart(z0, z));
   }
   out.slope = std::sqrt(slopeSum / kSoundingSpikeDirections);
   const double verticalScale = std::max({std::fabs(z0), out.slope * r, ray.ctx->depthRange});
@@ -305,7 +346,8 @@ struct Ray
   out.depth = ctx.tin->depth[static_cast<std::size_t>(vertex)];
   if (!ctx.guard.siteInWater(p, world, r))
     return out;
-  const Ray ray{&ctx, ctx.faceAt[static_cast<std::size_t>(vertex)], world, ctx.guard.lineDistance(world) <= 2.0 * r};
+  const Ray ray{&ctx, ctx.faceAt[static_cast<std::size_t>(vertex)], vertex, world,
+                ctx.guard.lineDistance(world) <= 2.0 * r};
   if (!measureDirections(ray, out.depth, r, out))
     out.inWater = false;
   return out;

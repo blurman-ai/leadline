@@ -15,7 +15,8 @@ struct TinField;
 // #289 — test of spikes at soundings (S1, S2, M1, J1, J2).
 //
 // What: at a sounding p with depth z0, sample the P1 surface at +-r and +-2r in 12 world-plane
-// directions: h(d, s) = (z(p + s*d) + z(p - s*d)) / 2 - z0 and n(d) = h(d, r) - h(d, 2r) / 4.
+// directions and in the directions of the mesh edges at p:
+// h(d, s) = (z(p + s*d) + z(p - s*d)) / 2 - z0 and n(d) = h(d, r) - h(d, 2r) / 4.
 // The sounding stands out only when n(d) has one strict sign in all 12 directions; value is the
 // smallest |n(d)|, positive when the sounding is shallower than its surroundings, negative when
 // deeper. r is the median world length of the TIN edges incident to the site (M1: no fixed metres).
