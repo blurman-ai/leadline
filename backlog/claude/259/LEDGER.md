@@ -310,3 +310,41 @@ What still looks wrong (x, y of the chart):
 - Words of the film: never "more accurate than triangulation" (median error against H14228 1.95 m, plain 1.95 m).
   "No false pits" and "isobaths without corners" are not literal by `sites_check.py`: 4 pits not on a sounding (plain 1; two are flats by a sounding, two at (1608, 0), 63.6 m, on the chart border, and (4887, 2455), 1.2 m)
   and 0.58 sharp corners per km (plain 1.15).
+
+## Film of Lituya Bay: drafts (2026-12-26, dfc81a6c merged)
+
+**DRAFTS. No full render before the surface of #288.** The user's condition: the isobaths of the film have no sharp corners. The lines are cut from the triangles as they are and are not smoothed; the corners still show.
+
+- **#257 and #263 do not change the bay**: `export.txt` and `out.thalwegs` are byte for byte those of b16d36e1 (`cmp`), so all numbers of the section above hold. Now in `sites/lituya/run287/`.
+- **Relief.** The GeoTIFF named above, 411,814,664 bytes, sha256 399b2caa9088cc052d2035d07dd451855b44a664f6c8b08d844810ece85054a9, 17821 x 15490, float32, 5 m, Albers, no-data -999999; in `land_usgs/`, read only by `python -I`.
+  Terms are in its own metadata (`land_usgs/meta.xml`, from the folder `metadata/` beside `TIFF/`): access "None" (no restriction); "Acknowledgement of the originating agencies would be appreciated";
+  "Any user who modifies the data is obligated to describe the types of modifications they perform"; not to imply that USGS approved the changes. The caption therefore names the change. The FAQ page on usgs.gov refuses automatic reading (405): open by hand before publishing.
+- **Shore.** The zero levels differ and are not converted. Water is where the chart has it. On land only, heights go down to 0 over 150 m to the charted shore (smoothstep), and charted land has a floor of 1.5 m (reached 30 m inland). No depth is touched.
+  The relief is resampled to 15 m near the bay, 45 and 120 m farther out. Water outside the chart is a closed sheet: nothing is known there. The wall in the water is the border of the chart.
+- **Scales**: sea x 7, land x 2, both in the caption. **Chosen by hand**: camera, sun, sky, haze, colour of the land by height and slope (not imagery), refraction 1.5 for the water so that it is seen. No cast shadows. In the wipe the new surface
+  lies 1 m lower for the renderer (two equal faces cannot share one place); the offset ends with the wipe.
+- **Order**: 0 chart, 4.6 rises, 8 plain triangulation, 13 mesh rebuilt, 19 seabed, 24 main line, 31 survey, 37..40 s end. A still is a frame of this clock.
+- **Captions**: 692 soundings, all vertices with their charted depth in both surfaces; 16,923 and 41,568 wet triangles (`f_naive`, `f_on` printed by `film_prep.py`); medians by `sites_check.py` at 10 m. To be measured again on the surface of #288.
+- The 92 edges from bank to bank are on the open coast and in the mouth, 43 to 206 m long, behind the hills in these views: not claimed on screen.
+- The end of the main line, (8023, 6588), is out of the frame in its scene. It stays a known flaw. The toothed strip at the east border of the chart is seen again in scenes 2 to 4, right of the island: this view needs the whole bay.
+
+**Facets along the shores: both causes.** `film.py` shades every triangle flat, on purpose, for both surfaces alike; with `SMOOTH=1` (averaged normals) the small facets go, the lumps and corners stay. They are in the surface too.
+Angle between neighbouring triangles, 90 % of the edge length is under (`facets.py`, product; in brackets plain):
+
+| from the shore | true scale | at x 7 |
+|---|---:|---:|
+| 0..50 m | 5.9 (6.2) | 25.4 (27.9) |
+| 50..150 m | 4.9 (5.9) | 18.8 (23.4) |
+| 150..400 m | 2.5 (4.9) | 11.1 (21.7) |
+| over 400 m | 1.2 (4.3) | 6.2 (20.0) |
+
+By the shore the product is almost as faceted as the plain triangulation; far from it, 3.5 times smoother. Edges are as long there as elsewhere (30 to 50 m). Why the engine smooths less there was not looked for.
+
+Commands, in `data/demo259/film2` (W = `tools/demo`):
+
+    uv run --with numpy --with scipy --with rasterio --with shapely python -I $W/film_prep.py US5AK1NB.chart export.txt out.thalwegs ifsar.tif H14228_MB_VR_MLLW_1of1.bag scene.npz
+    blender -b -P $W/film.py -- scene.npz stills 3,11,15.3,23,29,33.6 100 64
+    blender -b -P $W/film.py -- scene.npz fly 0:40:150 34 16
+    uv run --with numpy --with pillow python -I $W/captions.py fly fly_c 0:40:150
+
+About 1.5 s a frame at 1920x1080: 40 s at 30 frames a second is about half an hour.
