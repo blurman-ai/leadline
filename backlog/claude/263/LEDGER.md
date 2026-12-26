@@ -70,7 +70,7 @@ Relative to the earlier `0 m` variant, `mean |Δ|` and `max |Δ|` drop across ne
 
 ### 6. After review (merged with `origin/master` `b16d36e1`)
 
-- **Mixed `DEPARE`/`DRGARE`:** kept for consistency with `densify.cpp`, `landform_objects.cpp`, `depare_contour.cpp`, `embayment.cpp`, `route.cpp`; filed `#284` (`backlog/new/284_drgare_type_and_quasou.md`).
+- **Mixed `DEPARE`/`DRGARE`:** kept for consistency with `densify.cpp`, `landform_objects.cpp`, `depare_contour.cpp`, `embayment.cpp`, `route.cpp`; filed `#286` (`backlog/new/286_drgare_type_and_quasou.md`).
 - **Partial overlaps:** exact `__int128` collinear overlap counter added (`partialShoreOverlaps`, printed as `partial-shore` in `densify` summary); partial overlaps with `WALL` never emit duplicate constraints.
 - **Shared isobath endpoints (script count, 14 charts):** `+665` newly replaced (`US5HPWCM +4`, `RU5NTL01 +37`, `JP34NC8G +17`, max drop `10.0 m`: `10→0`, `20→10`), shallower only (#209).
 - **Corpus invariants (29/29 charts: `data/enc/crossband/*.chart` + `US5HPWCM.chart`):** all `partial-shore 0`, `failed-solves 0`, `dangling_interior_ends=0`, `isobath_on_land=0`.

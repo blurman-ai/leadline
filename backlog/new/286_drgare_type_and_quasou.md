@@ -1,4 +1,4 @@
-# 284 — Preserve DEPARE vs DRGARE type and QUASOU in `.chart`
+# 286 — Preserve DEPARE vs DRGARE type and QUASOU in `.chart`
 
 - Stage: 1 / 2
 - Module: INGEST / CDT
