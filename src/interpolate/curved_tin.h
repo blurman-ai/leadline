@@ -19,12 +19,6 @@ struct CurvingStats
   double extremaWorstM = 0.0; // how far the worst of those stands out
 };
 
-// Fills tin.slope. The slope at a vertex is the mean of the facets around it (Max 1999), one for each side of a charted
-// line, and none at a top or a bottom. Along a charted line the patch keeps the line. A slope that would carry a patch
-// past a charted level is made gentler (Schumaker & Speleers 2010); depths are never clipped. Faces of `land` stay
-// flat. `levels`: the charted ones, ascending. Deterministic.
-CurvingStats curveTin(TinField &tin, const std::vector<bool> &land, const std::vector<double> &levels);
-
 // How closely flat triangles have to follow the patches when a result is drawn.
 struct DrawParams
 {
@@ -32,6 +26,14 @@ struct DrawParams
   int maxCuts = 2;       // times one face may be cut into four
   const std::vector<bool> *undrawn = nullptr; // faces without isobaths, such as land: the edges to them are not cut
 };
+
+// Fills tin.slope. The slope at a vertex is the mean of the facets around it (Max 1999), one for each side of a charted
+// line, and none at a top or a bottom. Along a charted line the patch keeps the line. A slope that would carry a patch
+// past a charted level is made gentler (Schumaker & Speleers 2010); depths are never clipped. Faces of `land` stay
+// flat. A patch that would show a new top or bottom, drawn with `draw`, gets gentler and in the end is the plain
+// triangle. `levels`: the charted ones, ascending. Deterministic.
+CurvingStats curveTin(TinField &tin, const std::vector<bool> &land, const std::vector<double> &levels,
+                      const DrawParams &draw = {});
 
 // Flat triangles that show the surface, for whoever needs triangles: isobaths and 3D models. Made for one result and
 // thrown away; its vertices lie on the patches and begin with those of `tin`. Charted segments and the rim are not cut.

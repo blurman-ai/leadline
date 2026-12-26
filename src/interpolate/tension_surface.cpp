@@ -229,20 +229,6 @@ CotanGraph buildCotanGraph(const TinField &tin, const std::vector<bool> &land, c
   return g;
 }
 
-void applyLcot(const CotanGraph &g, const std::vector<double> &x, std::vector<double> &out)
-{
-  out.resize(x.size());
-  for (std::size_t i = 0; i < x.size(); ++i)
-  {
-    out[i] = g.rowSum[i] * x[i];
-  }
-  for (const CotanGraph::Edge &e : g.edges)
-  {
-    out[e.u] -= e.w * x[e.v];
-    out[e.v] -= e.w * x[e.u];
-  }
-}
-
 void harmonicWarmStart(const CotanGraph &g, int origN, int iters, std::vector<double> &z)
 {
   std::vector<double> num(z.size(), 0.0);
@@ -264,6 +250,42 @@ void harmonicWarmStart(const CotanGraph &g, int origN, int iters, std::vector<do
   }
 }
 
+// Both Laplacians by rows. A row sums its neighbours by their number.
+struct TensionRows
+{
+  std::vector<std::size_t> from;
+  std::vector<int> at;
+  std::vector<double> w;
+  std::vector<double> wTension;
+
+  void build(const CotanGraph &g, const CotanGraph *gTension)
+  {
+    from.assign(g.rowSum.size() + 1, 0);
+    for (const CotanGraph::Edge &e : g.edges)
+    {
+      ++from[static_cast<std::size_t>(e.u) + 1];
+      ++from[static_cast<std::size_t>(e.v) + 1];
+    }
+    std::partial_sum(from.begin(), from.end(), from.begin());
+    at.resize(from.back());
+    w.resize(from.back());
+    wTension.resize(from.back());
+    std::vector<std::size_t> next(from.begin(), from.end() - 1);
+    for (std::size_t k = 0; k < g.edges.size(); ++k)
+    {
+      const CotanGraph::Edge &e = g.edges[k];
+      const double tension = gTension != nullptr ? gTension->edges[k].w : e.w;
+      for (const auto &[one, other] : {std::pair{e.u, e.v}, std::pair{e.v, e.u}})
+      {
+        const std::size_t to = next[static_cast<std::size_t>(one)]++;
+        at[to] = other;
+        w[to] = e.w;
+        wTension[to] = tension;
+      }
+    }
+  }
+};
+
 struct PcgWork
 {
   const CotanGraph *g = nullptr;
@@ -272,35 +294,65 @@ struct PcgWork
   const std::vector<double> *diagPen = nullptr;
   int origN = 0;
   double epsHarm = 0.0;
-  std::vector<double> lv;
   std::vector<double> lvTension;
   std::vector<double> scaled;
+  TensionRows rows; // built at the first product
+  WorkerTeam team;
 };
+
+void bothLaplacians(PcgWork &wk, const std::vector<double> &v, std::size_t begin, std::size_t end)
+{
+  const TensionRows &rows = wk.rows;
+  const std::vector<double> &rowTension = wk.gTension != nullptr ? wk.gTension->rowSum : wk.g->rowSum;
+  const bool anyMask = wk.zeroCurv != nullptr && !wk.zeroCurv->empty();
+  for (std::size_t i = begin; i < end; ++i)
+  {
+    double plain = wk.g->rowSum[i] * v[i];
+    double tension = rowTension[i] * v[i];
+    for (std::size_t k = rows.from[i]; k < rows.from[i + 1]; ++k)
+    {
+      const double x = v[static_cast<std::size_t>(rows.at[k])];
+      plain -= rows.w[k] * x;
+      tension -= rows.wTension[k] * x;
+    }
+    wk.scaled[i] = anyMask && (*wk.zeroCurv)[i] ? 0.0 : wk.g->invMass[i] * plain;
+    wk.lvTension[i] = tension;
+  }
+}
+
+void bendAndStretch(const PcgWork &wk, const std::vector<double> &v, std::size_t begin, std::size_t end,
+                    std::vector<double> &out)
+{
+  const TensionRows &rows = wk.rows;
+  const bool hasPen = wk.diagPen != nullptr && !wk.diagPen->empty();
+  for (std::size_t i = begin; i < end; ++i)
+  {
+    if (i < static_cast<std::size_t>(wk.origN))
+    {
+      out[i] = 0.0;
+      continue;
+    }
+    double sum = wk.g->rowSum[i] * wk.scaled[i];
+    for (std::size_t k = rows.from[i]; k < rows.from[i + 1]; ++k)
+    {
+      sum -= rows.w[k] * wk.scaled[static_cast<std::size_t>(rows.at[k])];
+    }
+    out[i] = sum + (wk.epsHarm * wk.lvTension[i] + (hasPen ? (*wk.diagPen)[i] * v[i] : 0.0));
+  }
+}
 
 void applyTensionH(PcgWork &wk, const std::vector<double> &v, std::vector<double> &out)
 {
-  applyLcot(*wk.g, v, wk.lv);
-  wk.scaled.resize(v.size());
-  for (std::size_t i = 0; i < v.size(); ++i)
+  const std::size_t n = v.size();
+  if (wk.rows.from.empty())
   {
-    const bool masked = (wk.zeroCurv != nullptr && !wk.zeroCurv->empty() && (*wk.zeroCurv)[i]);
-    wk.scaled[i] = masked ? 0.0 : (wk.g->invMass[i] * wk.lv[i]);
+    wk.rows.build(*wk.g, wk.gTension);
   }
-  applyLcot(*wk.g, wk.scaled, out);
-  for (std::size_t i = 0; i < static_cast<std::size_t>(wk.origN); ++i)
-  {
-    out[i] = 0.0;
-  }
-  if (wk.gTension != nullptr)
-  {
-    applyLcot(*wk.gTension, v, wk.lvTension);
-  }
-  const std::vector<double> &harmonic = wk.gTension != nullptr ? wk.lvTension : wk.lv;
-  const bool hasPen = wk.diagPen != nullptr && !wk.diagPen->empty();
-  for (std::size_t i = static_cast<std::size_t>(wk.origN); i < v.size(); ++i)
-  {
-    out[i] += wk.epsHarm * harmonic[i] + (hasPen ? (*wk.diagPen)[i] * v[i] : 0.0);
-  }
+  wk.lvTension.resize(n);
+  wk.scaled.resize(n);
+  wk.team.each(n, [&](std::size_t begin, std::size_t end) { bothLaplacians(wk, v, begin, end); });
+  out.resize(n);
+  wk.team.each(n, [&](std::size_t begin, std::size_t end) { bendAndStretch(wk, v, begin, end, out); });
 }
 
 std::vector<double> buildDiagPrecond(const CotanGraph &g, const CotanGraph *gTension,
@@ -320,50 +372,62 @@ std::vector<double> buildDiagPrecond(const CotanGraph &g, const CotanGraph *gTen
 
 struct SsorPrecond
 {
+  // The free neighbours of every vertex on one side of it in the order of the sweep.
+  struct Side
+  {
+    std::vector<int> from;
+    std::vector<int> at;
+    std::vector<double> w;
+
+    [[nodiscard]] double sum(std::size_t i, double start, const std::vector<double> &x) const
+    {
+      double out = start;
+      for (auto p = static_cast<std::size_t>(from[i]); p < static_cast<std::size_t>(from[i + 1]); ++p)
+      {
+        out += w[p] * x[static_cast<std::size_t>(at[p])];
+      }
+      return out;
+    }
+  };
+
   int origN = 0;
-  std::vector<int> rowOff;
-  std::vector<int> colIdx;
-  std::vector<double> colW;
+  Side before;
+  Side after;
   std::vector<double> diag;
   std::vector<double> invDiag;
   std::vector<double> mass;
   std::vector<double> tmp;
 
-  void addAdjEdge(int u, int v, double w, std::vector<int> &cur)
+  // Calls with the row, the other vertex and the weight of every edge between free vertices.
+  template <class Call> void eachOnSide(const CotanGraph &g, bool earlier, const Call &call) const
   {
-    const int pu = cur[static_cast<std::size_t>(u)]++;
-    colIdx[static_cast<std::size_t>(pu)] = v;
-    colW[static_cast<std::size_t>(pu)] = w;
+    for (const CotanGraph::Edge &e : g.edges)
+    {
+      const auto [low, high] = std::minmax(e.u, e.v);
+      if (low >= origN)
+      {
+        call(static_cast<std::size_t>(earlier ? high : low), earlier ? low : high, e.w);
+      }
+    }
   }
 
-  void buildAdjacency(const CotanGraph &g)
+  [[nodiscard]] Side sideOf(const CotanGraph &g, bool earlier) const
   {
-    const std::size_t n = g.rowSum.size();
-    std::vector<int> deg(n, 0);
-    for (const CotanGraph::Edge &e : g.edges)
-    {
-      if (e.u >= origN && e.v >= origN)
-      {
-        ++deg[static_cast<std::size_t>(e.u)];
-        ++deg[static_cast<std::size_t>(e.v)];
-      }
-    }
-    rowOff.assign(n + 1, 0);
-    for (std::size_t i = 0; i < n; ++i)
-    {
-      rowOff[i + 1] = rowOff[i] + deg[i];
-    }
-    colIdx.assign(static_cast<std::size_t>(rowOff[n]), 0);
-    colW.assign(static_cast<std::size_t>(rowOff[n]), 0.0);
-    std::vector<int> cur = rowOff;
-    for (const CotanGraph::Edge &e : g.edges)
-    {
-      if (e.u >= origN && e.v >= origN)
-      {
-        addAdjEdge(e.u, e.v, e.w, cur);
-        addAdjEdge(e.v, e.u, e.w, cur);
-      }
-    }
+    Side out;
+    out.from.assign(g.rowSum.size() + 1, 0);
+    eachOnSide(g, earlier, [&out](std::size_t row, int, double) { ++out.from[row + 1]; });
+    std::partial_sum(out.from.begin(), out.from.end(), out.from.begin());
+    out.at.resize(static_cast<std::size_t>(out.from.back()));
+    out.w.resize(out.at.size());
+    std::vector<int> next(out.from.begin(), out.from.end() - 1);
+    eachOnSide(g, earlier,
+               [&](std::size_t row, int other, double w)
+               {
+                 const auto p = static_cast<std::size_t>(next[row]++);
+                 out.at[p] = other;
+                 out.w[p] = w;
+               });
+    return out;
   }
 
   void build(const CotanGraph &g, const CotanGraph *gTension, const std::vector<double> *diagPen, double epsHarm)
@@ -375,7 +439,8 @@ struct SsorPrecond
     invDiag.assign(n, 0.0);
     mass.assign(n, 1.0);
     tmp.assign(n, 0.0);
-    buildAdjacency(g);
+    before = sideOf(g, true);
+    after = sideOf(g, false);
     for (std::size_t i = static_cast<std::size_t>(origN); i < n; ++i)
     {
       mass[i] = 1.0 / std::max(g.invMass[i], 1e-12);
@@ -390,34 +455,15 @@ struct SsorPrecond
   {
     for (std::size_t i = static_cast<std::size_t>(origN); i < diag.size(); ++i)
     {
-      double sum = rhs[i];
-      for (int p = rowOff[i]; p < rowOff[i + 1]; ++p)
-      {
-        const int j = colIdx[static_cast<std::size_t>(p)];
-        if (j < static_cast<int>(i))
-        {
-          sum += colW[static_cast<std::size_t>(p)] * out[static_cast<std::size_t>(j)];
-        }
-      }
-      out[i] = sum * invDiag[i];
+      out[i] = before.sum(i, rhs[i], out) * invDiag[i];
     }
   }
 
   void backwardSweep(std::vector<double> &out) const
   {
-    for (int ii = static_cast<int>(diag.size()) - 1; ii >= origN; --ii)
+    for (std::size_t i = diag.size(); i-- > static_cast<std::size_t>(origN);)
     {
-      const auto i = static_cast<std::size_t>(ii);
-      double sum = out[i] * diag[i];
-      for (int p = rowOff[i]; p < rowOff[i + 1]; ++p)
-      {
-        const int j = colIdx[static_cast<std::size_t>(p)];
-        if (j > ii)
-        {
-          sum += colW[static_cast<std::size_t>(p)] * out[static_cast<std::size_t>(j)];
-        }
-      }
-      out[i] = sum * invDiag[i];
+      out[i] = after.sum(i, out[i] * diag[i], out) * invDiag[i];
     }
   }
 
@@ -560,7 +606,7 @@ int solveTensionPcg(const CotanGraph &g, const TensionSolveCfg &cfg, std::vector
   SsorPrecond precond;
   precond.origN = cfg.origN;
   precond.build(g, cfg.gTension, cfg.diagPen, cfg.epsHarm);
-  PcgWork wk{&g, cfg.gTension, cfg.zeroCurv, cfg.diagPen, cfg.origN, cfg.epsHarm, {}, {}, {}};
+  PcgWork wk{&g, cfg.gTension, cfg.zeroCurv, cfg.diagPen, cfg.origN, cfg.epsHarm, {}, {}, {}, {}};
   PcgState st{&precond, cfg.origN, {}, std::vector<double>(z.size(), 0.0), std::vector<double>(z.size(), 0.0), {}};
   double rz = initPcgResidual(wk, cfg, z, st);
   int it = 0;
@@ -2378,8 +2424,9 @@ class BoundedSpline
 public:
   BoundedSpline(const CotanGraph &g, const SolvedSpline &s, const TensionSurfaceResult &out)
       : power_(std::abs(s.effPower - 1.0) > 1e-6 ? s.effPower : 1.0),
-        work_{&g, s.field ? &*s.field : nullptr, &s.zeroCurv, &s.diagPen, out.stats.originalNodes, s.epsHarm, {}, {},
-              {}},
+        work_{
+            &g, s.field ? &*s.field : nullptr, &s.zeroCurv, &s.diagPen, out.stats.originalNodes, s.epsHarm, {}, {}, {},
+            {}},
         spline_(raised(out.input.depth))
   {
     q_.apply = [this](const std::vector<double> &v, std::vector<double> &hv) { applyTensionH(work_, v, hv); };
@@ -2649,6 +2696,7 @@ void addGradedVertices(const GradedMeshInput &in, TensionOdtCache &cache)
   for (const GradedVertex &v : gradedMeshVertices(in))
   {
     cache.input.nodes.push_back(v.pos);
+    cache.input.wallNode.push_back(false);
     cache.input.depth.push_back(baryDepth(*in.baseTin, v.baseFace, v.pos));
   }
   cache.freeNodes = static_cast<int>(cache.input.nodes.size()) - cache.originalNodes;
@@ -2736,7 +2784,9 @@ std::vector<char> bedNodesOf(const TensionOdtCache &cache)
 // #288: patches on the triangles, once the depths of the vertices are final.
 void curveFacets(const SparseChart &chart, TensionSurfaceResult &out)
 {
-  const CurvingStats s = curveTin(out.tin, unsolvedFaceMask(out.tin, chart), strip_detail::ladderLevels(chart));
+  const std::vector<bool> undrawn = isobathFaceMask(out.tin, chart);
+  const CurvingStats s =
+      curveTin(out.tin, unsolvedFaceMask(out.tin, chart), strip_detail::ladderLevels(chart), {.undrawn = &undrawn});
   out.stats.curvedExtremaLeft = s.extremaLeft;
   out.stats.curvedExtremaWorstM = s.extremaWorstM;
   LL_LOG("curved", "gentler=%d unlimited=%d rounds=%d extrema left=%d worst=%.6f m", s.limitedSlopes, s.unlimited,

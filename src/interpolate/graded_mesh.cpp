@@ -78,7 +78,42 @@ struct Wish
   int face = -1;
   double weight = 0.0;
   double cellM = 0.0;
+  Point at{}; // the sum of its corners: the faces have no order of their own
 };
+
+std::pair<std::int64_t, std::int64_t> placeOf(const Point &p) { return {p.x, p.y}; }
+
+// Vertices that are near one another come near one another (Morton 1966): the solver goes through them in this order.
+void sortByPlace(std::vector<GradedVertex> &v)
+{
+  std::int64_t left = std::numeric_limits<std::int64_t>::max();
+  std::int64_t low = left;
+  for (const GradedVertex &g : v)
+  {
+    left = std::min(left, g.pos.x);
+    low = std::min(low, g.pos.y);
+  }
+  const auto spread = [](std::uint64_t n)
+  {
+    std::uint64_t out = 0;
+    for (unsigned bit = 0; bit < 32; ++bit)
+    {
+      out |= ((n >> bit) & 1U) << (2 * bit);
+    }
+    return out;
+  };
+  std::vector<std::pair<std::uint64_t, GradedVertex>> keyed;
+  keyed.reserve(v.size());
+  for (const GradedVertex &g : v)
+  {
+    keyed.emplace_back(spread(static_cast<std::uint64_t>(g.pos.x - left)) |
+                           (spread(static_cast<std::uint64_t>(g.pos.y - low)) << 1U),
+                       g);
+  }
+  std::sort(keyed.begin(), keyed.end(), [](const auto &a, const auto &b)
+            { return a.first != b.first ? a.first < b.first : placeOf(a.second.pos) < placeOf(b.second.pos); });
+  std::transform(keyed.begin(), keyed.end(), v.begin(), [](const auto &k) { return k.second; });
+}
 
 class GradedMesher
 {
@@ -119,6 +154,7 @@ public:
     {
       out.push_back({nodes_[i], baseFace_[i]});
     }
+    sortByPlace(out);
     LL_LOG("MESH", "fine_places=%zu vertices=%zu rounds=%d", fine_.size(), out.size(), rounds);
     return out;
   }
@@ -253,7 +289,7 @@ private:
                          cellM_[static_cast<std::size_t>(t.c)]) /
                         3.0;
     const double weight = std::max(radius / (kMaxRadius * cell), radius / (kMaxRadiusEdge * shortest));
-    return weight > 1.0 ? std::optional<Wish>({f, weight, cell}) : std::nullopt;
+    return weight > 1.0 ? std::optional<Wish>({f, weight, cell, {a.x + b.x + c.x, a.y + b.y + c.y}}) : std::nullopt;
   }
 
   // Walk from the wishing triangle to its circumcentre; -1 where a charted line or the rim is in the way.
@@ -366,7 +402,7 @@ private:
       }
     }
     std::sort(wishes.begin(), wishes.end(), [](const Wish &a, const Wish &b)
-              { return a.weight != b.weight ? a.weight > b.weight : a.face < b.face; });
+              { return a.weight != b.weight ? a.weight > b.weight : placeOf(a.at) < placeOf(b.at); });
     std::size_t added = 0;
     for (const Wish &w : wishes)
     {

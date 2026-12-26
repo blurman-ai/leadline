@@ -88,10 +88,7 @@ private:
     nodeAt_.emplace(keyOf(p), id);
     cache_.input.nodes.push_back(p);
     cache_.input.depth.push_back(std::isfinite(target) ? target : bed.charted[at]);
-    if (!cache_.input.wallNode.empty())
-    {
-      cache_.input.wallNode.push_back(false);
-    }
+    cache_.input.wallNode.push_back(false);
     cache_.bedTarget.push_back(target);
     cache_.bedMost.push_back(bed.most[at]);
     ++cache_.freeNodes;
@@ -209,6 +206,7 @@ void clearLinks(const std::vector<ChannelBed> &beds, TensionOdtCache &cache)
   cache.freeNodes -= static_cast<int>(in.nodes.size() - kept);
   in.nodes.resize(kept);
   in.depth.resize(kept);
+  in.wallNode.resize(kept); // no free vertex lies on a wall
 }
 
 } // namespace

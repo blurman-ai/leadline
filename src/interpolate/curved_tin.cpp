@@ -101,19 +101,30 @@ public:
     settle();
   }
 
-  // The patch of a face may not leave the range of its own corners; and next time it gets no slope at all.
-  void tighten(int face)
+  // One step gentler: first the patch may not leave the range of its own corners, then its corners get no slope, then
+  // it is the plain triangle, and the faces beside it keep straight edges to it. False if it was that already.
+  bool tighten(int face)
   {
-    const Bounds own = rangeOf(faces_[at(face)]);
-    if (bounds_[at(face)].least == own.least && bounds_[at(face)].most == own.most)
+    if (flat(face))
     {
-      for (std::size_t k = 0; k < 3; ++k)
-      {
-        factor_[at(sector_[3 * at(face) + k])] = 0.0;
-      }
+      return false;
     }
-    bounds_[at(face)] = own;
+    const Bounds own = rangeOf(faces_[at(face)]);
+    const auto corner = sector_.begin() + 3 * face;
+    if (bounds_[at(face)].least != own.least || bounds_[at(face)].most != own.most)
+    {
+      bounds_[at(face)] = own;
+    }
+    else if (std::any_of(corner, corner + 3, [this](int s) { return factor_[at(s)] > 0.0; }))
+    {
+      std::for_each(corner, corner + 3, [this](int s) { factor_[at(s)] = 0.0; });
+    }
+    else
+    {
+      flatten(face);
+    }
     changed_.push_back(face);
+    return true;
   }
 
 private:
@@ -132,6 +143,20 @@ private:
         const Slope e = along(pts_, v[k], v[(k + 1) % 3]);
         const double area = std::abs(cross(e, along(pts_, v[k], v[(k + 2) % 3])));
         flat_[f] |= dcel_.halfEdges[3 * f + k].twin < 0 && area < kNeedle * dot(e, e) ? 1 : 0;
+      }
+    }
+  }
+
+  void flatten(int face)
+  {
+    flat_[at(face)] = 1;
+    for (std::size_t h = 3 * at(face); h < 3 * at(face) + 3; ++h)
+    {
+      hard_[h] = 1;
+      if (const int twin = dcel_.halfEdges[h].twin; twin >= 0)
+      {
+        hard_[at(twin)] = 1;
+        changed_.push_back(dcel_.halfEdges[at(twin)].face);
       }
     }
   }
@@ -415,6 +440,7 @@ public:
     out_.tin.depth = tin.depth;
     out_.tin.limited = tin.limited;
     out_.fromFace.resize(tin.ct.mesh.triangles.size());
+    fresh_.assign(out_.fromFace.size(), 1);
     std::iota(out_.fromFace.begin(), out_.fromFace.end(), 0);
     patch_.reserve(out_.fromFace.size());
     for (int f = 0; f < static_cast<int>(out_.fromFace.size()); ++f)
@@ -491,7 +517,7 @@ private:
     for (int f = 0; f < static_cast<int>(faces().size()); ++f)
     {
       const Corners v = cornersOf(faces()[at(f)]);
-      const bool cut = turns(f);
+      const bool cut = fresh_[at(f)] != 0 && turns(f);
       for (std::size_t k = 0; cut && k < 3; ++k)
       {
         const EdgeKey e = keyOf(v[k], v[(k + 1) % 3]);
@@ -511,15 +537,26 @@ private:
     placeMiddles(middle);
     std::vector<Triangle> next;
     std::vector<int> from;
+    std::vector<char> fresh;
     for (std::size_t f = 0; f < faces().size(); ++f)
     {
       const std::vector<Triangle> pieces = piecesOf(faces()[f], middlesOf(cornersOf(faces()[f]), middle));
       next.insert(next.end(), pieces.begin(), pieces.end());
       from.insert(from.end(), pieces.size(), out_.fromFace[f]);
+      fresh.insert(fresh.end(), pieces.size(), pieces.size() > 1 ? 1 : 0);
     }
     out_.tin.ct.mesh.triangles = std::move(next);
     out_.fromFace = std::move(from);
+    fresh_ = std::move(fresh);
     return !middle.empty();
+  }
+
+  // Half of a sum of two coordinates, halves to the even number: the same whichever end comes first and however the
+  // chart is turned by right angles.
+  static std::int64_t halfOf(std::int64_t sum)
+  {
+    const std::int64_t down = sum >> 1;
+    return (sum & 1) != 0 && (down & 1) != 0 ? down + 1 : down;
   }
 
   [[nodiscard]] Point middleOf(EdgeKey e) const
@@ -527,7 +564,7 @@ private:
     const auto [i, j] = endsOf(e);
     const Point a = pts()[at(i)];
     const Point b = pts()[at(j)];
-    return {a.x + (b.x - a.x) / 2, a.y + (b.y - a.y) / 2};
+    return {halfOf(a.x + b.x), halfOf(a.y + b.y)};
   }
 
   // The middle lies on the grid and not quite on the edge. In a needle that can turn a piece over: leave its edges.
@@ -644,6 +681,7 @@ private:
   DrawnTin out_;
   std::vector<std::array<CloughTocherMicro, 3>> patch_; // by face of the input
   std::vector<EdgeKey> whole_;                          // never cut
+  std::vector<char> fresh_;                             // by drawn face: made by the last cut, so not yet looked at
 };
 
 // By vertex: how far it stands out where every neighbour is deeper (positive) or every one is shallower (negative),
@@ -674,68 +712,187 @@ std::vector<double> extremaOf(const TinField &tin)
   return out;
 }
 
-// Faces round a top or a bottom that the flat triangles do not have.
-struct NewExtrema
+// Some faces of a TIN as a TIN of their own.
+struct Part
 {
-  std::vector<int> faces;
-  double worstM = 0.0; // how far the worst one stands out from the vertex next to it in depth
+  TinField tin;
+  std::vector<bool> undrawn;
+  std::vector<int> face;   // of the whole, by face
+  std::vector<int> vertex; // of the whole, by vertex
 };
 
-NewExtrema newExtremaOf(const std::vector<double> &flat, const TinField &tin, const DrawnTin &drawn)
+// Adds the faces that share a vertex with those marked, `rings` times.
+void grow(const TinField &tin, int rings, std::vector<char> &marked)
 {
-  std::vector<double> now = extremaOf(drawn.tin);
-  for (std::size_t i = 0; i < flat.size(); ++i)
+  for (int r = 0; r < rings; ++r)
   {
-    now[i] = flat[i] == 0.0 ? now[i] : 0.0;
+    std::vector<char> touched(tin.depth.size(), 0);
+    const auto touchedAt = [&touched](int v) { return touched[at(v)] != 0; };
+    for (std::size_t f = 0; f < marked.size(); ++f)
+    {
+      const Corners v = cornersOf(tin.ct.mesh.triangles[f]);
+      std::for_each(v.begin(), v.end(), [&](int i) { touched[at(i)] |= marked[f]; });
+    }
+    for (std::size_t f = 0; f < marked.size(); ++f)
+    {
+      const Corners v = cornersOf(tin.ct.mesh.triangles[f]);
+      marked[f] = std::any_of(v.begin(), v.end(), touchedAt) ? 1 : 0;
+    }
+  }
+}
+
+// Copies the marked faces with their vertices and slopes. Returns the number of every vertex in the part, or -1.
+std::vector<int> copyMarked(const TinField &tin, const std::vector<char> &marked, Part &out)
+{
+  std::vector<int> number(tin.depth.size(), -1);
+  const auto numbered = [&](int v)
+  {
+    int &n = number[at(v)];
+    if (n < 0)
+    {
+      n = static_cast<int>(out.vertex.size());
+      out.vertex.push_back(v);
+      out.tin.ct.mesh.vertices.push_back(tin.ct.mesh.vertices[at(v)]);
+      out.tin.depth.push_back(tin.depth[at(v)]);
+    }
+    return n;
+  };
+  for (std::size_t f = 0; f < marked.size(); ++f)
+  {
+    if (marked[f] != 0)
+    {
+      const Corners v = cornersOf(tin.ct.mesh.triangles[f]);
+      const auto slope = tin.slope.begin() + static_cast<std::ptrdiff_t>(3 * f);
+      out.tin.ct.mesh.triangles.push_back({numbered(v[0]), numbered(v[1]), numbered(v[2])});
+      out.tin.slope.insert(out.tin.slope.end(), slope, slope + 3);
+      out.face.push_back(static_cast<int>(f));
+    }
+  }
+  return number;
+}
+
+Part partOf(const TinField &tin, const std::vector<char> &marked, const DrawParams &draw)
+{
+  Part out;
+  const std::vector<int> number = copyMarked(tin, marked, out);
+  for (const int f : out.face)
+  {
+    out.undrawn.push_back(draw.undrawn != nullptr && !draw.undrawn->empty() && (*draw.undrawn)[at(f)]);
   }
   for (const ConstraintSegment &c : tin.ct.constrained)
   {
-    now[at(c.u)] = now[at(c.v)] = 0.0;
-  }
-  NewExtrema out;
-  for (std::size_t f = 0; f < drawn.fromFace.size(); ++f)
-  {
-    const Corners v = cornersOf(drawn.tin.ct.mesh.triangles[f]);
-    const double worst = std::max({std::abs(now[at(v[0])]), std::abs(now[at(v[1])]), std::abs(now[at(v[2])])});
-    if (worst > 0.0)
+    if (number[at(c.u)] >= 0 && number[at(c.v)] >= 0)
     {
-      out.faces.push_back(drawn.fromFace[f]);
-      out.worstM = std::max(out.worstM, worst);
+      out.tin.ct.constrained.push_back({number[at(c.u)], number[at(c.v)], c.wall});
     }
   }
-  std::sort(out.faces.begin(), out.faces.end());
-  out.faces.erase(std::unique(out.faces.begin(), out.faces.end()), out.faces.end());
   return out;
 }
 
+// Finds the faces round a top or a bottom that the flat triangles do not have, as the surface is drawn.
+class ExtremaWatch
+{
+public:
+  ExtremaWatch(const TinField &tin, const DrawParams &draw)
+      : tin_(tin), draw_(draw), flat_(extremaOf(tin)), worst_(tin.ct.mesh.triangles.size(), 0.0)
+  {
+    for (const ConstraintSegment &c : tin.ct.constrained)
+    {
+      flat_[at(c.u)] = flat_[at(c.v)] = kInf; // charted
+    }
+  }
+
+  // Looks again where `slope` differs from what it was: a face is cut twice at most, so only the two rings around it
+  // can be drawn otherwise. The rim of the part is not cut as in the whole, and lies two rings farther out.
+  void look(const std::vector<Slope> &before)
+  {
+    std::vector<char> seen(worst_.size(), 1);
+    for (std::size_t f = 0; f < seen.size() && !before.empty(); ++f)
+    {
+      const auto k = static_cast<std::ptrdiff_t>(3 * f);
+      seen[f] = std::equal(before.begin() + k, before.begin() + k + 3, tin_.slope.begin() + k) ? 0 : 1;
+    }
+    grow(tin_, 2, seen);
+    std::vector<char> drawnToo = seen;
+    grow(tin_, 2, drawnToo);
+    const Part part = partOf(tin_, drawnToo, draw_);
+    DrawParams draw = draw_;
+    draw.undrawn = &part.undrawn;
+    judge(part, seen, drawTin(part.tin, draw));
+  }
+
+  [[nodiscard]] std::vector<int> faces() const
+  {
+    std::vector<int> out;
+    for (std::size_t f = 0; f < worst_.size(); ++f)
+    {
+      if (worst_[f] > 0.0)
+      {
+        out.push_back(static_cast<int>(f));
+      }
+    }
+    return out;
+  }
+
+  // How far the worst one stands out from the vertex next to it in depth.
+  [[nodiscard]] double worstM() const { return *std::max_element(worst_.begin(), worst_.end()); }
+
+private:
+  void judge(const Part &part, const std::vector<char> &seen, const DrawnTin &drawn)
+  {
+    std::vector<double> now = extremaOf(drawn.tin);
+    for (std::size_t i = 0; i < part.vertex.size(); ++i)
+    {
+      now[i] = flat_[at(part.vertex[i])] == 0.0 ? now[i] : 0.0;
+    }
+    for (std::size_t f = 0; f < seen.size(); ++f)
+    {
+      worst_[f] = seen[f] != 0 ? 0.0 : worst_[f];
+    }
+    for (std::size_t d = 0; d < drawn.fromFace.size(); ++d)
+    {
+      const std::size_t f = at(part.face[at(drawn.fromFace[d])]);
+      const Corners v = cornersOf(drawn.tin.ct.mesh.triangles[d]);
+      if (seen[f] != 0)
+      {
+        worst_[f] = std::max({worst_[f], std::abs(now[at(v[0])]), std::abs(now[at(v[1])]), std::abs(now[at(v[2])])});
+      }
+    }
+  }
+
+  const TinField &tin_;
+  const DrawParams &draw_;
+  std::vector<double> flat_;  // by vertex
+  std::vector<double> worst_; // by face
+};
+
 } // namespace
 
-CurvingStats curveTin(TinField &tin, const std::vector<bool> &land, const std::vector<double> &levels)
+CurvingStats curveTin(TinField &tin, const std::vector<bool> &land, const std::vector<double> &levels,
+                      const DrawParams &draw)
 {
-  constexpr int kRounds = 12;
-  std::vector<int> last;
   tin.slope.clear();
-  Patches patches({&tin, &land, &levels});
-  const std::vector<double> flat = extremaOf(tin);
   CurvingStats stats;
-  for (;; ++stats.extremaRounds)
+  if (tin.ct.mesh.triangles.empty())
+  {
+    return stats;
+  }
+  Patches patches({&tin, &land, &levels});
+  ExtremaWatch watch(tin, draw);
+  // Every round takes a step on every bad face, and a face has three of them, so this ends.
+  for (bool again = true; again; ++stats.extremaRounds)
   {
     patches.limit(stats);
-    tin.slope = patches.slopes();
-    const auto [bad, worstM] = newExtremaOf(flat, tin, drawTin(tin));
+    const std::vector<Slope> before = std::exchange(tin.slope, patches.slopes());
+    watch.look(before);
+    const std::vector<int> bad = watch.faces();
     stats.extremaLeft = static_cast<int>(bad.size());
-    stats.extremaWorstM = worstM;
-    LL_LOG("curved", "round=%d faces with a new top or bottom=%zu", stats.extremaRounds, bad.size());
-    if (bad.empty() || stats.extremaRounds == kRounds || (stats.extremaRounds > 2 && bad == last))
-    {
-      return stats;
-    }
-    for (const int f : bad)
-    {
-      patches.tighten(f);
-    }
-    last = bad;
+    stats.extremaWorstM = watch.worstM();
+    LL_LOG("curved", "round=%d faces with a new top or bottom=%zu worst=%.6f", stats.extremaRounds, bad.size(),
+           stats.extremaWorstM);
+    again = std::count_if(bad.begin(), bad.end(), [&](int f) { return patches.tighten(f); }) > 0;
   }
+  return stats;
 }
 
 DrawnTin drawTin(const TinField &tin, const DrawParams &params)

@@ -20,6 +20,7 @@
 #include "export/probe_json.h"
 #include "export/tension_recompute.h"
 #include "geomorph/confidence.h"
+#include "interpolate/curved_tin.h"
 #include "params/param_schema.h"
 #include "tin_build.h"
 
@@ -340,9 +341,10 @@ std::string sceneJson(const ServiceWorker::SolveRecord &record)
   }
   {
     const auto st = probe.stage("surface");
-    Surface surface = meshSurface("surface/" + record.provenance.method, record.surface.tin, q);
+    const TinField drawn = drawTin(record.surface.tin, {.undrawn = &record.surface.landMask}).tin;
+    Surface surface = meshSurface("surface/" + record.provenance.method, drawn, q);
     const ConfidenceField confidence(chart);
-    setConfidence(surface, confidence.layer(record.surface.tin, chart.land));
+    setConfidence(surface, confidence.layer(drawn, chart.land));
     probe.addSurface(std::move(surface));
   }
   {

@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <functional>
 #include <map>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <utility>
@@ -329,11 +330,30 @@ LL_TEST(curved_tin_draws_the_depths_that_it_answers)
   const Scene s = sceneOf(ridge);
   const TinField curved = curvedOf(s);
   const DrawnTin drawn = drawTin(curved);
+  const auto areaOf = [](const TinField &tin)
+  {
+    return std::accumulate(tin.ct.mesh.triangles.begin(), tin.ct.mesh.triangles.end(), std::int64_t{0},
+                           [&](std::int64_t sum, const Triangle &t)
+                           {
+                             const Point a = tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)];
+                             const Point b = tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)];
+                             const Point c = tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)];
+                             return sum + (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+                           });
+  };
+  CHECK(areaOf(drawn.tin) == areaOf(curved)); // no piece is missing and none lies on another
   double worst = 0.0;
   double bend = 0.0;
+  double inside = 0.0;
   for (std::size_t f = 0; f < drawn.fromFace.size(); ++f)
   {
     const Triangle &t = drawn.tin.ct.mesh.triangles[f];
+    const std::array<Point, 3> p3 = {drawn.tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)],
+                                     drawn.tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)],
+                                     drawn.tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)]};
+    const Point mid{(p3[0].x + p3[1].x + p3[2].x) / 3, (p3[0].y + p3[1].y + p3[2].y) / 3};
+    inside = std::max(
+        inside, std::abs(baryDepth(curved, drawn.fromFace[f], mid) - baryDepth(drawn.tin, static_cast<int>(f), mid)));
     for (const int v : {t.a, t.b, t.c})
     {
       const Point p = drawn.tin.ct.mesh.vertices[static_cast<std::size_t>(v)];
@@ -343,8 +363,10 @@ LL_TEST(curved_tin_draws_the_depths_that_it_answers)
     }
   }
   std::printf("    drawn against answered: %.4f m, against the flat triangles: %.2f m\n", worst, bend);
+  std::printf("    in the middle of the pieces: %.4f m\n", inside);
   CHECK(worst < 0.02);
   CHECK(bend > 0.2);
+  CHECK(inside < 0.5 * bend);
   CHECK(baryDepth(curved, 0, s.tin.ct.mesh.vertices[static_cast<std::size_t>(s.tin.ct.mesh.triangles[0].b)]) ==
         s.tin.depth[static_cast<std::size_t>(s.tin.ct.mesh.triangles[0].b)]);
   bool refused = false;

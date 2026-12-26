@@ -580,6 +580,7 @@ add_executable(leadline_tests
   tests/source_spacing_test.cpp
   tests/graded_mesh_test.cpp
   tests/shore_strip_test.cpp
+  tests/surface_order_test.cpp
   tests/contour_hinge_test.cpp
   tests/contour_morph_test.cpp
   tests/sounding_constraint_test.cpp

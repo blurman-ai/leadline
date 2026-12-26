@@ -238,10 +238,13 @@ void checkSolveIsProduct(ServiceWorker &worker, const std::string &paramsJson, c
   REQUIRE(scene != nullptr);
   CHECK(worstDifference(drawnIsobaths(*scene), isobathPoints(product, chart)) < 1e-6);
   const JsonValue *z = member(member(*scene, "surfaces")->array.at(0), "z");
-  REQUIRE(z != nullptr && z->array.size() == product.tin.depth.size());
+  // The triangles that show the curved surface, not the flat ones between its vertices.
+  const std::vector<double> want = drawTin(product.tin, {.undrawn = &product.landMask}).tin.depth;
+  CHECK(want.size() > product.tin.depth.size());
+  REQUIRE(z != nullptr && z->array.size() == want.size());
   double worst = 0.0;
-  for (std::size_t i = 0; i < z->array.size(); ++i)
-    worst = std::max(worst, std::abs(z->array[i].number - product.tin.depth[i]));
+  for (std::size_t i = 0; i < want.size(); ++i)
+    worst = std::max(worst, std::abs(z->array[i].number - want[i]));
   CHECK(worst < 1e-9);
 }
 

@@ -240,6 +240,7 @@ int insertEdgeMidpoints(const std::vector<EdgeKey> &toSplit, const Quantizer &q,
       continue;
     }
     io.nodes.push_back(pt);
+    io.wallNode.push_back(false);
     io.depth.push_back(0.5 * (io.depth[u] + io.depth[v]));
     ++added;
   }
