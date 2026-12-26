@@ -18,6 +18,7 @@
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "land_mask.h"
+#include "predicates.h"
 #include "tin_field.h"
 namespace leadline
 {
@@ -50,6 +51,24 @@ constexpr double kLimitQuantile = 0.99;
   const double frac = idx - static_cast<double>(lo);
   return values[lo] * (1.0 - frac) + values[hi] * frac;
 }
+[[nodiscard]] bool onClosedSegment(const Point &a, const Point &b, const Point &p)
+{
+  return orient2d(a, b, p) == 0 && std::min(a.x, b.x) <= p.x && p.x <= std::max(a.x, b.x) &&
+         std::min(a.y, b.y) <= p.y && p.y <= std::max(a.y, b.y);
+}
+[[nodiscard]] bool segmentsTouch(const Point &a, const Point &b, const Point &c, const Point &d)
+{
+  const int o1 = orient2d(a, b, c);
+  const int o2 = orient2d(a, b, d);
+  const int o3 = orient2d(c, d, a);
+  const int o4 = orient2d(c, d, b);
+  if ((o1 == 0 && onClosedSegment(a, b, c)) || (o2 == 0 && onClosedSegment(a, b, d)) ||
+      (o3 == 0 && onClosedSegment(c, d, a)) || (o4 == 0 && onClosedSegment(c, d, b)))
+    return true;
+  if (o1 == 0 || o2 == 0 || o3 == 0 || o4 == 0)
+    return false;
+  return (o1 > 0) != (o2 > 0) && (o3 > 0) != (o4 > 0);
+}
 class WaterGuard
 {
 public:
@@ -76,6 +95,7 @@ public:
     }
     lineIndex_.build(lines_);
     barrierIndex_.build(barriers_);
+    barrierGridIndex_.build(barrierGrid_);
   }
   [[nodiscard]] bool isChartNode(const Point &p) const { return nodes_.count({p.x, p.y}) != 0; }
   [[nodiscard]] double lineDistance(const WorldPoint &p) const
@@ -90,13 +110,23 @@ public:
       return false;
     return !(nearest2(barrierIndex_, world, d2) && d2 <= (1e-6 * radius) * (1e-6 * radius));
   }
+  [[nodiscard]] Point gridPointOf(const WorldPoint &w) const
+  {
+    return Point{std::llround((w[0] - quant_.originX()) * quant_.scaleX()),
+                 std::llround((w[1] - quant_.originY()) * quant_.scaleY())};
+  }
+  [[nodiscard]] bool barrierTouch(const Point &a, const Point &b) const
+  {
+    return barrierGridIndex_.anyAlong(a, b, [this, &a, &b](std::size_t i)
+                                      { return segmentsTouch(a, b, barrierGrid_[i].first, barrierGrid_[i].second); });
+  }
   [[nodiscard]] bool segmentInWater(const WorldPoint &p, const WorldPoint &q) const
   {
     const double gx = (q[0] - quant_.originX()) * quant_.scaleX();
     const double gy = (q[1] - quant_.originY()) * quant_.scaleY();
-    double d2 = 0.0;
-    if (land_.contains(gx, gy) || barrierIndex_.crossesAny(p, q))
+    if (land_.contains(gx, gy) || barrierTouch(gridPointOf(p), gridPointOf(q)))
       return false;
+    double d2 = 0.0;
     const double tol = 1e-6 * std::sqrt(dist2(p, q));
     return !(nearest2(barrierIndex_, q, d2) && d2 <= tol * tol);
   }
@@ -112,7 +142,10 @@ private:
         continue;
       lines_.push_back({worldOf(q, s.a), worldOf(q, s.b)});
       if (barrier)
+      {
         barriers_.push_back(lines_.back());
+        barrierGrid_.push_back({s.a, s.b});
+      }
     }
   }
   [[nodiscard]] static bool nearest2(const SegmentIndex &index, const WorldPoint &p, double &d2)
@@ -127,8 +160,10 @@ private:
   LandQuery land_;
   SegmentIndex lineIndex_;
   SegmentIndex barrierIndex_;
+  SegmentIndex barrierGridIndex_;
   std::vector<SegWorld> lines_;
   std::vector<SegWorld> barriers_;
+  std::vector<std::pair<Point, Point>> barrierGrid_;
   std::set<PointKey> nodes_;
 };
 [[nodiscard]] std::vector<double> computeSpacings(const TinField &tin, const Quantizer &q)

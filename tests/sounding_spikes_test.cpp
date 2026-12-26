@@ -433,6 +433,38 @@ LL_TEST(sounding_spikes_plane_crease_at_any_direction_is_not_a_spike)
   CHECK(coneResult.records[0].standingOut);
 }
 
+LL_TEST(sounding_spikes_ray_touching_wall_endpoint_leaves_water)
+{
+  const auto fn = [](double x, double y) { return 12.0 + 0.01 * x + 0.01 * y; };
+  Scene scene = gridScene(21, 10, fn, {Point{100, 100}});
+  Wall wall;
+  wall.type = WallType::Quay;
+  wall.drySideHeightM = 0.0;
+  wall.line = {Point{105, 100}, Point{105, 101}};
+  scene.chart.walls.push_back(wall);
+  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+  REQUIRE(result.records.size() == 1);
+  CHECK(!result.records[0].judged);
+  CHECK(result.records[0].reason == SoundingSpikeReason::LeavesWater);
+}
+
+LL_TEST(sounding_spikes_ray_through_concave_water_corner_leaves_water)
+{
+  const auto fn = [](double x, double y) { return 12.0 + 0.01 * x + 0.01 * y; };
+  Scene scene = gridScene(21, 10, fn, {Point{100, 100}});
+  LandArea land;
+  const Point a{103, 100};
+  const Point b{104, 99};
+  const Point c{105, 100};
+  const Point d{104, 101};
+  land.boundary = {Segment{a, b}, Segment{b, c}, Segment{c, d}, Segment{d, a}};
+  scene.chart.land.push_back(land);
+  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+  REQUIRE(result.records.size() == 1);
+  CHECK(!result.records[0].judged);
+  CHECK(result.records[0].reason == SoundingSpikeReason::LeavesWater);
+}
+
 LL_TEST(sounding_spikes_output_is_deterministic)
 {
   const Scene scene =
