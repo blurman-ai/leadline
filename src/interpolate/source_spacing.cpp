@@ -431,6 +431,25 @@ double spacingFrom(int start, const AdjList &adj, const std::vector<char> &isSou
   return met > 0 ? last * std::sqrt(M_PI / met) : -1.0;
 }
 
+// The median water edge between two charted objects, for a chart whose soundings tell no spacing.
+double objectGapM(const AdjList &adj, const std::vector<int> &objId)
+{
+  std::vector<double> all;
+  std::vector<double> gaps;
+  for (std::size_t u = 0; u < adj.size(); ++u)
+  {
+    for (const auto &[v, len] : adj[u])
+    {
+      all.push_back(len);
+      if (objId[u] != objId[static_cast<std::size_t>(v)])
+      {
+        gaps.push_back(len);
+      }
+    }
+  }
+  return std::max(1e-3, medianOf(gaps.empty() ? all : gaps));
+}
+
 } // namespace
 
 SoundingSpacing measureSoundingSpacing(const TinField &baseTin, const std::vector<bool> &baseLand,
@@ -449,7 +468,7 @@ SoundingSpacing measureSoundingSpacing(const TinField &baseTin, const std::vecto
       known.push_back(out.atNodeM.back());
     }
   }
-  out.typicalM = known.empty() ? std::max(1.0, strip_detail::medianLinkM(CdtInput{}, q)) : medianOf(known);
+  out.typicalM = known.empty() ? objectGapM(adj, objId) : medianOf(known);
   for (double &s : out.atNodeM)
   {
     s = s > 0.0 ? s : out.typicalM;

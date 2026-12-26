@@ -49,6 +49,7 @@ product breaks the rule today.
 | M1 | Mesh size and every other length follow the chart. No fixed metres, no constant for one chart. If the chart is cut into cells, their number is fixed and not their size. | author, 2026-12-26 | open: 2000 m cells, 50 m and 350 m limits in `tension_surface.cpp` |
 | M2 | Averaging between neighbouring cells may make a place finer and never coarser. | author, 2026-12-26 | open |
 | M3 | No mesh edge in water joins two different charted objects (sounding, isobath, another isobath) directly; at least one computed vertex lies between them, so neighbouring soundings never form a pyramid. Exception: a hard constraint segment that itself joins two objects. | author, 2026-12-26 | held: `chart_object_mesh_splits_direct_edges_on_scene`, `chart_object_mesh_splits_direct_edges_on_real_fixture` |
+| M4 | Soundings which are not local extrema must not concentrate anything around themselves. | author, 2026-12-26 | held: `mesh_is_no_denser_at_an_ordinary_sounding`, `mesh_is_denser_at_a_bank_and_at_no_other_sounding` |
 
 ## How a result is judged
 

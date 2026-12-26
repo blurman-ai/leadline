@@ -21,12 +21,12 @@ class Quantizer;
 struct TensionSurfaceParams
 {
   double cellsPerSpacing = 6.0; // #288: cells of the even mesh to the local spacing of the soundings
-  double formRefinement = 3.0;  // #288: how many times finer the cells are at the top of a bank and the bottom of a pit
+  double formRefinement = 2.0;  // #288: how many times finer the cells are at the top of a bank and the bottom of a pit
   double densityFactor = 2.0;   // legacy density multiplier (kept for schema/API compatibility)
   double minSpacingM = 50.0;    // lower floor on free-vertex spacing (world m)
   double maxSpacingM = 350.0;   // upper cap on free-vertex spacing inside wide strips (world m)
   int maxFreeNodes = 0;         // cap on density vertices, 0: as many as the charted objects ask for (#288)
-  int odtIters = 1;             // ODT/Lloyd vertex-relocation passes on free vertices only
+  int odtIters = 0;             // ODT passes on free vertices; after the refinement they only thin triangles (#288)
   int harmonicWarmIters = 150;  // harmonic warm-start sweeps before biharmonic PCG
   int pcgIters = 5000;          // preconditioned conjugate gradient iteration cap (#288: solve to tolerance)
   double tensionScale = 1.0;    // #288: tension length L_t(x) = tensionScale * D(x) (independent of mesh edge h)
