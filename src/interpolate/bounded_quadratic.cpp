@@ -22,14 +22,53 @@ double dot(const std::vector<double> &a, const std::vector<double> &b)
   return sum;
 }
 
+// Unlike std::max it keeps a NaN on either side.
+double larger(double most, double v) { return std::isnan(v) || v > most ? v : most; }
+
 double largest(const std::vector<double> &v)
 {
   double most = 0.0;
   for (const double x : v)
   {
-    most = std::max(most, std::abs(x));
+    most = larger(most, std::abs(x));
   }
   return most;
+}
+
+bool allFinite(const std::vector<double> &v)
+{
+  return std::all_of(v.begin(), v.end(), [](double x) { return std::isfinite(x); });
+}
+
+bool usable(const BoundedQuadratic &q, const std::vector<double> &x0, const std::vector<double> &x)
+{
+  constexpr double kNone = std::numeric_limits<double>::infinity();
+  const std::size_t n = x0.size();
+  if (x.size() != n || q.diagonal.size() != n || q.least.size() != n || q.most.size() != n)
+  {
+    return false;
+  }
+  for (std::size_t i = 0; i < n; ++i)
+  {
+    // Written so that a NaN fails.
+    if (!(q.diagonal[i] > 0.0 && q.least[i] <= q.most[i] && q.least[i] < kNone && q.most[i] > -kNone))
+    {
+      return false;
+    }
+  }
+  return allFinite(q.diagonal) && allFinite(x0) && allFinite(x);
+}
+
+bool inside(const BoundedQuadratic &q, const std::vector<double> &x)
+{
+  for (std::size_t i = 0; i < x.size(); ++i)
+  {
+    if (x[i] < q.least[i] || x[i] > q.most[i])
+    {
+      return false;
+    }
+  }
+  return true;
 }
 
 // Works on unknowns scaled by the root of the diagonal, which keeps intervals intervals.
@@ -53,24 +92,22 @@ public:
 
   BoundedQuadraticStats run(double tolerance, int mostProducts)
   {
-    const double goal = tolerance * farthestAtStart();
+    const double goal = larger(roundingAtStart(), tolerance * farthestAtStart());
     renewGradient();
     std::vector<double> p = free_;
-    while (stats_.products < mostProducts)
+    bool sound = std::isfinite(goal);
+    while (sound && farthest() > goal && stats_.products < mostProducts)
     {
-      if (farthest() <= goal)
-      {
-        stats_.converged = true;
-        break;
-      }
-      if (dot(chopped_, chopped_) <= reducedDotFree())
-      {
-        conjugateStep(p);
-      }
-      else
-      {
-        leaveBounds(p);
-      }
+      sound = dot(chopped_, chopped_) <= reducedDotFree() ? conjugateStep(p) : leaveBounds(p);
+      sound = sound && std::isfinite(farthest());
+    }
+    if (!sound || !std::isfinite(farthest()))
+    {
+      stats_.status = BoundedQuadraticStatus::Broken;
+    }
+    else if (farthest() <= goal)
+    {
+      stats_.status = BoundedQuadraticStatus::Converged;
     }
     return stats_;
   }
@@ -123,12 +160,25 @@ private:
     double most = 0.0;
     for (std::size_t i = 0; i < n_; ++i)
     {
-      most = std::max(most, std::abs(gradient[i]) * scale_[i]);
+      most = larger(most, std::abs(gradient[i]) * scale_[i]);
     }
     return most;
   }
 
-  [[nodiscard]] double farthest() const { return std::max(farthest(free_), farthest(chopped_)); }
+  [[nodiscard]] double farthest() const { return larger(farthest(free_), farthest(chopped_)); }
+
+  // Steps below this are noise in x - x0.
+  [[nodiscard]] double roundingAtStart() const
+  {
+    constexpr double kShare = 1e-13; // some hundreds of units in the last place, for sums over a row of H
+    double most = 0.0;
+    for (std::size_t i = 0; i < n_; ++i)
+    {
+      const double brought = std::clamp(x0_[i], least_[i], most_[i]);
+      most = std::max(most, std::max(std::abs(x0_[i]), std::abs(brought)) * scale_[i]);
+    }
+    return kShare * most;
+  }
 
   double farthestAtStart()
   {
@@ -198,10 +248,15 @@ private:
     split();
   }
 
-  void conjugateStep(std::vector<double> &p)
+  // Both steps are false if H has no positive curvature along the step: it is not what the caller said.
+  bool conjugateStep(std::vector<double> &p)
   {
     product(p, ap_);
     const double curvature = dot(p, ap_);
+    if (!(curvature > 0.0))
+    {
+      return false;
+    }
     const double wanted = dot(g_, p) / curvature;
     const double room = roomAlong(p);
     if (wanted <= room)
@@ -210,7 +265,7 @@ private:
       const double turn = dot(free_, ap_) / curvature;
       std::transform(free_.begin(), free_.end(), p.begin(), p.begin(),
                      [&](double f, double d) { return f - turn * d; });
-      return;
+      return true;
     }
     move(p, room);
     for (std::size_t i = 0; i < n_; ++i)
@@ -219,14 +274,21 @@ private:
     }
     renewGradient();
     p = free_;
+    return true;
   }
 
-  void leaveBounds(std::vector<double> &p)
+  bool leaveBounds(std::vector<double> &p)
   {
     const std::vector<double> d = chopped_;
     product(d, ap_);
-    move(d, std::min(dot(g_, d) / dot(d, ap_), roomAlong(d)));
+    const double curvature = dot(d, ap_);
+    if (!(curvature > 0.0))
+    {
+      return false;
+    }
+    move(d, std::min(dot(g_, d) / curvature, roomAlong(d)));
     p = free_;
+    return true;
   }
 
   const BoundedQuadratic &q_;
@@ -250,9 +312,21 @@ private:
 BoundedQuadraticStats solveBoundedQuadratic(const BoundedQuadratic &q, const std::vector<double> &x0, double tolerance,
                                             int mostProducts, std::vector<double> &x)
 {
+  if (!usable(q, x0, x))
+  {
+    return {0, BoundedQuadraticStatus::BadInput};
+  }
+  if (inside(q, x0))
+  {
+    x = x0;
+    return {0, BoundedQuadraticStatus::Converged};
+  }
   Proportioning run(q, x0, x);
   const BoundedQuadraticStats stats = run.run(tolerance, mostProducts);
-  run.result(x);
+  if (stats.converged())
+  {
+    run.result(x);
+  }
   return stats;
 }
 

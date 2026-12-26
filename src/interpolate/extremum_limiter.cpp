@@ -588,17 +588,17 @@ public:
 
   LimiterStats run()
   {
-    solve();
+    bool solved = solve();
     std::vector<UnchartedExtremum> left = find();
     for (const UnchartedExtremum &e : left)
     {
       ++(e.sign > 0.0 ? stats_.hollows : stats_.humps);
     }
-    while (!left.empty() && run_.solve && stats_.rounds < run_.mostRounds && bind(left))
+    while (!left.empty() && solved && stats_.rounds < run_.mostRounds && bind(left))
     {
       ++stats_.rounds;
-      solve();
-      left = find();
+      solved = solve();
+      left = solved ? find() : std::move(left);
     }
     stats_.outOfRounds = run_.solve ? static_cast<int>(left.size()) : 0;
     cut(std::move(left));
@@ -610,12 +610,11 @@ public:
   }
 
 private:
-  void solve()
+  bool solve()
   {
-    if (run_.solve)
-    {
-      run_.solve(bounds_, depth_);
-    }
+    const bool solved = run_.solve && run_.solve(bounds_, depth_);
+    stats_.failedSolves += run_.solve && !solved ? 1 : 0;
+    return solved;
   }
 
   // The pockets of #270 get their depths here, for good.
@@ -647,18 +646,16 @@ private:
   }
 
   // Extrema on both sides, each with only those of its vertices that are past their caps by more than the tolerance.
-  [[nodiscard]] std::vector<UnchartedExtremum> pastCaps() const
+  [[nodiscard]] std::vector<UnchartedExtremum> pastCaps()
   {
     std::vector<UnchartedExtremum> out;
+    stats_.leftBehindLines = 0;
     for (const double sign : {1.0, -1.0})
     {
       for (UnchartedExtremum &e : LevelSweep(mesh_, star_, depth_, sign).run())
       {
-        if (e.inLine && std::any_of(e.members.begin(), e.members.end(),
-                                    [&](int m) { return contested_[static_cast<std::size_t>(m)] != 0; }))
-        {
-          continue;
-        }
+        const bool contested = e.inLine && std::any_of(e.members.begin(), e.members.end(), [&](int m)
+                                                       { return contested_[static_cast<std::size_t>(m)] != 0; });
         const double rim = rimOf(depth_, e);
         const auto fine = [&](int m)
         {
@@ -666,7 +663,8 @@ private:
           return told_[i] == kSettled || sign * (depth_[i] - capOf(e, rim, m)) <= tolerance_;
         };
         e.members.erase(std::remove_if(e.members.begin(), e.members.end(), fine), e.members.end());
-        if (!e.members.empty())
+        stats_.leftBehindLines += contested && !e.members.empty() ? 1 : 0;
+        if (!contested && !e.members.empty())
         {
           out.push_back(std::move(e));
         }
@@ -695,7 +693,7 @@ private:
         }
         if (e.sign * (far[i] - cap) > 0.0)
         {
-          far[i] = -e.sign * std::numeric_limits<double>::infinity();
+          far[i] = cap; // yields no more than it has to
           contested_[i] = e.inLine ? contested_[i] : 1;
         }
       }

@@ -262,7 +262,11 @@ LL_TEST(limiter_out_of_rounds_leaves_no_extremum)
   swing(p, kMiddle, kMiddle, 5.0);
   const std::vector<double> spline = p.depth;
   LimiterRun run;
-  run.solve = [&](const LimiterBounds &, std::vector<double> &depth) { depth = spline; };
+  run.solve = [&](const LimiterBounds &, std::vector<double> &depth)
+  {
+    depth = spline;
+    return true;
+  };
   const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, run);
   CHECK(stats.outOfRounds == 1);
   CHECK(stats.rounds < 3); // the same rim again binds nothing new
@@ -280,8 +284,53 @@ LimiterRun clampingRun(const std::vector<double> &spline)
       CHECK(b.least[i] <= b.most[i]);
       depth[i] = std::clamp(spline[i], b.least[i], b.most[i]);
     }
+    return true;
   };
   return run;
+}
+
+// Review of #280: without a sound answer the last sound surface stays, its extrema cut, and that is counted.
+LL_TEST(limiter_cuts_the_last_sound_surface_when_a_solve_fails)
+{
+  for (const int sound : {0, 1})
+  {
+    Pool p = pool();
+    swing(p, kMiddle, kMiddle, 5.0);
+    const std::vector<double> before = p.depth;
+    int asked = 0;
+    LimiterRun run;
+    run.solve = [&](const LimiterBounds &, std::vector<double> &) { return asked++ < sound; };
+    const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, run);
+    CHECK(asked == sound + 1); // and it is not asked again
+    CHECK(stats.failedSolves == 1);
+    CHECK(stats.outOfRounds == 1);
+    CHECK(most(unchartedExtrema(p.mesh, p.depth, 1.0)) <= kTolerance);
+    CHECK(p.depth[static_cast<std::size_t>(at(5, 5))] == before[static_cast<std::size_t>(at(5, 5))]);
+  }
+}
+
+// Review of #280: the bound of a depth area that a rim does not agree with goes as far as the rim and no further.
+LL_TEST(limiter_lets_a_bound_yield_only_to_the_rim)
+{
+  const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  Pool p = pool();
+  swing(p, kMiddle, kMiddle, 5.0);
+  LimiterRun run;
+  double least = 0.0;
+  run.solve = [&, spline = p.depth](const LimiterBounds &b, std::vector<double> &depth)
+  {
+    least = b.least[top];
+    for (std::size_t i = 0; i < depth.size(); ++i)
+    {
+      depth[i] = std::clamp(spline[i], b.least[i], b.most[i]);
+    }
+    return true;
+  };
+  run.bounds.least.assign(p.depth.size(), 0.0);
+  run.bounds.most.assign(p.depth.size(), 100.0);
+  run.bounds.least[top] = kPlain + 1.0;
+  CHECK(limitUnchartedExtrema(p.mesh, kTolerance, p.depth, run).rounds > 0);
+  CHECK(std::abs(least - kPlain) < 1e-12);
 }
 
 // Review of #267: the limiter ran last and took water from past an isobath back to the other side of it. A bound holds,
@@ -400,6 +449,20 @@ LL_TEST(limiter_leaves_a_surface_without_extrema_alone)
 
 // #280: taking a false hollow out may not leave the soundings beside it in pits of their own.
 LL_TEST(tension_surface_leaves_no_pit_at_a_sounding) { CHECK(pitAtSounding(true) <= pitAtSounding(false) + 1.0); }
+
+// Review of #280: an unfinished solve was taken for an answer, and one that is not a number became a depth of 0 m.
+LL_TEST(tension_surface_keeps_a_sound_surface_when_the_bounded_solve_fails)
+{
+  SurfaceParams params;
+  CHECK(buildSurface(fjord(), surface::SurfaceMethod::Tension, params).detail.find("failed-solves 0") !=
+        std::string::npos);
+  params.tension.boundedProducts = 1;
+  const SurfaceBuild failed = buildSurface(fjord(), surface::SurfaceMethod::Tension, params);
+  CHECK(failed.tensionStats.failedSolves == 1);
+  CHECK(failed.detail.find("failed-solves 1") != std::string::npos);
+  CHECK(std::all_of(failed.tin.depth.begin(), failed.tin.depth.end(),
+                    [](double z) { return z >= 5.0 - 1e-6 && z <= 100.0 + kTolerance; }));
+}
 
 LL_TEST(tension_surface_does_not_dive_where_no_sounding_is)
 {

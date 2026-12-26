@@ -2228,10 +2228,10 @@ void logExtremaStats(const LimiterStats &s)
     std::fprintf(stderr,
                  "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d closed_hollows=%d "
                  "closed_nodes=%d closed_shoals=%d closed_shoal_nodes=%d closed_contradictions=%d "
-                 "closed_no_next_level=%d closed_ambiguous=%d\n",
+                 "closed_no_next_level=%d closed_ambiguous=%d failed_solves=%d left_behind_lines=%d\n",
                  s.hollows, s.humps, s.rounds, s.movedNodes, s.outOfRounds, s.closedRingHollows, s.closedRingNodes,
                  s.closedRingShoals, s.closedRingShoalNodes, s.closedRingContradictions, s.closedRingNoNextLevel,
-                 s.ambiguousClosedRings);
+                 s.ambiguousClosedRings, s.failedSolves, s.leftBehindLines);
 }
 
 void fillClosedRingTopology(const GeomorphCtx &gctx, const TensionSurfaceResult &out, LimiterMesh &mesh)
@@ -2291,11 +2291,11 @@ public:
     }
   }
 
-  void solve(const LimiterBounds &bounds, std::vector<double> &depth)
+  // False without a sound answer, and then `depth` is as it was.
+  bool solve(const LimiterBounds &bounds, int mostProducts, std::vector<double> &depth)
   {
     const auto start = std::chrono::steady_clock::now();
     constexpr double kShare = 1e-4;
-    constexpr int kMostProducts = 20000;
     q_.least = raised(bounds.least);
     q_.most = raised(bounds.most);
     std::vector<double> x = raised(depth);
@@ -2308,22 +2308,25 @@ public:
     }
     BoundedQuadratic held = q_;
     std::replace(held.diagonal.begin(), held.diagonal.end(), 0.0, 1.0);
-    const BoundedQuadraticStats stats = solveBoundedQuadratic(held, spline_, kShare, kMostProducts, x);
+    const BoundedQuadraticStats stats = solveBoundedQuadratic(held, spline_, kShare, mostProducts, x);
     products_ += stats.products;
-    notConverged_ += stats.converged ? 0 : 1;
     seconds_ += std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    if (!stats.converged())
+    {
+      return false;
+    }
     for (std::size_t i = static_cast<std::size_t>(work_.origN); i < x.size(); ++i)
     {
       depth[i] = std::clamp(std::pow(std::max(0.0, x[i]), 1.0 / power_), bounds.least[i], bounds.most[i]);
     }
+    return true;
   }
 
   void report() const
   {
     if (std::getenv("LL_DIAG") != nullptr)
     {
-      std::fprintf(stderr, "DIAG bounded spline products=%d not_converged=%d seconds=%.1f\n", products_, notConverged_,
-                   seconds_);
+      std::fprintf(stderr, "DIAG bounded spline products=%d seconds=%.1f\n", products_, seconds_);
     }
   }
 
@@ -2342,7 +2345,6 @@ private:
   std::vector<double> spline_;
   BoundedQuadratic q_;
   int products_ = 0;
-  int notConverged_ = 0;
   double seconds_ = 0.0;
 };
 
@@ -2357,9 +2359,14 @@ void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const
   run.limitClosedRingHollows = true;
   run.bounds = clampBounds(out, bounds);
   BoundedSpline spline(g, solved, out);
-  run.solve = [&](const LimiterBounds &b, std::vector<double> &depth) { spline.solve(b, depth); };
+  run.solve = [&](const LimiterBounds &b, std::vector<double> &depth)
+  { return spline.solve(b, gctx.params->boundedProducts, depth); };
   clampFreeDepths(out, bounds, out.stats, out.input.depth);
-  logExtremaStats(limitUnchartedExtrema(limiterMesh(gctx, g, out), kHalfDecimetre, out.input.depth, run));
+  const LimiterStats stats = limitUnchartedExtrema(limiterMesh(gctx, g, out), kHalfDecimetre, out.input.depth, run);
+  out.stats.extremumRounds = stats.rounds;
+  out.stats.extremaCutOnly = stats.outOfRounds;
+  out.stats.failedSolves = stats.failedSolves;
+  logExtremaStats(stats);
   spline.report();
 }
 

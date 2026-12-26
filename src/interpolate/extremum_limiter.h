@@ -42,6 +42,8 @@ struct LimiterStats
   int rounds = 0;
   int movedNodes = 0;
   int outOfRounds = 0;              // extrema still there after the last solve and then cut only (#280)
+  int failedSolves = 0;             // the last sound surface was kept, and what it still had was cut (#280)
+  int leftBehindLines = 0;          // extrema past their caps, but behind a line in water with a rim of open water
   int closedRingHollows = 0;        // #270: deep hollows inside closed isobaths ramped L -> L + 0.1 m
   int closedRingNodes = 0;          // #270: free vertices moved inside those deep closed isobaths
   int closedRingShoals = 0;         // #270: shoal humps ramped L -> nextShallower + 0.1 m
@@ -62,8 +64,9 @@ struct LimiterRun
 {
   int mostRounds = 100; // of cut and solve
   LimiterBounds bounds; // of the solve; one that makes an uncharted extremum yields
-  // Solves the spline anew inside the bounds; `depth` is the last solution on entry. Without it extrema are only cut.
-  std::function<void(const LimiterBounds &, std::vector<double> &depth)> solve;
+  // Solves the spline anew inside the bounds; `depth` is the last solution on entry. False if there is no sound answer,
+  // and then `depth` is as it was: from there on extrema are only cut, as they are without this function.
+  std::function<bool(const LimiterBounds &, std::vector<double> &depth)> solve;
   // #270: cap deep hollows inside closed isobaths with no sounding, bed, or deeper contour at ring level + ramp up to
   // closedRingStepM (0.1 m per IHO S-57 UOC §5.3 SOMF=10) toward the ring skeleton.
   bool limitClosedRingHollows = false;
