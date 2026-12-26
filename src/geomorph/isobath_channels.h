@@ -62,10 +62,12 @@ struct IsobathPair
   int deeperSoundings = 0; // charted soundings on the course of the pair, not in coves behind the banks
   int shallowerSoundings = 0;
   std::vector<PairSection> sections; // from the near end to the far end
-  std::vector<Segment> breaks;       // constructed links across breaks of the bank isobath
-  int outer = -1;                    // the narrowest pair of a shallower level that holds most of this one, or -1
-  std::vector<int> onward;           // pairs of the same level that go on where this one ends at a side pool
-  int channel = -1;                  // first pair of the outermost channel that this one is a part or a wall of, or -1
+  std::vector<std::size_t>
+      openSteps;               // ring indices from where no line leads to the next vertex: the water goes on there
+  std::vector<Segment> breaks; // constructed links across breaks of the bank isobath
+  int outer = -1;              // the narrowest pair of a shallower level that holds most of this one, or -1
+  std::vector<int> onward;     // pairs of the same level that go on where this one ends at a side pool
+  int channel = -1;            // first pair of the outermost channel that this one is a part or a wall of, or -1
 };
 
 // Both banks go down into the water along most of its length.

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -10,6 +11,7 @@
 #include <iomanip>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -27,6 +29,7 @@
 #include "geomorph/isobath_channels.h"
 #include "geomorph/segment_index.h"
 #include "geomorph/skeleton.h"
+#include "interpolate/bounded_quadratic.h"
 #include "interpolate/channel_bed_mesh.h"
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/contour_hinge.h"
@@ -1851,6 +1854,26 @@ void reportTensionLength(const TensionSurfaceParams &p, const CotanGraph &g, dou
   std::fprintf(stderr, "DIAG tension L_t=%.2f m medianEdgeM=%.2f m scale=%.2f\n", lt, g.medianEdgeM, p.tensionScale);
 }
 
+// The operator of the spline as it was solved, for the solve inside bounds after it (#280). Heights to the power.
+struct SolvedSpline
+{
+  std::vector<bool> zeroCurv;
+  std::vector<double> diagPen;
+  std::optional<CotanGraph> field;
+  double epsHarm = 0.0;
+  double effPower = 1.0;
+};
+
+void reportTensionField(const TensionSurfaceParams &p, const TensionSurfaceStats &stats)
+{
+  if (p.tensionScaleField && std::getenv("LL_DIAG") != nullptr)
+  {
+    std::fprintf(stderr, "DIAG tension_field nodes=%d fallback=%d min=%.2f median=%.2f max=%.2f c=%.4f\n",
+                 stats.tensionFieldNodes, stats.tensionFieldFallbackNodes, stats.tensionFieldMinM,
+                 stats.tensionFieldMedianM, stats.tensionFieldMaxM, p.tensionFieldC);
+  }
+}
+
 struct PenaltyTerms
 {
   const std::vector<bool> *zeroCurv = nullptr;
@@ -1859,8 +1882,8 @@ struct PenaltyTerms
 };
 
 // Schedules the tensioned-spline solve with the optional flat-sounding (#204) or per-vertex (#213) field.
-void solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g, const PenaltyTerms &terms,
-                           const SolveHeights &h, TensionSurfaceResult &out)
+SolvedSpline solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g, const PenaltyTerms &terms,
+                                   const SolveHeights &h, TensionSurfaceResult &out)
 {
   const TensionSurfaceParams &p = *gctx.params;
   const double scalarLt = std::max(1.0, p.tensionScale * g.medianEdgeM);
@@ -1878,15 +1901,11 @@ void solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g, const P
   const double reportLt =
       p.tensionScaleField && out.stats.tensionFieldNodes > 0 ? out.stats.tensionFieldMedianM : scalarLt;
   reportTensionLength(p, g, reportLt);
-  if (p.tensionScaleField && std::getenv("LL_DIAG") != nullptr)
-  {
-    std::fprintf(stderr, "DIAG tension_field nodes=%d fallback=%d min=%.2f median=%.2f max=%.2f c=%.4f\n",
-                 out.stats.tensionFieldNodes, out.stats.tensionFieldFallbackNodes, out.stats.tensionFieldMinM,
-                 out.stats.tensionFieldMedianM, out.stats.tensionFieldMaxM, p.tensionFieldC);
-  }
+  reportTensionField(p, out.stats);
   const TensionSolveCfg cfg{terms.zeroCurv,          terms.diag, terms.rhs, field ? &*field : nullptr,
                             out.stats.originalNodes, epsHarm,    p.pcgIters};
   out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
+  return {{}, {}, std::move(field), epsHarm, h.effPower};
 }
 
 // #227 corridor caps need the chart ladder + per-rung R-trees; built once per solve, only when opted in.
@@ -1899,7 +1918,30 @@ std::optional<LevelLines> corridorLadder(const GeomorphCtx &gctx)
   return buildLevelLines(*gctx.chart);
 }
 
-void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const SolveHeights &h, TensionSurfaceResult &out)
+struct FcHeights
+{
+  const std::vector<double> &zRef; // to the power of the solve
+  const std::vector<double> &zReal;
+  double effPower = 1.0;
+};
+
+FcPenalty penaltiesOf(const GeomorphCtx &gctx, const CotanGraph &g, const FcHeights &z, TensionSurfaceResult &out)
+{
+  const std::optional<LevelLines> llCap = corridorLadder(gctx); // #227, opt-in
+  FcPenalty fc{std::vector<double>(out.input.nodes.size(), 0.0), std::vector<double>(out.input.nodes.size(), 0.0)};
+  if (gctx.params->fcNormalWeight > 0.0)
+  {
+    fc = buildFcPenalty(FcPenaltyInput{&g, &out.input, gctx.q, &z.zRef, gctx.params, &z.zReal,
+                                       llCap ? &*llCap : nullptr, z.effPower, &out.stats});
+  }
+  GeomorphCtx g2 = gctx;
+  g2.effPower = z.effPower;
+  addHeightEvidenceGuidance(g2, g, out, fc);
+  return fc;
+}
+
+SolvedSpline solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const SolveHeights &h,
+                               TensionSurfaceResult &out)
 {
   // zP1 aliases out.input.depth and the forward power transform rewrites it in place; keep the
   // pre-transform depths for real-space ladder lookups (contour vertices are chart-exact there).
@@ -1914,23 +1956,17 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const Solve
   transformPowerSpace(zRefWork, zP1, origN, effPower, false);
   harmonicWarmStart(g, origN, p.harmonicWarmIters, out.input.depth);
   const std::vector<bool> zeroCurv = hingeMaskOf(gctx, out);
-  const std::optional<LevelLines> llCap = corridorLadder(gctx); // #227, opt-in
-  FcPenalty fc{std::vector<double>(out.input.nodes.size(), 0.0), std::vector<double>(out.input.nodes.size(), 0.0)};
-  if (p.fcNormalWeight > 0.0)
-  {
-    fc = buildFcPenalty(
-        FcPenaltyInput{&g, &out.input, gctx.q, &zRefWork, &p, &zReal, llCap ? &*llCap : nullptr, effPower, &out.stats});
-  }
-  GeomorphCtx g2 = gctx;
-  g2.effPower = effPower;
-  addHeightEvidenceGuidance(g2, g, out, fc);
+  FcPenalty fc = penaltiesOf(gctx, g, FcHeights{zRefWork, zReal, effPower}, out);
   const PenaltyTerms terms{&zeroCurv, &fc.diag, &fc.rhs};
-  solveWithTensionField(gctx, g, terms, h, out);
+  SolvedSpline solved = solveWithTensionField(gctx, g, terms, h, out);
   // P12 AMLE is a relaxation of the solved surface, not an initial guess: run after the PCG solve so
   // `--tension-amle` acts at any `--tension-pcg` cap (pcg = 0 still sees pure harmonic + AMLE, as before).
   if (p.amleIters > 0)
     solveAmle(buildDistAdj(g, out.input.nodes, *gctx.q), origN, p.amleIters, out.input.depth);
   transformPowerSpace(out.input.depth, zP1, origN, effPower, true);
+  solved.zeroCurv = zeroCurv;
+  solved.diagPen = std::move(fc.diag);
+  return solved;
 }
 
 int countWallNodes(const CdtInput &input)
@@ -2068,6 +2104,18 @@ void reportSolveAudit(const TensionSurfaceResult &out, double effPower, bool ref
   }
 }
 
+// The interval that clampFreeDepths brings every free vertex into.
+LimiterBounds clampBounds(const TensionSurfaceResult &out, const ClampPass &pass)
+{
+  constexpr double kFar = 1e17; // past every depth, inside the ends of an open bracket
+  TensionSurfaceStats unused;
+  LimiterBounds b{std::vector<double>(out.input.depth.size(), -kFar),
+                  std::vector<double>(out.input.depth.size(), kFar)};
+  clampFreeDepths(out, pass, unused, b.least);
+  clampFreeDepths(out, pass, unused, b.most);
+  return b;
+}
+
 std::vector<LimiterRole> limiterRoles(const GeomorphCtx &gctx, const TensionSurfaceResult &out)
 {
   std::vector<LimiterRole> role(out.input.nodes.size(), LimiterRole::Free);
@@ -2086,43 +2134,247 @@ std::vector<LimiterRole> limiterRoles(const GeomorphCtx &gctx, const TensionSurf
   return role;
 }
 
-std::vector<char> movedBy(double tolerance, const std::vector<double> &before, const std::vector<double> &after)
+std::vector<char> frameVertices(const TensionSurfaceResult &out)
 {
-  std::vector<char> out;
-  std::transform(before.begin(), before.end(), after.begin(), std::back_inserter(out),
-                 [&](double a, double b) { return static_cast<char>(std::abs(a - b) > tolerance); });
-  return out;
+  std::vector<std::pair<int, int>> edges;
+  edges.reserve(out.tin.ct.mesh.triangles.size() * 3);
+  for (const Triangle &t : out.tin.ct.mesh.triangles)
+  {
+    edges.push_back(std::minmax(t.a, t.b));
+    edges.push_back(std::minmax(t.b, t.c));
+    edges.push_back(std::minmax(t.c, t.a));
+  }
+  std::sort(edges.begin(), edges.end());
+  std::vector<char> onFrame(out.input.nodes.size(), 0);
+  for (std::size_t i = 0; i < edges.size();)
+  {
+    std::size_t j = i + 1;
+    while (j < edges.size() && edges[j] == edges[i])
+    {
+      ++j;
+    }
+    if (j - i == 1)
+    {
+      onFrame[static_cast<std::size_t>(edges[i].first)] = 1;
+      onFrame[static_cast<std::size_t>(edges[i].second)] = 1;
+    }
+    i = j;
+  }
+  return onFrame;
 }
 
-// #267: no hollow and no hump without a charted depth in it. Returns 1 for the vertices that it moves.
-std::vector<char> takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const ClampPass &bounds,
-                                          TensionSurfaceResult &out)
+std::vector<std::pair<int, int>> equalDepthEdges(const TensionSurfaceResult &out, std::vector<char> &badNode)
 {
-  constexpr double kHalfDecimetre = 0.05; // a sounding is charted to 0.1 m
-  if (!gctx.params->limitExtrema)
+  std::vector<std::pair<int, int>> edges;
+  for (const ConstraintSegment &c : out.input.constraints)
   {
-    return {};
+    const double zu = out.input.depth[static_cast<std::size_t>(c.u)];
+    const double zv = out.input.depth[static_cast<std::size_t>(c.v)];
+    if (zu == zv && zu > 0.0)
+    {
+      edges.push_back(std::minmax(c.u, c.v));
+    }
+    else
+    {
+      badNode[static_cast<std::size_t>(c.u)] = 1;
+      badNode[static_cast<std::size_t>(c.v)] = 1;
+    }
   }
-  const std::vector<double> before = out.input.depth;
+  std::sort(edges.begin(), edges.end());
+  edges.erase(std::unique(edges.begin(), edges.end()), edges.end());
+  return edges;
+}
+
+int findRoot(std::vector<int> &parent, int x)
+{
+  while (parent[static_cast<std::size_t>(x)] != x)
+  {
+    int &up = parent[static_cast<std::size_t>(x)];
+    up = parent[static_cast<std::size_t>(up)];
+    x = up;
+  }
+  return x;
+}
+
+std::vector<char> closedLineVertices(const TensionSurfaceResult &out, const std::vector<char> &onFrame)
+{
+  const std::size_t n = out.input.nodes.size();
+  std::vector<int> parent(n);
+  std::iota(parent.begin(), parent.end(), 0);
+  std::vector<char> badNode(n, 0);
+  const std::vector<std::pair<int, int>> edges = equalDepthEdges(out, badNode);
+  std::vector<int> deg(n, 0);
+  for (const auto &e : edges)
+  {
+    ++deg[static_cast<std::size_t>(e.first)];
+    ++deg[static_cast<std::size_t>(e.second)];
+    if (const int ra = findRoot(parent, e.first), rb = findRoot(parent, e.second); ra != rb)
+      parent[static_cast<std::size_t>(ra)] = rb;
+  }
+  std::vector<char> badComp(n, 0);
+  for (std::size_t i = 0; i < n; ++i)
+    if (deg[i] == 1 || badNode[i] != 0 || onFrame[i] != 0)
+      badComp[static_cast<std::size_t>(findRoot(parent, static_cast<int>(i)))] = 1;
+  std::vector<char> closed(n, 0);
+  for (std::size_t i = 0; i < n; ++i)
+    if (deg[i] >= 2 && badComp[static_cast<std::size_t>(findRoot(parent, static_cast<int>(i)))] == 0)
+      closed[i] = 1;
+  return closed;
+}
+
+void logExtremaStats(const LimiterStats &s)
+{
+  if (std::getenv("LL_DIAG") != nullptr)
+    std::fprintf(stderr,
+                 "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d closed_hollows=%d "
+                 "closed_nodes=%d closed_shoals=%d closed_shoal_nodes=%d closed_contradictions=%d "
+                 "closed_no_next_level=%d closed_ambiguous=%d failed_solves=%d left_behind_lines=%d\n",
+                 s.hollows, s.humps, s.rounds, s.movedNodes, s.outOfRounds, s.closedRingHollows, s.closedRingNodes,
+                 s.closedRingShoals, s.closedRingShoalNodes, s.closedRingContradictions, s.closedRingNoNextLevel,
+                 s.ambiguousClosedRings, s.failedSolves, s.leftBehindLines);
+}
+
+void fillClosedRingTopology(const GeomorphCtx &gctx, const TensionSurfaceResult &out, LimiterMesh &mesh)
+{
+  const std::vector<bool> shore = shoreFaceMask(out.tin, *gctx.chart);
+  mesh.faces.reserve(out.tin.ct.mesh.triangles.size());
+  for (std::size_t f = 0; f < out.tin.ct.mesh.triangles.size(); ++f)
+  {
+    if (f < shore.size() && shore[f])
+      continue;
+    const Triangle &t = out.tin.ct.mesh.triangles[f];
+    mesh.faces.push_back({t.a, t.b, t.c});
+  }
+  mesh.levelEdges.reserve(out.input.constraints.size());
+  for (const ConstraintSegment &c : out.input.constraints)
+    mesh.levelEdges.push_back(std::minmax(c.u, c.v));
+  std::sort(mesh.levelEdges.begin(), mesh.levelEdges.end());
+  mesh.levelEdges.erase(std::unique(mesh.levelEdges.begin(), mesh.levelEdges.end()), mesh.levelEdges.end());
+  for (const Contour &c : gctx.chart->contours)
+  {
+    if (c.level > 0.0)
+      mesh.chartLevels.push_back(c.level);
+  }
+  std::sort(mesh.chartLevels.begin(), mesh.chartLevels.end());
+  mesh.chartLevels.erase(std::unique(mesh.chartLevels.begin(), mesh.chartLevels.end()), mesh.chartLevels.end());
+}
+
+LimiterMesh limiterMesh(const GeomorphCtx &gctx, const CotanGraph &g, const TensionSurfaceResult &out)
+{
   LimiterMesh mesh;
   mesh.role = limiterRoles(gctx, out);
+  mesh.onFrame = frameVertices(out);
+  mesh.closedLine = closedLineVertices(out, mesh.onFrame);
+  fillClosedRingTopology(gctx, out, mesh);
   std::transform(out.input.nodes.begin(), out.input.nodes.end(), std::back_inserter(mesh.worldAt),
                  [&](Point p) { return std::array<double, 2>{gctx.q->toWorldX(p.x), gctx.q->toWorldY(p.y)}; });
   std::transform(g.edges.begin(), g.edges.end(), std::back_inserter(mesh.edges),
                  [](const CotanGraph::Edge &e) { return LimiterEdge{e.u, e.v, e.w}; });
-  LimiterRun run;
-  run.bound = [&](std::vector<double> &depth)
+  return mesh;
+}
+
+// The least change of the solved spline, in its own energy, that brings it into bounds (#280).
+class BoundedSpline
+{
+public:
+  BoundedSpline(const CotanGraph &g, const SolvedSpline &s, const TensionSurfaceResult &out)
+      : power_(std::abs(s.effPower - 1.0) > 1e-6 ? s.effPower : 1.0),
+        work_{&g, s.field ? &*s.field : nullptr, &s.zeroCurv, &s.diagPen, out.stats.originalNodes, s.epsHarm, {}, {},
+              {}},
+        spline_(raised(out.input.depth))
   {
-    TensionSurfaceStats unused; // those of the spline are told already
-    clampFreeDepths(out, bounds, unused, depth);
-  };
-  const LimiterStats stats = limitUnchartedExtrema(mesh, kHalfDecimetre, out.input.depth, run);
-  if (std::getenv("LL_DIAG") != nullptr)
-  {
-    std::fprintf(stderr, "DIAG extrema hollows=%d humps=%d rounds=%d moved=%d out_of_rounds=%d\n", stats.hollows,
-                 stats.humps, stats.rounds, stats.movedNodes, stats.outOfRounds);
+    q_.apply = [this](const std::vector<double> &v, std::vector<double> &hv) { applyTensionH(work_, v, hv); };
+    q_.diagonal = buildDiagPrecond(g, work_.gTension, work_.diagPen, work_.origN, work_.epsHarm);
+    for (double &d : q_.diagonal)
+    {
+      d = d > 0.0 ? 1.0 / d : 0.0; // nothing holds such a vertex to the water
+    }
   }
-  return movedBy(kHalfDecimetre, before, out.input.depth);
+
+  // False without a sound answer, and then `depth` is as it was.
+  bool solve(const LimiterBounds &bounds, int mostProducts, std::vector<double> &depth)
+  {
+    const auto start = std::chrono::steady_clock::now();
+    constexpr double kShare = 1e-4;
+    q_.least = raised(bounds.least);
+    q_.most = raised(bounds.most);
+    std::vector<double> x = raised(depth);
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+      if (q_.diagonal[i] == 0.0)
+      {
+        q_.least[i] = q_.most[i] = x[i];
+      }
+    }
+    BoundedQuadratic held = q_;
+    std::replace(held.diagonal.begin(), held.diagonal.end(), 0.0, 1.0);
+    const BoundedQuadraticStats stats = solveBoundedQuadratic(held, spline_, kShare, mostProducts, x);
+    products_ += stats.products;
+    seconds_ += std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    if (!stats.converged())
+    {
+      return false;
+    }
+    for (std::size_t i = static_cast<std::size_t>(work_.origN); i < x.size(); ++i)
+    {
+      depth[i] = std::clamp(std::pow(std::max(0.0, x[i]), 1.0 / power_), bounds.least[i], bounds.most[i]);
+    }
+    return true;
+  }
+
+  void report() const
+  {
+    if (std::getenv("LL_DIAG") != nullptr)
+    {
+      std::fprintf(stderr, "DIAG bounded spline products=%d seconds=%.1f\n", products_, seconds_);
+    }
+  }
+
+private:
+  [[nodiscard]] std::vector<double> raised(std::vector<double> z) const
+  {
+    for (double &v : z)
+    {
+      v = std::isfinite(v) ? std::pow(std::max(0.0, v), power_) : v;
+    }
+    return z;
+  }
+
+  double power_;
+  PcgWork work_;
+  std::vector<double> spline_;
+  BoundedQuadratic q_;
+  int products_ = 0;
+  double seconds_ = 0.0;
+};
+
+// #267: no hollow and no hump without a charted depth in it.
+// #270: deep hollows inside closed isobaths with no sounding, bed, or deeper contour stay at the ring level.
+// #280: both are bounds under which the spline is solved again, and so are the charted levels around a vertex.
+// Returns 1 for the vertices whose depth it decides (#257).
+std::vector<char> takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const SolvedSpline &solved,
+                                          const ClampPass &bounds, TensionSurfaceResult &out)
+{
+  constexpr double kHalfDecimetre = 0.05; // a sounding is charted to 0.1 m
+  if (!gctx.params->limitExtrema)
+  {
+    clampFreeDepths(out, bounds, out.stats, out.input.depth);
+    return {};
+  }
+  LimiterRun run;
+  run.limitClosedRingHollows = true;
+  run.bounds = clampBounds(out, bounds);
+  BoundedSpline spline(g, solved, out);
+  run.solve = [&](const LimiterBounds &b, std::vector<double> &depth)
+  { return spline.solve(b, gctx.params->boundedProducts, depth); };
+  clampFreeDepths(out, bounds, out.stats, out.input.depth);
+  LimiterStats stats = limitUnchartedExtrema(limiterMesh(gctx, g, out), kHalfDecimetre, out.input.depth, run);
+  out.stats.extremumRounds = stats.rounds;
+  out.stats.extremaCutOnly = stats.outOfRounds;
+  out.stats.failedSolves = stats.failedSolves;
+  logExtremaStats(stats);
+  spline.report();
+  return std::move(stats.decided);
 }
 
 void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)
@@ -2142,11 +2394,10 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   const bool useAdaptive = p.adaptiveDepthPower && std::abs(p.depthPower - 1.0) <= 1e-6;
   const double effPower = useAdaptive ? estimateAdaptiveDepthPower(g, out.input, *gctx.q, zRef, levels) : p.depthPower;
   initializeHeightEvidence(out, origN);
-  solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, &trueP1, effPower}, out);
+  const SolvedSpline solved = solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, &trueP1, effPower}, out);
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
   const ClampPass bounds{&zRef, &trueP1, &levels, &depare, p.bracketDeviation, gctx.bedMost};
-  clampFreeDepths(out, bounds, out.stats, out.input.depth);
-  std::vector<char> limited = takeOutUnchartedExtrema(gctx, g, bounds, out);
+  std::vector<char> limited = takeOutUnchartedExtrema(gctx, g, solved, bounds, out);
   reportPastBounds(out, bounds);
   auditFreeDepths(trueP1, out);
   reportSolveAudit(out, effPower, p.referenceFromOriginals);

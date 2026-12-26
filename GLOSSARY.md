@@ -277,5 +277,5 @@ CLAUDE.md §1). Expands as new concepts emerge.
   middle of a free side of the chart's own triangle to the nearest sounding or line, the widest side counting. A vertex has the least value of the water faces around it, a face the value at its centroid, an isobath
   segment the mean and minimum of five samples. Names in the outputs: `docs/CONFIDENCE_FORMATS.md`. *BRIEF §0.5, §4; Amante & Eakins 2016; IHO S-57 CATZOC; IHO S-44; composition ours, DECISIONS 2026-12-26 (#257).*
 - **Evidence class** — what the depth at a place rests on (#257). *Measured*: charted data right here. *Bounded*: limited from both sides by charted data, between isobaths of different level or in a triangle of charted depths, one at least a
-  sounding, that agree within one contour interval. *Assumed*: at most one limit is known: flat pocket, bay without soundings, closed isobath without a sounding, strip along a shore, channel between its soundings, ground moved by the limiter of
-  #267. *Land*: no depth. *IHO S-4 B-410; Kastrisios et al. 2019; DECISIONS 2026-12-26 (#257).*
+  sounding, that agree within one contour interval. *Assumed*: at most one limit is known: flat pocket, bay without soundings, closed isobath without a sounding, strip along a shore, channel between its soundings, ground whose depth
+  the limiter decided (#267, #270, #280). *Land*: no depth. *IHO S-4 B-410; Kastrisios et al. 2019; DECISIONS 2026-12-26 (#257).*

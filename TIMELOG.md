@@ -1031,3 +1031,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Where we got stuck / what was unexpected: the web client showed nothing at first, because the service never sent confidence; only a real browser showed it. The table was good while one
   map had a green field of 15 ha without a sounding.
 - Main takeaway in plain words: a shore proves the shore, not the depth beside it.
+
+## 2026-12-26 — #280: no pits under the soundings of a deep floor
+- Time: one session
+- Iterations: a cut, a smooth solve outside the product, 4 forms of the solve in the product
+- What was done: an invented hollow is cut at its rim and the spline is solved again under that rim, so the floor stays smooth; the bounds of levels and closed isobaths go into the same solve.
+- Where we got stuck / what was unexpected: our own repair of #267 made the pits. The first form in the product raised a hump of 69 m in a fjord basin, and the second went round in circles for ever, both on one chart of 35.
+- Main takeaway in plain words: a rule can be right about where a fault is and wrong about what to put there. Look at the picture after every repair, not only at the count of faults.
