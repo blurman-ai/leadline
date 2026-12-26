@@ -1,0 +1,12 @@
+# leadline sparse chart v1 (ordinary soundings in the middle of a channel)
+META 1 1 0 0
+CONTOUR 5 2
+0 0 1600 0
+0 1000 1600 1000
+CONTOUR 10 2
+0 200 1600 200
+0 800 1600 800
+SOUNDING 3
+400 500 14
+800 500 14
+1200 500 14
