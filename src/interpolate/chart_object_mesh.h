@@ -46,10 +46,15 @@ struct DirectEdgeCheckInput
 
 // Per-vertex distance to the nearest different charted object on the base water TIN, smoothly
 // graded by Dijkstra relaxation (rules M1/M2: no fixed metres, averaging only makes finer).
+// Also records sounding-only spacing (never shrunk by narrow contour gaps) for gap classification
+// and the tension length L_t(x).
 struct ObjectSpacingField
 {
-  std::vector<double> nodeSpacingM; // indexed by base-TIN vertex [0, origN)
-  double fallbackM = 1.0;           // global median cross-object water edge length
+  std::vector<double> nodeSpacingM;     // cross-object distance, indexed by base-TIN vertex [0, origN)
+  std::vector<double> soundingSpacingM; // distance between neighbouring soundings, [0, origN)
+  std::vector<char> isSounding;         // 1 for isolated sounding vertices (not on any constraint)
+  double fallbackM = 1.0;               // global median cross-object water edge length
+  double soundingFallbackM = 1.0;       // global median sounding-to-sounding distance
 };
 
 [[nodiscard]] ObjectSpacingField buildObjectSpacingField(const TinField &baseTin, const std::vector<bool> &baseLand,

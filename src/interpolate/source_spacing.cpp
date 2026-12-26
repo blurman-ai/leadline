@@ -394,6 +394,55 @@ void relaxObjectSpacing(const AdjList &adj, std::vector<double> &dist, double fa
   }
 }
 
+std::vector<char> soundingVertexMask(const TinField &baseTin, const std::vector<int> &objId)
+{
+  std::vector<int> counts(objId.size(), 0);
+  for (int id : objId)
+  {
+    if (id >= 0 && static_cast<std::size_t>(id) < counts.size())
+    {
+      ++counts[static_cast<std::size_t>(id)];
+    }
+  }
+  std::vector<char> mask(baseTin.ct.mesh.vertices.size(), 0);
+  for (std::size_t i = 0; i < objId.size(); ++i)
+  {
+    const int id = objId[i];
+    if (id >= 0 && static_cast<std::size_t>(id) < counts.size() && counts[static_cast<std::size_t>(id)] == 1)
+    {
+      mask[i] = 1;
+    }
+  }
+  return mask;
+}
+
+void fillSoundingSpacing(const TinField &baseTin, const std::vector<bool> &baseLand, const Quantizer &q,
+                         ObjectSpacingField &out)
+{
+  const auto &verts = baseTin.ct.mesh.vertices;
+  const std::size_t n = verts.size();
+  out.soundingSpacingM.assign(n, std::numeric_limits<double>::infinity());
+  std::vector<double> sndLens;
+  AdjList adj(n);
+  for (const EdgeKey &e : uniqueWaterEdges(baseTin, baseLand))
+  {
+    const auto u = static_cast<std::size_t>(e.first);
+    const auto v = static_cast<std::size_t>(e.second);
+    const double len = std::max(1e-3, strip_detail::worldLen(q, static_cast<double>(verts[u].x - verts[v].x),
+                                                             static_cast<double>(verts[u].y - verts[v].y)));
+    adj[u].push_back({e.second, len});
+    adj[v].push_back({e.first, len});
+    if (out.isSounding[u] != 0 || out.isSounding[v] != 0)
+    {
+      out.soundingSpacingM[u] = std::min(out.soundingSpacingM[u], len);
+      out.soundingSpacingM[v] = std::min(out.soundingSpacingM[v], len);
+      sndLens.push_back(len);
+    }
+  }
+  out.soundingFallbackM = sndLens.empty() ? out.fallbackM : std::max(1e-3, medianOf(sndLens));
+  relaxObjectSpacing(adj, out.soundingSpacingM, out.soundingFallbackM);
+}
+
 } // namespace
 
 ObjectSpacingField buildObjectSpacingField(const TinField &baseTin, const std::vector<bool> &baseLand,
@@ -403,6 +452,7 @@ ObjectSpacingField buildObjectSpacingField(const TinField &baseTin, const std::v
   const std::size_t n = verts.size();
   ObjectSpacingField out;
   out.nodeSpacingM.assign(n, std::numeric_limits<double>::infinity());
+  out.isSounding = soundingVertexMask(baseTin, objId);
   AdjList adj(n);
   std::vector<double> crossLens;
   for (const EdgeKey &e : uniqueWaterEdges(baseTin, baseLand))
@@ -422,6 +472,7 @@ ObjectSpacingField buildObjectSpacingField(const TinField &baseTin, const std::v
   }
   out.fallbackM = crossLens.empty() ? 1.0 : std::max(1e-3, medianOf(crossLens));
   relaxObjectSpacing(adj, out.nodeSpacingM, out.fallbackM);
+  fillSoundingSpacing(baseTin, baseLand, q, out);
   return out;
 }
 
