@@ -13,7 +13,7 @@ namespace leadline
 
 // Rule D4 restoration: exact shared edges of two depth areas where one range ends at L and the other
 // begins at L. Zero-width ranges carry no opposite side and are not evidence; charted coverage is subtracted
-// exactly and chart-frame edges never restore. Returned segments are marked `restored`.
+// exactly; chart-frame edges and seams between source cells never restore. Returned segments are marked `restored`.
 struct RestoredIsobathRejection
 {
   Point a;

@@ -122,6 +122,25 @@ bool hasEndpoints(const Segment &s, Endpoints e)
 
 } // namespace
 
+// A straight cut that is 5 m on one piece and has no common limit on the next is a seam of two source cells.
+LL_TEST(depare_restoration_ignores_seam_between_source_cells)
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  chart.depare.push_back(rectArea(0, 0, 10, 10, 0.0, 5.0));
+  chart.depare.push_back(rectArea(10, 0, 20, 10, 5.0, 9.0));
+  DeparePolygon coarse = rectArea(0, 10, 20, 20, 5.0, 18.0);
+  coarse.boundary[0] = Segment{Point{0, 10}, Point{10, 10}};
+  coarse.boundary.push_back(Segment{Point{10, 10}, Point{20, 10}});
+  chart.depare.push_back(coarse);
+
+  const std::vector<Contour> cs = restoreDepareIsobaths(chart).contours;
+  REQUIRE(cs.size() == 1);
+  REQUIRE(cs[0].segments.size() == 1); // only the border of the two fine areas, x = 10
+  CHECK(cs[0].segments[0].a.x == 10 && cs[0].segments[0].b.x == 10);
+}
+
 // The chart draws another level on part of the border: the charted line stays alone there.
 LL_TEST(depare_restoration_yields_to_charted_isobath_of_another_level)
 {

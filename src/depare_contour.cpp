@@ -82,10 +82,10 @@ bool rangeMeeting(const std::vector<EdgeUse> &uses, double &level)
   return false;
 }
 
-std::vector<Candidate> candidateEdges(const std::vector<DeparePolygon> &depare)
+std::vector<Candidate> candidateEdges(const EdgeUses &edgeUses)
 {
   std::vector<Candidate> out;
-  for (const auto &[key, uses] : collectEdgeUses(depare))
+  for (const auto &[key, uses] : edgeUses)
   {
     double level = 0.0;
     if (!rangeMeeting(uses, level))
@@ -431,10 +431,80 @@ const Sounding *contradictionFor(const SparseChart &chart, const Candidate &cand
   return nullptr;
 }
 
+bool sharedEdge(const std::vector<EdgeUse> &uses) { return uses.size() == 2 && uses[0].polygon != uses[1].polygon; }
+
+// Depth-area borders lying on one exact line, by that line.
+struct BorderPiece
+{
+  LatticeSpan span;
+  bool meets = false;
+  double level = 0.0;
+};
+
+using BordersByLine = std::map<LineKey, std::vector<BorderPiece>>;
+
+BordersByLine bordersByLine(const EdgeUses &uses)
+{
+  BordersByLine out;
+  for (const auto &[key, use] : uses)
+  {
+    BorderPiece piece;
+    const Segment s{Point{key.first.first, key.first.second}, Point{key.second.first, key.second.second}};
+    if (sharedEdge(use) && latticeSpan(s, piece.span))
+    {
+      piece.meets = rangeMeeting(use, piece.level);
+      out[lineKey(piece.span)].push_back(piece);
+    }
+  }
+  return out;
+}
+
+bool sameEvidence(const BorderPiece &a, const BorderPiece &b)
+{
+  return a.meets == b.meets && (!a.meets || a.level == b.level);
+}
+
+// Where two source cells join, one straight cut runs through areas of every depth. Its pieces say different things
+// (another level, or ranges that do not meet), and a real isobath cannot: such a run is a seam, not depth evidence.
+void noteSeamRun(const std::vector<BorderPiece> &run, ChartedCoverage &seams)
+{
+  const bool uniform =
+      std::all_of(run.begin(), run.end(), [&run](const BorderPiece &p) { return sameEvidence(p, run.front()); });
+  if (!uniform)
+  {
+    for (const BorderPiece &p : run)
+      seams[lineKey(p.span)].push_back(p.span);
+  }
+}
+
+ChartedCoverage collectSeams(const EdgeUses &uses)
+{
+  ChartedCoverage seams;
+  for (auto &[line, pieces] : bordersByLine(uses))
+  {
+    std::vector<BorderPiece> sorted = pieces;
+    std::sort(sorted.begin(), sorted.end(),
+              [](const BorderPiece &a, const BorderPiece &b) { return a.span.t0 < b.span.t0; });
+    std::vector<BorderPiece> run;
+    for (const BorderPiece &p : sorted)
+    {
+      if (!run.empty() && run.back().span.t1 != p.span.t0)
+      {
+        noteSeamRun(run, seams);
+        run.clear();
+      }
+      run.push_back(p);
+    }
+    noteSeamRun(run, seams);
+  }
+  return seams;
+}
+
 struct RestorationContext
 {
   const SparseChart &chart;
   const ChartedCoverage &coverage;
+  const ChartedCoverage &seams;
   FrameBox frame;
   double corridorM = 0.0;
 };
@@ -444,7 +514,7 @@ using PiecesByLevel = std::map<double, std::vector<Segment>>;
 void restoreCandidate(const Candidate &candidate, const RestorationContext &ctx, DepareRestoration &out,
                       PiecesByLevel &pieces)
 {
-  if (onChartFrame(candidate.segment, ctx.frame))
+  if (onChartFrame(candidate.segment, ctx.frame) || uncoveredSpans(candidate.segment, ctx.seams).empty())
   {
     ++out.frameEdges;
     return;
@@ -482,9 +552,11 @@ DepareRestoration restoreDepareIsobaths(const SparseChart &chart)
 {
   DepareRestoration out;
   const ChartedCoverage coverage = collectCoverage(chart);
-  RestorationContext ctx{chart, coverage, chartFrameBox(chart), corridorWidthM(chart)};
+  const EdgeUses uses = collectEdgeUses(chart.depare);
+  const ChartedCoverage seams = collectSeams(uses);
+  RestorationContext ctx{chart, coverage, seams, chartFrameBox(chart), corridorWidthM(chart)};
   PiecesByLevel pieces;
-  for (const Candidate &candidate : candidateEdges(chart.depare))
+  for (const Candidate &candidate : candidateEdges(uses))
   {
     restoreCandidate(candidate, ctx, out, pieces);
   }
