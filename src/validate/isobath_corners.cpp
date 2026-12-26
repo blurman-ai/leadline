@@ -6,8 +6,6 @@
 #include <map>
 #include <utility>
 
-#include "chart_quantizer.h"
-
 namespace leadline
 {
 

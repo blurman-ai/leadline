@@ -20,12 +20,12 @@ class Quantizer;
 // 1990, Geophysics 55(3):293-305; Bobenko & Springborn 2007 cotangent Laplacian; Chen & Xu 2004 ODT).
 struct TensionSurfaceParams
 {
-  double cellsPerGap = 8.0;    // #288 M1/M2: target cells round soundings and in wide gaps (no fixed metres)
+  double cellsPerGap = 20.0;   // #288 M1: cells between a sounding and the nearest charted object, at the sounding
   double densityFactor = 2.0;  // legacy density multiplier (kept for schema/API compatibility)
   double minSpacingM = 50.0;   // lower floor on free-vertex spacing (world m)
   double maxSpacingM = 350.0;  // upper cap on free-vertex spacing inside wide strips (world m)
-  int maxFreeNodes = 40000;    // cap on density vertices (scales spacing up); beds of #258 come on top
-  int odtIters = 3;            // ODT/Lloyd vertex-relocation passes on free vertices only
+  int maxFreeNodes = 0;        // cap on density vertices, 0: as many as the charted objects ask for (#288)
+  int odtIters = 1;            // ODT/Lloyd vertex-relocation passes on free vertices only
   int harmonicWarmIters = 150; // harmonic warm-start sweeps before biharmonic PCG
   int pcgIters = 5000;         // preconditioned conjugate gradient iteration cap (#288: solve to tolerance)
   double tensionScale = 1.0;   // #288: tension length L_t(x) = tensionScale * D(x) (independent of mesh edge h)

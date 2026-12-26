@@ -416,6 +416,26 @@ std::vector<char> soundingVertexMask(const TinField &baseTin, const std::vector<
   return mask;
 }
 
+// The nearest object of a sounding says how fine the mesh is beside it; how coarse it may be farther off is for the
+// median of its neighbours.
+void fillWideSpacing(const AdjList &adj, ObjectSpacingField &out)
+{
+  out.wideSpacingM.assign(adj.size(), std::numeric_limits<double>::infinity());
+  for (std::size_t i = 0; i < adj.size(); ++i)
+  {
+    if (out.isSounding[i] != 0 && !adj[i].empty())
+    {
+      std::vector<double> lens;
+      for (const auto &[v, len] : adj[i])
+      {
+        lens.push_back(len);
+      }
+      out.wideSpacingM[i] = medianOf(lens);
+    }
+  }
+  relaxObjectSpacing(adj, out.wideSpacingM, out.soundingFallbackM);
+}
+
 void fillSoundingSpacing(const TinField &baseTin, const std::vector<bool> &baseLand, const Quantizer &q,
                          ObjectSpacingField &out)
 {
@@ -441,6 +461,7 @@ void fillSoundingSpacing(const TinField &baseTin, const std::vector<bool> &baseL
   }
   out.soundingFallbackM = sndLens.empty() ? out.fallbackM : std::max(1e-3, medianOf(sndLens));
   relaxObjectSpacing(adj, out.soundingSpacingM, out.soundingFallbackM);
+  fillWideSpacing(adj, out);
 }
 
 } // namespace

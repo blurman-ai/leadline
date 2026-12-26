@@ -52,6 +52,7 @@ struct ObjectSpacingField
 {
   std::vector<double> nodeSpacingM;     // cross-object distance, indexed by base-TIN vertex [0, origN)
   std::vector<double> soundingSpacingM; // distance between neighbouring soundings, [0, origN)
+  std::vector<double> wideSpacingM;     // median water edge of the soundings, graded: the size of wide gaps, [0, origN)
   std::vector<char> isSounding;         // 1 for isolated sounding vertices (not on any constraint)
   double fallbackM = 1.0;               // global median cross-object water edge length
   double soundingFallbackM = 1.0;       // global median sounding-to-sounding distance

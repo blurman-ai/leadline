@@ -35,6 +35,7 @@
 #include "interpolate/contour_hinge.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/extremum_limiter.h"
+#include "interpolate/graded_mesh.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
 #include "interpolate/source_spacing.h"
@@ -69,221 +70,6 @@ WorldTri worldTriOf(const Triangle &t, const std::vector<Point> &verts, const Qu
 double worldTriArea(const WorldTri &w)
 {
   return 0.5 * std::abs((w.bx - w.ax) * (w.cy - w.ay) - (w.cx - w.ax) * (w.by - w.ay));
-}
-
-struct FreeSeed
-{
-  Point pos;
-  double zP1 = 0.0;
-  double spacingM = 1.0; // #288 M1/M2: local chart-object spacing D(x) at the seed
-};
-
-double faceSoundingSpacingM(const TinField &tin, std::size_t f, const ObjectSpacingField &objSp)
-{
-  const Triangle &t = tin.ct.mesh.triangles[f];
-  return std::min({objSp.soundingSpacingM[static_cast<std::size_t>(t.a)],
-                   objSp.soundingSpacingM[static_cast<std::size_t>(t.b)],
-                   objSp.soundingSpacingM[static_cast<std::size_t>(t.c)]});
-}
-
-enum class GapKind
-{
-  SoundingRing,
-  NarrowGap,
-  WideGap,
-};
-
-GapKind classifyWaterFace(const TinField &tin, std::size_t f, const ObjectSpacingField &objSp, const Quantizer &q)
-{
-  const Triangle &t = tin.ct.mesh.triangles[f];
-  const auto &m = objSp.isSounding;
-  if ((static_cast<std::size_t>(t.a) < m.size() && m[static_cast<std::size_t>(t.a)] != 0) ||
-      (static_cast<std::size_t>(t.b) < m.size() && m[static_cast<std::size_t>(t.b)] != 0) ||
-      (static_cast<std::size_t>(t.c) < m.size() && m[static_cast<std::size_t>(t.c)] != 0))
-  {
-    return GapKind::SoundingRing;
-  }
-  const auto &verts = tin.ct.mesh.vertices;
-  const double meanEdge = strip_detail::triMeanEdgeM(verts[t.a], verts[t.b], verts[t.c], q);
-  const double sLocal = faceSoundingSpacingM(tin, f, objSp);
-  // Chart-derived ratio: a contour gap narrower than half the local sounding spacing needs M3 alone.
-  return meanEdge < 0.5 * sLocal ? GapKind::NarrowGap : GapKind::WideGap;
-}
-
-double faceTargetHFromObjects(const TinField &tin, std::size_t f, const ObjectSpacingField &objSp,
-                              const TensionSurfaceParams &p)
-{
-  const double d = faceSoundingSpacingM(tin, f, objSp);
-  const double n = std::max(1.0, p.cellsPerGap);
-  return std::max(1e-3, d / n);
-}
-
-struct SeedBudget
-{
-  double soundingEst = 0.0;
-  double wideEst = 0.0;
-  int narrowSkipped = 0;
-  double scaleUp = 1.0;
-};
-
-void accumulateFaceBudget(GapKind kind, double h, double area, SeedBudget &b)
-{
-  if (area <= 0.6 * h * h)
-  {
-    return;
-  }
-  const double est = area / (0.8660254 * h * h);
-  if (kind == GapKind::SoundingRing)
-  {
-    b.soundingEst += est;
-  }
-  else
-  {
-    b.wideEst += est;
-  }
-}
-
-void finalizeBudgetScale(int maxFreeNodes, SeedBudget &b)
-{
-  const double total = b.soundingEst + b.wideEst;
-  if (maxFreeNodes > 0 && total > static_cast<double>(maxFreeNodes))
-  {
-    b.scaleUp = std::sqrt(total / static_cast<double>(maxFreeNodes));
-    std::fprintf(
-        stderr,
-        "WARN maxFreeNodes=%d hit (est=%.0f: sounding=%.0f wide=%.0f narrow_skip=%d), coarsening scaleUp=%.3f\n",
-        maxFreeNodes, total, b.soundingEst, b.wideEst, b.narrowSkipped, b.scaleUp);
-  }
-}
-
-SeedBudget estimateSeedBudget(const TinField &tin, const std::vector<bool> &land, const ObjectSpacingField &objSp,
-                              const Quantizer &q, const TensionSurfaceParams &p)
-{
-  SeedBudget b;
-  for (std::size_t f = 0; f < tin.ct.mesh.triangles.size(); ++f)
-  {
-    if (land[f])
-    {
-      continue;
-    }
-    const GapKind kind = classifyWaterFace(tin, f, objSp, q);
-    if (kind == GapKind::NarrowGap)
-    {
-      ++b.narrowSkipped;
-      continue;
-    }
-    const double h = faceTargetHFromObjects(tin, f, objSp, p);
-    const double area = worldTriArea(worldTriOf(tin.ct.mesh.triangles[f], tin.ct.mesh.vertices, q));
-    accumulateFaceBudget(kind, h, area, b);
-  }
-  finalizeBudgetScale(p.maxFreeNodes, b);
-  return b;
-}
-
-bool farFromCorners(const Point &p, const P1Triangle &tri, const Quantizer &q, double minClearM)
-{
-  const double dA = strip_detail::worldLen(q, p.x - tri.a.x, p.y - tri.a.y);
-  const double dB = strip_detail::worldLen(q, p.x - tri.b.x, p.y - tri.b.y);
-  const double dC = strip_detail::worldLen(q, p.x - tri.c.x, p.y - tri.c.y);
-  return std::min({dA, dB, dC}) >= minClearM;
-}
-
-// Horizontal scanline x-interval [xLo, xHi] of world triangle w at y = wy (avoids O(bbox) waste on slivers).
-bool scanlineSpan(const WorldTri &w, double wy, double &xLo, double &xHi)
-{
-  xLo = std::numeric_limits<double>::infinity();
-  xHi = -std::numeric_limits<double>::infinity();
-  const std::array<std::array<double, 4>, 3> edges = {
-      {{w.ax, w.ay, w.bx, w.by}, {w.bx, w.by, w.cx, w.cy}, {w.cx, w.cy, w.ax, w.ay}}};
-  for (const auto &e : edges)
-  {
-    const double y0 = e[1];
-    const double y1 = e[3];
-    if ((wy >= y0 && wy <= y1) || (wy >= y1 && wy <= y0))
-    {
-      const double x = (std::abs(y1 - y0) > 1e-12) ? (e[0] + (wy - y0) * (e[2] - e[0]) / (y1 - y0)) : e[0];
-      xLo = std::min(xLo, x);
-      xHi = std::max(xHi, x);
-    }
-  }
-  return xLo <= xHi;
-}
-
-struct SeedCtx
-{
-  const Quantizer *q = nullptr;
-  std::set<GridKey> *taken = nullptr;
-  std::vector<FreeSeed> *out = nullptr;
-  double spacingM = 1.0;
-};
-
-void seedFaceHex(const P1Triangle &tri, const WorldTri &wt, double h, SeedCtx &ctx)
-{
-  const double dy = h * 0.8660254037844386;
-  const auto r0 = static_cast<std::int64_t>(std::floor(std::min({wt.ay, wt.by, wt.cy}) / dy));
-  const auto r1 = static_cast<std::int64_t>(std::ceil(std::max({wt.ay, wt.by, wt.cy}) / dy));
-  for (std::int64_t r = r0; r <= r1; ++r)
-  {
-    const double wy = static_cast<double>(r) * dy;
-    double xLo = 0.0;
-    double xHi = 0.0;
-    if (!scanlineSpan(wt, wy, xLo, xHi))
-    {
-      continue;
-    }
-    const double shift = (r & 1) != 0 ? 0.5 * h : 0.0;
-    const auto c0 = static_cast<std::int64_t>(std::floor((xLo - shift) / h));
-    const auto c1 = static_cast<std::int64_t>(std::ceil((xHi - shift) / h));
-    for (std::int64_t c = c0; c <= c1; ++c)
-    {
-      const Point pt = ctx.q->toGrid(static_cast<double>(c) * h + shift, wy);
-      if (strictlyInsideTriangle(tri.a, tri.b, tri.c, pt) && farFromCorners(pt, tri, *ctx.q, 0.38 * h) &&
-          ctx.taken->insert({pt.x, pt.y}).second)
-      {
-        ctx.out->push_back(FreeSeed{pt, baryDepth(tri, pt), ctx.spacingM});
-      }
-    }
-  }
-}
-
-void seedOneWaterFace(const TinField &baseTin, std::size_t f, double h, SeedCtx &ctx)
-{
-  const auto &verts = baseTin.ct.mesh.vertices;
-  const Triangle &t = baseTin.ct.mesh.triangles[f];
-  if (strip_detail::triMeanEdgeM(verts[t.a], verts[t.b], verts[t.c], *ctx.q) <= 1.15 * h)
-  {
-    return;
-  }
-  const P1Triangle tri{verts[t.a], verts[t.b], verts[t.c], baseTin.depth[t.a], baseTin.depth[t.b], baseTin.depth[t.c]};
-  seedFaceHex(tri, worldTriOf(t, verts, *ctx.q), h, ctx);
-}
-
-std::vector<FreeSeed> seedWaterFreeNodes(const TinField &baseTin, const std::vector<bool> &land,
-                                         const ObjectSpacingField &objSp, const Quantizer &q,
-                                         const TensionSurfaceParams &p)
-{
-  const SeedBudget budget = estimateSeedBudget(baseTin, land, objSp, q, p);
-  std::set<GridKey> taken = strip_detail::nodeKeySet(baseTin.ct.mesh.vertices);
-  std::vector<FreeSeed> seeds;
-  SeedCtx ctx{&q, &taken, &seeds, objSp.soundingFallbackM};
-  int sndAdded = 0;
-  int wideAdded = 0;
-  for (std::size_t f = 0; f < baseTin.ct.mesh.triangles.size(); ++f)
-  {
-    const GapKind kind = land[f] ? GapKind::NarrowGap : classifyWaterFace(baseTin, f, objSp, q);
-    if (kind == GapKind::NarrowGap)
-    {
-      continue;
-    }
-    const std::size_t before = seeds.size();
-    ctx.spacingM = faceSoundingSpacingM(baseTin, f, objSp);
-    seedOneWaterFace(baseTin, f, faceTargetHFromObjects(baseTin, f, objSp, p) * budget.scaleUp, ctx);
-    const int added = static_cast<int>(seeds.size() - before);
-    (kind == GapKind::SoundingRing ? sndAdded : wideAdded) += added;
-  }
-  LL_LOG("MESH", "sounding_seeds=%d wide_seeds=%d narrow_faces_skipped=%d est_snd=%.0f est_wide=%.0f scaleUp=%.3f",
-         sndAdded, wideAdded, budget.narrowSkipped, budget.soundingEst, budget.wideEst, budget.scaleUp);
-  return seeds;
 }
 
 bool insideStarKernel(const std::vector<Point> &verts, const std::vector<Triangle> &tris,
@@ -2755,22 +2541,31 @@ void enforceRuleM3(const SparseChart &chart, const CdtInput &baseIn, const Quant
          m3.remainingConstrained);
 }
 
-void appendAndRelaxSeeds(const std::vector<FreeSeed> &seeds, const Quantizer &q, int odtIters, TensionOdtCache &cache)
+// The vertices of the graded mesh, with the depth of the plain triangulation as a first guess (#288 M1/M2).
+void addGradedVertices(const GradedMeshInput &in, TensionOdtCache &cache)
 {
-  cache.input.nodes.reserve(cache.input.nodes.size() + seeds.size());
-  cache.input.depth.reserve(cache.input.depth.size() + seeds.size());
-  cache.nodeSpacingM.reserve(cache.input.nodes.size() + seeds.size());
-  for (const FreeSeed &s : seeds)
+  for (const GradedVertex &v : gradedMeshVertices(in))
   {
-    cache.input.nodes.push_back(s.pos);
-    cache.input.depth.push_back(s.zP1);
-    cache.nodeSpacingM.push_back(s.spacingM);
+    cache.input.nodes.push_back(v.pos);
+    cache.input.depth.push_back(baryDepth(*in.baseTin, v.baseFace, v.pos));
   }
-  cache.freeNodes = static_cast<int>(seeds.size());
-  if (!seeds.empty())
+  cache.freeNodes = static_cast<int>(cache.input.nodes.size()) - cache.originalNodes;
+}
+
+// The spacing of the soundings at every vertex of the mesh, linear on the triangles of the chart.
+std::vector<double> spacingAtNodes(const TinField &baseTin, const ObjectSpacingField &spacing, const CdtInput &mesh)
+{
+  std::vector<double> out = spacing.soundingSpacingM;
+  const TinField field{baseTin.ct, spacing.soundingSpacingM};
+  const Dcel dcel = buildDcel(baseTin.ct);
+  int hint = 0;
+  for (std::size_t i = out.size(); i < mesh.nodes.size(); ++i)
   {
-    odtRelocateFreeVertices(cache.input, cache.originalNodes, q, odtIters);
+    const int face = locateFace(dcel, mesh.nodes[i], hint);
+    out.push_back(face < 0 ? spacing.soundingFallbackM : baryDepth(field, face, mesh.nodes[i]));
+    hint = std::max(face, 0);
   }
+  return out;
 }
 
 } // namespace
@@ -2793,12 +2588,11 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   const Quantizer q = quantizerFromChart(chart);
   const std::vector<bool> baseLand = shoreFaceMask(baseTin, chart);
   const ObjectSpacingField objSp = buildObjectSpacingField(baseTin, baseLand, labelChartObjects(baseIn), q);
-  cache.nodeSpacingM = objSp.soundingSpacingM;
-  const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, baseLand, objSp, q, params);
-  appendAndRelaxSeeds(seeds, q, params.odtIters, cache);
+  addGradedVertices({&baseIn, &baseTin, &baseLand, &objSp, &q, params.cellsPerGap, params.maxFreeNodes}, cache);
+  odtRelocateFreeVertices(cache.input, cache.originalNodes, q, params.odtIters);
   layChannelBeds(chart, baseTin, forms, params, cache);
   enforceRuleM3(chart, baseIn, q, cache);
-  cache.nodeSpacingM.resize(cache.input.nodes.size(), objSp.soundingFallbackM);
+  cache.nodeSpacingM = spacingAtNodes(baseTin, objSp, cache.input);
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
   forgetBedEdges(cache);
   cache.initTin = buildTinField(cache.ct, cache.input.depth);

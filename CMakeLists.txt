@@ -70,6 +70,7 @@ add_library(leadline_product
   src/chart.cpp
   src/chart_curve.cpp
   src/interpolate/source_spacing.cpp
+  src/interpolate/graded_mesh.cpp
   src/depare_contour.cpp
   src/cdt.cpp
   src/cdt_input.cpp
