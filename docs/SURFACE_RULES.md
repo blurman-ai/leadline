@@ -66,7 +66,7 @@ product breaks the rule today.
    a pit. `GEOMORPH_PRINCIPLES.md` (P-pi1, P-ba1) asked for closed contours. The page is corrected; test and code are #289.
 2. **S7 against the product.** Banks and pits: `landform_objects.*` is built and nobody calls it; `extremum_limiter.*` has its own
    notion. Channels are found twice: `isobath_channels.*` (#255) feeds the beds and the lines, `channel_axes.*` (#238) feeds
-   `.iso.channels` and the router. #252 was to join them; #266, #267, #270 and #280 went on without it.
+   `.iso.channels`, the GeoJSON export, the report and the route report; the router goes by face depths. #252 was to join them; #266, #267, #270 and #280 went on without it.
 3. **J1 against the gates.** The hold-out gate (#161) and older entries of `DECISIONS.md` use the plain TIN as a bar. The
    comparison with the product before the change is the one that counts.
 
