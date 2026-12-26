@@ -4337,6 +4337,8 @@ Mucke (1990) for vertices exactly at the level. The two conditions on a hollow a
 
 ## 2026-12-25 — No hollow and no hump without a charted depth (#267)
 
+**Superseded in part by #280 (2026-12-26):** an extremum is no longer mixed with the harmonic function.
+
 **Decision.** After the tension solve the surface is limited, on by default (`limitExtrema`, off with `--tension-no-limit-extrema`). A hollow is a connected set of computed vertices deeper than the vertex where
 the first charted one joins it; a hump is the same upside down. Where one is more than 0.05 m past its rim, half the step of a charted depth, the surface goes from the spline towards the harmonic function through the
 same data, only as far as the extremum needs, and back to the spline over the radius of the extremum. Charted depths, beds of channels (#258) and water inside a charted line past its level stay as they are.
@@ -4426,3 +4428,37 @@ Ten unit tests in `tests/extremum_limiter_test.cpp` cover deep ramp, fractional 
 **Public source.** IHO S-57 Ed. 3.1 Main §2.6 (`SOMF`) and App. B.1 Annex A (UOC) Ed. 4.3.0 (2022), §5.3 (`SOMF = 10`, 0.1 m sounding resolution) and §5.4.3 items 5–6; IHO S-4 Ed. 4.9.0 (2021), B-410(b), B-411.3, B-411.5; Barnes, Lehman & Mulla (2014), *Comput. Geosci.* 62:128–135 ([arXiv:1511.04433](https://arxiv.org/pdf/1511.04433)), building on Garbrecht & Martz (1997), *J. Hydrol.* 193(1–4):204–213; Skopeliti, Tsoulos & Pe'eri (2021), *ISPRS Int. J. Geo-Inf.* 10(4):197.
 
 **Rollback condition.** Set `run.limitClosedRingHollows = false` in `takeOutUnchartedExtrema` (or `--tension-no-limit-extrema`).
+
+## 2026-12-26 — False hollows are cut at the rim and the spline is solved again inside bounds (#280)
+
+**Decision.** Supersedes how #267 takes an extremum out; what counts as one is as before. A hollow or a hump without a charted depth is cut at its rim, the depth where the first charted vertex joins it. The rim is a one-sided bound
+under which the same spline is solved again: the least change, in the energy of the spline itself, that keeps every vertex in its interval. The levels, areas and beds around a vertex (a clamp after the solve until now) and the ramps
+inside closed isobaths (#270, an interval of no width) go into the same solve. Cut and solve repeat until nothing is left to cut; what is left after 100 rounds, or when a round binds nothing new, is cut only and counted (`out_of_rounds`).
+A bound that itself makes a false extremum yields. Behind a charted line the solve may go no further past the line than the spline did before it. The mix with the harmonic function is gone from the product. On by default (`limitExtrema`).
+
+**Why.** The harmonic function has no false extrema, but in the plane a single point does not hold it: its capacity is nothing, the surface comes to it as a logarithm. With #267 the floor between deep soundings rose towards the far shores
+and every sounding stood in a pit. On US5AK1NB pits of more than 5 m at soundings went from 1 to 20. Hidden one by one, soundings of US5AK1NB lost 1.27 m of their pull within one step of the mesh before #267 and 2.25 m after it.
+
+**Evidence.** `backlog/claude/280/LEDGER.md`. 32 charts, pits of more than 5 m at soundings: 331 with no limiter, 611 with #267, 474 now. The 150 new ones against no limiter (33 charts) lie beside water that the spline had made deeper than the
+sounding: with no uncharted hollow the deepest point of a basin has to be a charted one. Their own slope hardly changes, the ring of the mesh around rises by 0.65 m (median) against 4.33 m with #267. In open water no hollow and no hump of more than
+1 m, as before. 81 vertices past a yielded bound, 591 with #267. The far change of the surface by a bed (8 m on US5AK1NB, #282) is 1.7 m at most. The angular patches that were there before #267 came from the clamp after the solve and
+are smooth now.
+
+**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/280/holdout/`. Against the plain TIN: **MET** (shape 0.918, interval 0.837 to 0.982, worst depth cell 1.012; the product before had 0.915). Against the product: **NOT MET**, no
+difference (1.003, interval 0.981 to 1.025; worst depth cell 1.013). No chart worse by more than 5%: GR4APP12 better by 5%, JP44MONC worse by 5%, JP34NC8G by 4%. The isobath drawn again bends less on all 7 charts and falls into 387 pieces
+instead of 398.
+
+**Hidden soundings.** 16 charts. Better by more than two standard errors on 8T62B201 (1.612 -> 1.556 m), JP44MONC and US5BALAF; worse on NO5D1211 (2.886 -> 2.982 m, 0.096 +- 0.044), where the largest error on the deep side falls from 7.7 to
+5.9 m. The rest is within two standard errors.
+
+**Time.** The new solves take 17 s on AU439145 and 17 s on NO3B1208, of 117 and 160 s for the whole build on a shared machine.
+
+**Rejected.** The cut alone: a flat floor with a sharp edge. An active set solved by turns: went round in circles on 3 of 25 charts. Leaving the insides of open lines alone in the new solve: held down in one place the spline swung up in the
+next, 69 m into a basin of NO3B1208.
+
+**Known loss.** The levels around a vertex still come from its first guess (#271); the solve hides the steps, not the wrong level.
+
+**Public source.** Jacobson, Baran, Popovic & Sorkine (2011), *ACM Trans. Graph.* 30(4), bounded biharmonic weights; Jacobson, Weinkauf & Sorkine (2012), *Comput. Graph. Forum* 31(5); Dostal & Schoberl (2005), *Comput. Optim. Appl.*
+30:23-43, for the solver. The rim as the bound, the order of cut and solve and the rules for yielding are our own.
+
+**Rollback condition.** A survey not used here in whose open water the surface is worse than the spline: turn `limitExtrema` off and reopen #280.

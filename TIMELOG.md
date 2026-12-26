@@ -1023,3 +1023,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: the web client and the gateway compute `tension` when nobody chooses a method; tests compare the service with `leadline densify`.
 - Where we got stuck / what was unexpected: the service agreed with the product at once; the old viewer did not, it drew isobaths with a step of its own. The first test counted segments only and missed that their ends were cut to whole units.
 - Main takeaway in plain words: on by default has to hold for every door into the program, not only the command line.
+
+## 2026-12-26 — #280: no pits under the soundings of a deep floor
+- Time: one session
+- Iterations: a cut, a smooth solve outside the product, 4 forms of the solve in the product
+- What was done: an invented hollow is cut at its rim and the spline is solved again under that rim, so the floor stays smooth; the bounds of levels and closed isobaths go into the same solve.
+- Where we got stuck / what was unexpected: our own repair of #267 made the pits. The first form in the product raised a hump of 69 m in a fjord basin, and the second went round in circles for ever, both on one chart of 35.
+- Main takeaway in plain words: a rule can be right about where a fault is and wrong about what to put there. Look at the picture after every repair, not only at the count of faults.

@@ -328,17 +328,17 @@ LL_TEST(limiter_takes_no_new_hump_behind_a_line_from_the_solve)
   }
 }
 
-// A line at 10 m, water behind it that the spline had at 10.5 m, and in it a sounding of 9 m: below the sounding is too
-// deep, above the line too shallow, and the two caps took turns for ever (NO3B1208).
+// A spline at 9 m beside a line of 10 m and at 10.5 m behind that: the last vertex is a hollow against its neighbour,
+// and cut to 9 m it is shallower than the line, which the spline was not. The two caps took turns for ever (NO3B1208).
 LL_TEST(limiter_ends_where_two_caps_want_the_same_water)
 {
   LimiterMesh mesh;
-  mesh.edges = {{0, 1, 1.0}, {1, 2, 1.0}, {2, 3, 1.0}, {3, 4, 1.0}};
-  mesh.role = {LimiterRole::Line, LimiterRole::Free, LimiterRole::Free, LimiterRole::Sounding, LimiterRole::Sounding};
-  mesh.worldAt = {{0.0, 0.0}, {100.0, 0.0}, {200.0, 0.0}, {300.0, 0.0}, {400.0, 0.0}};
-  std::vector<double> depth{10.0, 9.0, 10.5, 9.0, 9.0};
-  const std::vector<double> swung{10.0, 8.0, 10.5, 9.0, 9.0};
-  const LimiterStats stats = limitUnchartedExtrema(mesh, kTolerance, depth, clampingRun(swung));
+  mesh.edges = {{0, 1, 1.0}, {1, 2, 1.0}};
+  mesh.role = {LimiterRole::Line, LimiterRole::Free, LimiterRole::Free};
+  mesh.worldAt = {{0.0, 0.0}, {100.0, 0.0}, {200.0, 0.0}};
+  std::vector<double> depth{10.0, 9.0, 10.5};
+  const LimiterStats stats = limitUnchartedExtrema(mesh, kTolerance, depth, clampingRun(depth));
+  CHECK(stats.rounds > 0);
   CHECK(stats.rounds < 10);
   CHECK(stats.outOfRounds == 0);
   CHECK(depth[2] <= 9.0 + kTolerance);
