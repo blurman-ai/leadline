@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -33,8 +34,9 @@ struct DepthEvidence
 // between them; one whose corners share a level says nothing, whatever a surface puts there (Ware 1998). A flat
 // triangle in a mere bend of one line belongs to the water in front of it: its angle there is over 135 degrees, so the
 // line turns by less than 90, the limit at which two shores face each other in #119. Quays have no depth of their own,
-// and a shore is no second level: the strip between it and the first isobath is assumed. The borders of depth areas
-// are no isobaths and take no part, neither do the support points of the neatline.
+// and a shore is no second level: the strip between it and the first isobath is assumed. Depth-area interiors give no
+// depth. A restored border is part of the water geometry but is excluded from the charted-isobath distance, and the
+// support points of the neatline take no part.
 class DepthEvidenceMap
 {
 public:
@@ -79,6 +81,7 @@ private:
   std::vector<DepthEvidence> ground_; // per face, without the distances
   HardLines lines_;                   // all charted lines, grid
   SegmentIndex linesWorld_;
+  std::vector<Segment> restoredIsobathSegments_;
 };
 
 // What the triangles of the chart itself (soundings, isobaths and coast, no computed vertex) say about the depth inside

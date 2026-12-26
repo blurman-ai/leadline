@@ -158,16 +158,17 @@ private:
 //
 //   C = exp(−(1 + a) · (d / s)²) · exp(−(3·Δ / L)²),  s = w·wRef/(w + wRef)
 //
-// where d is distance to the nearest original constraint edge or original chart vertex in world
-// metres, w is the local width of the bracketing contour strip, wRef is the chart-wide median strip
+// where d is distance to the nearest charted constraint edge or charted chart vertex in world metres
+// (restored depth-area borders hold the geometry but are not source data), w is the local width of the
+// bracketing contour strip, wRef is the chart-wide median strip
 // width (a density fallback is used without contours), and a ∈ [0,1] is morphology/bracket ambiguity
 // (directional disagreement of the two nearest bracketing-rung points, plus mixed/outside-bracket
 // penalties). Δ is the absolute difference between the surface depth and the original-chart TIN P1
 // height at the sample (the #195 height-evidence reference; deviations ≤ kCoplanarEpsM ignored), and
 // L is the depth interval of the two charted contour rungs bracketing that P1 height. The harmonic
 // scale keeps narrow strips normalized by their own width but stops very wide strips from looking
-// reliable merely because their midpoint is proportionally halfway. At original vertices and on
-// original constraint geometry d = 0, hence C = 1 exactly; with no inserted free nodes Δ = 0.
+// reliable merely because their midpoint is proportionally halfway. At charted original vertices and on
+// charted original constraint geometry d = 0, hence C = 1 exactly; with no inserted free nodes Δ = 0.
 class DistanceConfidence
 {
 public:

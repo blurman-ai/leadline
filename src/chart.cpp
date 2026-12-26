@@ -558,7 +558,8 @@ std::vector<DeparePolygon> filterRedundantDepare(const SparseChart &chart)
     if (hasShore && std::abs(z) <= kEps)
       return true;
     for (const Contour &c : chart.contours)
-      if (std::abs(c.level - z) <= kEps)
+      if (std::abs(c.level - z) <= kEps &&
+          std::any_of(c.segments.begin(), c.segments.end(), [](const Segment &s) { return !s.restored; }))
         return true;
     return false;
   };

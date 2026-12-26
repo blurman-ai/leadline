@@ -80,8 +80,11 @@ void ChartedTriangles::setKinds(const SparseChart &chart, const TinField &tin)
   {
     for (const Segment &s : c.segments)
     {
-      lined.emplace(s.a.x, s.a.y);
-      lined.emplace(s.b.x, s.b.y);
+      if (!s.restored)
+      {
+        lined.emplace(s.a.x, s.a.y);
+        lined.emplace(s.b.x, s.b.y);
+      }
     }
   }
   for (const Point p : tin.ct.mesh.vertices)

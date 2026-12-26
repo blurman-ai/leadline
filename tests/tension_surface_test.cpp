@@ -110,6 +110,18 @@ LL_TEST(filter_redundant_depare_removes_contour_duplicates_keeps_unique)
   CHECK(filterRedundantDepare(depareOnly).size() == chart.depare.size());
 }
 
+LL_TEST(filter_redundant_depare_does_not_trust_restored_contour)
+{
+  SparseChart chart;
+  Segment restored{Point{0, 0}, Point{100, 0}};
+  restored.restored = true;
+  chart.contours.push_back(Contour{5.0, {restored}});
+  chart.depare.push_back(DeparePolygon{0.0, 5.0, {}});
+  chart.depare.push_back(DeparePolygon{5.0, 10.0, {}});
+
+  CHECK(filterRedundantDepare(chart).size() == 2);
+}
+
 LL_TEST(tension_surface_navier_and_dean_power_preserve_invariants)
 {
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");

@@ -44,6 +44,7 @@ struct ViewerSeg
   double bx;
   double by;
   double level;
+  bool restored = false;
 };
 
 struct ViewerSounding

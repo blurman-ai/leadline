@@ -176,7 +176,7 @@ void writeSparseGeometry(std::ofstream &out, const SparseMesh &m)
   }
 }
 
-// feature: 0 sounding, 1 contour, 2 wall — cell order VERTICES, then LINES.
+// feature: 0 sounding, 1 charted contour, 2 wall, 3 restored contour — cell order VERTICES, then LINES.
 void writeSparseFeature(std::ofstream &out, const ViewerData &data, const SparseMesh &m)
 {
   out << "CELL_DATA " << (m.nSound + static_cast<int>(m.lines.size()))
@@ -188,7 +188,7 @@ void writeSparseFeature(std::ofstream &out, const ViewerData &data, const Sparse
   }
   for (std::size_t i = 0; i < data.contours.size(); ++i)
   {
-    out << "1\n";
+    out << (data.contours[i].restored ? "3\n" : "1\n");
   }
   for (std::size_t i = 0; i < data.walls.size(); ++i)
   {

@@ -1,9 +1,15 @@
 #include "depare_contour.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <map>
+#include <numeric>
+#include <tuple>
 #include <utility>
+
+#include "predicates.h"
 
 namespace leadline
 {
@@ -14,7 +20,6 @@ namespace
 using Endpoint = std::pair<std::int64_t, std::int64_t>;
 using EdgeKey = std::pair<Endpoint, Endpoint>;
 
-// Undirected edge key: shared segment of two areas matches regardless of ring direction.
 EdgeKey edgeKey(const Segment &s)
 {
   const Endpoint a{s.a.x, s.a.y};
@@ -22,48 +27,502 @@ EdgeKey edgeKey(const Segment &s)
   return a <= b ? EdgeKey{a, b} : EdgeKey{b, a};
 }
 
-// Range junction accumulated across areas sharing an edge. Levels are discrete serialized
-// chart constants (VALDCO/DRVAL), match exactly (not "approximately equal").
-struct EdgeMeet
+struct EdgeUse
 {
-  double maxZmin = 0.0;
-  double minZmax = 0.0;
-  int count = 0;
+  std::size_t polygon = 0;
+  double zmin = 0.0;
+  double zmax = 0.0;
 };
+
+using EdgeUses = std::map<EdgeKey, std::vector<EdgeUse>>;
+
+EdgeUses collectEdgeUses(const std::vector<DeparePolygon> &depare)
+{
+  EdgeUses uses;
+  for (std::size_t i = 0; i < depare.size(); ++i)
+  {
+    for (const Segment &s : depare[i].boundary)
+    {
+      if (s.a != s.b)
+      {
+        uses[edgeKey(s)].push_back(EdgeUse{i, depare[i].zmin, depare[i].zmax});
+      }
+    }
+  }
+  return uses;
+}
+
+struct Candidate
+{
+  Segment segment;
+  double level = 0.0;
+  std::array<EdgeUse, 2> uses;
+};
+
+bool rangeMeeting(const std::vector<EdgeUse> &uses, double &level)
+{
+  if (uses.size() != 2 || uses[0].polygon == uses[1].polygon)
+  {
+    return false;
+  }
+  if (uses[0].zmin == uses[0].zmax || uses[1].zmin == uses[1].zmax)
+  {
+    return false;
+  }
+  for (const double candidate : {uses[0].zmax, uses[1].zmax})
+  {
+    const bool directional = (uses[0].zmax == candidate && uses[1].zmin == candidate) ||
+                             (uses[0].zmin == candidate && uses[1].zmax == candidate);
+    if (directional)
+    {
+      level = candidate;
+      return true;
+    }
+  }
+  return false;
+}
+
+std::vector<Candidate> candidateEdges(const std::vector<DeparePolygon> &depare)
+{
+  std::vector<Candidate> out;
+  for (const auto &[key, uses] : collectEdgeUses(depare))
+  {
+    double level = 0.0;
+    if (!rangeMeeting(uses, level))
+    {
+      continue;
+    }
+    const Segment segment{Point{key.first.first, key.first.second}, Point{key.second.first, key.second.second}};
+    out.push_back(Candidate{segment, level, {uses[0], uses[1]}});
+  }
+  return out;
+}
+
+struct FrameBox
+{
+  std::int64_t minX = 0;
+  std::int64_t minY = 0;
+  std::int64_t maxX = 0;
+  std::int64_t maxY = 0;
+  bool valid = false;
+};
+
+void growFrame(FrameBox &box, const Point &p)
+{
+  if (!box.valid)
+  {
+    box = FrameBox{p.x, p.y, p.x, p.y, true};
+    return;
+  }
+  box.minX = std::min(box.minX, p.x);
+  box.minY = std::min(box.minY, p.y);
+  box.maxX = std::max(box.maxX, p.x);
+  box.maxY = std::max(box.maxY, p.y);
+}
+
+void growSegments(FrameBox &box, const std::vector<Segment> &segments)
+{
+  for (const Segment &s : segments)
+  {
+    growFrame(box, s.a);
+    growFrame(box, s.b);
+  }
+}
+
+FrameBox featureFrameBox(const SparseChart &chart)
+{
+  FrameBox box;
+  for (const DeparePolygon &d : chart.depare)
+    growSegments(box, d.boundary);
+  for (const LandArea &l : chart.land)
+    growSegments(box, l.boundary);
+  for (const Wall &w : chart.walls)
+    for (const Point &p : w.line)
+      growFrame(box, p);
+  for (const Sounding &s : chart.soundings)
+    growFrame(box, s.pos);
+  return box;
+}
+
+// Real ingest anchors the chart frame to the DEPCNT box when contours exist; cross-band DEPARE geometry may
+// continue outside it. Without contours the format has no separate neatline, so the feature box is the frame.
+FrameBox chartFrameBox(const SparseChart &chart)
+{
+  FrameBox contours;
+  for (const Contour &c : chart.contours)
+    for (const Segment &s : c.segments)
+      if (!s.restored)
+      {
+        growFrame(contours, s.a);
+        growFrame(contours, s.b);
+      }
+  if (contours.valid && contours.minX < contours.maxX && contours.minY < contours.maxY)
+  {
+    return contours;
+  }
+  return featureFrameBox(chart);
+}
+
+bool insideFrame(const Point &p, const FrameBox &box)
+{
+  return p.x >= box.minX && p.x <= box.maxX && p.y >= box.minY && p.y <= box.maxY;
+}
+
+bool onChartFrame(const Segment &s, const FrameBox &box)
+{
+  if (!box.valid)
+  {
+    return false;
+  }
+  if (!insideFrame(s.a, box) || !insideFrame(s.b, box))
+  {
+    return true;
+  }
+  const bool vertical = s.a.x == s.b.x && (s.a.x == box.minX || s.a.x == box.maxX);
+  const bool horizontal = s.a.y == s.b.y && (s.a.y == box.minY || s.a.y == box.maxY);
+  return vertical || horizontal;
+}
+
+struct LatticeSpan
+{
+  std::int64_t dx = 0;
+  std::int64_t dy = 0;
+  __int128 c = 0;
+  std::int64_t t0 = 0;
+  std::int64_t t1 = 0;
+};
+
+bool latticeSpan(const Segment &s, LatticeSpan &out)
+{
+  std::int64_t dx = s.b.x - s.a.x;
+  std::int64_t dy = s.b.y - s.a.y;
+  const std::int64_t g = std::gcd(dx < 0 ? -dx : dx, dy < 0 ? -dy : dy);
+  if (g == 0)
+  {
+    return false;
+  }
+  dx /= g;
+  dy /= g;
+  if (dx < 0 || (dx == 0 && dy < 0))
+  {
+    dx = -dx;
+    dy = -dy;
+  }
+  const std::int64_t ta = dx != 0 ? s.a.x : s.a.y;
+  const std::int64_t tb = dx != 0 ? s.b.x : s.b.y;
+  out = LatticeSpan{dx, dy, static_cast<__int128>(dx) * s.a.y - static_cast<__int128>(dy) * s.a.x, std::min(ta, tb),
+                    std::max(ta, tb)};
+  return true;
+}
+
+using LineKey = std::tuple<std::int64_t, std::int64_t, __int128>;
+using CoverageByLevel = std::map<double, std::map<LineKey, std::vector<LatticeSpan>>>;
+
+LineKey lineKey(const LatticeSpan &span) { return {span.dx, span.dy, span.c}; }
+
+void addCoverage(CoverageByLevel &coverage, double level, const Segment &segment)
+{
+  LatticeSpan span;
+  if (latticeSpan(segment, span))
+  {
+    coverage[level][lineKey(span)].push_back(span);
+  }
+}
+
+CoverageByLevel collectCoverage(const SparseChart &chart)
+{
+  CoverageByLevel coverage;
+  for (const Contour &c : chart.contours)
+    for (const Segment &s : c.segments)
+      addCoverage(coverage, c.level, s);
+  return coverage;
+}
+
+void emitInterval(std::vector<LatticeSpan> &out, const LatticeSpan &base, std::int64_t t0, std::int64_t t1)
+{
+  if (t0 < t1)
+  {
+    LatticeSpan piece = base;
+    piece.t0 = t0;
+    piece.t1 = t1;
+    out.push_back(piece);
+  }
+}
+
+std::vector<LatticeSpan> subtractCoverage(const LatticeSpan &base, std::vector<LatticeSpan> cover)
+{
+  std::sort(cover.begin(), cover.end(),
+            [](const LatticeSpan &a, const LatticeSpan &b) { return a.t0 != b.t0 ? a.t0 < b.t0 : a.t1 < b.t1; });
+  std::vector<LatticeSpan> out;
+  std::int64_t cursor = base.t0;
+  for (const LatticeSpan &c : cover)
+  {
+    const std::int64_t lo = std::max(c.t0, base.t0);
+    const std::int64_t hi = std::min(c.t1, base.t1);
+    if (lo < hi)
+    {
+      emitInterval(out, base, cursor, lo);
+      cursor = std::max(cursor, hi);
+    }
+  }
+  emitInterval(out, base, cursor, base.t1);
+  return out;
+}
+
+std::vector<LatticeSpan> uncoveredSpans(const Segment &segment, double level, const CoverageByLevel &coverage)
+{
+  LatticeSpan base;
+  if (!latticeSpan(segment, base))
+  {
+    return {};
+  }
+  const auto levelIt = coverage.find(level);
+  if (levelIt == coverage.end())
+  {
+    return {base};
+  }
+  const auto lineIt = levelIt->second.find(lineKey(base));
+  return lineIt == levelIt->second.end() ? std::vector<LatticeSpan>{base} : subtractCoverage(base, lineIt->second);
+}
+
+Point pointOnLine(const LatticeSpan &span, std::int64_t t)
+{
+  if (span.dx != 0)
+  {
+    const __int128 y = (span.c + static_cast<__int128>(span.dy) * t) / span.dx;
+    return Point{t, static_cast<std::int64_t>(y)};
+  }
+  const __int128 x = -span.c / span.dy;
+  return Point{static_cast<std::int64_t>(x), t};
+}
+
+Segment segmentFromSpan(const LatticeSpan &span)
+{
+  Segment out{pointOnLine(span, span.t0), pointOnLine(span, span.t1)};
+  out.restored = true;
+  return out;
+}
+
+bool onSegmentExact(const Point &p, const Segment &s)
+{
+  if (orient2d(s.a, s.b, p) != 0)
+  {
+    return false;
+  }
+  return p.x >= std::min(s.a.x, s.b.x) && p.x <= std::max(s.a.x, s.b.x) && p.y >= std::min(s.a.y, s.b.y) &&
+         p.y <= std::max(s.a.y, s.b.y);
+}
+
+bool rayCrossesRight(const Point &p, const Segment &s)
+{
+  if ((s.a.y > p.y) == (s.b.y > p.y))
+  {
+    return false;
+  }
+  const std::int64_t dx = s.b.x - s.a.x;
+  const std::int64_t dy = s.b.y - s.a.y;
+  const __int128 num = static_cast<__int128>(p.y - s.a.y) * dx - static_cast<__int128>(p.x - s.a.x) * dy;
+  return dy > 0 ? num > 0 : num < 0;
+}
+
+bool insideBoundary(const std::vector<Segment> &boundary, const Point &p)
+{
+  bool inside = false;
+  for (const Segment &s : boundary)
+  {
+    if (onSegmentExact(p, s))
+    {
+      return true;
+    }
+    inside = rayCrossesRight(p, s) ? !inside : inside;
+  }
+  return inside;
+}
+
+using Vec2 = std::array<double, 2>;
+
+Vec2 worldPoint(const SparseChart &chart, const Point &p)
+{
+  return {static_cast<double>(p.x) / chart.scaleX, static_cast<double>(p.y) / chart.scaleY};
+}
+
+double distanceToSegmentM(const SparseChart &chart, const Point &p, const Segment &s)
+{
+  const Vec2 a = worldPoint(chart, s.a);
+  const Vec2 b = worldPoint(chart, s.b);
+  const Vec2 q = worldPoint(chart, p);
+  const double vx = b[0] - a[0];
+  const double vy = b[1] - a[1];
+  const double len2 = vx * vx + vy * vy;
+  double t = 0.0;
+  if (len2 > 0.0)
+  {
+    t = std::clamp(((q[0] - a[0]) * vx + (q[1] - a[1]) * vy) / len2, 0.0, 1.0);
+  }
+  return std::hypot(q[0] - (a[0] + t * vx), q[1] - (a[1] + t * vy));
+}
+
+double segmentLengthM(const SparseChart &chart, const Segment &s)
+{
+  const Vec2 a = worldPoint(chart, s.a);
+  const Vec2 b = worldPoint(chart, s.b);
+  return std::hypot(b[0] - a[0], b[1] - a[1]);
+}
+
+std::vector<double> referenceLengths(const SparseChart &chart)
+{
+  std::vector<double> lengths;
+  for (const Contour &c : chart.contours)
+    for (const Segment &s : c.segments)
+      if (!s.restored)
+      {
+        lengths.push_back(segmentLengthM(chart, s));
+      }
+  if (!lengths.empty())
+  {
+    return lengths;
+  }
+  for (const DeparePolygon &d : chart.depare)
+    for (const Segment &s : d.boundary)
+      lengths.push_back(segmentLengthM(chart, s));
+  return lengths;
+}
+
+double corridorWidthM(const SparseChart &chart)
+{
+  std::vector<double> lengths = referenceLengths(chart);
+  std::sort(lengths.begin(), lengths.end());
+  const double median = lengths.empty() ? 0.0 : lengths[lengths.size() / 2];
+  const double gridStep = std::max(1.0 / chart.scaleX, 1.0 / chart.scaleY);
+  return median > 0.0 ? median : gridStep;
+}
+
+bool wrongSideDepth(const EdgeUse &use, double level, double depth)
+{
+  const bool shallowSide = use.zmax == level && use.zmin < level;
+  const bool deepSide = use.zmin == level && use.zmax > level;
+  return (shallowSide && depth > level) || (deepSide && depth < level);
+}
+
+bool contradictingUse(const SparseChart &chart, const Candidate &candidate, const Sounding &sounding,
+                      const Segment &piece)
+{
+  for (const EdgeUse &use : candidate.uses)
+  {
+    if (insideBoundary(chart.depare[use.polygon].boundary, sounding.pos) &&
+        wrongSideDepth(use, candidate.level, sounding.depth))
+    {
+      return true;
+    }
+  }
+  return onSegmentExact(sounding.pos, piece) && sounding.depth != candidate.level;
+}
+
+const Sounding *contradictionFor(const SparseChart &chart, const Candidate &candidate, const Segment &piece,
+                                 double corridorM)
+{
+  for (const Sounding &s : chart.soundings)
+  {
+    if (s.role != SoundingRole::Cartographic || distanceToSegmentM(chart, s.pos, piece) > corridorM)
+    {
+      continue;
+    }
+    if (contradictingUse(chart, candidate, s, piece))
+    {
+      return &s;
+    }
+  }
+  return nullptr;
+}
+
+struct RestorationContext
+{
+  const SparseChart &chart;
+  const CoverageByLevel &coverage;
+  FrameBox frame;
+  double corridorM = 0.0;
+};
+
+using PiecesByLevel = std::map<double, std::vector<Segment>>;
+
+void restoreCandidate(const Candidate &candidate, const RestorationContext &ctx, DepareRestoration &out,
+                      PiecesByLevel &pieces)
+{
+  if (onChartFrame(candidate.segment, ctx.frame))
+  {
+    ++out.frameEdges;
+    return;
+  }
+  const std::vector<LatticeSpan> spans = uncoveredSpans(candidate.segment, candidate.level, ctx.coverage);
+  out.chartedEdges += spans.empty() ? 1 : 0;
+  for (const LatticeSpan &span : spans)
+  {
+    const Segment piece = segmentFromSpan(span);
+    if (const Sounding *s = contradictionFor(ctx.chart, candidate, piece, ctx.corridorM))
+    {
+      out.rejections.push_back(RestoredIsobathRejection{piece.a, piece.b, candidate.level, *s});
+    }
+    else
+    {
+      pieces[candidate.level].push_back(piece);
+    }
+  }
+}
+
+std::vector<Contour> contoursByLevel(PiecesByLevel &pieces)
+{
+  std::vector<Contour> out;
+  out.reserve(pieces.size());
+  for (auto &[level, segments] : pieces)
+  {
+    out.push_back(Contour{level, std::move(segments)});
+  }
+  return out;
+}
 
 } // namespace
 
-std::vector<Contour> contoursFromDepare(const std::vector<DeparePolygon> &depare)
+DepareRestoration restoreDepareIsobaths(const SparseChart &chart)
 {
-  std::map<EdgeKey, EdgeMeet> edges;
-  for (const DeparePolygon &dp : depare)
+  DepareRestoration out;
+  const CoverageByLevel coverage = collectCoverage(chart);
+  RestorationContext ctx{chart, coverage, chartFrameBox(chart), corridorWidthM(chart)};
+  PiecesByLevel pieces;
+  for (const Candidate &candidate : candidateEdges(chart.depare))
   {
-    for (const Segment &s : dp.boundary)
-    {
-      EdgeMeet &m = edges[edgeKey(s)];
-      m.maxZmin = m.count ? std::max(m.maxZmin, dp.zmin) : dp.zmin;
-      m.minZmax = m.count ? std::min(m.minZmax, dp.zmax) : dp.zmax;
-      ++m.count;
-    }
+    restoreCandidate(candidate, ctx, out, pieces);
   }
+  out.contours = contoursByLevel(pieces);
+  return out;
+}
 
-  std::map<double, std::vector<Segment>> byLevel;
-  for (const auto &[key, m] : edges)
+void appendRestored(Contour &contour, const std::vector<Segment> &segments)
+{
+  contour.segments.insert(contour.segments.end(), segments.begin(), segments.end());
+}
+
+SparseChart mergeRestoredIsobaths(const SparseChart &chart, const DepareRestoration &restoration)
+{
+  SparseChart out = chart;
+  for (const Contour &restored : restoration.contours)
   {
-    if (m.count == 2 && m.maxZmin == m.minZmax) // exactly two areas meet -> isobath at junction
+    const auto it = std::find_if(out.contours.begin(), out.contours.end(),
+                                 [&restored](const Contour &c) { return c.level == restored.level; });
+    if (it == out.contours.end())
     {
-      byLevel[m.minZmax].push_back(
-          Segment{Point{key.first.first, key.first.second}, Point{key.second.first, key.second.second}});
+      out.contours.push_back(restored);
     }
-  }
-
-  std::vector<Contour> out;
-  out.reserve(byLevel.size());
-  for (auto &[level, segs] : byLevel)
-  {
-    out.push_back(Contour{level, std::move(segs)});
+    else
+    {
+      appendRestored(*it, restored.segments);
+    }
   }
   return out;
+}
+
+SparseChart withRestoredIsobaths(const SparseChart &chart)
+{
+  return mergeRestoredIsobaths(chart, restoreDepareIsobaths(chart));
 }
 
 } // namespace leadline

@@ -139,6 +139,32 @@ LL_TEST(vtk_counts_and_determinism)
   CHECK(readFile(dir + "/sparse.vtk") == sparse1);
 }
 
+LL_TEST(vtk_sparse_marks_restored_contour_separately)
+{
+  ViewerData d;
+  d.soundings.push_back({0.0, 0.0, 7.0});
+  d.contours.push_back({10.0, 0.0, 20.0, 0.0, 5.0, false});
+  d.contours.push_back({10.0, 10.0, 20.0, 10.0, 5.0, true});
+  d.walls.push_back({leadline::ViewerPt{0.0, 10.0}, leadline::ViewerPt{0.0, 20.0}});
+  const std::string dir = lltest::scratchDir("vtk-restored");
+  writeVtkBundle(d, dir);
+  const std::string sparse = readFile(dir + "/sparse.vtk");
+  const std::size_t at = sparse.find("SCALARS feature int 1\nLOOKUP_TABLE default\n");
+  REQUIRE(at != std::string::npos);
+  std::istringstream tail(sparse.substr(at + std::string("SCALARS feature int 1\nLOOKUP_TABLE default\n").size()));
+  std::vector<int> features;
+  int feature = -1;
+  while (tail >> feature)
+  {
+    features.push_back(feature);
+  }
+  REQUIRE(features.size() == 4);
+  CHECK(features[0] == 0);
+  CHECK(features[1] == 1);
+  CHECK(features[2] == 3);
+  CHECK(features[3] == 2);
+}
+
 // Per-face slope/aspect go as CELL_DATA parallel to tris; aspect — compass [0,360) or -1 (flat),
 // slope — non-negative angle. This is input layer for 054/025 and its visibility in viewer (024 / 053-1).
 

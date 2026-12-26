@@ -93,7 +93,7 @@ GlbMesh tinMesh()
   mesh.depth = {12.5, 15.25, 18.75, 10.5};
   mesh.confidence = {1.0, 0.75, 0.5, 0.25};
   mesh.provenance = {GlbProvenance::Original, GlbProvenance::Original, GlbProvenance::Inserted,
-                     GlbProvenance::Inserted};
+                     GlbProvenance::Restored};
   mesh.evidence = {EvidenceClass::Measured, EvidenceClass::Bounded, EvidenceClass::Assumed, EvidenceClass::Land};
   mesh.faceConfidence = {0.9, 0.2};
   mesh.faceEvidence = {EvidenceClass::Bounded, EvidenceClass::Assumed};

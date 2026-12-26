@@ -16,6 +16,7 @@
 
 #include "chart_curve.h"
 #include "chart_quantizer.h"
+#include "depare_contour.h"
 #include "geomorph/confidence.h"
 #include "geomorph/expected_thalweg.h"
 #include "interpolate/insert_generators.h"
@@ -926,6 +927,19 @@ const SurfaceMethodInfo &surfaceMethodInfo(surface::SurfaceMethod method)
   throw std::invalid_argument("unknown surface method");
 }
 
+void reportRestorationRejections(const SparseChart &chart, const DepareRestoration &restoration)
+{
+  const Quantizer q = quantizerFromChart(chart);
+  for (const RestoredIsobathRejection &r : restoration.rejections)
+  {
+    std::fprintf(
+        stderr,
+        "restored_isobath rejected: level %.3f piece (%.1f,%.1f)-(%.1f,%.1f), sounding (%.1f,%.1f) depth %.3f\n",
+        r.level, q.toWorldX(r.a.x), q.toWorldY(r.a.y), q.toWorldX(r.b.x), q.toWorldY(r.b.y),
+        q.toWorldX(r.sounding.pos.x), q.toWorldY(r.sounding.pos.y), r.sounding.depth);
+  }
+}
+
 const SurfaceMethodInfo *findSurfaceMethod(const std::string &name)
 {
   for (const SurfaceMethodInfo &info : kSurfaceMethods)
@@ -940,11 +954,12 @@ const SurfaceMethodInfo *findSurfaceMethod(const std::string &name)
 
 SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod method, const SurfaceParams &params)
 {
+  SparseChart source = chart;
   if (params.densify.curvedSourceIsobaths)
   {
     CurveSourceStats st;
-    SparseChart curved = curveSourceIsobaths(chart, &st);
-    curved.sourceSpacing = buildSourceSpacing(chart); // scale of the chart as charted, not of the curves
+    source = curveSourceIsobaths(chart, &st);
+    source.sourceSpacing = buildSourceSpacing(chart); // scale of the chart as charted, not of the curves
     std::fprintf(stderr,
                  "curved_source_isobaths (EXPERIMENTAL #231): source isobath vertices=%d, added=%d (+%.1f%%); "
                  "spans=%d curved=%d density_capped=%d; left straight: end=%d flat=%d quay=%d conflict=%d "
@@ -952,12 +967,12 @@ SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod metho
                  st.sourceVertices, st.pointsAdded,
                  st.sourceVertices > 0 ? 100.0 * st.pointsAdded / st.sourceVertices : 0.0, st.spans, st.curved,
                  st.densityCapped, st.endSpan, st.flat, st.nearQuay, st.conflict, st.sounding);
-    SurfaceBuild out = surfaceMethodInfo(method).build(curved, params);
-    attachIsoConfidence(out, curved);
-    return out;
   }
-  SurfaceBuild out = surfaceMethodInfo(method).build(chart, params);
-  attachIsoConfidence(out, chart);
+  const DepareRestoration restoration = restoreDepareIsobaths(chart);
+  reportRestorationRejections(chart, restoration);
+  const SparseChart model = mergeRestoredIsobaths(source, restoration);
+  SurfaceBuild out = surfaceMethodInfo(method).build(model, params);
+  attachIsoConfidence(out, model);
   return out;
 }
 
@@ -980,7 +995,7 @@ Stage4Mesh canonicalMesh(const SparseChart &chart, const CanonicalSurface &surfa
 {
   Dcel dcel = buildDcel(surface.tin.ct);
   AnisoField af = buildAnisoField(surface.tin, dcel, AnisoParams{});
-  return Stage4Mesh{surface.tin, std::move(dcel), std::move(af), quantizerFromChart(chart), chart};
+  return Stage4Mesh{surface.tin, std::move(dcel), std::move(af), quantizerFromChart(chart), chart, nullptr};
 }
 
 } // namespace leadline

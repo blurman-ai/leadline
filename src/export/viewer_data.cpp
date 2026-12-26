@@ -13,6 +13,7 @@
 #include "contour_tin.h"
 #include "dcel_ops.h"
 #include "densify.h"
+#include "depare_contour.h"
 #include "export/classifier_scene.h"
 #include "export/confidence_attributes.h"
 #include "geomorph/bank_pit.h"
@@ -176,16 +177,23 @@ void collectEdges(const Stage4Mesh &mesh, ViewerData &data)
   }
 }
 
-void collectSparse(const Stage4Mesh &mesh, ViewerData &data)
+void collectContourSegments(const std::vector<Contour> &contours, const Quantizer &q, ViewerData &data)
 {
-  const Quantizer &q = mesh.quant;
-  for (const Contour &c : mesh.chart.contours)
+  for (const Contour &c : contours)
   {
     for (const Segment &s : c.segments)
     {
-      data.contours.push_back({q.toWorldX(s.a.x), q.toWorldY(s.a.y), q.toWorldX(s.b.x), q.toWorldY(s.b.y), c.level});
+      data.contours.push_back(
+          {q.toWorldX(s.a.x), q.toWorldY(s.a.y), q.toWorldX(s.b.x), q.toWorldY(s.b.y), c.level, s.restored});
     }
   }
+}
+
+void collectSparse(const Stage4Mesh &mesh, ViewerData &data)
+{
+  const Quantizer &q = mesh.quant;
+  collectContourSegments(mesh.chart.contours, q, data);
+  collectContourSegments(restoreDepareIsobaths(mesh.chart).contours, q, data);
   for (const Sounding &s : mesh.chart.soundings)
   {
     data.soundings.push_back(
@@ -264,12 +272,18 @@ void emitContours(Probe &probe, const ViewerData &d)
 {
   const StageScope s = probe.stage("ingest");
   std::vector<Vec3> cs;
+  std::vector<Vec3> rs;
   for (const ViewerSeg &c : d.contours)
   {
-    cs.push_back({c.ax, c.ay, c.level});
-    cs.push_back({c.bx, c.by, c.level});
+    std::vector<Vec3> &dst = c.restored ? rs : cs;
+    dst.push_back({c.ax, c.ay, c.level});
+    dst.push_back({c.bx, c.by, c.level});
   }
   probe.addSegments(cs, Attr{"map/contours", "#ff5bd0", 0, ""});
+  if (!rs.empty())
+  {
+    probe.addSegments(rs, Attr{"map/contours-restored", "#22d3ee", 0, ""});
+  }
 }
 
 // Source soundings VIA probe (ingest stage).

@@ -243,8 +243,8 @@ LL_TEST(confidence_sounding_beside_the_coast_counts_the_coast_alone_does_not)
   CHECK(without.at(at(1500, 395)).value > without.at(at(1500, 300)).value);
 }
 
-// The border of two depth areas is no isobath: nobody charted a depth there.
-LL_TEST(confidence_depth_areas_are_no_evidence)
+// The interior of a depth area is no depth evidence; a restored border is no charted depth either.
+LL_TEST(confidence_depth_area_border_is_not_charted_evidence)
 {
   SparseChart chart = frame();
   const auto area = [](double x0, double x1, double zmin, double zmax)
@@ -266,6 +266,39 @@ LL_TEST(confidence_depth_areas_are_no_evidence)
     CHECK(built.at(at(x, 500)).evidence == EvidenceClass::Assumed);
     CHECK(built.at(at(x, 500)).value < 1.0 / 3.0);
   }
+}
+
+LL_TEST(confidence_restored_isobath_is_lower_than_charted)
+{
+  const auto area = [](double x0, double x1, double zmin, double zmax)
+  {
+    const std::vector<Point> ring = {at(x0, 0), at(x1, 0), at(x1, 1000), at(x0, 1000), at(x0, 0)};
+    DeparePolygon out{zmin, zmax, {}};
+    for (std::size_t i = 0; i + 1 < ring.size(); ++i)
+      out.boundary.push_back({ring[i], ring[i + 1]});
+    return out;
+  };
+  SparseChart chart = frame();
+  chart.depare = {area(0, 500, 10.0, 15.0), area(500, 1000, 15.0, 20.0)};
+  chart.contours = {isobath(10.0, dense({at(100, 0), at(100, 1000)}, 100)),
+                    isobath(20.0, dense({at(900, 0), at(900, 1000)}, 100))};
+  const Built built(chart);
+  const PlaceConfidence restored = built.at(at(500, 500));
+  const PlaceConfidence charted = built.at(at(100, 500));
+  CHECK(restored.value < charted.value);
+  CHECK(static_cast<int>(restored.evidence) < static_cast<int>(charted.evidence));
+}
+
+LL_TEST(charted_triangles_do_not_count_restored_line_vertices)
+{
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  Segment restored{Point{0, 10}, Point{20, 10}};
+  restored.restored = true;
+  chart.contours.push_back(Contour{5.0, {restored}});
+  chart.contours.push_back(Contour{10.0, {Segment{Point{0, 100}, Point{20, 100}}}});
+  chart.soundings.push_back(Sounding{Point{10, 0}, 5.0});
+  CHECK(!isTriangleBounded(chart, Point{10, 5}));
 }
 
 // Soundings 500 m apart on a level ground limit the depth between them, but it is not measured there.

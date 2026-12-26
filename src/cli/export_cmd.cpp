@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "chart_reader.h"
 #include "cli/cli_util.h"
 #include "cli/commands.h"
+#include "depare_contour.h"
 #include "export/fgb_writer.h"
 #include "export/geojson_writer.h"
 #include "export/glb_writer.h"
@@ -23,6 +25,49 @@ namespace leadline::cli
 {
 namespace
 {
+
+using PointKey = std::pair<std::int64_t, std::int64_t>;
+
+void notePoint(std::set<PointKey> &points, const Point &p) { points.emplace(p.x, p.y); }
+
+std::set<PointKey> sourcePoints(const SparseChart &chart)
+{
+  std::set<PointKey> out;
+  for (const Sounding &s : chart.soundings)
+    notePoint(out, s.pos);
+  for (const Contour &c : chart.contours)
+    for (const Segment &s : c.segments)
+      if (!s.restored)
+      {
+        notePoint(out, s.a);
+        notePoint(out, s.b);
+      }
+  for (const Wall &w : chart.walls)
+    for (const Point &p : w.line)
+      notePoint(out, p);
+  return out;
+}
+
+std::set<PointKey> restoredOnlyPoints(const SparseChart &chart)
+{
+  std::set<PointKey> out;
+  const auto note = [&out](const Segment &s)
+  {
+    out.emplace(s.a.x, s.a.y);
+    out.emplace(s.b.x, s.b.y);
+  };
+  for (const Contour &c : chart.contours)
+    for (const Segment &s : c.segments)
+      if (s.restored)
+        note(s);
+  const DepareRestoration restoration = restoreDepareIsobaths(chart);
+  for (const Contour &c : restoration.contours)
+    for (const Segment &s : c.segments)
+      note(s);
+  for (const PointKey &p : sourcePoints(chart))
+    out.erase(p);
+  return out;
+}
 
 bool wants(const ExportOptions &options, ExportFormat format)
 {
@@ -89,9 +134,34 @@ void setGlbConfidence(GlbMesh &mesh, const ConfidenceLayer &layer)
   }
 }
 
-bool writeGlb(const SurfaceBuild &built, const SparseChart &chart, const ConfidenceField &confidence,
-              const OutputProvenance &provenance, const std::string &path)
+std::vector<GlbProvenance> meshProvenance(const SurfaceBuild &built, const SparseChart &chart)
 {
+  const std::vector<Point> &vertices = built.tin.ct.mesh.vertices;
+  const std::set<PointKey> restoredOnly = restoredOnlyPoints(chart);
+  std::vector<GlbProvenance> out;
+  out.reserve(vertices.size());
+  for (std::size_t i = 0; i < vertices.size(); ++i)
+  {
+    const bool original = i < static_cast<std::size_t>(built.originalNodeCount);
+    const bool restored = original && restoredOnly.count({vertices[i].x, vertices[i].y}) != 0;
+    out.push_back(!original ? GlbProvenance::Inserted : (restored ? GlbProvenance::Restored : GlbProvenance::Original));
+  }
+  return out;
+}
+
+struct GlbWriteInput
+{
+  const SurfaceBuild &built;
+  const SparseChart &chart;
+  const ConfidenceField &confidence;
+  const OutputProvenance &provenance;
+  const std::string &path;
+};
+
+bool writeGlb(const GlbWriteInput &input)
+{
+  const SurfaceBuild &built = input.built;
+  const SparseChart &chart = input.chart;
   const Quantizer quant = quantizerFromChart(chart);
   GlbMesh mesh;
   const std::vector<Point> &vertices = built.tin.ct.mesh.vertices;
@@ -99,17 +169,15 @@ bool writeGlb(const SurfaceBuild &built, const SparseChart &chart, const Confide
   for (const Point &v : vertices)
     mesh.xy.push_back({quant.toWorldX(v.x), quant.toWorldY(v.y)});
   mesh.depth = built.tin.depth;
-  setGlbConfidence(mesh, confidence.layer(built.tin, chart.land));
-  for (std::size_t i = 0; i < vertices.size(); ++i)
-    mesh.provenance.push_back(i < static_cast<std::size_t>(built.originalNodeCount) ? GlbProvenance::Original
-                                                                                    : GlbProvenance::Inserted);
+  setGlbConfidence(mesh, input.confidence.layer(built.tin, chart.land));
+  mesh.provenance = meshProvenance(built, chart);
   for (const Triangle &t : built.tin.ct.mesh.triangles)
     mesh.triangles.push_back(
         {static_cast<std::uint32_t>(t.a), static_cast<std::uint32_t>(t.b), static_cast<std::uint32_t>(t.c)});
   mesh.georef = chartGeorefPayload(chart.georef);
-  mesh.method = provenance.method;
-  mesh.paramsHash = provenance.paramsHash;
-  std::ofstream out(path);
+  mesh.method = input.provenance.method;
+  mesh.paramsHash = input.provenance.paramsHash;
+  std::ofstream out(input.path);
   if (!out)
     return false;
   writeGlbMesh(mesh, out);
@@ -207,7 +275,8 @@ int runExport(const SparseChart &chart, const std::string &outPrefix, const Expo
     return 3;
   if (wants(options, ExportFormat::Fgb) && !writeFgb(built, chart, outPrefix + ".isobaths.fgb"))
     return 3;
-  if (wants(options, ExportFormat::Glb) && !writeGlb(built, chart, confidence, provenance, outPrefix + ".surface.glb"))
+  if (wants(options, ExportFormat::Glb) &&
+      !writeGlb(GlbWriteInput{built, chart, confidence, provenance, outPrefix + ".surface.glb"}))
     return 3;
   std::printf("export: %s (%zu isobath levels, %zu channel axes)\n", outPrefix.c_str(), built.isobaths.size(),
               built.forms.axes.size());

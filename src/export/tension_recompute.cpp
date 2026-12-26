@@ -12,6 +12,7 @@
 #include "chart_reader.h"
 #include "contour_tin.h"
 #include "densify.h"
+#include "depare_contour.h"
 #include "export/confidence_attributes.h"
 #include "export/probe_json.h"
 #include "geomorph/confidence.h"
@@ -250,19 +251,33 @@ void emitSegmentsLayer(SceneProbe &probe, const std::vector<Segment> &segs, cons
   probe.addSegments(pts, a);
 }
 
-void emitChartBaseLayers(SceneProbe &probe, const SparseChart &chart, const Quantizer &q)
+void emitContourLayers(SceneProbe &probe, const SparseChart &chart, const Quantizer &q)
 {
   std::vector<Vec3> cPts;
+  std::vector<Vec3> rPts;
   for (const Contour &c : chart.contours)
-  {
     for (const Segment &s : c.segments)
     {
-      cPts.push_back(Vec3{q.toWorldX(s.a.x), q.toWorldY(s.a.y), c.level});
-      cPts.push_back(Vec3{q.toWorldX(s.b.x), q.toWorldY(s.b.y), c.level});
+      std::vector<Vec3> &dst = s.restored ? rPts : cPts;
+      dst.push_back(Vec3{q.toWorldX(s.a.x), q.toWorldY(s.a.y), c.level});
+      dst.push_back(Vec3{q.toWorldX(s.b.x), q.toWorldY(s.b.y), c.level});
     }
-  }
+  const DepareRestoration restoration = restoreDepareIsobaths(chart);
+  for (const Contour &c : restoration.contours)
+    for (const Segment &s : c.segments)
+    {
+      rPts.push_back(Vec3{q.toWorldX(s.a.x), q.toWorldY(s.a.y), c.level});
+      rPts.push_back(Vec3{q.toWorldX(s.b.x), q.toWorldY(s.b.y), c.level});
+    }
   if (!cPts.empty())
     probe.addSegments(cPts, Attr{"map/contours", "#94a3b8", 1.0, {}});
+  if (!rPts.empty())
+    probe.addSegments(rPts, Attr{"map/contours-restored", "#22d3ee", 1.0, {}});
+}
+
+void emitChartBaseLayers(SceneProbe &probe, const SparseChart &chart, const Quantizer &q)
+{
+  emitContourLayers(probe, chart, q);
 
   std::vector<Vec3> wPts;
   for (const Wall &w : chart.walls)
@@ -397,6 +412,7 @@ TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, 
   {
     entry.workChart = std::move(full);
   }
+  entry.workChart = withRestoredIsobaths(entry.workChart);
   entry.naiveMesh.emplace(buildMeshFromChart(entry.workChart));
   entry.landMask = isobathFaceMask(entry.naiveMesh->tin, entry.workChart);
   if (entry.hasHoldout)

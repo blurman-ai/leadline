@@ -15,6 +15,7 @@
 #include "cdt_input.h"
 #include "chart_quantizer.h"
 #include "chart_reader.h"
+#include "depare_contour.h"
 #include "export/confidence_attributes.h"
 #include "export/probe_json.h"
 #include "export/tension_recompute.h"
@@ -245,6 +246,7 @@ ServiceWorker::PreparedChart buildPrepared(const ServiceWorker::PreparedKey &key
   out.chart = readChart(key.chartPath);
   if (key.crop)
     out.chart = cropChart(out.chart, (*key.crop)[0], (*key.crop)[1], (*key.crop)[2], (*key.crop)[3]);
+  out.chart = withRestoredIsobaths(out.chart);
   out.method = findSurfaceMethod(key.method)->method;
   out.params = key.params;
   out.input = cdtInputFromChart(out.chart);
@@ -263,14 +265,26 @@ void appendVec3(std::vector<Vec3> &pts, const Quantizer &q, const Point &a, cons
   pts.push_back(Vec3{q.toWorldX(b.x), q.toWorldY(b.y), z});
 }
 
+void addContourSet(std::vector<Vec3> &pts, const std::vector<Contour> &contours, const Quantizer &q, bool restored)
+{
+  for (const Contour &c : contours)
+    for (const Segment &s : c.segments)
+      if (s.restored == restored)
+        appendVec3(pts, q, s.a, s.b, c.level);
+}
+
 void addChartContours(SceneProbe &probe, const SparseChart &chart, const Quantizer &q)
 {
   std::vector<Vec3> pts;
-  for (const Contour &c : chart.contours)
-    for (const Segment &s : c.segments)
-      appendVec3(pts, q, s.a, s.b, c.level);
+  addContourSet(pts, chart.contours, q, false);
   if (!pts.empty())
     probe.addSegments(pts, Attr{"map/contours", "#94a3b8", 1.0, {}});
+  pts.clear();
+  addContourSet(pts, chart.contours, q, true);
+  const DepareRestoration restoration = restoreDepareIsobaths(chart);
+  addContourSet(pts, restoration.contours, q, true);
+  if (!pts.empty())
+    probe.addSegments(pts, Attr{"map/contours-restored", "#22d3ee", 1.0, {}});
 }
 
 void addChartBreaks(SceneProbe &probe, const SparseChart &chart, const Quantizer &q)
