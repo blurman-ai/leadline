@@ -5,7 +5,9 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <set>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -99,9 +101,104 @@ std::map<EdgeCoords, double> collectDepareFoot(const SparseChart &chart)
   return depareFoot;
 }
 
+using LineKey = std::tuple<std::int64_t, std::int64_t, __int128>;
+using Span = std::pair<std::int64_t, std::int64_t>;
+using LineIndex = std::map<LineKey, std::vector<Span>>;
+
+std::pair<LineKey, Span> edgeLineSpan(const Point &a, const Point &b)
+{
+  std::int64_t dx = b.x - a.x;
+  std::int64_t dy = b.y - a.y;
+  const std::int64_t g = std::gcd(dx < 0 ? -dx : dx, dy < 0 ? -dy : dy);
+  dx /= g;
+  dy /= g;
+  if (dx < 0 || (dx == 0 && dy < 0))
+  {
+    dx = -dx;
+    dy = -dy;
+  }
+  const __int128 c = static_cast<__int128>(dx) * a.y - static_cast<__int128>(dy) * a.x;
+  const std::int64_t t0 = dx != 0 ? a.x : a.y;
+  const std::int64_t t1 = dx != 0 ? b.x : b.y;
+  return {{dx, dy, c}, t0 < t1 ? Span{t0, t1} : Span{t1, t0}};
+}
+
+LineIndex indexEdgeLines(const std::set<EdgeCoords> &edges)
+{
+  LineIndex out;
+  for (const EdgeCoords &e : edges)
+  {
+    const Point a{e.first.first, e.first.second};
+    const Point b{e.second.first, e.second.second};
+    auto [key, span] = edgeLineSpan(a, b);
+    out[key].push_back(span);
+  }
+  return out;
+}
+
+bool hasCollinearOverlap(const LineIndex &index, const Point &a, const Point &b)
+{
+  const auto [key, span] = edgeLineSpan(a, b);
+  const auto it = index.find(key);
+  if (it == index.end())
+  {
+    return false;
+  }
+  return std::any_of(it->second.begin(), it->second.end(), [&span](const Span &s)
+                     { return std::max(span.first, s.first) < std::min(span.second, s.second); });
+}
+
+LineIndex indexDepareLines(const std::map<EdgeCoords, double> &depareFoot)
+{
+  LineIndex out;
+  for (const auto &[key, _] : depareFoot)
+  {
+    const Point a{key.first.first, key.first.second};
+    const Point b{key.second.first, key.second.second};
+    auto [lineKey, span] = edgeLineSpan(a, b);
+    out[lineKey].push_back(span);
+  }
+  return out;
+}
+
+struct ShoreMatchContext
+{
+  const std::set<EdgeCoords> &wallEdges;
+  const std::map<EdgeCoords, double> &depareFoot;
+  const LineIndex &wallLines;
+  const LineIndex &depareLines;
+  std::set<EdgeCoords> seen;
+};
+
+void processLandShoreSegment(CdtInput &in, NodeIndex &idx, const Segment &s, ShoreMatchContext &ctx)
+{
+  if (s.a == s.b)
+  {
+    return;
+  }
+  const EdgeCoords key = canonicalEdge(s.a, s.b);
+  if (!ctx.seen.insert(key).second || ctx.wallEdges.count(key) != 0)
+  {
+    return;
+  }
+  if (hasCollinearOverlap(ctx.wallLines, s.a, s.b))
+  {
+    ++in.partialShoreOverlaps;
+  }
+  else if (const auto depIt = ctx.depareFoot.find(key); depIt != ctx.depareFoot.end())
+  {
+    addConstraint(in, idx, s, depIt->second, true);
+  }
+  else if (hasCollinearOverlap(ctx.depareLines, s.a, s.b))
+  {
+    ++in.partialShoreOverlaps;
+  }
+}
+
 // #263: Under S-57 App. B.1 Group 1, a LAND edge shared with DEPARE/DRGARE separates land from water
 // (not an open pile pier over water). Add any such edge lacking a WALL using the safe foot depth
 // max(0, DRVAL1) of the adjacent depth area(s); shallower depth wins at shared edges/vertices.
+// Exact integer line-overlap check counts partial overlaps and prevents duplicate constraints on WALL.
 void addMissingLandShore(CdtInput &in, NodeIndex &idx, const SparseChart &chart)
 {
   if (chart.land.empty() || chart.depare.empty())
@@ -110,21 +207,14 @@ void addMissingLandShore(CdtInput &in, NodeIndex &idx, const SparseChart &chart)
   }
   const std::set<EdgeCoords> wallEdges = collectWallEdges(chart);
   const std::map<EdgeCoords, double> depareFoot = collectDepareFoot(chart);
-  std::set<EdgeCoords> added;
+  const LineIndex wallLines = indexEdgeLines(wallEdges);
+  const LineIndex depareLines = indexDepareLines(depareFoot);
+  ShoreMatchContext ctx{wallEdges, depareFoot, wallLines, depareLines, {}};
   for (const LandArea &l : chart.land)
   {
     for (const Segment &s : l.boundary)
     {
-      if (s.a == s.b)
-      {
-        continue;
-      }
-      const EdgeCoords key = canonicalEdge(s.a, s.b);
-      const auto depIt = depareFoot.find(key);
-      if (depIt != depareFoot.end() && wallEdges.count(key) == 0 && added.insert(key).second)
-      {
-        addConstraint(in, idx, s, depIt->second, true);
-      }
+      processLandShoreSegment(in, idx, s, ctx);
     }
   }
 }

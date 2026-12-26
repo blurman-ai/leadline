@@ -851,7 +851,8 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
                ", corridor-capped " + std::to_string(ts.normalCorridorCapped) + ", pocket-flat " +
                std::to_string(ts.emptyPocketFlatNodes) + ", clamps " + std::to_string(ts.bracketClamped) + "/" +
                std::to_string(ts.depareClamped) + ", wall-nodes " + std::to_string(ts.wallNodes) + ", hinge-rel " +
-               std::to_string(ts.hingeReleasedVertices) + boundedSolveDetail(ts);
+               std::to_string(ts.hingeReleasedVertices) + ", partial-shore " +
+               std::to_string(tension.input.partialShoreOverlaps) + boundedSolveDetail(ts);
   out.input = std::move(tension.input);
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;

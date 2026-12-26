@@ -4388,9 +4388,15 @@ The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. 
 
 **Why DRVAL1 is used as a lower bound (not true depth).** Under IHO S-57, `DRVAL1` is the minimum depth guaranteed across the depth area. Using `0 m` on bare deep-water `SLCONS` walls creates a false slope `0 → DRVAL1` and bundles of synthetic isobaths (`JP44MONC`, `RU5NTL01`, `GR3CFQQK`, `AU439145`). Setting the foot to `max(0, DRVAL1)` starts the water surface no deeper than the chart promises (safe side) and avoids drawing the vertical wall face above the foot. This narrows the earlier "DEPARE as partition only" rule for new bare shore edges only; existing `WALL QUAY` edges remain in `#264`.
 
+**Mixed DEPARE/DRGARE block.** `tools/enc_to_chart.py` merges `DEPARE` and `DRGARE` into `chart.depare`, which the product already uses as area limits elsewhere (`src/densify.cpp`, `src/geomorph/landform_objects.cpp`, `src/depare_contour.cpp`, `src/geomorph/embayment.cpp`, `src/cli/route.cpp`). `#263` keeps that same block for consistency. Known gap (`#284`): on `US5HPWCM`, `646 m` of bare shore touch dredged areas — 20 edges at maintained depth `3.4 m` and one `108 m` edge of MARAD Channel at `3.0 m` marked `QUASOU = not regularly maintained`.
+
+**Shared isobath endpoints (accepted effect of `#209`).** Where a new bare shore edge shares a vertex with a charted isobath, `addNode` keeps the shallower depth. Script count across the 14 ticket charts: `+665` newly replaced endpoints (`US5HPWCM +4`, `RU5NTL01 +37`, `JP34NC8G +17`), largest drop `10.0 m` (`10 → 0`, `20 → 10`), shallower only.
+
+**Partial overlaps.** Collinear partial overlaps between `LAND` and `DEPARE`/`WALL` are counted exactly in `__int128` (`partial-shore` in `densify` summary); partial overlaps with `WALL` never emit duplicate constraints. All 29 checked charts report `partial-shore 0`.
+
 **Public source.** IHO S-57 Appendix B.1 Annex A (UOC Ed. 4.3.0), Group 1 ("Skin of the Earth"), §4.5 (`COALNE`/`SLCONS`), and `DRVAL1` (minimum depth of depth area).
 
-**Evidence.** See `backlog/claude/263/LEDGER.md`. `JP44MONC` and `RU5NTL01` port stacks eliminated; all three `US5HPWCM` creek gaps run through; `dangling_interior_ends=0` and `isobath_on_land=0`. Both prior +2% `#161` regressions fixed: `GR3CFQQK__GR5QQK08` `1.0246 → 0.9967` (`6.625 → 6.444 m`), `AU439145__AU5HAS01` `1.0233 → 1.0148` (`1.433 → 1.421 m`).
+**Evidence.** See `backlog/claude/263/LEDGER.md`. Merged with `origin/master` (`b16d36e1`): 29/29 charts have `partial-shore 0`, `failed-solves 0`, `dangling_interior_ends=0`, `isobath_on_land=0`. Gate `#161` vs `b16d36e1`: vs `naive` `MET` (`shape=0.9085`, `guard_worst=1.0127`, 36/36); vs `master` `shape=0.9947 CI=[0.9777,1.0064]` (`better=4 worse=2 unchanged=1`), `guard_geomean=1.0014`, `guard_worst=1.0189` (< +2%).
 
 **Old and new defaults.** Product default (`master`) unchanged until promotion. Branch replaces bare `LAND ∩ DEPARE` gaps with `max(0, DRVAL1)` wall constraints.
 

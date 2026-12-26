@@ -63,5 +63,17 @@ Relative to the earlier `0 m` variant, `mean |Δ|` and `max |Δ|` drop across ne
 
 - `cdt_input_adds_bare_land_depare_shore_at_zero_m`
 - `cdt_input_bare_shore_uses_shallower_foot_or_sounding`
+- `cdt_input_two_depare_sharing_whole_edge_takes_shallower` (kills `collectDepareFoot` `min→max` mutation)
+- `cdt_input_counts_partial_overlap_and_skips_wall_overlap`
 - `cdt_input_does_not_duplicate_existing_wall_on_land_depare_edge`
 - `cdt_input_without_land_adds_no_shore_constraints`
+
+### 6. After review (merged with `origin/master` `b16d36e1`)
+
+- **Mixed `DEPARE`/`DRGARE`:** kept for consistency with `densify.cpp`, `landform_objects.cpp`, `depare_contour.cpp`, `embayment.cpp`, `route.cpp`; filed `#284` (`backlog/new/284_drgare_type_and_quasou.md`).
+- **Partial overlaps:** exact `__int128` collinear overlap counter added (`partialShoreOverlaps`, printed as `partial-shore` in `densify` summary); partial overlaps with `WALL` never emit duplicate constraints.
+- **Shared isobath endpoints (script count, 14 charts):** `+665` newly replaced (`US5HPWCM +4`, `RU5NTL01 +37`, `JP34NC8G +17`, max drop `10.0 m`: `10→0`, `20→10`), shallower only (#209).
+- **Corpus invariants (29/29 charts: `data/enc/crossband/*.chart` + `US5HPWCM.chart`):** all `partial-shore 0`, `failed-solves 0`, `dangling_interior_ends=0`, `isobath_on_land=0`.
+- **Hold-out gate `#161` vs `b16d36e1` (36/36, `failed=0`):**
+  - [against_naive.md](holdout/against_naive.md): `shape=0.9085 CI=[0.8274,0.9783]`, `guard_geomean=0.9719`, `guard_worst=1.0127`, `rule=MET`.
+  - [against_product.md](holdout/against_product.md): `shape=0.9947 CI=[0.9777,1.0064]` (`better=4 worse=2 unchanged=1`), `guard_geomean=1.0014`, `guard_worst=1.0189` (`GR3CFQQK__GR5QQK08` `1.0009`, `AU439145__AU5HAS01` `1.0189`), `rule=NOT MET`.

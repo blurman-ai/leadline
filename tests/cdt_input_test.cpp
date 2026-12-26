@@ -282,3 +282,50 @@ LL_TEST(cdt_input_without_land_adds_no_shore_constraints)
   CHECK(countWallConstraints(in) == 0);
   CHECK(in.nodes.empty());
 }
+
+// #263: Two DEPARE areas sharing the exact same shore edge yield the shallower DRVAL1 regardless of order.
+LL_TEST(cdt_input_two_depare_sharing_whole_edge_takes_shallower)
+{
+  for (const bool deepFirst : {false, true})
+  {
+    SparseChart chart;
+    leadline::LandArea land;
+    land.boundary = {Segment{Point{10, 0}, Point{10, 10}}};
+    leadline::DeparePolygon shallow;
+    shallow.zmin = 3.0;
+    shallow.zmax = 5.0;
+    shallow.boundary = {Segment{Point{10, 0}, Point{10, 10}}};
+    leadline::DeparePolygon deep;
+    deep.zmin = 10.0;
+    deep.zmax = 15.0;
+    deep.boundary = {Segment{Point{10, 10}, Point{10, 0}}};
+    chart.land = {land};
+    chart.depare = deepFirst ? std::vector<leadline::DeparePolygon>{deep, shallow}
+                             : std::vector<leadline::DeparePolygon>{shallow, deep};
+    const CdtInput in = cdtInputFromChart(chart);
+    CHECK(countWallConstraints(in) == 1);
+    CHECK(depthAt(in, Point{10, 0}) == 3.0);
+    CHECK(depthAt(in, Point{10, 10}) == 3.0);
+    CHECK(in.partialShoreOverlaps == 0);
+  }
+}
+
+// #263: Collinear partial overlaps are counted exactly and never emit duplicate constraints over a WALL.
+LL_TEST(cdt_input_counts_partial_overlap_and_skips_wall_overlap)
+{
+  SparseChart splitDep;
+  splitDep.land = {leadline::LandArea{{Segment{Point{0, 0}, Point{10, 0}}}}};
+  splitDep.depare = {
+      leadline::DeparePolygon{4.0, 8.0, {Segment{Point{0, 0}, Point{5, 0}}, Segment{Point{5, 0}, Point{10, 0}}}}};
+  const CdtInput inSplit = cdtInputFromChart(splitDep);
+  CHECK(inSplit.constraints.empty());
+  CHECK(inSplit.partialShoreOverlaps == 1);
+
+  SparseChart partWall;
+  partWall.land = {leadline::LandArea{{Segment{Point{0, 0}, Point{10, 0}}}}};
+  partWall.depare = {leadline::DeparePolygon{4.0, 8.0, {Segment{Point{0, 0}, Point{10, 0}}}}};
+  partWall.walls = {Wall{{Point{0, 0}, Point{5, 0}}, WallType::Coastline, 0.0}};
+  const CdtInput inWall = cdtInputFromChart(partWall);
+  CHECK(countWallConstraints(inWall) == 1);
+  CHECK(inWall.partialShoreOverlaps == 1);
+}
