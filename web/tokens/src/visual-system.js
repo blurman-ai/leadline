@@ -81,17 +81,21 @@ export function confidenceAt(surface, vertexIndex) {
   return clamp01(confidence[vertexIndex] ?? 1);
 }
 
-export function confidenceHatchOpacity(confidence) {
+// `evidence`, the class 0, 1 or 2 of the engine, decides where it is given: only the assumed class is hatched.
+export function confidenceHatchOpacity(confidence, evidence) {
+  if (evidence === 1 || evidence === 2) return 0;
   const threshold = tokens.confidence.lowThreshold;
   const x = clamp01((threshold - clamp01(confidence)) / threshold);
   return tokens.confidence.hatchOpacity * x;
 }
 
-// Colour of the confidence map; `amberFrom` itself is amber, `greenFrom` itself is green.
-export function confidenceColor01(confidence) {
-  const x = clamp01(confidence);
+// Colour of the confidence map: the hue from the evidence class, 0 assumed, 1 bounded, 2 measured; the number sets the
+// lightness inside it. Without a class the third of the number decides; `amberFrom` itself is amber, `greenFrom` green.
+export function confidenceColor01(confidence, evidence) {
   const { ramp, amberFrom, greenFrom } = tokens.confidence;
-  const from = x >= greenFrom ? 4 : x >= amberFrom ? 2 : 0;
+  const known = evidence === 0 || evidence === 1 || evidence === 2;
+  const from = 2 * (known ? evidence : confidence >= greenFrom ? 2 : confidence >= amberFrom ? 1 : 0);
+  const x = Math.min(ramp[from + 1][0], Math.max(ramp[from][0], confidence));
   const a = ramp[from];
   const b = ramp[from + 1];
   const k = (x - a[0]) / (b[0] - a[0]);
@@ -212,7 +216,7 @@ vec3 leadlineApplyConfidenceHatch(vec3 color, float confidence) {
   float phase = fract((gl_FragCoord.x + gl_FragCoord.y) / uHatchSpacingPx);
   float distanceToLine = min(phase, 1.0 - phase) * uHatchSpacingPx;
   float stripe = 1.0 - smoothstep(0.45, 0.95, distanceToLine);
-  float uncertainty = 1.0 - smoothstep(uLowConfidence - 0.08, uLowConfidence + 0.08, confidence);
+  float uncertainty = confidence < uLowConfidence ? 1.0 : 0.0; // the class ends here, no soft edge into the next
   return mix(color, uHatchColor, stripe * uncertainty * uHatchOpacity);
 }
 `;

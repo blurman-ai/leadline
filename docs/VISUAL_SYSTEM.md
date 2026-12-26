@@ -68,7 +68,7 @@ The contract attribute is uppercase `_CONFIDENCE`, one scalar per surface vertex
 
 ## Confidence map (green to red)
 
-`confidenceColor01(confidence)` colours a face by confidence instead of depth (#257). Each evidence class has a third of the scale: red below `tokens.confidence.amberFrom` (1/3), amber below `greenFrom` (2/3), green from there.
+`confidenceColor01(confidence, evidence)` colours a face by confidence instead of depth (#257): the class sets the hue, the number the lightness inside it. Without a class the third of the number decides. Each evidence class has a third of the scale: red below `tokens.confidence.amberFrom` (1/3), amber below `greenFrom` (2/3), green from there.
 The ramp jumps at both limits, so no colour looks like that of another class, and its luminance grows with confidence, so the map also reads without hue. Faces below `lowThreshold`, the assumed ones, are
 hatched. Land is drawn in the land colour and is never on the scale.
 

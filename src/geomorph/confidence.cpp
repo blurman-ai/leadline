@@ -266,6 +266,7 @@ PlaceConfidence ConfidenceField::at(const TinField &tin, int face, std::array<do
   const double nearest = std::min(e.soundingM >= 0.0 ? e.soundingM : std::numeric_limits<double>::infinity(),
                                   e.isobathM >= 0.0 ? e.isobathM : std::numeric_limits<double>::infinity());
   const int onChart = chartFace(gridPoint(inside), cursor);
+  // On a charted sounding or isobath the distance is exactly 0, found on the grid and not in metres.
   if (nearest > 0.0 && touchesLimited(tin, face))
   {
     return between(EvidenceClass::Assumed, nearest, onChart);

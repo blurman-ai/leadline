@@ -92,7 +92,7 @@ function displayPosition(
 function faceColor(surface: ProbeSurface, face: number, meanDepth: number, range: [number, number], options: RenderOptions): Rgba {
   const land = isLandFace(surface, face);
   if (options.confidenceMap && hasConfidence(surface)) {
-    return land ? rgba(tokens.color.light.land, 255) : confidenceRgba(faceConfidence(surface, face));
+    return land ? rgba(tokens.color.light.land, 255) : confidenceRgba(faceConfidence(surface, face), surface._FACE_EVIDENCE?.[face]);
   }
   const alpha = options.confidenceEncoding && !land ? 70 + Math.round(165 * faceConfidence(surface, face)) : 225;
   return surface.color ? rgba(surface.color, alpha) : depthRgba(meanDepth, range[0], range[1], alpha);
@@ -129,7 +129,7 @@ function surfaceConfidenceHatches(surface: ProbeSurface, scene: ProbeScene, opti
   const out: LineDatum[] = [];
   for (const [face, triangle] of surface.triangles.entries()) {
     const confidence = faceConfidence(surface, face);
-    const opacity = confidenceHatchOpacity(confidence);
+    const opacity = confidenceHatchOpacity(confidence, surface._FACE_EVIDENCE?.[face]);
     if (opacity <= 0 || isLandFace(surface, face)) continue;
     const [ia, ib, ic] = triangle;
     const a = surface.vertices[ia];

@@ -65,6 +65,8 @@ void writeSurface(const ViewerData &data, const std::string &path)
   out << "CELL_DATA " << data.tris.size() << '\n';
   writeScalar(out, "slope_deg", data.triSlopeDeg);
   writeScalar(out, "aspect_deg", data.triAspectDeg);
+  writeScalar(out, "confidence", data.triConfidence);
+  writeScalar(out, "evidence", data.triEvidence);
 }
 
 void writeEdges(const ViewerData &data, const std::string &path)

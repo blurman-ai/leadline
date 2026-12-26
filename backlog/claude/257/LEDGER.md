@@ -20,6 +20,13 @@ On origin/master `fb59bcdb`. **This section is the current one; all sections bel
 5. **Tests**: 897 pass. 8 mutations of the engine caught: channel, agreement within an interval, shore corner, side across a mouth, local gap, mean of an isobath segment, surface off the chart by a step, limiter of #267.
 6. **scripts/check.sh**: green, whole script, exit 0. `parity.py`, `densify` against the service worker: US5CA1FJ, 43691 segments, no class differs, worst difference of the number 1e-10.
 
+7. **Review fixes** (after the numbers above, which were not measured again): `report` and `headline_stage4` count the assumed class instead of numbers under 0.55; the web client takes the hue and the hatch from the class; the limit
+   of 135 degrees at a bend and "on a charted isobath" are decided on the grid, both hung on rounding before; VTK has the class per face. The unlimited search for a sounding outside all lines costs nothing: 148 calls, under 1 ms on
+   AU439145, none on NO3B1208.
+
+Known: two soundings abreast in a channel hide the banks from each other, so the triangles beside them can be amber (test `confidence_channel_with_soundings_abreast_is_a_known_limit`). To look past the second sounding would also turn
+a wide bay with two rows of soundings red.
+
 Known: a sounding on a steep slope is not green, by the slope rule; in a narrow channel it is even red. Among the 30 green points one missed by 10.7 m. Green is 0 to 2 % of the water.
 
 # State 2026-12-26: ready for review, on this branch only

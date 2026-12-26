@@ -1,6 +1,7 @@
 #include "export/confidence_attributes.h"
 
 #include <utility>
+#include <vector>
 
 #include "chart_quantizer.h"
 #include "contour_tin.h"
@@ -12,7 +13,11 @@ namespace leadline
 
 void setConfidence(Surface &surface, const ConfidenceLayer &layer)
 {
-  surface.confidence.clear();
+  for (std::vector<double> *values :
+       {&surface.confidence, &surface.evidence, &surface.faceConfidence, &surface.faceEvidence})
+  {
+    values->clear();
+  }
   for (const PlaceConfidence &v : layer.vertices)
   {
     surface.confidence.push_back(v.value);

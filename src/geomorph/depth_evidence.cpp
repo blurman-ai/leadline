@@ -12,6 +12,7 @@
 #include "chart.h"
 #include "chart_quantizer.h"
 #include "interpolate/sample.h"
+#include "predicates.h"
 
 namespace leadline
 {
@@ -36,6 +37,20 @@ SparseChart linesOf(const SparseChart &chart)
   lines.soundings.clear();
   lines.depare.clear();
   return lines;
+}
+
+// Exact for grid points and the quarters between two of them, which is where an isobath along a charted one is sampled.
+bool liesOn(const Segment &s, Vec2 grid)
+{
+  const auto quarters = [](Point p) { return Point{4 * p.x, 4 * p.y}; };
+  const Point p{static_cast<std::int64_t>(std::llround(4.0 * grid[0])),
+                static_cast<std::int64_t>(std::llround(4.0 * grid[1]))};
+  const Point a = quarters(s.a);
+  const Point b = quarters(s.b);
+  const auto [left, right] = std::minmax(a.x, b.x);
+  const auto [low, high] = std::minmax(a.y, b.y);
+  return static_cast<double>(p.x) == 4.0 * grid[0] && static_cast<double>(p.y) == 4.0 * grid[1] && p.x >= left &&
+         p.x <= right && p.y >= low && p.y <= high && orient2d(a, b, p) == 0;
 }
 
 int find(std::vector<int> &parent, int i)
@@ -203,6 +218,7 @@ void DepthEvidenceMap::fillIsobaths()
     {
       const int water = waterOf_[static_cast<std::size_t>(e.face)];
       isobaths[static_cast<std::size_t>(water)].emplace_back(world(dcel_.vertices[a]), world(dcel_.vertices[b]));
+      waters_[static_cast<std::size_t>(water)].isobaths.push_back({dcel_.vertices[a], dcel_.vertices[b]});
     }
   }
   for (std::size_t w = 0; w < waters_.size(); ++w)
@@ -228,31 +244,38 @@ double DepthEvidenceMap::levelStep(int face, bool withShore) const
   return std::max(high - low, 0.0);
 }
 
+// The angle at corner k of the triangle is over 135 degrees. Products of grid differences, so equal scales of the axes
+// give the exact sign; a side without length has no such angle.
+bool DepthEvidenceMap::isBlunt(const std::array<Point, 3> &corner, std::size_t k) const
+{
+  const Point o = corner.at(k);
+  const Point a = corner.at((k + 1) % 3);
+  const Point b = corner.at((k + 2) % 3);
+  const auto product = [](std::int64_t p, std::int64_t q) { return static_cast<double>(p) * static_cast<double>(q); };
+  const double ratio = quant_.scaleX() / quant_.scaleY();
+  const double dot = product(a.x - o.x, b.x - o.x) / ratio + product(a.y - o.y, b.y - o.y) * ratio;
+  const double cross = product(a.x - o.x, b.y - o.y) - product(a.y - o.y, b.x - o.x);
+  return dot < 0.0 && std::abs(cross) < -dot;
+}
+
 // The face in front of a flat one that lies in a mere bend of a line, or -1.
 int DepthEvidenceMap::acrossBend(int face) const
 {
-  int longest = 3 * face;
-  std::array<double, 3> side{};
-  double sum = 0.0;
-  for (int k = 0; k < 3; ++k)
+  const auto half = [&](std::size_t k) { return dcel_.halfEdges[3 * static_cast<std::size_t>(face) + k]; };
+  std::array<Point, 3> corner;
+  for (std::size_t k = 0; k < 3; ++k)
   {
-    const HalfEdge &e = dcel_.halfEdges[static_cast<std::size_t>(3 * face + k)];
-    const Point a = dcel_.vertices[static_cast<std::size_t>(e.origin)];
-    const Point b = dcel_.vertices[static_cast<std::size_t>(dcel_.halfEdges[static_cast<std::size_t>(e.next)].origin)];
-    side[static_cast<std::size_t>(k)] = length(world(a), world(b));
-    sum += side[static_cast<std::size_t>(k)] * side[static_cast<std::size_t>(k)];
-    longest =
-        side[static_cast<std::size_t>(k)] > side[static_cast<std::size_t>(longest - 3 * face)] ? 3 * face + k : longest;
+    corner.at(k) = dcel_.vertices[static_cast<std::size_t>(half(k).origin)];
   }
-  const double c = side[static_cast<std::size_t>(longest - 3 * face)];
-  const double product = side[0] * side[1] * side[2] / c;
-  const double cosine = (sum - 2.0 * c * c) / (2.0 * product); // of the angle opposite the longest side
-  const HalfEdge &e = dcel_.halfEdges[static_cast<std::size_t>(longest)];
-  if (cosine >= -std::sqrt(0.5) || e.constrained || e.twin < 0)
+  for (std::size_t k = 0; k < 3; ++k)
   {
-    return -1;
+    const HalfEdge opposite = half((k + 1) % 3);
+    if (isBlunt(corner, k) && !opposite.constrained && opposite.twin >= 0)
+    {
+      return dcel_.halfEdges[static_cast<std::size_t>(opposite.twin)].face;
+    }
   }
-  return dcel_.halfEdges[static_cast<std::size_t>(e.twin)].face;
+  return -1;
 }
 
 // Twice the distance from the middle of a free edge to the nearest line; the widest place of the face counts.
@@ -299,6 +322,18 @@ void DepthEvidenceMap::judge()
   }
 }
 
+// Exactly 0 on a charted isobath, whatever the metres round to; -1 without one.
+double DepthEvidenceMap::isobathDistance(const Water &water, std::array<double, 2> grid) const
+{
+  Vec2 nearest{};
+  std::size_t id = 0;
+  if (!water.isobathIndex.nearestWithId(world(grid), nearest, id))
+  {
+    return -1.0;
+  }
+  return liesOn(water.isobaths[id], grid) ? 0.0 : length(world(grid), nearest);
+}
+
 // Distance from `grid` to the nearest sounding that no charted line hides from `eye`, a point beside it in the water.
 double DepthEvidenceMap::soundingDistance(const Water &water, std::array<double, 2> grid, Point eye,
                                           double reachM) const
@@ -321,7 +356,7 @@ DepthEvidence DepthEvidenceMap::at(std::array<double, 2> q, std::array<double, 2
   {
     out = ground_[static_cast<std::size_t>(face)];
   }
-  out.isobathM = distanceTo(water.isobathIndex, world(q));
+  out.isobathM = isobathDistance(water, q);
   // A sounding holds for about one width; beyond three it weighs less than e^-9.
   const double reach = out.widthM > 0.0 ? 3.0 * out.widthM : std::numeric_limits<double>::infinity();
   out.soundingM = soundingDistance(water, q, p, reach);

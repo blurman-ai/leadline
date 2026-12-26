@@ -136,3 +136,14 @@ test('confidence map reads by lightness alone and keeps the colour of each class
     previous = now;
   }
 });
+
+test('the evidence class sets the hue of the confidence map and the hatch, the number the lightness only', () => {
+  const hue = ([r, g, b]) => (g > r ? 2 : g - b < 0.1 ? 0 : 1);
+  for (const evidence of [0, 1, 2]) {
+    for (const c of [0, 0.2, 1 / 3, 0.5, 2 / 3, 0.9, 1]) {
+      assert.equal(hue(confidenceColor01(c, evidence)), evidence, `class ${evidence} at ${c}`);
+      if (evidence > 0) assert.equal(confidenceHatchOpacity(c, evidence), 0);
+    }
+  }
+  assert.doesNotMatch(surfaceFragmentShader, /smoothstep\(uLowConfidence/);
+});

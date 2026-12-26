@@ -11,6 +11,6 @@ declare module '@leadline/visual-tokens' {
   export function rgb01ToHex(rgb: readonly number[]): string;
   export function hexToRgb01(hex: string): [number, number, number];
   export function confidenceAt(surface: unknown, vertexIndex: number): number;
-  export function confidenceColor01(confidence: number): [number, number, number];
-  export function confidenceHatchOpacity(confidence: number): number;
+  export function confidenceColor01(confidence: number, evidence?: number): [number, number, number];
+  export function confidenceHatchOpacity(confidence: number, evidence?: number): number;
 }

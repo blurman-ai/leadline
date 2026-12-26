@@ -512,3 +512,63 @@ LL_TEST(confidence_layer_leaves_the_surface_alone)
   writeIso(b, built.surface.isobaths, chart);
   CHECK(a.str() == b.str());
 }
+
+// Two soundings abreast hide the banks from each other: the triangles between them and a bank count as open water. The
+// rule looks at one sounding only; a wider one could not tell a channel from a bay with two rows of soundings.
+LL_TEST(confidence_channel_with_soundings_abreast_is_a_known_limit)
+{
+  SparseChart chart = frame();
+  chart.contours = {isobath(5.0, dense({at(0, 0), at(4000, 0)}, 50)),
+                    isobath(5.0, dense({at(0, 200), at(4000, 200)}, 50)),
+                    isobath(10.0, dense({at(0, 9000), at(4000, 9000)}, 50))};
+  for (int i = 0; i < 9; ++i)
+  {
+    chart.soundings.push_back({at(200.0 + 450 * i, 70), 7.0});
+    chart.soundings.push_back({at(200.0 + 450 * i, 130), 7.0});
+  }
+  CHECK(isTriangleBounded(chart, at(1130, 40)));
+}
+
+// A flat triangle belongs to the slope in front of it when its angle is over 135 degrees; exactly 135 is not over,
+// whatever the scale of the chart rounds to.
+LL_TEST(confidence_bend_ends_at_an_angle_of_exactly_135_degrees)
+{
+  const auto inBend = [](double scale, double y)
+  {
+    SparseChart chart = frame();
+    chart.scaleX = chart.scaleY = scale;
+    chart.contours = {isobath(5.0, {at(-1000, 0), at(0, 0), at(100, -100), at(200, y), at(1200, 0)}),
+                      isobath(10.0, {at(-1000, 300), at(1200, 300)})};
+    int hint = 0;
+    const std::array<double, 2> p{10000.0, -6700.0};
+    return DepthEvidenceMap(chart).at(p, p, hint).ground;
+  };
+  for (const double scale : {100.0, 0.7, 1.0 / 3.0, 3.0, 7.0, 11.0})
+  {
+    CHECK(inBend(scale, -101) == EvidenceClass::Bounded);
+    CHECK(inBend(scale, -100) == EvidenceClass::Assumed);
+  }
+}
+
+// Whether a place lies on a charted isobath is decided on the grid: the metres of a point on a line round off it.
+LL_TEST(confidence_on_a_charted_isobath_does_not_depend_on_rounding)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_wall_sub.chart");
+  const DepthEvidenceMap map(chart);
+  int hint = 0;
+  int places = 0;
+  for (const Contour &c : chart.contours)
+    for (const Segment &s : c.segments)
+      for (int k = 0; k <= 4; ++k)
+      {
+        const std::array<double, 2> q{static_cast<double>(s.a.x) + 0.25 * k * static_cast<double>(s.b.x - s.a.x),
+                                      static_cast<double>(s.a.y) + 0.25 * k * static_cast<double>(s.b.y - s.a.y)};
+        const double d = map.at(q, q, hint).isobathM;
+        if (d >= 0.0 && d < 1e-6)
+        {
+          ++places;
+          CHECK(d == 0.0);
+        }
+      }
+  CHECK(places > 100);
+}

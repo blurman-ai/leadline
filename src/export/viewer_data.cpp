@@ -100,6 +100,25 @@ void emitFaceSlope(const RefineCtx &c, int f, std::size_t fromTri, ViewerData &d
   }
 }
 
+void emitFaceConfidence(const RefineCtx &c, int f, std::size_t fromTri, ViewerData &data)
+{
+  for (std::size_t s = fromTri; s < data.tris.size(); ++s)
+  {
+    double x = 0.0;
+    double y = 0.0;
+    for (const int corner : data.tris[s])
+    {
+      x += data.surface[static_cast<std::size_t>(corner)].x / 3.0;
+      y += data.surface[static_cast<std::size_t>(corner)].y / 3.0;
+    }
+    const Point q = c.mesh.quant.toGrid(x, y);
+    const PlaceConfidence sure = c.confidence.at(c.mesh.tin, f, {static_cast<double>(q.x), static_cast<double>(q.y)},
+                                                 baryDepth(c.mesh.tin, f, q));
+    data.triConfidence.push_back(sure.value);
+    data.triEvidence.push_back(static_cast<double>(sure.evidence));
+  }
+}
+
 // Fill k×k grid of sub-vertices of face f into data.surface; id[] — their indices (for stitching triangles).
 // Rendering sub-discretization only (show curved surface) — this is NOT point insertion.
 void buildLattice(const RefineCtx &c, int f, const std::array<ViewerPt, 3> &corner, std::vector<int> &id,
@@ -131,6 +150,7 @@ void appendFace(const RefineCtx &c, int f, ViewerData &data)
   const std::size_t before = data.tris.size();
   emitSubTris(c.k, id, data);
   emitFaceSlope(c, f, before, data);
+  emitFaceConfidence(c, f, before, data);
 }
 
 void collectEdges(const Stage4Mesh &mesh, ViewerData &data)

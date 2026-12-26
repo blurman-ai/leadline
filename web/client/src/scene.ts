@@ -135,9 +135,10 @@ export function hasConfidence(surface: ProbeSurface): boolean {
   return (surface._CONFIDENCE ?? surface.confidence) !== undefined;
 }
 
-export function confidenceRgba(confidence: number, alpha = 255): Rgba {
-  const [r, g, b] = confidenceColor01(confidence);
-  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), alpha];
+/** The colour of the evidence class where it is known; the number sets the lightness only. */
+export function confidenceRgba(confidence: number, evidence?: number): Rgba {
+  const [r, g, b] = confidenceColor01(confidence, evidence);
+  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), 255];
 }
 
 export function gridToSurface(grid: ProbeGrid): ProbeSurface {

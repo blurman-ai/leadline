@@ -172,6 +172,17 @@ describe('confidence map', () => {
     expect(String(faces[0]?.label)).toContain('confidence 0.10 (assumed)');
   });
 
+  it('takes the hue from the evidence class where number and class disagree', () => {
+    const face = scene.surfaces![0]!;
+    const odd: ProbeScene = { ...scene, surfaces: [{ ...face, _FACE_CONFIDENCE: [0.9, 0.1, 1] }] };
+    const layers = buildDeckLayers(odd, options);
+    const data = (id: string) =>
+      (layers.find((item) => (item as { id?: string }).id === id) as unknown as { props: { data: { fillColor: number[] }[] } }).props.data;
+    const faces = data('test:surface:surface/test');
+    expect(faces[0]?.fillColor).toEqual(confidenceRgba(0.33333, 0));
+    expect(faces[1]?.fillColor).toEqual(confidenceRgba(2 / 3, 2));
+  });
+
   it('hatches low faces only', () => {
     const hatches = layerData('test:surface-confidence:surface/test');
     expect(hatches).toHaveLength(3);

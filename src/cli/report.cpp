@@ -36,9 +36,6 @@ namespace
 
 using Clock = std::chrono::steady_clock;
 
-// BRIEF §0.5 / #171 default: below it confidence is never silently promoted.
-constexpr double kLowConfidenceCutoff = 0.55;
-
 // One surface's measured row. Quality metrics exist for both surfaces; invariants, confidence and
 // channel axes are product-only (naive has no uncertainty model and no axis detector).
 struct SurfaceRow
@@ -128,7 +125,7 @@ void measureInvariants(const SurfaceBuild &built, const SparseChart &chart, Surf
 }
 
 // Segment confidence of the product isobaths: mean and 10th percentile of the per-segment means,
-// plus the share of segments whose worst sample falls under the low-confidence cutoff.
+// plus the share of segments of the assumed class (#257), the one that is drawn as uncertain.
 void measureConfidence(const SurfaceBuild &built, SurfaceRow &row)
 {
   std::vector<double> means;
@@ -138,7 +135,7 @@ void measureConfidence(const SurfaceBuild &built, SurfaceRow &row)
     for (const IsoSeg &seg : level.segs)
     {
       means.push_back(seg.meanConfidence); // attached by buildSurface
-      low += seg.minConfidence < kLowConfidenceCutoff ? 1 : 0;
+      low += seg.evidence == EvidenceClass::Assumed ? 1 : 0;
     }
   }
   if (means.empty())

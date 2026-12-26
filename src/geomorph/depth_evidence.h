@@ -26,7 +26,7 @@ struct DepthEvidence
   double stepM = 0.0;                            // between the levels of bounded ground
   double widthM = 0.0;                           // water between the lines around the place; 0 outside all lines
   double soundingM = -1.0;                       // to the nearest charted sounding in sight
-  double isobathM = -1.0;                        // to the nearest isobath of this water; a shore is not a depth
+  double isobathM = -1.0; // to the nearest isobath of this water, exactly 0 on it; a shore is not a depth
 };
 
 // The lines of the chart are triangulated without the soundings. A triangle with corners on two levels has the depth
@@ -50,6 +50,7 @@ private:
   {
     std::vector<std::array<double, 2>> soundings;
     SegmentIndex soundingIndex;
+    std::vector<Segment> isobaths; // grid, in the order of the index
     SegmentIndex isobathIndex;
   };
 
@@ -60,10 +61,12 @@ private:
   void judge();
   // Greatest difference of level between the corners of a face; the shore counts as 0 m only on request.
   [[nodiscard]] double levelStep(int face, bool withShore) const;
+  [[nodiscard]] bool isBlunt(const std::array<Point, 3> &corner, std::size_t k) const;
   [[nodiscard]] int acrossBend(int face) const;
   [[nodiscard]] double widthAt(int face) const;
   [[nodiscard]] std::array<double, 2> world(std::array<double, 2> g) const;
   [[nodiscard]] std::array<double, 2> world(Point p) const;
+  [[nodiscard]] double isobathDistance(const Water &water, std::array<double, 2> grid) const;
   [[nodiscard]] double soundingDistance(const Water &water, std::array<double, 2> grid, Point eye, double reachM) const;
 
   Quantizer quant_;

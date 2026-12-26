@@ -20,7 +20,7 @@ between them. On hidden soundings green and amber did not differ in error relati
 | GeoJSON (`leadline export`, web client) | `mean_confidence`, `min_confidence`, `evidence` as string | | |
 | FlatGeobuf | columns `confidence` (mean), `min_confidence`, `evidence` as string | | |
 | GLB (`leadline export`, web client) | | `_CONFIDENCE`, `_EVIDENCE` | glTF has no attribute per triangle: `extras.faceConfidence` and `extras.faceEvidence` name two accessors, `extras.evidenceClasses` the classes in order |
-| VTK | | | cell scalars `confidence`, `evidence` |
+| VTK (`vtk-export`), of `z_naive` | | `POINT_DATA` scalars `confidence`, `evidence` | `CELL_DATA` scalars `confidence`, `evidence` |
 | service worker, `/recompute` (JSON) | `_CONFIDENCE` (mean), `_MIN_CONFIDENCE`, `_EVIDENCE` of a line primitive | `_CONFIDENCE`, `_EVIDENCE` | `_FACE_CONFIDENCE`, `_FACE_EVIDENCE` |
 
 - A segment has five samples: minimum of the number, the weakest class, and the mean, which is held under the top of that class.
