@@ -203,6 +203,7 @@ add_library(leadline_lab
   src/validate/section_probe.cpp
   src/validate/kink_audit.cpp
   src/validate/iso_quality.cpp
+  src/validate/isobath_corners.cpp
 )
 target_include_directories(leadline_lab PUBLIC src)
 target_link_libraries(leadline_lab PUBLIC leadline_product)
@@ -510,6 +511,9 @@ target_link_libraries(isobath_curve_probe PRIVATE leadline_lab)
 # --- #198: order-invariant isobath shape-quality measurer ---------------------------
 add_executable(iso_quality tools/iso_quality.cpp)
 target_link_libraries(iso_quality PRIVATE leadline_lab)
+# --- #288: corners of the isobaths of a built surface ---
+add_executable(isobath_corners tools/isobath_corners.cpp)
+target_link_libraries(isobath_corners PRIVATE leadline_lab)
 # --- #232: wrinkle separating tests (DDT flips and forced cavity vertex on frozen sites) ---
 add_executable(wrinkle_lab tools/wrinkle_lab.cpp)
 target_link_libraries(wrinkle_lab PRIVATE leadline_lab)
