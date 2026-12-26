@@ -168,6 +168,7 @@ add_library(leadline_product
   src/geomorph/water_reach.cpp
   src/validate/isobath_invariants.cpp
   src/validate/isobath_land_check.cpp
+  src/validate/sounding_spikes.cpp
   src/validate/strip_bench.cpp
   src/routing/passability.cpp
   src/routing/route.cpp
