@@ -2,7 +2,7 @@
 
 Author decision #194: a zero-width CATSLC 4 linear pier is treated as a pile-supported/open
 structure, not as a vertical seabed wall.
-Author decision #291: an SLCONS object with WATLEV=3 (always under water/submerged) is never a
+Rule #291: an SLCONS object with WATLEV=3 (always under water/submerged) is never a
 hard wall, neither as line nor as polygon.
 """
 import math
