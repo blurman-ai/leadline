@@ -237,6 +237,10 @@ target_link_libraries(leadline PRIVATE leadline_product)
 add_executable(product_perf_gate tools/product_perf_gate.cpp)
 target_link_libraries(product_perf_gate PRIVATE leadline_product)
 
+# --- #289: test of spikes at soundings on the product surface ---
+add_executable(sounding_spikes tools/sounding_spikes.cpp)
+target_link_libraries(sounding_spikes PRIVATE leadline_product)
+
 if(LEADLINE_BUILD_LABS)
 
 add_executable(leadline-lab
@@ -649,6 +653,7 @@ add_executable(leadline_tests
   tests/strip_relax_test.cpp
   tests/strip_pipeline_test.cpp
   tests/isobath_invariant_test.cpp
+  tests/sounding_spikes_test.cpp
   tests/insert_scheduler_test.cpp
   tests/local_relax_test.cpp
   tests/param_schema_test.cpp

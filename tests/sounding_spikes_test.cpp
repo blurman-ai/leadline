@@ -1,0 +1,341 @@
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+#include "cdt.h"
+#include "chart.h"
+#include "test_harness.h"
+#include "tin_build.h"
+#include "validate/sounding_spikes.h"
+
+using namespace leadline;
+
+namespace
+{
+
+constexpr double kPi = 3.14159265358979323846;
+
+struct Scene
+{
+  TinField tin;
+  SparseChart chart;
+};
+
+Scene gridScene(int n, std::int64_t step, const std::function<double(double, double)> &fn,
+                const std::vector<Point> &soundingPositions)
+{
+  Scene scene;
+  const int nv = n * n;
+  std::vector<Point> vertices;
+  std::vector<double> depth;
+  vertices.reserve(static_cast<std::size_t>(nv));
+  depth.reserve(static_cast<std::size_t>(nv));
+  for (int j = 0; j < n; ++j)
+  {
+    for (int i = 0; i < n; ++i)
+    {
+      const Point p{static_cast<std::int64_t>(i) * step, static_cast<std::int64_t>(j) * step};
+      vertices.push_back(p);
+      depth.push_back(fn(static_cast<double>(p.x), static_cast<double>(p.y)));
+    }
+  }
+  std::vector<Triangle> triangles;
+  for (int j = 0; j + 1 < n; ++j)
+  {
+    for (int i = 0; i + 1 < n; ++i)
+    {
+      const int a = j * n + i;
+      const int b = a + 1;
+      const int d = (j + 1) * n + i;
+      const int c = d + 1;
+      triangles.push_back(Triangle{a, b, c});
+      triangles.push_back(Triangle{a, c, d});
+    }
+  }
+  ConstrainedTriangulation ct;
+  ct.mesh.vertices = std::move(vertices);
+  ct.mesh.triangles = std::move(triangles);
+  scene.tin = buildTinField(std::move(ct), std::move(depth));
+  for (const Point &p : soundingPositions)
+  {
+    scene.chart.soundings.push_back(Sounding{p, fn(static_cast<double>(p.x), static_cast<double>(p.y))});
+  }
+  return scene;
+}
+
+// Radial cone of total height `height`: apex at the centre, base at ring 1, flat base beyond it.
+// Rings 1..rings give interior flat control nodes far from the apex.
+Scene radialConeScene(double baseDepth, double height, bool pit, std::int64_t centerX, std::int64_t centerY,
+                      std::int64_t radius, int spokes, int rings)
+{
+  Scene scene;
+  const double apex = pit ? baseDepth + height : baseDepth - height;
+  std::vector<Point> vertices;
+  std::vector<double> depth;
+  vertices.push_back(Point{centerX, centerY});
+  depth.push_back(apex);
+  for (int k = 1; k <= rings; ++k)
+  {
+    for (int s = 0; s < spokes; ++s)
+    {
+      const double angle = 2.0 * kPi * static_cast<double>(s) / static_cast<double>(spokes);
+      const double r = static_cast<double>(radius * k);
+      vertices.push_back(Point{centerX + static_cast<std::int64_t>(std::llround(r * std::cos(angle))),
+                               centerY + static_cast<std::int64_t>(std::llround(r * std::sin(angle)))});
+      depth.push_back(baseDepth);
+    }
+  }
+  std::vector<Triangle> triangles;
+  for (int s = 0; s < spokes; ++s)
+  {
+    const int a = 1 + s;
+    const int b = 1 + (s + 1) % spokes;
+    triangles.push_back(Triangle{0, a, b});
+  }
+  for (int k = 1; k < rings; ++k)
+  {
+    for (int s = 0; s < spokes; ++s)
+    {
+      const int inner = 1 + (k - 1) * spokes + s;
+      const int innerNext = 1 + (k - 1) * spokes + (s + 1) % spokes;
+      const int outer = 1 + k * spokes + s;
+      const int outerNext = 1 + k * spokes + (s + 1) % spokes;
+      triangles.push_back(Triangle{inner, outer, outerNext});
+      triangles.push_back(Triangle{inner, outerNext, innerNext});
+    }
+  }
+  ConstrainedTriangulation ct;
+  ct.mesh.vertices = std::move(vertices);
+  ct.mesh.triangles = std::move(triangles);
+  scene.tin = buildTinField(std::move(ct), std::move(depth));
+  scene.chart.soundings.push_back(Sounding{Point{centerX, centerY}, apex});
+  return scene;
+}
+
+void scaleScene(Scene &scene, std::int64_t factor)
+{
+  for (Point &p : scene.tin.ct.mesh.vertices)
+  {
+    p.x *= factor;
+    p.y *= factor;
+  }
+  for (Sounding &s : scene.chart.soundings)
+  {
+    s.pos.x *= factor;
+    s.pos.y *= factor;
+  }
+}
+
+const SoundingSpikeRecord &recordAt(const SoundingSpikeResult &result, int index)
+{
+  return result.records[static_cast<std::size_t>(index)];
+}
+
+} // namespace
+
+LL_TEST(sounding_spikes_plane_reports_nothing_and_classes_apart)
+{
+  const std::vector<Point> positions = {Point{100, 100}, Point{120, 140}, Point{80, 160}, Point{140, 80}};
+  const Scene scene = gridScene(21, 10, [](double x, double y) { return 10.0 + 0.05 * x + 0.02 * y; }, positions);
+  const std::vector<SoundingSpikeClass> classes = {SoundingSpikeClass::Ordinary, SoundingSpikeClass::Bank,
+                                                   SoundingSpikeClass::Pit, SoundingSpikeClass::Unknown};
+  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart, classes);
+  REQUIRE(result.records.size() == 4);
+  for (int i = 0; i < 4; ++i)
+  {
+    CHECK(recordAt(result, i).soundingIndex == i);
+    CHECK(recordAt(result, i).soundingClass == classes[static_cast<std::size_t>(i)]);
+    CHECK(recordAt(result, i).judged);
+    CHECK(!recordAt(result, i).standingOut);
+    CHECK(std::fabs(recordAt(result, i).value) < 1e-9);
+  }
+  for (int c = 0; c < kSoundingSpikeClassCount; ++c)
+  {
+    const SoundingSpikeClassTotal &t = result.totals[static_cast<std::size_t>(c)];
+    CHECK(t.soundings == 1);
+    CHECK(t.judged == 1);
+    CHECK(t.standingOut == 0);
+    CHECK(t.notJudged == 0);
+  }
+  CHECK(result.judged == 4);
+  CHECK(result.standingOut == 0);
+}
+
+LL_TEST(sounding_spikes_parabolic_bowl_is_not_a_spike)
+{
+  const Scene scene = gridScene(21, 10,
+                                [](double x, double y)
+                                {
+                                  const double dx = x - 100.0;
+                                  const double dy = y - 100.0;
+                                  return 20.0 + 0.002 * (dx * dx + dy * dy);
+                                },
+                                {Point{100, 100}, Point{130, 100}});
+  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+  REQUIRE(result.records.size() == 2);
+  for (const SoundingSpikeRecord &r : result.records)
+  {
+    CHECK(r.judged);
+    CHECK(!r.standingOut);
+  }
+}
+
+LL_TEST(sounding_spikes_channel_is_not_a_spike)
+{
+  const Scene scene = gridScene(21, 10,
+                                [](double x, double y)
+                                {
+                                  (void)x;
+                                  return 10.0 + 0.08 * std::fabs(y - 100.0);
+                                },
+                                {Point{100, 100}, Point{140, 130}, Point{60, 70}});
+  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+  REQUIRE(result.records.size() == 3);
+  for (const SoundingSpikeRecord &r : result.records)
+  {
+    CHECK(r.judged);
+    CHECK(!r.standingOut);
+  }
+}
+
+LL_TEST(sounding_spikes_foot_of_slope_is_not_a_spike)
+{
+  const Scene scene = gridScene(21, 10,
+                                [](double x, double y)
+                                {
+                                  (void)y;
+                                  return x <= 100.0 ? 15.0 : 15.0 + 0.1 * (x - 100.0);
+                                },
+                                {Point{100, 100}, Point{100, 160}, Point{80, 160}, Point{130, 160}});
+  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+  REQUIRE(result.records.size() == 4);
+  for (const SoundingSpikeRecord &r : result.records)
+  {
+    CHECK(r.judged);
+    CHECK(!r.standingOut);
+  }
+}
+
+LL_TEST(sounding_spikes_bank_cone_found_with_sign_and_height)
+{
+  const double height = 8.0;
+  const Scene scene = radialConeScene(20.0, height, false, 5000, 5000, 1000, 24, 8);
+  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart, {SoundingSpikeClass::Bank});
+  REQUIRE(result.records.size() == 1);
+  const SoundingSpikeRecord &r = recordAt(result, 0);
+  CHECK(r.judged);
+  CHECK(r.standingOut);
+  CHECK(r.value > 0.0);
+  CHECK(r.value > 0.5 * height);
+  CHECK(std::fabs(r.value - 0.75 * height) < 0.05 * height);
+  CHECK(result.totals[static_cast<std::size_t>(SoundingSpikeClass::Bank)].standingOut == 1);
+}
+
+LL_TEST(sounding_spikes_pit_cone_found_with_negative_sign_and_height)
+{
+  const double height = 8.0;
+  const Scene scene = radialConeScene(20.0, height, true, 5000, 5000, 1000, 24, 8);
+  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart, {SoundingSpikeClass::Pit});
+  REQUIRE(result.records.size() == 1);
+  const SoundingSpikeRecord &r = recordAt(result, 0);
+  CHECK(r.judged);
+  CHECK(r.standingOut);
+  CHECK(r.value < 0.0);
+  CHECK(std::fabs(r.value) > 0.5 * height);
+  CHECK(std::fabs(r.value + 0.75 * height) < 0.05 * height);
+  CHECK(result.totals[static_cast<std::size_t>(SoundingSpikeClass::Pit)].standingOut == 1);
+}
+
+LL_TEST(sounding_spikes_result_is_unchanged_when_scene_scales_by_ten)
+{
+  Scene scene = radialConeScene(20.0, 8.0, false, 5000, 5000, 1000, 24, 8);
+  const SoundingSpikeResult before = measureSoundingSpikes(scene.tin, scene.chart);
+  scaleScene(scene, 10);
+  const SoundingSpikeResult after = measureSoundingSpikes(scene.tin, scene.chart);
+  REQUIRE(before.records.size() == 1);
+  REQUIRE(after.records.size() == 1);
+  CHECK(before.records[0].judged == after.records[0].judged);
+  CHECK(before.records[0].standingOut == after.records[0].standingOut);
+  CHECK(std::fabs(before.records[0].value - after.records[0].value) <=
+        1e-3 * std::max(1.0, std::fabs(before.records[0].value)));
+  CHECK(std::fabs(before.records[0].limit - after.records[0].limit) <=
+        1e-9 * std::max(1.0, std::fabs(before.records[0].value)));
+  CHECK(std::fabs(before.records[0].localSpacingM * 10.0 - after.records[0].localSpacingM) <=
+        1e-2 * after.records[0].localSpacingM);
+}
+
+LL_TEST(sounding_spikes_shore_wall_and_chart_edge_soundings_are_not_judged)
+{
+  const std::vector<Point> positions = {Point{0, 100}, Point{100, 100}, Point{60, 100}, Point{140, 100},
+                                        Point{150, 150}};
+  Scene scene = gridScene(
+      21, 10,
+      [](double x, double y)
+      {
+        (void)y;
+        return 10.0 + 0.01 * x;
+      },
+      positions);
+  LandArea land;
+  const Point a{150, 0};
+  const Point b{200, 0};
+  const Point c{200, 200};
+  const Point d{150, 200};
+  land.boundary = {Segment{a, b}, Segment{b, c}, Segment{c, d}, Segment{d, a}};
+  scene.chart.land.push_back(land);
+  Wall wall;
+  wall.type = WallType::Quay;
+  wall.drySideHeightM = 0.0;
+  wall.line = {Point{50, 50}, Point{50, 150}};
+  scene.chart.walls.push_back(wall);
+  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+  REQUIRE(result.records.size() == 5);
+  for (const int i : {0, 2, 3, 4})
+  {
+    CHECK(!recordAt(result, i).judged);
+    CHECK(!recordAt(result, i).standingOut);
+    CHECK(recordAt(result, i).reason == SoundingSpikeReason::LeavesWater);
+  }
+  CHECK(recordAt(result, 1).judged);
+  CHECK(!recordAt(result, 1).standingOut);
+}
+
+LL_TEST(sounding_spikes_few_control_nodes_are_not_judged)
+{
+  std::vector<Point> all;
+  for (int j = 0; j < 7; ++j)
+  {
+    for (int i = 0; i < 7; ++i)
+    {
+      all.push_back(Point{static_cast<std::int64_t>(i) * 10, static_cast<std::int64_t>(j) * 10});
+    }
+  }
+  const Scene scene = gridScene(7, 10, [](double x, double y) { return 10.0 + 0.01 * x + 0.005 * y; }, all);
+  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+  REQUIRE(result.records.size() == 49);
+  CHECK(result.controlNodes == 0);
+  const SoundingSpikeRecord &middle = recordAt(result, 24);
+  CHECK(!middle.judged);
+  CHECK(!middle.standingOut);
+  CHECK(middle.reason == SoundingSpikeReason::InsufficientControls);
+}
+
+LL_TEST(sounding_spikes_output_is_deterministic)
+{
+  const Scene scene =
+      gridScene(15, 10, [](double x, double y) { return 10.0 + 0.03 * x - 0.02 * y; }, {Point{70, 70}, Point{90, 110}});
+  const SoundingSpikeResult a = measureSoundingSpikes(scene.tin, scene.chart);
+  const SoundingSpikeResult b = measureSoundingSpikes(scene.tin, scene.chart);
+  REQUIRE(a.records.size() == b.records.size());
+  for (std::size_t i = 0; i < a.records.size(); ++i)
+  {
+    CHECK(a.records[i].soundingIndex == b.records[i].soundingIndex);
+    CHECK(a.records[i].judged == b.records[i].judged);
+    CHECK(a.records[i].standingOut == b.records[i].standingOut);
+    CHECK(a.records[i].value == b.records[i].value);
+    CHECK(a.records[i].limit == b.records[i].limit);
+  }
+  CHECK(a.controlNodes == b.controlNodes);
+}
