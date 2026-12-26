@@ -36,7 +36,7 @@ No constant is new. `channel_ways` gives the lines, `channel_middle` still gives
 
 US5AK1NB: `arm` 1 → 0, `beside` 0 → 1 where a branch comes in beside the pointed end of the arm.
 
-The first count gave 43 channels with an arm deeper than the way taken, over nested levels. It took the deepest sounding of the arm and the median of the channel. In 9 of them the line now goes another way. In the others the chart tells no deeper pass over an equal length, or the arm has a line of a deeper level already. With them, 29 channels fork.
+The first count gave 43 channels with an arm deeper than the way taken. Channels lie inside each other, one per level: these are 34 different arms. A separate tool on the code of #118 counted them, from the deepest sounding of the arm against the median of the channel. By the rule above 9 of the 43 (6 of the 34 arms) change the line. In the others the chart tells no deeper pass over an equal length. In all 29 channels fork, those included.
 
 `check_thalwegs.py --channels PAIRS` holds every channel line against the deeper water beside it and against the channel lines that join it. It shares no code with `src/`. Climbs of channel lines are told as a number and are no fault: 694 of 1052 go over a sill, because a channel joins pools and has no direction.
 
@@ -44,3 +44,6 @@ The first count gave 43 channels with an arm deeper than the way taken, over nes
 
 - 14 places. In 9 of them two channels found apart meet, and the deeper one is called the branch; the lines on the map are the same either way. The other 5 are deep water beside the axis, as in #272; only two of them were looked at on the map.
 - `slope` on GR3CFQQK (69048, 96855): a line from a head now joins a nearer channel line and passes a slope, 29.0 > 20.1 m.
+- A channel line ends where one of its two banks ends. On US5AK1NB that is at (8023, 6588), about 700 m before the edge of the chart: the 18.2 m isobath of the south shore is cut off there at (8697, 6025) and that of the island turns north. The soundings of 140 m farther east have no second bank.
+- On GR3CFQQK the line bends near (37700, 55470) and (57200, 98900), where it enters the pointed end of the 20 m isobath. The water is 20 m and deeper there, but the bend follows the shape of the isobath and no sounding.
+- A line that ends on another channel line has rank 0 (its kind) and `joins` >= 0. A drawing that takes its width from the rank alone shows a branch as wide as the main line.
