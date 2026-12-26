@@ -25,7 +25,7 @@ inside `src/interpolate/insert_generators.cpp`.
 - Add a dated `DECISIONS.md` entry referencing `backlog/glm/228/`, the last commit that has the code,
   and the mode-12 note (exact-level corner lowered from ~75° to 47.73°) for #288.
 - List (without deleting) every other off-by-default or unused option/module in
-  `backlog/wip/290_switched_off_experiments.md`.
+  `backlog/completed/290_switched_off_experiments.md`.
 
 ## Not here
 
@@ -41,4 +41,4 @@ inside `src/interpolate/insert_generators.cpp`.
 - [x] `leadline densify` and surfaces `tension`, `canonical`, `strip`, `clough-tocher`, `naive` produce
   byte-identical output before and after (normalising `git_describe` in `META`).
 - [x] All unit tests pass and `scripts/stage_check.sh` / `scripts/test-stage-check.sh` pass.
-- [x] `DECISIONS.md` entry added and `backlog/wip/290_switched_off_experiments.md` written.
+- [x] `DECISIONS.md` entry added and `backlog/completed/290_switched_off_experiments.md` written.
