@@ -57,6 +57,7 @@ product breaks the rule today.
 | J2 | Judge against the rule itself (breaches: 0), the version before, mesh nodes without soundings, and the real bottom: survey and hidden soundings. | author, 2026-12-26 |
 | J3 | Judge the worst place and look at the map. A flaw in the picture is a cause to find and not a frame to move. | BRIEF 0.1; author |
 | J4 | A flat bay is shown as uncertain whatever fills it. | author, 2026-12-24 |
+| J5 | **Order of work: classification, smoothness, confidence; accuracy of depths after that.** Until the rules S and I hold, the hold-out gate (#161) is run and written down and does not stop a change that removes breaches. Charted depths stay exact all the while, and nobody claims accuracy. | author, 2026-12-26 |
 
 ## Known contradictions, to be removed
 
