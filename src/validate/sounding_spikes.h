@@ -20,13 +20,17 @@ struct TinField;
 // Refine the angle around the direction with the smallest |n| at about 1 degree and take the
 // minimum. The sounding stands out only when n(d) has one strict sign in all sampled directions;
 // value is the smallest |n(d)|, positive when the sounding is shallower than its surroundings,
-// negative when deeper. r is the median world length of the TIN edges incident to the site (M1: no
-// fixed metres).
+// negative when deeper. r follows the chart, not the mesh: r is one third of the distance from the
+// sounding to its nearest other charted object (another sounding, an isobath vertex or segment, a
+// wall). Then +-2r stays inside the ring of charted neighbours and the same bottom gives the same
+// value on any mesh of the same chart; a finer mesh cannot shrink r and hide a spike (M1: no fixed
+// metres).
 //
 // Limit: the 99th percentile of the same |value| at free mesh nodes farther than twice their
-// local spacing from charted soundings and lines, at comparable local slope. Its floor is always
-// 0.05 m, half the S-57 SOMF=10 depth step (kChartedDepthFloorM). With fewer than 8 control nodes
-// no limit exists.
+// chart radius from charted soundings and lines, at comparable local slope. A control node takes
+// the r of the nearest chart sounding, so controls use the chart's distribution of sounding radii
+// and not their own mesh spacing. Its floor is always 0.05 m, half the S-57 SOMF=10 depth step
+// (kChartedDepthFloorM). With fewer than 8 control nodes no limit exists.
 //
 // Not judged: any ray leaves the water (outside the TIN hull, inside or across land or a wall), the
 // sounding is not on the surface, or there are too few control nodes. Classes (ordinary, bank, pit,

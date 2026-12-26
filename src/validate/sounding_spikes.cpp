@@ -33,6 +33,7 @@ constexpr int kMinControls = 8;
 constexpr double kLimitQuantile = 0.99;
 constexpr double kRefineStep = kPi / 180.0;
 constexpr int kRefineHalfSteps = 30;
+constexpr double kChartRadiusFraction = 1.0 / 3.0;
 [[nodiscard]] WorldPoint worldOf(const Quantizer &q, const Point &p)
 {
   return WorldPoint{q.toWorldX(p.x), q.toWorldY(p.y)};
@@ -169,29 +170,102 @@ private:
   std::vector<std::pair<Point, Point>> barrierGrid_;
   std::set<PointKey> nodes_;
 };
-[[nodiscard]] std::vector<double> computeSpacings(const TinField &tin, const Quantizer &q)
+[[nodiscard]] std::vector<SegWorld> chartObjectSegments(const SparseChart &chart, const Quantizer &q)
 {
-  const std::vector<Point> &vertices = tin.ct.mesh.vertices;
-  std::vector<std::vector<double>> incident(vertices.size());
-  for (const Triangle &t : tin.ct.mesh.triangles)
+  std::vector<SegWorld> segments;
+  for (const Contour &contour : chart.contours)
+    for (const Segment &segment : contour.segments)
+      segments.push_back({worldOf(q, segment.a), worldOf(q, segment.b)});
+  for (const Wall &wall : chart.walls)
   {
-    const std::size_t ids[3] = {static_cast<std::size_t>(t.a), static_cast<std::size_t>(t.b),
-                                static_cast<std::size_t>(t.c)};
-    for (int k = 0; k < 3; ++k)
+    if (wall.line.empty())
+      continue;
+    if (wall.line.size() == 1)
     {
-      const std::size_t u = ids[k];
-      const std::size_t v = ids[(k + 1) % 3];
-      const double len = strip_detail::worldLen(q, static_cast<double>(vertices[u].x - vertices[v].x),
-                                                static_cast<double>(vertices[u].y - vertices[v].y));
-      incident[u].push_back(len);
-      incident[v].push_back(len);
+      const WorldPoint p = worldOf(q, wall.line[0]);
+      segments.push_back({p, p});
+      continue;
+    }
+    for (std::size_t k = 0; k + 1 < wall.line.size(); ++k)
+      segments.push_back({worldOf(q, wall.line[k]), worldOf(q, wall.line[k + 1])});
+  }
+  return segments;
+}
+struct ChartSpacing
+{
+  explicit ChartSpacing(const SparseChart &chart, const Quantizer &q)
+  {
+    buildSoundings(chart, q);
+    buildOthers(chart, q);
+    assignRadii(chart.soundings.size());
+    buildUsable();
+  }
+  void buildSoundings(const SparseChart &chart, const Quantizer &q)
+  {
+    std::vector<SegWorld> segments;
+    soundingWorld.reserve(chart.soundings.size());
+    segments.reserve(chart.soundings.size());
+    WorldPoint mn{std::numeric_limits<double>::max(), std::numeric_limits<double>::max()};
+    WorldPoint mx{std::numeric_limits<double>::lowest(), std::numeric_limits<double>::lowest()};
+    for (const Sounding &sounding : chart.soundings)
+    {
+      const WorldPoint world = worldOf(q, sounding.pos);
+      soundingWorld.push_back(world);
+      segments.push_back({world, world});
+      mn = {std::min(mn[0], world[0]), std::min(mn[1], world[1])};
+      mx = {std::max(mx[0], world[0]), std::max(mx[1], world[1])};
+    }
+    soundingIndex.build(segments);
+    reachM = std::hypot(mx[0] - mn[0], mx[1] - mn[1]) * (1.0 + 1e-12);
+  }
+  void buildOthers(const SparseChart &chart, const Quantizer &q) { otherIndex.build(chartObjectSegments(chart, q)); }
+  void assignRadii(std::size_t count)
+  {
+    radii.assign(count, 0.0);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+      double nearest = std::numeric_limits<double>::infinity();
+      const double point =
+          soundingIndex.nearestAccepted(soundingWorld[i], reachM, [i](std::size_t id) { return id != i; });
+      if (point >= 0.0)
+        nearest = std::min(nearest, point);
+      std::array<double, 2> hit{};
+      if (!otherIndex.empty() && otherIndex.nearest(soundingWorld[i], hit))
+        nearest = std::min(nearest, std::sqrt(dist2(soundingWorld[i], hit)));
+      if (std::isfinite(nearest) && nearest > 0.0)
+        radii[i] = nearest * kChartRadiusFraction;
     }
   }
-  std::vector<double> out(vertices.size(), 0.0);
-  for (std::size_t i = 0; i < vertices.size(); ++i)
-    out[i] = quantile(incident[i], 0.5);
-  return out;
-}
+  void buildUsable()
+  {
+    std::vector<SegWorld> segments;
+    usableIds.clear();
+    for (std::size_t i = 0; i < radii.size(); ++i)
+    {
+      if (radii[i] > 0.0)
+      {
+        usableIds.push_back(i);
+        segments.push_back({soundingWorld[i], soundingWorld[i]});
+      }
+    }
+    usableIndex.build(segments);
+  }
+  [[nodiscard]] double controlRadius(const WorldPoint &p) const
+  {
+    std::array<double, 2> hit{};
+    std::size_t id = 0;
+    if (usableIndex.empty() || !usableIndex.nearestWithId(p, hit, id))
+      return 0.0;
+    return radii[usableIds[id]];
+  }
+  std::vector<double> radii;
+  std::vector<WorldPoint> soundingWorld;
+  SegmentIndex otherIndex;
+  SegmentIndex soundingIndex;
+  SegmentIndex usableIndex;
+  std::vector<std::size_t> usableIds;
+  double reachM = 0.0;
+};
 [[nodiscard]] std::vector<std::vector<double>> computeEdgeAngles(const TinField &tin, const Quantizer &q)
 {
   const std::vector<Point> &vertices = tin.ct.mesh.vertices;
@@ -251,8 +325,8 @@ struct SiteSample
 struct SiteContext
 {
   SiteContext(const TinField &tinIn, const SparseChart &chartIn, const Quantizer &quantIn)
-      : tin(&tinIn), chart(&chartIn), quant(quantIn), guard(chartIn, quantIn), dcel(buildDcel(tinIn.ct)),
-        spacings(computeSpacings(tinIn, quantIn)), edgeAngles(computeEdgeAngles(tinIn, quantIn)),
+      : tin(&tinIn), chart(&chartIn), quant(quantIn), guard(chartIn, quantIn), chartSpacing(chartIn, quantIn),
+        dcel(buildDcel(tinIn.ct)), edgeAngles(computeEdgeAngles(tinIn, quantIn)),
         faceAt(tinIn.ct.mesh.vertices.size(), -1), depthRange(depthRangeOf(tinIn))
   {
     for (int i = 0; i < static_cast<int>(tinIn.ct.mesh.vertices.size()); ++i)
@@ -279,8 +353,8 @@ struct SiteContext
   const SparseChart *chart;
   Quantizer quant;
   WaterGuard guard;
+  ChartSpacing chartSpacing;
   Dcel dcel;
-  std::vector<double> spacings;
   std::vector<std::vector<double>> edgeAngles;
   std::map<PointKey, int> vertexAt;
   std::vector<int> faceAt;
@@ -385,11 +459,10 @@ struct Ray
   out.inWater = true;
   return true;
 }
-[[nodiscard]] SiteSample measureSite(const SiteContext &ctx, int vertex)
+[[nodiscard]] SiteSample measureSite(const SiteContext &ctx, int vertex, double r)
 {
   SiteSample out;
   const Point &p = ctx.tin->ct.mesh.vertices[static_cast<std::size_t>(vertex)];
-  const double r = ctx.spacings[static_cast<std::size_t>(vertex)];
   if (!(r > 0.0))
     return out;
   const WorldPoint world = worldOf(ctx.quant, p);
@@ -415,12 +488,13 @@ struct ControlSample
   for (int v = 0; v < static_cast<int>(vertices.size()); ++v)
   {
     const Point &p = vertices[static_cast<std::size_t>(v)];
-    const double r = ctx.spacings[static_cast<std::size_t>(v)];
+    const WorldPoint world = worldOf(ctx.quant, p);
+    const double r = ctx.chartSpacing.controlRadius(world);
     if (ctx.guard.isChartNode(p) || !(r > 0.0))
       continue;
-    if (ctx.guard.lineDistance(worldOf(ctx.quant, p)) <= 2.0 * r)
+    if (ctx.guard.lineDistance(world) <= 2.0 * r)
       continue;
-    const SiteSample sample = measureSite(ctx, v);
+    const SiteSample sample = measureSite(ctx, v, r);
     if (sample.inWater)
       controls.push_back(ControlSample{sample.slope, std::fabs(sample.value)});
   }
@@ -563,7 +637,13 @@ void judgeSample(const SiteContext &ctx, const ControlPopulation &population, co
     record.reason = SoundingSpikeReason::NotOnSurface;
     return record;
   }
-  judgeSample(ctx, population, measureSite(ctx, it->second), record);
+  const double r = ctx.chartSpacing.radii[static_cast<std::size_t>(index)];
+  if (!(r > 0.0))
+  {
+    record.reason = SoundingSpikeReason::InsufficientControls;
+    return record;
+  }
+  judgeSample(ctx, population, measureSite(ctx, it->second, r), record);
   return record;
 }
 } // namespace

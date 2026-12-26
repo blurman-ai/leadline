@@ -67,6 +67,26 @@ Scene gridScene(int n, std::int64_t step, const std::function<double(double, dou
   return scene;
 }
 
+void addSquareContour(Scene &scene, Point centre, std::int64_t halfSide)
+{
+  Contour contour;
+  contour.level = 10.0;
+  const Point a{centre.x - halfSide, centre.y - halfSide};
+  const Point b{centre.x + halfSide, centre.y - halfSide};
+  const Point c{centre.x + halfSide, centre.y + halfSide};
+  const Point d{centre.x - halfSide, centre.y + halfSide};
+  contour.segments = {Segment{a, b}, Segment{b, c}, Segment{c, d}, Segment{d, a}};
+  scene.chart.contours.push_back(contour);
+}
+
+void addContourPoint(Scene &scene, Point point)
+{
+  Contour contour;
+  contour.level = 10.0;
+  contour.segments.push_back(Segment{point, point});
+  scene.chart.contours.push_back(contour);
+}
+
 // Radial cone of total height `height`: apex at the centre, base at ring 1, flat base beyond it.
 // Rings 1..rings give interior flat control nodes far from the apex.
 Scene radialConeScene(double baseDepth, double height, bool pit, std::int64_t centerX, std::int64_t centerY,
@@ -113,6 +133,7 @@ Scene radialConeScene(double baseDepth, double height, bool pit, std::int64_t ce
   ct.mesh.triangles = std::move(triangles);
   scene.tin = buildTinField(std::move(ct), std::move(depth));
   scene.chart.soundings.push_back(Sounding{Point{centerX, centerY}, apex});
+  addContourPoint(scene, Point{centerX + 3 * radius, centerY + 1});
   return scene;
 }
 
@@ -215,6 +236,7 @@ Scene creaseGridScene(double angleDeg, double slope, bool jitter)
   ct.mesh.triangles = std::move(triangles);
   scene.tin = buildTinField(std::move(ct), std::move(depth));
   scene.chart.soundings.push_back(Sounding{Point{100, 100}, fn(100.0, 100.0)});
+  addSquareContour(scene, Point{100, 100}, 30);
   return scene;
 }
 
@@ -362,6 +384,7 @@ Scene sliverFanTentScene(double stretch)
   scene.tin = buildTinField(std::move(ct), std::move(depth));
   scene.chart.soundings.push_back(
       Sounding{Point{static_cast<std::int64_t>(cx), static_cast<std::int64_t>(cy)}, depthAt(0.0, 0.0)});
+  addContourPoint(scene, Point{static_cast<std::int64_t>(cx) + 30, static_cast<std::int64_t>(cy) + 1});
   return scene;
 }
 
@@ -377,18 +400,36 @@ void addPlaneSlope(Scene &scene, double slope)
     s.depth += slope * static_cast<double>(s.pos.x - center.x);
 }
 
+void scalePoint(Point &p, std::int64_t factor)
+{
+  p.x *= factor;
+  p.y *= factor;
+}
+
+void scaleSegments(std::vector<Segment> &segments, std::int64_t factor)
+{
+  for (Segment &s : segments)
+  {
+    scalePoint(s.a, factor);
+    scalePoint(s.b, factor);
+  }
+}
+
 void scaleScene(Scene &scene, std::int64_t factor)
 {
   for (Point &p : scene.tin.ct.mesh.vertices)
-  {
-    p.x *= factor;
-    p.y *= factor;
-  }
+    scalePoint(p, factor);
   for (Sounding &s : scene.chart.soundings)
-  {
-    s.pos.x *= factor;
-    s.pos.y *= factor;
-  }
+    scalePoint(s.pos, factor);
+  for (Contour &c : scene.chart.contours)
+    scaleSegments(c.segments, factor);
+  for (Wall &w : scene.chart.walls)
+    for (Point &p : w.line)
+      scalePoint(p, factor);
+  for (LandArea &l : scene.chart.land)
+    scaleSegments(l.boundary, factor);
+  for (DeparePolygon &d : scene.chart.depare)
+    scaleSegments(d.boundary, factor);
 }
 
 const SoundingSpikeRecord &recordAt(const SoundingSpikeResult &result, int index)
@@ -560,14 +601,17 @@ LL_TEST(sounding_spikes_shore_wall_and_chart_edge_soundings_are_not_judged)
   scene.chart.walls.push_back(wall);
   const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
   REQUIRE(result.records.size() == 5);
-  for (const int i : {0, 2, 3, 4})
+  for (const int i : {0, 3, 4})
   {
     CHECK(!recordAt(result, i).judged);
     CHECK(!recordAt(result, i).standingOut);
     CHECK(recordAt(result, i).reason == SoundingSpikeReason::LeavesWater);
   }
-  CHECK(recordAt(result, 1).judged);
-  CHECK(!recordAt(result, 1).standingOut);
+  for (const int i : {1, 2})
+  {
+    CHECK(recordAt(result, i).judged);
+    CHECK(!recordAt(result, i).standingOut);
+  }
 }
 
 LL_TEST(sounding_spikes_few_control_nodes_are_not_judged)
@@ -593,17 +637,25 @@ LL_TEST(sounding_spikes_few_control_nodes_are_not_judged)
 LL_TEST(sounding_spikes_controls_stay_more_than_two_spacings_from_chart_features)
 {
   const auto fn = [](double x, double y) { return 10.0 + 0.01 * x + 0.02 * y; };
-  const Scene plain = gridScene(21, 10, fn, {});
+  const auto seeded = [&]()
+  {
+    Scene scene = gridScene(21, 10, fn, {Point{-100, 100}});
+    addContourPoint(scene, Point{-70, 100});
+    return scene;
+  };
+  const Scene plain = seeded();
   const SoundingSpikeResult base = measureSoundingSpikes(plain.tin, plain.chart);
   REQUIRE(base.controlNodes == 289);
-  Scene lineScene = gridScene(21, 10, fn, {});
+  Scene lineScene = seeded();
   Contour contour;
   contour.level = 10.0;
   contour.segments.push_back(Segment{Point{-10, 100}, Point{210, 100}});
   lineScene.chart.contours.push_back(contour);
   const SoundingSpikeResult withLine = measureSoundingSpikes(lineScene.tin, lineScene.chart);
   CHECK(base.controlNodes - withLine.controlNodes == 5 * 17);
-  const Scene soundingScene = gridScene(21, 10, fn, {Point{100, 100}});
+  Scene soundingScene = seeded();
+  addContourPoint(soundingScene, Point{130, 101});
+  soundingScene.chart.soundings.push_back(Sounding{Point{100, 100}, fn(100.0, 100.0)});
   const SoundingSpikeResult withSounding = measureSoundingSpikes(soundingScene.tin, soundingScene.chart);
   CHECK(base.controlNodes - withSounding.controlNodes == 13);
 }
@@ -648,7 +700,7 @@ LL_TEST(sounding_spikes_plane_crease_at_any_direction_is_not_a_spike)
   CHECK(coneResult.records[0].standingOut);
 }
 
-LL_TEST(sounding_spikes_ray_touching_wall_endpoint_leaves_water)
+LL_TEST(sounding_spikes_wall_distance_sets_the_chart_radius)
 {
   const auto fn = [](double x, double y) { return 12.0 + 0.01 * x + 0.01 * y; };
   Scene scene = gridScene(21, 10, fn, {Point{100, 100}});
@@ -659,8 +711,9 @@ LL_TEST(sounding_spikes_ray_touching_wall_endpoint_leaves_water)
   scene.chart.walls.push_back(wall);
   const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
   REQUIRE(result.records.size() == 1);
-  CHECK(!result.records[0].judged);
-  CHECK(result.records[0].reason == SoundingSpikeReason::LeavesWater);
+  CHECK(result.records[0].judged);
+  CHECK(std::fabs(result.records[0].localSpacingM - 5.0 / 3.0) < 1e-9);
+  CHECK(!result.records[0].standingOut);
 }
 
 LL_TEST(sounding_spikes_ray_through_concave_water_corner_leaves_water)
@@ -674,6 +727,7 @@ LL_TEST(sounding_spikes_ray_through_concave_water_corner_leaves_water)
   const Point d{104, 101};
   land.boundary = {Segment{a, b}, Segment{b, c}, Segment{c, d}, Segment{d, a}};
   scene.chart.land.push_back(land);
+  addSquareContour(scene, Point{100, 100}, 30);
   const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
   REQUIRE(result.records.size() == 1);
   CHECK(!result.records[0].judged);
@@ -732,6 +786,7 @@ LL_TEST(sounding_spikes_elongated_cones_stand_out)
         return 20.0 - std::max(0.0, 1.0 - d) * height;
       };
       Scene scene = gridScene(25, 10, fn, {Point{120, 120}});
+      addSquareContour(scene, Point{120, 120}, 30);
       scaleScene(scene, 1000);
       const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
       REQUIRE(result.records.size() == 1);
@@ -758,6 +813,7 @@ LL_TEST(sounding_spikes_tent_on_crest_and_at_slope_foot_stands_out)
           return 20.0 + background - std::max(0.0, 1.0 - d / 20.0) * height;
         };
         Scene scene = gridScene(25, 10, fn, {Point{120, 120}});
+        addSquareContour(scene, Point{120, 120}, 30);
         scaleScene(scene, 1000);
         const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
         REQUIRE(result.records.size() == 1);
@@ -800,6 +856,68 @@ LL_TEST(sounding_spikes_small_cones_and_pits_on_slopes_stay_spikes)
       }
     }
   }
+}
+
+LL_TEST(sounding_spikes_tent_value_is_same_on_coarse_and_fourfold_finer_mesh)
+{
+  const auto fn = [](double x, double y)
+  {
+    const double d = std::hypot(x - 200.0, y - 200.0);
+    return 20.0 - std::max(0.0, 1.0 - d / 100.0) * 4.0;
+  };
+  const auto makeScene = [&](std::int64_t step)
+  {
+    Scene scene = gridScene(static_cast<int>(400 / step) + 1, step, fn, {Point{200, 200}});
+    addSquareContour(scene, Point{200, 200}, 60);
+    return scene;
+  };
+  Scene coarse = makeScene(20);
+  Scene fine = makeScene(5);
+  const SoundingSpikeResult coarseResult = measureSoundingSpikes(coarse.tin, coarse.chart);
+  const SoundingSpikeResult fineResult = measureSoundingSpikes(fine.tin, fine.chart);
+  REQUIRE(coarseResult.records.size() == 1);
+  REQUIRE(fineResult.records.size() == 1);
+  const SoundingSpikeRecord &a = coarseResult.records[0];
+  const SoundingSpikeRecord &b = fineResult.records[0];
+  CHECK(a.judged);
+  CHECK(b.judged);
+  CHECK(std::fabs(a.localSpacingM - 20.0) < 1e-9);
+  CHECK(std::fabs(b.localSpacingM - 20.0) < 1e-9);
+  CHECK(a.standingOut);
+  CHECK(b.standingOut);
+  const double analytic = 0.4;
+  // The gap is the P1 linearization error of the cone; both values stay near the analytic one.
+  CHECK(std::fabs(a.value - b.value) <= 0.05 * analytic);
+  CHECK(std::fabs(a.value - analytic) <= 0.1 * analytic);
+  CHECK(std::fabs(b.value - analytic) <= 0.1 * analytic);
+}
+
+LL_TEST(sounding_spikes_smooth_hump_is_not_flagged_when_mesh_resolves_it)
+{
+  const auto fn = [](double x, double y)
+  {
+    const double dx = x - 200.0;
+    const double dy = y - 200.0;
+    return 20.0 - 2.0 * std::exp(-(dx * dx + dy * dy) / (2.0 * 40.0 * 40.0));
+  };
+  const auto makeScene = [&](std::int64_t step)
+  {
+    Scene scene = gridScene(static_cast<int>(400 / step) + 1, step, fn, {Point{200, 200}});
+    addSquareContour(scene, Point{200, 200}, 30);
+    return scene;
+  };
+  Scene resolved = makeScene(10);
+  Scene coarse = makeScene(100);
+  const SoundingSpikeResult resolvedResult = measureSoundingSpikes(resolved.tin, resolved.chart);
+  const SoundingSpikeResult coarseResult = measureSoundingSpikes(coarse.tin, coarse.chart);
+  REQUIRE(resolvedResult.records.size() == 1);
+  REQUIRE(coarseResult.records.size() == 1);
+  CHECK(std::fabs(resolvedResult.records[0].localSpacingM - 10.0) < 1e-9);
+  CHECK(std::fabs(coarseResult.records[0].localSpacingM - 10.0) < 1e-9);
+  CHECK(resolvedResult.records[0].judged);
+  CHECK(!resolvedResult.records[0].standingOut);
+  CHECK(coarseResult.records[0].judged);
+  CHECK(coarseResult.records[0].standingOut);
 }
 
 LL_TEST(sounding_spikes_output_is_deterministic)
