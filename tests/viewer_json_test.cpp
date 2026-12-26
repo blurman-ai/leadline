@@ -15,6 +15,7 @@
 #include "densify.h"
 #include "export/viewer_data.h"
 #include "export/viewer_json.h"
+#include "geomorph/chart_forms.h"
 #include "geomorph/feature_support.h"
 #include "seabed.h"
 #include "seabed_fixture.h"
@@ -167,7 +168,7 @@ LL_TEST(viewer_js_fields_and_determinism)
 {
   const TruthField truth = sampleSeabed(leadline::SeabedParams{}, kSpec);
   const Stage4Mesh &mesh = lltest::sharedAnalyticScene(kSpec).mesh;
-  const ViewerData d = buildViewerData(mesh, truth, {2, 2});
+  const ViewerData d = buildViewerData(mesh, leadline::classifyChart(mesh.tin, mesh.chart), truth, {2, 2});
   REQUIRE(!d.surface.empty() && !d.tris.empty());
   const std::string path = lltest::scratchPath("viewer_js.tmp");
   writeViewerJs(d, path);
@@ -187,7 +188,7 @@ LL_TEST(viewer_golden_determinism)
 {
   const TruthField truth = sampleSeabed(leadline::SeabedParams{}, kSpec);
   const Stage4Mesh &mesh = lltest::sharedAnalyticScene(kSpec).mesh;
-  const ViewerData d = buildViewerData(mesh, truth, {2, 2});
+  const ViewerData d = buildViewerData(mesh, leadline::classifyChart(mesh.tin, mesh.chart), truth, {2, 2});
   const std::string path = lltest::scratchPath("golden.tmp");
   writeSectionGolden(mesh, d, {12.0, 13.0}, path);
   const std::string g = slurp(path);

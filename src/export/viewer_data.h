@@ -11,6 +11,7 @@
 namespace leadline
 {
 
+struct ChartForms;
 struct SurfaceBuild;
 
 // Display mesh vertex (world coordinates). z_naive and z_geomorph COINCIDE at original nodes
@@ -94,13 +95,15 @@ struct ViewerOptions
 // Collect display data from Stage4Mesh. Deterministic. probe (085): pipeline draws THROUGH probe the ENTIRE scene
 // (surface + chart + geomorph debug) — default NullProbe -> output byte-identical. ViewerData still
 // returned (for vtk/golden).
+// `forms` is the classification of mesh.chart; mesh.tin must be the triangulation it was made on.
 // BASE: source DEM (grid) + contours + naive (on original grid). Without upscale. Deterministic.
-[[nodiscard]] ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth,
+[[nodiscard]] ViewerData buildViewerData(const Stage4Mesh &mesh, const ChartForms &forms, const TruthField &truth,
                                          const ViewerOptions &opts = {}, Probe &probe = nullProbe());
 
 // UPSCALE PHASE (optional): geomorph/thalweg surfaces (on dense grid) + soundings/walls/edges +
 // landmarks. Didn't call it — doesn't exist, base works alone. Emits to probe (SceneProbe); NullProbe -> no-op.
-void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe, bool includeLabSurfaces = true);
+void emitUpscaleScene(const Stage4Mesh &mesh, const ChartForms &forms, const TruthField &truth, Probe &probe,
+                      bool includeLabSurfaces = true);
 
 // Raw (un-generalized) source isobaths as a dim overlay layer "map/contours-raw" — the 086 gate:
 // toggle against the bright kept subset "map/contours" to SEE what Douglas-Peucker removed. Pass a mesh

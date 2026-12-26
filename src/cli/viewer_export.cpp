@@ -12,6 +12,7 @@
 #include "export/probe_json.h"
 #include "export/viewer_data.h"
 #include "export/viewer_json.h"
+#include "geomorph/chart_forms.h"
 #include "interpolate/refine.h"
 #include "seabed.h"
 #include "seabed_sampling.h"
@@ -137,10 +138,11 @@ void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
 
 // Overlays on top of the base viewer scene: raw-contour underlay (086), the upscale/geomorph phase +
 // its Steiner points, and the 092 correspondence layers.
-void emitViewerOverlays(const Stage4Mesh &mesh, const leadline::TruthField &truth, leadline::SceneProbe &probe)
+void emitViewerOverlays(const Stage4Mesh &mesh, const leadline::ChartForms &forms, const leadline::TruthField &truth,
+                        leadline::SceneProbe &probe)
 {
   leadline::emitRawContours(probe, buildStage4Mesh(truth, 0.0));
-  leadline::emitUpscaleScene(mesh, truth, probe, false);
+  leadline::emitUpscaleScene(mesh, forms, truth, probe, false);
   upscalePhasesToProbe(mesh, probe);
   leadline::emitCorrespondence(probe, mesh);
   leadline::emitSlopeLines(probe, mesh);
@@ -170,9 +172,10 @@ void buildViewerExportScene(const Stage4Mesh &mesh, const leadline::TruthField &
   opts.extremaSoundings = false;
   // Base (DEM+contours+naive) plus non-surface diagnostics. Lab estimator fields and experimental
   // surfaces stay out of the static product scene.
-  const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, opts, probe);
+  const leadline::ChartForms forms = leadline::classifyChart(mesh.tin, mesh.chart);
+  const leadline::ViewerData data = leadline::buildViewerData(mesh, forms, truth, opts, probe);
   // 086 raw-contour underlay, upscale/geomorph phase + Steiner, and 092 correspondence layers.
-  emitViewerOverlays(mesh, truth, probe);
+  emitViewerOverlays(mesh, forms, truth, probe);
   writeViewerExportArtifacts(mesh, data, probe, outdir);
 }
 

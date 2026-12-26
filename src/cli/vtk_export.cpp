@@ -5,6 +5,7 @@
 
 #include "cli/display_mesh.h"
 #include "export/viewer_data.h"
+#include "geomorph/chart_forms.h"
 #include "seabed.h"
 #include "seabed_sampling.h"
 #include "stage4_mesh.h"
@@ -24,7 +25,8 @@ int cmdVtkExport(int argc, char **argv)
   try
   {
     const Stage4Mesh mesh = buildDisplayMesh(truth);
-    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, {4, 2});
+    const leadline::ViewerData data =
+        leadline::buildViewerData(mesh, leadline::classifyChart(mesh.tin, mesh.chart), truth, {4, 2});
     leadline::writeVtkBundle(data, argv[2]);
     std::printf("vtk-export: wrote tin_surface/tin_edges/truth/sparse .vtk to %s\n", argv[2]);
   }

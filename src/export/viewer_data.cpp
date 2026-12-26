@@ -16,6 +16,7 @@
 #include "export/classifier_scene.h"
 #include "export/confidence_attributes.h"
 #include "geomorph/bank_pit.h"
+#include "geomorph/chart_forms.h"
 #include "geomorph/confidence.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"
@@ -494,12 +495,12 @@ ViewerData computeViewerData(const Stage4Mesh &mesh, const TruthField &truth, in
 
 } // namespace
 
-ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, const ViewerOptions &opts, Probe &probe)
+ViewerData buildViewerData(const Stage4Mesh &mesh, const ChartForms &forms, const TruthField &truth,
+                           const ViewerOptions &opts, Probe &probe)
 {
   // BASE: source DEM (grid) + contours + naive. Without upscale — emitUpscaleScene adds it if called.
-  const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
   ViewerData data =
-      computeViewerData(mesh, truth, 1, opts.truthStride, lifts); // naive is linear -> k=1 (original grid)
+      computeViewerData(mesh, truth, 1, opts.truthStride, forms.lifts); // naive is linear -> k=1 (original grid)
   // ingest (before geomorph): dem-grid + contours + soundings — via API
   emitDemGrid(probe, data);
   emitContours(probe, data); // contours already thinned + corner-smoothed at source (generalization 086)
@@ -513,12 +514,12 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, cons
   return data;
 }
 
-void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe, bool includeLabSurfaces)
+void emitUpscaleScene(const Stage4Mesh &mesh, const ChartForms &forms, const TruthField &truth, Probe &probe,
+                      bool includeLabSurfaces)
 {
   // UPSCALE PHASE (optional): didn't call it — it simply doesn't exist, base works alone. Geomorph/thalweg
   // surfaces (on dense grid) + soundings/walls/edges + landmarks.
-  const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
-  const ViewerData d = computeViewerData(mesh, truth, 4, 1, lifts);
+  const ViewerData d = computeViewerData(mesh, truth, 4, 1, forms.lifts);
   if (includeLabSurfaces)
   {
     emitOneSurface(probe, d, "surface/geomorph (lab)", 1);
@@ -531,7 +532,7 @@ void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &pr
     const StageScope geo = probe.stage("geomorph");
     emitGeomorphProbe(probe, d);
   }
-  emitThalwegLandmarks(probe, mesh, lifts, d.bbox);
+  emitThalwegLandmarks(probe, mesh, forms.lifts, d.bbox);
 }
 
 void emitRawContours(Probe &probe, const Stage4Mesh &raw)

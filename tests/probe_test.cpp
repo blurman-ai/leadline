@@ -7,6 +7,7 @@
 #include "export/probe_json.h"
 #include "export/viewer_data.h"
 #include "export/viewer_json.h"
+#include "geomorph/chart_forms.h"
 #include "geomorph/confidence.h"
 #include "seabed.h"
 #include "seabed_fixture.h"
@@ -162,8 +163,8 @@ LL_TEST(probe_does_not_perturb_viewer_output)
 
   NullProbe np;
   SceneProbe sp;
-  const ViewerData a = buildViewerData(mesh, truth, {4, 2}, np);
-  const ViewerData b = buildViewerData(mesh, truth, {4, 2}, sp);
+  const ViewerData a = buildViewerData(mesh, leadline::classifyChart(mesh.tin, mesh.chart), truth, {4, 2}, np);
+  const ViewerData b = buildViewerData(mesh, leadline::classifyChart(mesh.tin, mesh.chart), truth, {4, 2}, sp);
   const std::string nullPath = lltest::scratchPath("probe_null.tmp");
   const std::string scenePath = lltest::scratchPath("probe_scene.tmp");
   writeViewerJs(a, nullPath);
@@ -179,7 +180,7 @@ LL_TEST(probe_base_scene_naive_contours_dem)
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
   const Stage4Mesh &mesh = lltest::sharedAnalyticScene(GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0}).mesh;
   SceneProbe sp;
-  const ViewerData d = buildViewerData(mesh, truth, {}, sp);
+  const ViewerData d = buildViewerData(mesh, leadline::classifyChart(mesh.tin, mesh.chart), truth, {}, sp);
   CHECK(!d.surface.empty());
   const DebugScene &sc = sp.scene();
 
@@ -214,7 +215,7 @@ LL_TEST(probe_upscale_scene_adds_geomorph)
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
   const Stage4Mesh &mesh = lltest::sharedAnalyticScene(GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0}).mesh;
   SceneProbe sp;
-  emitUpscaleScene(mesh, truth, sp);
+  emitUpscaleScene(mesh, leadline::classifyChart(mesh.tin, mesh.chart), truth, sp);
   const DebugScene &sc = sp.scene();
 
   bool geo = false, thal = false;
@@ -243,7 +244,7 @@ LL_TEST(probe_json_export_deterministic)
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
   const Stage4Mesh &mesh = lltest::sharedAnalyticScene(GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0}).mesh;
   SceneProbe sp;
-  const ViewerData d = buildViewerData(mesh, truth, {4, 2}, sp);
+  const ViewerData d = buildViewerData(mesh, leadline::classifyChart(mesh.tin, mesh.chart), truth, {4, 2}, sp);
   CHECK(!d.surface.empty());
 
   const std::string pathA = lltest::scratchPath("probe_scene_a.tmp");

@@ -7,6 +7,7 @@
 
 #include "export/viewer_data.h"
 #include "export/vtk_export.h"
+#include "geomorph/chart_forms.h"
 #include "seabed.h"
 #include "seabed_sampling.h"
 #include "stage4.h"
@@ -31,7 +32,7 @@ ViewerData smallData()
   const GridSpec spec{81, 81, 0.0, 0.0, 10.0, 10.0};
   const TruthField truth = sampleSeabed(leadline::SeabedParams{}, spec);
   const Stage4Mesh mesh = buildStage4Mesh(truth);
-  return buildViewerData(mesh, truth, {2, 2});
+  return buildViewerData(mesh, leadline::classifyChart(mesh.tin, mesh.chart), truth, {2, 2});
 }
 
 std::string readFile(const std::string &path)
