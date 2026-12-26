@@ -30,6 +30,7 @@
 #include "geomorph/skeleton.h"
 #include "interpolate/bounded_quadratic.h"
 #include "interpolate/channel_bed_mesh.h"
+#include "interpolate/chart_object_mesh.h"
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/contour_hinge.h"
 #include "interpolate/depare_index.h"
@@ -2659,6 +2660,31 @@ void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const Cha
   }
 }
 
+void enforceRuleM3(const SparseChart &chart, const CdtInput &baseIn, const Quantizer &q, TensionOdtCache &cache)
+{
+  const std::vector<int> objId = labelChartObjects(baseIn);
+  const DirectObjectEdgeStats m3 = splitDirectObjectEdges(chart, q, objId, cache.input);
+  cache.freeNodes = static_cast<int>(cache.input.nodes.size()) - cache.originalNodes;
+  LL_LOG("M3", "split=%d rounds=%d rem_split=%d rem_constr=%d", m3.splitCount, m3.rounds, m3.remainingSplittable,
+         m3.remainingConstrained);
+}
+
+void appendAndRelaxSeeds(const std::vector<FreeSeed> &seeds, const Quantizer &q, int odtIters, TensionOdtCache &cache)
+{
+  cache.input.nodes.reserve(cache.input.nodes.size() + seeds.size());
+  cache.input.depth.reserve(cache.input.depth.size() + seeds.size());
+  for (const FreeSeed &s : seeds)
+  {
+    cache.input.nodes.push_back(s.pos);
+    cache.input.depth.push_back(s.zP1);
+  }
+  cache.freeNodes = static_cast<int>(seeds.size());
+  if (!seeds.empty())
+  {
+    odtRelocateFreeVertices(cache.input, cache.originalNodes, q, odtIters);
+  }
+}
+
 } // namespace
 
 std::string tensionMeshKey(const TensionSurfaceParams &params)
@@ -2675,25 +2701,14 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   TensionOdtCache cache;
   cache.input = baseIn;
   cache.wallNodes = countWallNodes(cache.input);
-  const int origN = static_cast<int>(baseIn.nodes.size());
-  cache.originalNodes = origN;
+  cache.originalNodes = static_cast<int>(baseIn.nodes.size());
   const Quantizer q = quantizerFromChart(chart);
-  const DensityField df =
-      buildDensityField(scaleInput(chart, baseIn).nodes, q, strip_detail::medianLinkM(scaleInput(chart, baseIn), q));
+  const CdtInput &scaled = scaleInput(chart, baseIn);
+  const DensityField df = buildDensityField(scaled.nodes, q, strip_detail::medianLinkM(scaled, q));
   const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, shoreFaceMask(baseTin, chart), df, q, params);
-  cache.input.nodes.reserve(baseIn.nodes.size() + seeds.size());
-  cache.input.depth.reserve(baseIn.depth.size() + seeds.size());
-  for (const FreeSeed &s : seeds)
-  {
-    cache.input.nodes.push_back(s.pos);
-    cache.input.depth.push_back(s.zP1);
-  }
-  cache.freeNodes = static_cast<int>(seeds.size());
-  if (!seeds.empty())
-  {
-    odtRelocateFreeVertices(cache.input, origN, q, params.odtIters);
-  }
+  appendAndRelaxSeeds(seeds, q, params.odtIters, cache);
   layChannelBeds(chart, baseTin, forms, params, cache);
+  enforceRuleM3(chart, baseIn, q, cache);
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
   forgetBedEdges(cache);
   cache.initTin = buildTinField(cache.ct, cache.input.depth);

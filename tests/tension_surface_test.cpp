@@ -17,6 +17,7 @@
 #include "densify.h"
 #include "export/tension_recompute.h"
 #include "geomorph/chart_forms.h"
+#include "interpolate/chart_object_mesh.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "interpolate/tension_surface.h"
@@ -1090,4 +1091,65 @@ LL_TEST(tension_surface_pcg_runs_to_tolerance_and_warns_at_cap)
   const TensionSurfaceResult rFull = buildTensionSurface(baseTin, in, chart, forms, full);
   CHECK(!rFull.stats.pcgHitCap);
   CHECK(rFull.stats.pcgItersRun < full.pcgIters);
+}
+
+namespace
+{
+
+leadline::SparseChart makeLoneSoundingM3Scene()
+{
+  leadline::SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  chart.originX = 0.0;
+  chart.originY = 0.0;
+  leadline::Contour c10;
+  c10.level = 10.0;
+  c10.segments.push_back({{100, 100}, {1900, 100}});
+  leadline::Contour c20;
+  c20.level = 20.0;
+  c20.segments.push_back({{100, 1900}, {1900, 1900}});
+  chart.contours = {c10, c20};
+  chart.soundings.push_back({{600, 1000}, 18.0});
+  chart.soundings.push_back({{1000, 1000}, 12.0});
+  chart.soundings.push_back({{1400, 1000}, 18.0});
+  return chart;
+}
+
+} // namespace
+
+LL_TEST(chart_object_mesh_splits_direct_edges_on_scene)
+{
+  using namespace leadline;
+  const SparseChart chart = makeLoneSoundingM3Scene();
+  const CdtInput baseIn = cdtInputFromChart(chart);
+  const TinField baseTin = buildTinField(delaunayConstrained(baseIn.nodes, baseIn.constraints), baseIn.depth);
+  const std::vector<int> objId = labelChartObjects(baseIn);
+  const std::vector<bool> baseLand = shoreFaceMask(baseTin, chart);
+  const DirectObjectEdgeStats before = countDirectObjectEdges(
+      DirectEdgeCheckInput{&baseTin, &baseLand, &objId, &baseIn.constraints, static_cast<int>(baseIn.nodes.size())});
+  CHECK(before.remainingSplittable > 0);
+
+  const TensionSurfaceResult res = buildTensionSurface(baseTin, baseIn, chart, classifyChart(baseTin, chart));
+  const std::vector<bool> afterLand = shoreFaceMask(res.tin, chart);
+  const DirectObjectEdgeStats after = countDirectObjectEdges(
+      DirectEdgeCheckInput{&res.tin, &afterLand, &objId, &baseIn.constraints, static_cast<int>(baseIn.nodes.size())});
+  CHECK(after.remainingSplittable == 0);
+  CHECK(after.remainingConstrained == 0);
+  CHECK(std::equal(baseIn.depth.begin(), baseIn.depth.end(), res.input.depth.begin()));
+}
+
+LL_TEST(chart_object_mesh_splits_direct_edges_on_real_fixture)
+{
+  using namespace leadline;
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput baseIn = cdtInputFromChart(chart);
+  const TinField baseTin = buildTinField(delaunayConstrained(baseIn.nodes, baseIn.constraints), baseIn.depth);
+  const std::vector<int> objId = labelChartObjects(baseIn);
+  const TensionSurfaceResult res = buildTensionSurface(baseTin, baseIn, chart, classifyChart(baseTin, chart));
+  const std::vector<bool> afterLand = shoreFaceMask(res.tin, chart);
+  const DirectObjectEdgeStats after = countDirectObjectEdges(
+      DirectEdgeCheckInput{&res.tin, &afterLand, &objId, &baseIn.constraints, static_cast<int>(baseIn.nodes.size())});
+  CHECK(after.remainingSplittable == 0);
+  CHECK(std::equal(baseIn.depth.begin(), baseIn.depth.end(), res.input.depth.begin()));
 }

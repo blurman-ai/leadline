@@ -124,3 +124,222 @@ std::shared_ptr<const SourceSpacing> buildSourceSpacing(const SparseChart &chart
 }
 
 } // namespace leadline
+
+#include <numeric>
+#include <set>
+
+#include "interpolate/chart_object_mesh.h"
+#include "land_mask.h"
+#include "tin_build.h"
+
+namespace leadline
+{
+
+namespace
+{
+
+using EdgeKey = std::pair<int, int>;
+using GridKey = std::pair<std::int64_t, std::int64_t>;
+
+int findObjRoot(std::vector<int> &parent, int x)
+{
+  while (parent[static_cast<std::size_t>(x)] != x)
+  {
+    int &up = parent[static_cast<std::size_t>(x)];
+    up = parent[static_cast<std::size_t>(up)];
+    x = up;
+  }
+  return x;
+}
+
+void uniteObj(std::vector<int> &parent, int a, int b)
+{
+  const int ra = findObjRoot(parent, a);
+  const int rb = findObjRoot(parent, b);
+  if (ra != rb)
+  {
+    parent[static_cast<std::size_t>(rb)] = ra;
+  }
+}
+
+bool sameObjectConstraint(const CdtInput &baseIn, const ConstraintSegment &seg)
+{
+  const auto u = static_cast<std::size_t>(seg.u);
+  const auto v = static_cast<std::size_t>(seg.v);
+  if (u >= baseIn.wallNode.size() || v >= baseIn.wallNode.size())
+  {
+    return false;
+  }
+  if (baseIn.wallNode[u] != baseIn.wallNode[v])
+  {
+    return false;
+  }
+  return seg.wall || std::abs(baseIn.depth[u] - baseIn.depth[v]) <= 1e-6;
+}
+
+std::set<EdgeKey> constraintEdgeSet(const std::vector<ConstraintSegment> &constraints)
+{
+  std::set<EdgeKey> out;
+  for (const ConstraintSegment &seg : constraints)
+  {
+    out.insert(std::minmax(seg.u, seg.v));
+  }
+  return out;
+}
+
+std::vector<EdgeKey> uniqueWaterEdges(const TinField &tin, const std::vector<bool> &land)
+{
+  std::vector<EdgeKey> edges;
+  const auto &tris = tin.ct.mesh.triangles;
+  edges.reserve(tris.size() * 3);
+  for (std::size_t f = 0; f < tris.size(); ++f)
+  {
+    if (f < land.size() && land[f])
+    {
+      continue;
+    }
+    const Triangle &t = tris[f];
+    edges.push_back(std::minmax(t.a, t.b));
+    edges.push_back(std::minmax(t.b, t.c));
+    edges.push_back(std::minmax(t.c, t.a));
+  }
+  std::sort(edges.begin(), edges.end());
+  edges.erase(std::unique(edges.begin(), edges.end()), edges.end());
+  return edges;
+}
+
+bool isCrossObjectEdge(const EdgeKey &e, int origN, const std::vector<int> &objId)
+{
+  return e.first >= 0 && e.second < origN &&
+         objId[static_cast<std::size_t>(e.first)] != objId[static_cast<std::size_t>(e.second)];
+}
+
+std::set<GridKey> nodeKeys(const std::vector<Point> &nodes)
+{
+  std::set<GridKey> taken;
+  for (const Point &p : nodes)
+  {
+    taken.insert({p.x, p.y});
+  }
+  return taken;
+}
+
+int insertEdgeMidpoints(const std::vector<EdgeKey> &toSplit, const Quantizer &q, std::set<GridKey> &taken, CdtInput &io)
+{
+  int added = 0;
+  for (const EdgeKey &e : toSplit)
+  {
+    const auto u = static_cast<std::size_t>(e.first);
+    const auto v = static_cast<std::size_t>(e.second);
+    const double mx = 0.5 * (q.toWorldX(io.nodes[u].x) + q.toWorldX(io.nodes[v].x));
+    const double my = 0.5 * (q.toWorldY(io.nodes[u].y) + q.toWorldY(io.nodes[v].y));
+    const Point pt = q.toGrid(mx, my);
+    if (pt == io.nodes[u] || pt == io.nodes[v] || !taken.insert({pt.x, pt.y}).second)
+    {
+      continue;
+    }
+    io.nodes.push_back(pt);
+    io.depth.push_back(0.5 * (io.depth[u] + io.depth[v]));
+    ++added;
+  }
+  return added;
+}
+
+std::vector<EdgeKey> collectSplittableEdges(const DirectEdgeCheckInput &in, const std::set<EdgeKey> &hard,
+                                            int &constrainedCount)
+{
+  std::vector<EdgeKey> toSplit;
+  constrainedCount = 0;
+  for (const EdgeKey &e : uniqueWaterEdges(*in.tin, *in.land))
+  {
+    if (!isCrossObjectEdge(e, in.origN, *in.objId))
+    {
+      continue;
+    }
+    if (hard.count(e) != 0)
+    {
+      ++constrainedCount;
+    }
+    else
+    {
+      toSplit.push_back(e);
+    }
+  }
+  return toSplit;
+}
+
+} // namespace
+
+std::vector<int> labelChartObjects(const CdtInput &baseIn)
+{
+  const std::size_t n = baseIn.nodes.size();
+  std::vector<int> parent(n);
+  std::iota(parent.begin(), parent.end(), 0);
+  for (const ConstraintSegment &seg : baseIn.constraints)
+  {
+    if (sameObjectConstraint(baseIn, seg))
+    {
+      uniteObj(parent, seg.u, seg.v);
+    }
+  }
+  std::vector<int> ids(n, 0);
+  for (std::size_t i = 0; i < n; ++i)
+  {
+    ids[i] = findObjRoot(parent, static_cast<int>(i));
+  }
+  return ids;
+}
+
+DirectObjectEdgeStats countDirectObjectEdges(const DirectEdgeCheckInput &in)
+{
+  DirectObjectEdgeStats stats;
+  const std::set<EdgeKey> hard = constraintEdgeSet(*in.constraints);
+  for (const EdgeKey &e : uniqueWaterEdges(*in.tin, *in.land))
+  {
+    if (!isCrossObjectEdge(e, in.origN, *in.objId))
+    {
+      continue;
+    }
+    if (hard.count(e) != 0)
+    {
+      ++stats.remainingConstrained;
+    }
+    else
+    {
+      ++stats.remainingSplittable;
+    }
+  }
+  return stats;
+}
+
+DirectObjectEdgeStats splitDirectObjectEdges(const SparseChart &chart, const Quantizer &q,
+                                             const std::vector<int> &objId, CdtInput &io)
+{
+  constexpr int kMaxRounds = 16;
+  const int origN = static_cast<int>(objId.size());
+  const std::set<EdgeKey> hard = constraintEdgeSet(io.constraints);
+  std::set<GridKey> taken = nodeKeys(io.nodes);
+  DirectObjectEdgeStats stats;
+  for (int round = 0; round < kMaxRounds; ++round)
+  {
+    const TinField tin = buildTinField(delaunayConstrained(io.nodes, io.constraints), io.depth);
+    const std::vector<bool> land = shoreFaceMask(tin, chart);
+    const DirectEdgeCheckInput check{&tin, &land, &objId, &io.constraints, origN};
+    const std::vector<EdgeKey> toSplit = collectSplittableEdges(check, hard, stats.remainingConstrained);
+    stats.remainingSplittable = static_cast<int>(toSplit.size());
+    if (toSplit.empty())
+    {
+      break;
+    }
+    const int added = insertEdgeMidpoints(toSplit, q, taken, io);
+    stats.splitCount += added;
+    stats.rounds = round + 1;
+    if (added == 0)
+    {
+      break;
+    }
+  }
+  return stats;
+}
+
+} // namespace leadline
