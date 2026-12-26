@@ -42,7 +42,6 @@ do not start dependency-blocked tickets early.
 | [#271](new/271_levels_around_a_first_guess.md) | Levels that bound a vertex come from its first guess | none | `tension_surface` |
 | [#282](new/282_beds_move_depths_far_away.md) | Beds of channels move depths kilometres away | none | `tension_surface` |
 | [#283](new/283_junctions_of_channels_found_apart.md) | Which channel goes on where three channels found apart meet | none | `isobath_channels`, `channel_net` |
-| [#285](new/285_line_ends_before_the_chart_edge.md) | A main line ends in open water where the chart edge cuts its bank | none | `channel_middle`, `channel_net` |
 | [#256](new/256_recheck_rejected_ideas_by_their_test.md) | Recheck ideas rejected by a wrong test | on hold (author) | research |
 
 ---
@@ -82,6 +81,7 @@ do not start dependency-blocked tickets early.
 
 ## Triage notes
 
+- **2026-12-26:** [#285](future/285_line_ends_before_the_chart_edge.md) (a main line ends before the chart edge) is parked in `future/`: measured, few lines gain.
 - **2026-12-23 landform reopening:** #118/#119 moved out of `future/` and rewritten around the author's
   expected-thalweg definition; #251–#253 added. #226/#234 remain parked as research history/benchmarks;
   do not port the Python classifier wholesale.

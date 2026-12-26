@@ -5,6 +5,7 @@
 - Complexity: medium
 - Filed: 2026-12-26 (demo frame of Lituya Bay)
 - Relates: #118, #255, #281
+- Parked: 2026-12-26. Try the piece of chart edge in the channel outline (Hu et al. 2024) first; it can move beds.
 
 On US5AK1NB the main line stops at (8023, 6588), about 670 m before the chart edge, over 141 m of water. The south bank is cut by the edge there. A channel ends on the straight line between the ends of its two banks. Where one bank is cut by the edge and the other ends earlier, that line runs askew and the middle stops short of the edge.
 
