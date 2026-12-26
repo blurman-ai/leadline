@@ -2,18 +2,20 @@
 # Check that every backticked test/check name in docs/SURFACE_RULES.md is backed by a test.
 # - Test names must appear as LL_TEST(name) in tests/ or as a word in CMakeLists.txt.
 # - Product checks (dangling_interior_ends, isobath_on_land) must be asserted via CHECK in tests/.
-# Usage: scripts/check_surface_rules.sh [--staged] [rules-file]
+# Usage: scripts/check_surface_rules.sh [--staged] [--root <dir>] [rules-file]
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
 STAGED=0
 RULES_FILE=""
 
-for arg in "$@"; do
-  case "$arg" in
+while [ "$#" -gt 0 ]; do
+  case "$1" in
   --staged) STAGED=1 ;;
-  *) RULES_FILE="$arg" ;;
+  --root) ROOT="$2"; shift ;;
+  *) RULES_FILE="$1" ;;
   esac
+  shift
 done
 
 read_rules() {
@@ -41,22 +43,38 @@ is_product_check() {
   esac
 }
 
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+strip_comments() {
+  python3 -c '
+import re, sys
+pat = r"(\"(?:\\.|[^\"\\])*\")|#[^\n]*" if sys.argv[1] == "cmake" else r"(\"(?:\\.|[^\"\\])*\")|//[^\n]*|/\*[\s\S]*?\*/"
+sys.stdout.write(re.sub(pat, lambda m: m.group(1) or " ", sys.stdin.read()))
+' "$1"
+}
+
+if [ "$STAGED" -eq 1 ]; then
+  git -C "$ROOT" ls-files --cached -- 'tests/*.cpp' | while IFS= read -r f; do
+    git -C "$ROOT" show ":$f"
+    printf '\n'
+  done | strip_comments cpp >"$TMP/tests.cpp"
+  git -C "$ROOT" show :CMakeLists.txt | strip_comments cmake >"$TMP/CMakeLists.txt"
+else
+  find "$ROOT/tests" -type f -name '*.cpp' | sort | while IFS= read -r f; do
+    cat "$f"
+    printf '\n'
+  done | strip_comments cpp >"$TMP/tests.cpp"
+  strip_comments cmake <"$ROOT/CMakeLists.txt" >"$TMP/CMakeLists.txt"
+fi
+
 check_name() {
   local name="$1"
   if is_product_check "$name"; then
-    if [ "$STAGED" -eq 1 ]; then
-      git -C "$ROOT" grep -qE --cached "CHECK.*\b${name}\b" -- tests/
-    else
-      grep -rqE "CHECK.*\b${name}\b" "$ROOT/tests"
-    fi
+    grep -qE "CHECK.*\b${name}\b" "$TMP/tests.cpp"
   else
-    if [ "$STAGED" -eq 1 ]; then
-      git -C "$ROOT" grep -qF --cached "LL_TEST(${name})" -- tests/ ||
-        git -C "$ROOT" grep -qw --cached "$name" -- CMakeLists.txt
-    else
-      grep -rqF "LL_TEST(${name})" "$ROOT/tests" ||
-        grep -rqw -- "$name" "$ROOT/CMakeLists.txt"
-    fi
+    grep -qF "LL_TEST(${name})" "$TMP/tests.cpp" ||
+      grep -qw -- "$name" "$TMP/CMakeLists.txt"
   fi
 }
 

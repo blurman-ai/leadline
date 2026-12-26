@@ -93,7 +93,7 @@ scripts/test-stage-check.sh || FAIL=1
 
 note "surface-rules (docs/SURFACE_RULES.md test names)"
 if ./scripts/check_surface_rules.sh "${RULES_ARGS[@]}"; then
-  true
+  ./scripts/test-surface-rules-check.sh || FAIL=1
 else
   FAIL=1
 fi
