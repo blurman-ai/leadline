@@ -995,6 +995,13 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   missing in every channel that is one triangle wide.
 - Main takeaway in plain words: a 3D picture of a chart nobody tuned on is a test of the engine.
 
+## 2026-12-25 — #118: thalweg lines of bays and side valleys
+- Time: two sessions
+- Iterations: 21 versions of the lines, each looked at on the maps
+- What was done: lines from the heads of bays to deep water and one line per channel, in a file beside the isobaths, on by default.
+- Where we got stuck / what was unexpected: joining the lines was harder than finding them. Rules that closed one gap opened another or drew a jump of 8 km across a basin.
+- Main takeaway in plain words: where a chart is silent the triangles are flat, and the middle of the flat part is the missing line.
+
 ## 2026-12-25 — #261, #266: isobaths up to the shore and below the last contour
 - Time: one session
 - Iterations: 4 forms of the land mask, 3 of the rule for hollows
@@ -1014,5 +1021,20 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Iterations: 2 forms of the limiter, 1 repair of ties at one level
 - What was done: open water no longer dives below, or rises above, everything charted around it; real pits, beds and closed isobaths stay.
 - Where we got stuck / what was unexpected: the zigzag bundle of isobaths across the channel of JP34NC8G was the wall of such a dive, not a fault of the lines.
+- After the reviews of #267: an open isobath does not shut a channel, a gap in the drawing does not open it; the limiter keeps to the bounds that were there before it. Each of the two repairs first brought a new fault, found on the whole set of charts and not by a test.
 - After the review of #262: a bed out of a pool stays above the isobath it came out of; the first form of that rule failed because lines are broken at steep walls.
 - Main takeaway in plain words: a smooth surface may invent a pit. Ask of every pit which charted depth lies in it.
+
+## 2026-12-25 — #268: the browser starts with the product surface
+- Time: one session
+- Iterations: one, and one after review
+- What was done: the web client and the gateway compute `tension` when nobody chooses a method; tests compare the service with `leadline densify`.
+- Where we got stuck / what was unexpected: the service agreed with the product at once; the old viewer did not, it drew isobaths with a step of its own. The first test counted segments only and missed that their ends were cut to whole units.
+- Main takeaway in plain words: on by default has to hold for every door into the program, not only the command line.
+
+## 2026-12-26 — #280: no pits under the soundings of a deep floor
+- Time: one session
+- Iterations: a cut, a smooth solve outside the product, 4 forms of the solve in the product
+- What was done: an invented hollow is cut at its rim and the spline is solved again under that rim, so the floor stays smooth; the bounds of levels and closed isobaths go into the same solve.
+- Where we got stuck / what was unexpected: our own repair of #267 made the pits. The first form in the product raised a hump of 69 m in a fjord basin, and the second went round in circles for ever, both on one chart of 35.
+- Main takeaway in plain words: a rule can be right about where a fault is and wrong about what to put there. Look at the picture after every repair, not only at the count of faults.

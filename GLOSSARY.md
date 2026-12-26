@@ -127,6 +127,9 @@ CLAUDE.md §1). Expands as new concepts emerge.
   depth evidence is weak or absent. It may reach toward confirmed-depth evidence but is NOT a measured deepest
   line and must keep distinct provenance/confidence. *McAllister & Snoeyink 1997/2000; Lewandowicz & Flisek
   2020 centerline/BPSplit; Prasad CAT; see docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md.*
+- **Flat water, bridge, head** (#118) — triangles of the chart TIN with all corners on one charted line are flat only because nothing is known between the banks. A side of such a triangle that crosses
+  the water is a bridge; a triangle with two sides on the line is a head. *Favalli & Pareschi 2004 (DEST), DOI 10.1029/2004JF000150.* The words bridge and head are ours.
+- **Next deep place** (#118, own definition) — charted depth on the way down after which depths are shallower by more than they are uncertain (S-57 CATZOC A1, 0.5 m + 1 %). A thalweg line ends there.
 - **Water compartment / embayment** — bounded water area (coastline/land/contour/DEPARE-derived boundary,
   mouth/open closure and head/base points, possibly holes/islands) whose shape can carry an expected axis.
   Detection is a geometry problem separate from assigning depth. In code: `WaterCompartment` (#119). *Swirad & Rees 2015; ICEDAP 2023; BPSplit 2020.*

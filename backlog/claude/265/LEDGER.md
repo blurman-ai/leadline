@@ -172,3 +172,58 @@ The table of changes with intervals was added after the first look at the scores
 Limits: three places carry the result (Columbia, Chester, Cooper), Savannah speaks against it with three sections of one spot. The size 0.2 W came from the Columbia and the
 Mississippi, and the Columbia is judged here too. The depth of the product is a smoothed profile, not the deepest sounding used here. By the rule written
 before the run the question is not closed with "no": the interval of M is above zero, and its dangerous share does not rise.
+
+# The rule as tried on the branch (2026-12-25), deferred on 2026-12-26
+
+Before is `1606a8ce` (#262), after is `f560a2e7`. H13770, H13772, H13794, H13962 and H14218 were not downloaded or opened; the check on them is for another session. Scripts: `scratch/`.
+
+**Error in the channel, m; share deeper / shoaler than the survey by more than 1 m, %.** Intervals are 95 %, by blocks of 200 m.
+
+| Survey | median | mean (interval of the change) | 90 % | deeper | shoaler |
+|---|---|---|---|---|---|
+| H13685 | 0.68 -> 0.67 | 1.108 -> 1.094 (-0.025..-0.006) | 2.54 -> 2.49 | 9.04, -0.18 (-0.51..+0.15) | 26.96, -0.39 |
+| H14202 | 1.15 -> 1.15 | 1.629 -> 1.628 (-0.007..+0.004) | 3.62 -> 3.61 | 4.86, -0.08 (-0.23..0) | 51.29, +0.10 |
+| H14216 | 1.86 -> 1.86 | 2.812 -> 2.798 (-0.028..-0.001) | 6.54 -> 6.42 | 5.48, -0.11 (-0.23..-0.01) | 66.72, +0.23 |
+| F00880 | 9.66 -> 9.66 | 8.877 -> 8.878 (-0.001..+0.004) | 13.78 -> 13.78 | 1.77, +0.01 | 95.28, 0 |
+| H13780 | 1.92 -> 1.89 | 2.120 -> 2.101 (-0.033..-0.005) | 4.10 -> 4.09 | 23.23, -0.40 (-0.97..+0.01) | 47.47, -0.50 |
+
+**The same in the bends**
+
+| Survey | median | mean (interval of the change) | 90 % | deeper | shoaler |
+|---|---|---|---|---|---|
+| H13685 | 0.81 -> 0.79 | 1.454 -> 1.430 (-0.043..-0.004) | 3.32 -> 3.21 | 8.28, **+0.47** (-0.74..+2.05) | 35.31, -0.87 |
+| H14202 | 1.21 -> 1.21 | 1.647 -> 1.646 (-0.008..+0.009) | 3.61 -> 3.58 | 6.90, -0.10 (-0.21..-0.01) | 51.25, +0.10 |
+| H14216 | 0.70 -> 0.71 | 1.448 -> 1.446 (-0.005..+0.001) | 4.11 -> 4.11 | 18.24, **+0.21** (+0.05..+0.45) | 20.81, -0.15 |
+| F00880 | 8.12 -> 8.13 | 7.057 -> 7.059 | 9.04 -> 9.04 | 0, 0 | 100, 0 |
+| H13780 | 3.04 -> 3.03 | 3.453 -> 3.446 (-0.024..+0.008) | 7.17 -> 7.17 | 4.41, -0.15 (-0.40..0) | 71.89, -0.15 |
+
+So the condition "not higher on any survey" holds for the channel (F00880 +0.01, level) and does not hold for the bends of H14216 taken alone.
+
+**Isobaths, mean distance to the survey, m** (capped at 100): US4MD1EE 43.00 -> 42.51, US5GA1II 81.89 -> 81.58, US5GA1JI 68.06 -> 68.04, US5PDXOK 76.91 -> 76.90, US5PDXOL 80.50 -> 80.25, US5SC1MO 40.04 -> 40.01,
+US5BPTBB level. Farther: US5SC1LO 38.52 -> 38.86, US5PDXOM 71.07 -> 71.24.
+
+**Hidden soundings** (rule of #254, 8 folds; the four US5VA1/HPWCM charts are in): 2015 points, mean 1.682 -> 1.680 m (change -0.003, -0.008..+0.003), so level. Too deep by more than 1 m 154 -> 150, too shallow 779 -> 782; better 70, worse 78.
+Worst single ones: US5VA1WE sounding of 13.4 m, 10.8 -> 8.7; US5BPTBB 10.9 m, 3.0 -> 2.0; NO5E1209 23 m, 22.8 -> 21.9.
+
+**Edges from wall to wall**: the same number on every chart, outer level and all levels. The first form of the rule made them grow on AU439145 (19 -> 29) and AU5HAS01 (0 -> 1); a move that gives up a cut of the middle line now goes back to the middle there.
+
+**The gate found a fault.** First run, AU439145 / AU5HAS01: error on soundings 1.393 -> 1.428 m (1.025, over the guard of 2 %), all of it round (21000, 74800). The middle line cuts nothing there and the product has no bed; the
+moved line met other edges and laid a new one beside a sounding of 10 m. Now a moved edge is laid only where the same edge in the middle is needed: 1.394 m, worst cell of the gate 1.0007. Test: `channel_side_move_opens_no_bed_where_the_middle_needs_none`.
+
+**Largest changes of the surface**, all looked at on the maps: 
+
+| Chart | deeper, m | shoaler, m | what it is |
+|---|---|---|---|
+| NO3B1208 | 145.8 (78568, 8359), depth 1241 | 95.8 (97627, 114538) | fjord walls: the bed is 0.2 W off, the wall is steep |
+| JP34NC8G | 12.9 (62876, 22916) | 9.5 (63376, 22718) | strait, bed to the deeper side |
+| US5VA1VG | 8.2 (2950, 6932) | 7.1 (3182, 6903) | bend, bed to the outer bank |
+| JP54NC8J | 7.6 (2843, 17488) | 4.8 (2627, 17883) | water without soundings, no bed near: noise of the spline (#267) |
+| US3EC08M | 2.0 (9502, 222565) | 2.7 (8906, 222754) | trough, bed to the deeper side |
+| US5VA1WE | 4.8 (2255, 7506) | 2.6 (1706, 2730) | bend, outer bank |
+| GR4APP12 | 4.3 (15943, 23162) | 7.7 (16033, 23105) | strait, bed to the deeper side |
+| AU439145 | 3.7 (31011, 82382) | 2.8 (30727, 81095) | tidal creek |
+| US5HPWCM | 3.1 (1005, 2863) | 3.9 (880, 2297) | river |
+
+**Variants** (measured before the last two rules; same line and votes, change of the share deeper by more than 1 m): wedge at the moved place H13780 +0.11, beta -0.40, the rest level; line through the deepest sounding H14216 +0.21; a depth sign required: no gain.
+
+**Weak.** The gain is small, since most of the error is the greatest depth itself. The side is told on about a quarter of the sections. The bends of H14216 get slightly more dangerous.

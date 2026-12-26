@@ -944,6 +944,7 @@ LL_TEST(tension_surface_empty_pocket_flat_is_opt_in_no_invented_crest)
 
   TensionSurfaceParams dome = base;
   dome.emptyPocketFlat = false;
+  dome.limitExtrema = false; // compare raw dome guidance against emptyPocketFlat (#270 caps the default product)
   const TensionSurfaceResult rdome = buildTensionSurface(baseTin, in, chart, dome);
 
   TensionSurfaceParams flat = base;
@@ -1032,6 +1033,7 @@ LL_TEST(tension_surface_empty_pocket_flat_accepts_gradient_rings_dome_rejects)
 
   TensionSurfaceParams dome = base;
   dome.emptyPocketFlat = false;
+  dome.limitExtrema = false; // compare raw dome guidance against emptyPocketFlat (#270 caps the default product)
   const TensionSurfaceResult rdome = buildTensionSurface(baseTin, in, chart, dome);
 
   TensionSurfaceParams flat = base;

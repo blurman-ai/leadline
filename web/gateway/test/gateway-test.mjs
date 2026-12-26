@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
 import { defaultConfig, repoRoot } from '../src/config.js';
 import { WorkerProcess } from '../src/core/worker.js';
@@ -172,6 +174,19 @@ async function testGatewayHttp() {
   }
 }
 
+// Without a method the gateway computes what `leadline densify` writes without --method; a named method stays apart.
+async function checkDefaultIsTheProductSurface(base, buildDir, dir, chart, canonicalId) {
+  const iso = path.join(dir, 'product.iso');
+  await promisify(execFile)(path.join(buildDir, 'leadline'), ['densify', path.join(repoRoot, chart), iso]);
+  const meta = (await fs.readFile(iso, 'utf8')).match(/^META method=(\S+) params_hash=(\S+)/m);
+  const run = await postRaw(base, '/runs', { chart, params: {}, sync: true });
+  assert.equal(run.response.status, 200, run.text);
+  const { id } = JSON.parse(run.text);
+  const scene = await (await fetch(`${base}/runs/${id}/scene`)).json();
+  assert.deepEqual([scene.provenance.method, scene.provenance.params_hash], [meta[1], meta[2]]);
+  assert.notEqual(id, canonicalId, 'the default must not answer with the run of another method');
+}
+
 async function testRealGatewaySmoke() {
   const artifactRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'leadline-gateway-smoke-artifacts-'));
   const buildDir = path.join(repoRoot, 'build/debug');
@@ -213,6 +228,7 @@ async function testRealGatewaySmoke() {
     const sceneA = Buffer.from(await (await fetch(`${base}/runs/${id}/scene`)).arrayBuffer());
     const sceneB = Buffer.from(await (await fetch(`${base}/runs/${id}/scene`)).arrayBuffer());
     assert.deepEqual(sceneB, sceneA, 'artifact cache hit bytes differ');
+    await checkDefaultIsTheProductSurface(base, buildDir, artifactRoot, runBody.chart, id);
   } finally {
     await gateway.close();
   }

@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "cdt_input.h"
@@ -12,6 +14,7 @@
 namespace leadline
 {
 
+struct IsobathPair;
 class Quantizer;
 namespace channels
 {
@@ -73,6 +76,7 @@ struct TensionSurfaceParams
   bool channelBeds = true;
   // #267: take out hollows and humps that hold no charted depth (interpolate/extremum_limiter).
   bool limitExtrema = true;
+  int boundedProducts = 20000; // #280: products with the operator in one solve inside bounds, then it has failed
   // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
   // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
   double thalwegMaxCorridorM = 0.0;
@@ -105,6 +109,9 @@ struct TensionSurfaceStats
   int normalCorridorCapped = 0;    // #227 FC normal targets capped by the fed strip's secant corridor
   int bracketDeviationClamped = 0; // #212 free nodes clamped by the half-bracket deviation bound
   int depareClamped = 0;
+  int extremumRounds = 0;            // #280 bounded solves after the first
+  int extremaCutOnly = 0;            // #280 extrema that no solve took out
+  int failedSolves = 0;              // #280 bounded solves without a sound answer: the last sound surface was kept
   int wallNodes = 0;                 // original nodes lying on wall constraints
   int coplanarFreeNodes = 0;         // final |z - zP1| <= 1 cm: resolution-only despite the solve
   int nonP1FreeNodes = 0;            // final heights measurably departing from coplanar P1
@@ -128,6 +135,7 @@ struct TensionSurfaceResult
   CdtInput input; // original nodes/constraints untouched + appended free vertices/depths
   TensionSurfaceStats stats;
   std::vector<std::uint8_t> heightEvidence;
+  std::shared_ptr<const std::vector<IsobathPair>> channels; // as in TensionOdtCache
   std::vector<char> bedNode; // 1 for a vertex that came with the bed of a channel (#258); empty without beds
 };
 
@@ -145,6 +153,7 @@ struct TensionOdtCache
   // #258: soft depth of a free node on the bed of a channel, by node index; NaN or missing where there is none. Pulls
   // the solve like the closed-contour targets, never fixes a depth.
   std::vector<double> bedTarget;
+  std::shared_ptr<const std::vector<IsobathPair>> channels; // #255: those with beds; null without `channelBeds`
   std::vector<double> bedMost; // #262: deepest the soundings near that node allow; as long as bedTarget
   int chartedConstraints = -1; // #258: input.constraints of the chart, before those of beds; -1 without beds
   int originalNodes = 0;
@@ -156,6 +165,10 @@ struct TensionOdtCache
 // stay fixed. Each pass reads one shared triangulation and accepts a move only inside the vertex star kernel
 // at an unoccupied grid point. Used by tension seeding and the #232 lab relocation test.
 void odtRelocateFreeVertices(CdtInput &io, int origN, const Quantizer &q, int iters);
+
+// The parameters prepareTensionMesh reads, as a cache key: two sets with the same key share a prepared mesh. PDE and
+// geomorphology knobs are absent, so that moving one keeps the mesh.
+[[nodiscard]] std::string tensionMeshKey(const TensionSurfaceParams &params);
 
 // Phase 1 of buildTensionSurface: seed water free vertices, run ODT relaxation, and build the
 // constrained Delaunay triangulation. Independent of PDE/geomorphology knobs so interactive callers

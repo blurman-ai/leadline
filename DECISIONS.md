@@ -4240,6 +4240,37 @@ position of the deepest point in a bend, read and not used. One width of reach, 
 **Rollback condition.** A chart where the bed puts water on land or deeper than the soundings on either side of it, or a hold-out cell above the guard on charts not seen so far: set `channelBeds` to
 false and reopen #258.
 
+## 2026-12-25 — Thalweg lines of bays and side valleys, one line per channel (#118)
+
+**Decision.** The product surface (`tension`) writes `<out>.iso.thalwegs`: the middle of every channel (#255, the same line as the bed of #258) and a line from the head of every bay and side valley.
+In flat water, triangles with all corners on one charted line, the line follows the middles of the sides that bridge the water, as far as the first triangle with a depth, then goes on over charted
+depths. It ends on a channel, on another line, at a deeper isobath, in open water, or at the next deep place. Every stretch says what tells it: channel, charted depths, or shape only. No depth is
+assigned and the isobaths do not change.
+
+A line never climbs, so that #252 can hang depths on it: every isobath it meets is deeper than the one before, it ends on a deeper isobath instead of running along it, and the edge of the chart is neither a bank
+nor a way. A head takes the shorter of the way to a line that is there and the way out. A way between two banks counts only if one of them has no line beside it: one way around a shoal, not two. An end of a
+channel is led on over a longer gap only where the isobaths tell that it goes down into a deeper channel; otherwise the gap stays.
+
+No line touches land, not even at a vertex, and an island that stands in the water, and is not wider than the water beside it, is passed around. The chart as triangulated along a way is not shallower, by more than 0.5 m + 1 %, than the
+deepest place reached, where a sounding or an
+isobath tells so. A side of a triangle between two banks tells that the bottom is not above them, not that it is as high (a false dam). One exception of 0.13 m on 27 charts is in the ledger. A bridge has one place for all lines.
+
+**Why.** The older branches of this ticket built an axis per compartment of #119 and repaired it with special cases: zigzag in wide water, comb teeth, isobaths crossed in any direction. The flat
+region is where the chart is silent, so its skeleton is what is missing, and one rule gives it.
+
+**Public source.** Favalli & Pareschi (2004), JGR 109 F04004, DOI 10.1029/2004JF000150: flat triangles, head and crossed triangles, the place on a bridge farthest from the banks, the end at the first
+triangle that is not flat. Prasad (1997), chordal axis, for channels as in #258. S-57 CATZOC A1, 0.5 m + 1 % of the depth: a shallower sounding ends the line only if the difference is more than that.
+Our own: the way with the deepest pass first and then the shortest (a priority flood), farthest head first, a bay counts if it is longer than wide and longer than 4 details of #119, coast and 0 m isobath
+are different lines, a gap between channels is closed up to four widths of the narrower one.
+
+**Rejected.** Porting the older branches. A line from every corner. Joining ends over a rise of the ground, as at the river mouth of RU5NTL01. Ground between a mainland coast and an isobath as a valley: lines ran along the shore on JP54NC8J. An island of any size as a bank: lines ran along the shores of NO3B1208. A vote of all depths in a water on which side of the isobath it lies: open isobaths join both sides, and bays of JP54NC8J and GR3CFQQK were lost. A bay told only by sides between two places of one bank: it lost harbours whose coast is
+drawn in pieces. A fixed tolerance for smoothing: a vertex goes only when the straight way keeps farther from the banks. Depth areas as depths: they say only
+where the chart is surveyed.
+
+**Cost.** In `densify` 28 s of 133 on AU439145 and 16 s of 152 on NO3B1208, no more memory that can be told from the scatter between runs. The channel search is shared with the bed.
+
+**Rollback condition.** A line over land, or two lines in one channel, on a chart not seen so far: stop writing the file and reopen #118. Nothing else reads it.
+
 ## 2026-12-25 — Isobaths up to the shore: three land masks (#261)
 
 **Decision.** An isobath is drawn on every face of water, also one that touches the shore. Old default: a face that touches the shore at one corner had no isobath. New default, no flag: a face is closed if land
@@ -4261,7 +4292,8 @@ believed only if they hold every sounding, and that a face at a quay stays close
 around it is dropped before (all but 24 of 1331 on NO3B1208), and there rule 5 holds. (2) A free node beside
 a bed takes its first depth, and with it the charted levels it may not leave, from the triangulation of the chart with its beds. (3) It keeps the deeper of that depth and the old one, so before the solve no node starts shallower
 than it did. (4) A bed node is no deeper than the deepest of the soundings within half a width and of the next one on either side along the channel, at any distance. The bed between two soundings is interpolated: from 10 to 30 m it goes
-down evenly. (5) Where the bed has come out of a deeper isobath, it is no deeper than that isobath until it goes into one again, unless a sounding out there is deeper. Old default: the clamp to DRVAL1..DRVAL2 as charted, levels from the chart alone. No charted depth changes, no computed one is fixed.
+down evenly. (5) Where the bed has come out of a deeper isobath, it is no deeper than that isobath until it goes into one again, unless a sounding in the same water is deeper: no line lies between, or there is a way round the end
+of the isobath, over the triangles, on the part of the channel between the sounding and the place. A triangle with corners on both sides of the depth of the isobath is no way: there the chart passes that depth and only the line is not drawn. Old default: the clamp to DRVAL1..DRVAL2 as charted, levels from the chart alone. No charted depth changes, no computed one is fixed.
 
 **Why.** On US5VA1WE the bed stood at 9.1 m between soundings of 13.4 and 12.4 m, because the area said 3.6 to 9.1. Beside a wall whose isobath lies on one side only the bed was a slot with teeth. Mean error on
 hidden soundings: US5VA1VG 1.92 -> 1.48 m, US5VA1WE 1.33 -> 1.14, US5VA1VF 0.94 -> 0.81, no chart worse by more than 0.001. Wall-to-wall edges do not grow.
@@ -4275,6 +4307,10 @@ taken also where it is shallower: a ridge of 56 m across a bay of JP34NC8G.
 **After review.** Rule 5 is new. On NO3B1208 the bed was more than 1 m deeper than its depth area at 171 vertices, by up to 72 m: 172 m in a neck between two 100 m isobaths, 191 m where the lines say 100 to 150. The depth came from a pool
 behind the isobath. Now 1 is left, where a sounding of 185 m lies in the same water and no line of 150 is drawn. None became shallower than its area. The finished surface is not free of loss: on 136 of 8647 edges of beds the water was more
 than 0.5 m shallower than before, for most of the 25 largest an old overshoot below the next sounding; rule 5 adds 214, all between isobaths. Dives beside the bed: #267.
+
+**After the second review.** Rule 5 took every isobath for a closed one. On NO3B1208 18 of 182 pieces of the 100 m isobath are open. Of 9878 bed vertices with a depth on 31 charts 3 changed: AU439145 (24273, 75102), 5.0 -> 9.2 m beside a
+sounding of 9.2, where the bed only touches a ring round a shoal. Without the rule for slopes 65 vertices get deeper, 52 on NO3B1208 by up to 41 m, all but these 3 through gaps in lines; without the bound to the part of the channel 12, one of them
+through a gap 20 km away. The depth of an isobath is that of the line: its vertex on a shore or an island has the depth of the shore, and the limit was off there. 6223 pieces on 26 charts end so; no bed vertex changed by it.
 
 **Public source.** IHO S-57 Appendix B.1 Annex A (UOC), 5.4.3: DRVAL1 and DRVAL2 are the shallowest and deepest depth of the area. Hutchinson (1989) for the bed as a breakline (#258). The five rules are our own; that water between two isobaths lies between their depths is what an isobath means.
 
@@ -4301,6 +4337,8 @@ Mucke (1990) for vertices exactly at the level. The two conditions on a hollow a
 
 ## 2026-12-25 — No hollow and no hump without a charted depth (#267)
 
+**Superseded in part by #280 (2026-12-26):** an extremum is no longer mixed with the harmonic function.
+
 **Decision.** After the tension solve the surface is limited, on by default (`limitExtrema`, off with `--tension-no-limit-extrema`). A hollow is a connected set of computed vertices deeper than the vertex where
 the first charted one joins it; a hump is the same upside down. Where one is more than 0.05 m past its rim, half the step of a charted depth, the surface goes from the spline towards the harmonic function through the
 same data, only as far as the extremum needs, and back to the spline over the radius of the extremum. Charted depths, beds of channels (#258) and water inside a charted line past its level stay as they are.
@@ -4309,16 +4347,18 @@ Old default: the spline as solved, inside the bounds of areas and levels. No con
 **Why.** A fourth-order spline has no maximum principle: the slope from the shore goes on under flat water. On 31 charts 2176 vertices in open water lay more than 1 m below everything charted around them, the worst
 by 115 m (JP54NC8J (15921, 6885)), and 602 as far above. Now none does. No charted depth and no bed moves. The time of a build does not change (US3EC08M 5 min 25 s of processor time against 5 min 23 s).
 
+**Bounds.** The limiter runs after the clamp to levels, areas and beds and keeps to it. A bound that makes an extremum itself yields there, 591 of 103874 moved vertices, for most are levels around the first guess of a vertex.
+
 **Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/267/holdout/`. Against the plain TIN: **MET** (shape 0.915, interval 0.846 to 0.978, worst depth cell 1.003; the product of #262 had 0.921). Against the product: **NOT MET**
-(0.9935, interval 0.943 to 1.032). JP44MONC is better by 14%; GR4APP12 is worse by 7%, over the line of 5%; the worst depth cell is 1.027, JP34NC8G, over the tripwire of 2%. The reason: in 569 of 10173 checked places the
-depth moved, and there the detailed chart is often deeper than every sounding of the coarse one, so an invented dive was by chance nearer (mean error there 15.9 -> 18.5 m on JP34NC8G, 3.9 -> 5.7 on GR4APP12). The loss is on the
-shallow side: places more than 2 m deeper than the truth go from 934 to 916. No rule was chosen by the gate. On by default is therefore a choice for safety and not a gain in the mean.
+(0.9935, interval 0.943 to 1.032). JP44MONC is better by 14%; GR4APP12 is worse by 7%, over the line of 5%; the worst depth cell is 1.027, JP34NC8G, over the tripwire of 2%. The reason: in 681 of 10173 checked places the
+depth moved, and there the detailed chart is often deeper than every sounding of the coarse one, so an invented dive was by chance nearer (mean error there 13.3 -> 15.4 m on JP34NC8G, 3.9 -> 5.5 on GR4APP12). The loss is on the
+shallow side: places more than 2 m deeper than the truth go from 986 to 968. No rule was chosen by the gate. On by default is therefore a choice for safety and not a gain in the mean.
 
 **Hidden soundings.** Level: 16 charts, the mean error moves by -0.085 to +0.076 m, on all but US5BALAF (+0.007) by less than two standard errors. The largest error on the deep side falls from 9.7 to 4.8 m on
 8T62B201 and grows nowhere.
 
 **Rejected.** More tension everywhere (not run): short of the harmonic function it has no maximum principle at any value. The harmonic function everywhere (not run): cones round every sounding. A clamp to the depths around: a flat floor with a sharp edge, and a
-radius to choose. Lowering the share in the extremum only, without the vertices beside it: not finished after 100 rounds on JP54NC8H; with them 27 rounds.
+radius to choose. Lowering the share in the extremum only, without the vertices beside it: not finished after 100 rounds on JP54NC8H; with them at most 38 rounds. The bounds of the solve (levels, areas) kept without exception: 28 humps and 6 hollows of more than 1 m that only a bound held.
 
 **Known loss.** Hollows on beds and inside closed isobaths remain, most of them on NO3B1208: #269, #270.
 
@@ -4327,3 +4367,112 @@ function that says where extrema may be; Zalesak (1979), *J. Comput. Phys.* 31, 
 back to the spline are our own.
 
 **Rollback condition.** A survey not used here in whose open water the limited surface is worse than the spline: turn `limitExtrema` off and reopen #267.
+
+## 2026-12-25 — Without a method, every entry point computes the product surface (#268)
+
+**Decision.** Client, gateway and worker take `tension` when no method is named, as `leadline densify` does. The `/recompute` scene of the old viewer slices by the function of the product and loses its
+own step of 2 m. A solve whose parameters change the mesh builds the surface anew instead of using the mesh of the session. Methods named in a request or a shared link are kept.
+
+**Why.** The browser showed `canonical`, so nothing of the product surface since #161 was visible there, the channel bed of #258 included.
+
+**Evidence.** Service and `leadline densify` agree in nodes, triangles, depths, isobaths and `params_hash` on AU5HIN01, AU5HAS01, US5BALAF, 8T62BD06, RU5NTL01, US5VA1WE and US5HPWCM, `/recompute` too.
+The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. The largest whole charts exceed the 30 s limit of a worker step (#247).
+
+**Public source.** None needed: no method changes.
+
+**Rollback condition.** A new product default (#161 rule) moves all entry points together; the tests of #268 fail when one stays behind.
+
+## 2026-12-26 — Deferred: the bed on the side the chart tells (#265)
+
+**Decision.** Deferred: not taken into the product, the bed stays in the middle of the channel (#258, #262). Bends hardly gain (mean error 1.454 -> 1.430 m on H13685, level on the others), and there the share of water
+deeper than the survey by more than 1 m rises on H14216 and H13685. The held-out surveys were not opened and are kept for a stronger method. The code stays on the branch `t/265-bed-side`.
+
+**What was tried.** Four signs of the chart vote on the side of the bed: the deepest sounding within two widths, the wall that is 1.5 times steeper, the outer bank
+where R/W < 10, the dredged area. With two votes more on one side the bed goes 0.2 of the width that way, else it stays in the middle. The move fades along the channel over two
+widths; it goes back to the middle where the line would fold, touch a bank or leave the water, and where it would give up an edge from wall to wall that the middle cuts. It lays no bed where the middle needs none. Where the bed is moved, a node half way
+to each bank takes the depth of the beta section; elsewhere the section stays a wedge. Soundings, isobaths and depth areas stay as charted; no computed depth is fixed.
+
+**What it gave.** A bed in the middle of a bend is too deep by the inner bank, which is the dangerous side, and too shallow by the outer one. Against five surveys the water deeper than the survey by more than 1 m falls
+in the channel on four (-0.08 to -0.40 points; the interval leaves out zero on H14216 only) and is level on F00880 (+0.01). The gain is small: mean error -0.001 to -0.019 m, level on F00880. What is left is the greatest depth, which the chart does not give.
+
+**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/265/holdout/`. Against the plain TIN: **MET** (shape 0.921, interval 0.833 to 0.991, worst depth cell 1.003). Against the product the axis is level (0.9998, interval 0.9994 to
+1.0001, worst depth cell 1.0007), so the strict rule is not met there, as with #262. The first run stopped the change: 1.025 on AU439145 / AU5HAS01, over the 2 % of the guard. The moved line had laid a bed in a
+mouth where the middle needs none, and lifted it from 13 to 10.7 m. The last rule of the decision came from that fault; it has no number in it. So on this pair the gate is no longer blind.
+
+**Rejected.** Measured before the last two rules: the wedge at the moved place, on H13780 it raises the dangerous share by 0.11 points, the beta section lowers it by 0.40, elsewhere they are level. The line through the deepest sounding:
+H14216 +0.21 points. A move only where a depth sign votes: no gain. The bend alone: right on 52 % of the sections, wrong on 22 %.
+
+**Why not taken.** In the bends alone of H14216 the dangerous share rises by 0.21 points (+0.06 to +0.46), of H13685 by 0.47 (-0.74 to +2.05, not certain). On US5SC1LO the isobaths are 0.3 m farther from the survey, on US5PDXOM 0.2 m.
+
+**Public source.** Merwade & Maidment (2004) for the beta section and the shift; Deutsch & Wang (1996) for a channel section with its deepest place off the middle. The votes, 0.2 of the width, the fade and the return to the middle are our own.
+
+**Reopen when** a method tells the greatest depth of a channel or its side on more sections, and the dangerous share does not rise in the bends of any working survey. Then the held-out surveys, once.
+
+## 2026-12-25 — Empty closed isobaths: 2-colour side, deep +0.1 m ramp, shoal next-level−0.1 m ramp (#270)
+
+**Decision.** As an extension of the #267 limiter (`limitClosedRingHollows = true` when `limitExtrema` is on), free vertices inside an innermost closed isobath that holds no sounding, no channel bed (#258/#262) and no nested contour ramp smoothly along the multi-source Dijkstra distance from the ring inward to its discrete skeleton (no new vertices inserted; computed depths remain `LimiterRole::Free`):
+- **Side determination:** exact 2-colouring of the water face dual for level `L`. Crossing a constrained edge at level `L` flips colour; BFS stops at any face bearing off-level chart data (`Sounding` or `Line` with `z != L`, ignoring exact `z == L` soundings) so unrelated open contours far away do not taint the ring. Contradictions and open-contour merges are left untouched and counted (`closedRingContradictions`).
+- **Deep ring** (`side > 0`): ramp `L -> L + 0.1 m` (`0.1 m` = ENC sounding recording resolution, `SOMF = 10` in IHO S-57 UOC §5.3).
+- **Shoal ring** (`side < 0`): ramp `L -> nextShallower + 0.1 m` (safe side; e.g. `5 m -> 2.1 m` when the next shallower chart contour is `2 m`). If the chart has no shallower contour level (or `nextShallower + 0.1 >= L`), leave untouched and count (`closedRingNoNextLevel`).
+
+**Why.** The chart confirms only that water inside such a ring lies between `L` and the next dataset contour, never how far. Ramping deep pockets `0..0.1 m` removes flat interior triangles at `L` without inventing depth below `L + 0.1 m` or creating inner contours (even on fractional feet charts, `1 ft = 0.3048 m`). Ramping shoal pockets to `nextShallower + 0.1 m` stays strictly on the safe side without creating a new chart contour inside.
+
+**Evidence.** On the three named charts (`LL_DIAG=1`, `out_of_rounds=0`, `closed_ambiguous=0` on all):
+- `NO3B1208`: `closed_hollows=51 (515 nodes) closed_shoals=25 (38 nodes) closed_contradictions=2 closed_no_next_level=30`.
+- `AU439145`: `closed_hollows=12 (217 nodes) closed_shoals=2 (2 nodes) closed_contradictions=5 closed_no_next_level=0`.
+- `JP34NC8G`: `closed_hollows=0 closed_shoals=0 closed_contradictions=2 closed_no_next_level=0`.
+Ten unit tests in `tests/extremum_limiter_test.cpp` cover deep ramp, fractional feet ring, ambiguous fallback, shoal ramp (`5 -> 2.1`), shoal without shallower level, ring among same-level rings (with exact `z == L` sounding), contradiction, sounding inside, bed inside, nested outer ring, and open/shore/frame rings.
+
+**DEPARE closure and side verification (2026-12-25, #270).** Per IHO S-57 UOC Group 1 (skin-of-the-earth partition without gaps), DEPARE boundaries close open contour endpoints where adjacent intervals bracket level `L`. Under the project's DEPARE rule (#262: soundings hold over depth areas, DEPARE is never authoritative depth), DEPARE serves **only as partition and side**, never as a depth value; any contradicting sounding wins. Corpus audit (31 charts, `backlog/claude/270/LEDGER.md`): of 12 576 open contour endpoints, 12 073 (96.0%) close on a DEPARE split, 196 (1.6%) lie on shore/frame, and 307 (2.4%) end inside a single DEPARE (excluded from the rule). On 1 439 closed rings with soundings, DEPARE side agrees with hidden soundings on 1 419 (98.8%), disagrees on 17 (1.2%, where sounding overrides #262; all 17 listed in `LEDGER.md`), and straddles `L` on 3.
+
+**Public source.** IHO S-57 Ed. 3.1 Main §2.6 (`SOMF`) and App. B.1 Annex A (UOC) Ed. 4.3.0 (2022), §5.3 (`SOMF = 10`, 0.1 m sounding resolution) and §5.4.3 items 5–6; IHO S-4 Ed. 4.9.0 (2021), B-410(b), B-411.3, B-411.5; Barnes, Lehman & Mulla (2014), *Comput. Geosci.* 62:128–135 ([arXiv:1511.04433](https://arxiv.org/pdf/1511.04433)), building on Garbrecht & Martz (1997), *J. Hydrol.* 193(1–4):204–213; Skopeliti, Tsoulos & Pe'eri (2021), *ISPRS Int. J. Geo-Inf.* 10(4):197.
+
+**Rollback condition.** Set `run.limitClosedRingHollows = false` in `takeOutUnchartedExtrema` (or `--tension-no-limit-extrema`).
+
+## 2026-12-26 — False hollows are cut at the rim and the spline is solved again inside bounds (#280)
+
+**Decision.** Supersedes how #267 takes an extremum out; what counts as one is as before. A hollow or a hump without a charted depth is cut at its rim, the depth where the first charted vertex joins it. The rim is a one-sided bound
+under which the same spline is solved again: the least change, in the energy of the spline itself, that keeps every vertex in its interval. The levels, areas and beds around a vertex (a clamp after the solve until now) and the ramps
+inside closed isobaths (#270, an interval of no width) go into the same solve. Cut and solve repeat until nothing is left to cut; what is left after 100 rounds, or when a round binds nothing new, is cut only and counted (`out_of_rounds`).
+A bound that itself makes a false extremum yields, as far as the rim and no further. A solve without a sound answer (not converged, not finite, or not a problem at all) never becomes a depth: the last sound surface stays, its extrema are cut, and the summary of the build says `failed-solves 1`. Behind a charted line the solve may go no further past the line than the spline did before it. The mix with the harmonic function is gone from the product. On by default (`limitExtrema`).
+
+**Why.** The harmonic function has no false extrema, but in the plane a single point does not hold it: its capacity is nothing, the surface comes to it as a logarithm. With #267 the floor between deep soundings rose towards the far shores
+and every sounding stood in a pit. On US5AK1NB pits of more than 5 m at soundings went from 1 to 20. Hidden one by one, soundings of US5AK1NB lost 1.27 m of their pull within one step of the mesh before #267 and 2.25 m after it.
+
+**Evidence.** `backlog/claude/280/LEDGER.md`. 32 charts, pits of more than 5 m at soundings: 331 with no limiter, 611 with #267, 474 now. The 150 new ones against no limiter (33 charts) lie beside water that the spline had made deeper than the
+sounding: with no uncharted hollow the deepest point of a basin has to be a charted one. Their own slope hardly changes, the ring of the mesh around rises by 0.65 m (median) against 4.33 m with #267. In open water no hollow and no hump of more than
+1 m, as before. 51 vertices of 35 charts are past a yielded bound, 16.1 m at most (JP54NC8J); 591 with #267. No solve failed on 35 charts. The far change of the surface by a bed (8 m on US5AK1NB, #282) is 1.7 m at most there; where the mesh differs far from a bed it is still 7.0 m (NO5E1209) and 8.7 m (US3EC08M), and #282 stays open. The angular patches that were there before #267 came from the clamp after the solve and
+are smooth now.
+
+**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/280/holdout/`. Against the plain TIN: **MET** (shape 0.918, interval 0.837 to 0.982, worst depth cell 1.012; the product before had 0.915). Against the product of master
+(`fb59bcdb`, without #270 and #280): **NOT MET**, no difference (1.003, interval 0.981 to 1.025; worst depth cell 1.018). No chart worse by more than 5%: GR4APP12 better by 5%, JP44MONC worse by 5%, JP34NC8G by 4%. The isobath drawn again bends less on all 7 charts and falls into 387 pieces
+instead of 398.
+
+**Hidden soundings.** 16 charts, against the same master. Better by more than two standard errors on 8T62B201 (1.612 -> 1.556 m), JP44MONC and US5BALAF; worse on NO5D1211 (2.886 -> 2.982 m, 0.096 +- 0.044), where the largest error on the deep side falls from 7.7 to
+5.9 m. The rest is within two standard errors.
+
+**Time.** The new solves take 17 s on AU439145 and 17 s on NO3B1208, of 117 and 160 s for the whole build on a shared machine.
+
+**Rejected.** The cut alone: a flat floor with a sharp edge. An active set solved by turns: went round in circles on 3 of 25 charts. Leaving the insides of open lines alone in the new solve: held down in one place the spline swung up in the
+next, 69 m into a basin of NO3B1208.
+
+**Known loss.** The levels around a vertex still come from its first guess (#271); the solve hides the steps, not the wrong level.
+
+**Public source.** Jacobson, Baran, Popovic & Sorkine (2011), *ACM Trans. Graph.* 30(4), bounded biharmonic weights; Jacobson, Weinkauf & Sorkine (2012), *Comput. Graph. Forum* 31(5); Dostal & Schoberl (2005), *Comput. Optim. Appl.*
+30:23-43, for the solver. The rim as the bound, the order of cut and solve and the rules for yielding are our own.
+
+**Rollback condition.** A survey not used here in whose open water the surface is worse than the spline: turn `limitExtrema` off and reopen #280.
+
+## 2026-12-26 — The main line of a channel goes on into the deeper arm (#281)
+
+**Decision.** In the product by default. At a fork the main line takes the way with the deeper pass, the other ways end on it. An arm between two parts of one bank is a way if it is longer than its mouth is wide. The bed (#258) stays on the middle, the surface does not change.
+
+**Equal passes** (within 0.5 m + 1 %, CATZOC A1). Where the channel has an open end the line stays in it, because the channel goes on past the known data and its length is not known. It stays also where the rest of the channel is no longer than wide. Otherwise the longer way is the main one; an arm with an open end counts as longer than any closed way.
+
+**What it gave.** Lines change on 7 of 27 charts and on US5AK1NB, where the line now leads to the entrance. Deeper arms left aside 15 -> 14, `slope` 34 -> 35.
+
+**Rejected.** The longer way at every equal pass: lines turned into corners at the ends of channels.
+
+**Public source.** Prasad (1997) for the chordal axis, Favalli & Pareschi (2004) for the deepest pass, Wu, Yin & Li (2019) for strokes through junctions. The length over which passes are compared and the rules for equal passes are our own.
+
+**Rollback condition.** A chart where the line leaves a channel for an arm that a survey shows to be shallower.

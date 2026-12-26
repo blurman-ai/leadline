@@ -1,3 +1,4 @@
+import { surfaceMethods } from '../methods';
 import type { ChartPreset, ParamSchema, ParamSpec, ParamValues, RunRecord } from '../types';
 
 export interface InspectorState {
@@ -201,7 +202,7 @@ export function renderInspector(container: HTMLElement, state: InspectorState, c
   const methodRow = el('label', 'select-row');
   methodRow.appendChild(el('span', '', 'Method'));
   const method = document.createElement('select');
-  for (const value of ['canonical', 'naive', 'strip', 'tension']) {
+  for (const value of surfaceMethods) {
     const option = document.createElement('option');
     option.value = value;
     option.textContent = value;

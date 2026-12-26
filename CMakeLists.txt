@@ -111,6 +111,7 @@ add_library(leadline_product
   src/interpolate/insert_generators.cpp
   src/interpolate/tension_surface.cpp
   src/interpolate/channel_bed_mesh.cpp
+  src/interpolate/bounded_quadratic.cpp
   src/interpolate/extremum_limiter.cpp
   src/interpolate/closed_contour_guide.cpp
   src/interpolate/contour_hinge.cpp
@@ -143,6 +144,15 @@ add_library(leadline_product
   src/geomorph/hard_lines.cpp
   src/geomorph/isobath_breaks.cpp
   src/geomorph/channel_bed.cpp
+  src/geomorph/channel_chords.cpp
+  src/geomorph/channel_middle.cpp
+  src/geomorph/channel_net.cpp
+  src/geomorph/channel_ways.cpp
+  src/geomorph/charted_lines.cpp
+  src/geomorph/thalweg_meetings.cpp
+  src/geomorph/water_faces.cpp
+  src/geomorph/flat_drain.cpp
+  src/geomorph/expected_thalweg.cpp
   src/geomorph/charted_faces.cpp
   src/geomorph/isobath_channels.cpp
   src/geomorph/ring_topology.cpp
@@ -464,6 +474,10 @@ target_link_libraries(embayment_probe PRIVATE leadline_lab)
 add_executable(isobath_channel_probe tools/isobath_channel_probe.cpp)
 target_link_libraries(isobath_channel_probe PRIVATE leadline_lab)
 
+# --- #118: the thalweg lines of a chart without building its surface ---
+add_executable(expected_thalweg_probe tools/expected_thalweg_probe.cpp)
+target_link_libraries(expected_thalweg_probe PRIVATE leadline_lab)
+
 # --- #258: edges from wall to wall of a channel, before and after its middle line ---
 add_executable(channel_bed_lab tools/channel_bed_lab.cpp)
 target_link_libraries(channel_bed_lab PRIVATE leadline_lab)
@@ -591,6 +605,9 @@ add_executable(leadline_tests
   tests/corridor_test.cpp
   tests/embayment_test.cpp
   tests/channel_bed_test.cpp
+  tests/channel_ways_test.cpp
+  tests/expected_thalweg_test.cpp
+  tests/bounded_quadratic_test.cpp
   tests/extremum_limiter_test.cpp
   tests/isobath_channels_test.cpp
   tests/water_reach_test.cpp

@@ -19,6 +19,8 @@ import {
 
 const execFileAsync = promisify(execFile);
 const surfaceMethods = new Set(['naive', 'canonical', 'strip', 'tension']);
+// The product surface, as `leadline densify` without --method; gateway-test compares the two.
+const defaultSurfaceMethod = 'tension';
 
 function sendJson(res, status, body, headers = {}) {
   const text = typeof body === 'string' ? body : JSON.stringify(body);
@@ -89,7 +91,7 @@ function validateRunRequest(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('run request must be an object');
   if (typeof body.chart !== 'string' || body.chart.length === 0) throw new Error('chart is required');
   if (path.isAbsolute(body.chart) || body.chart.split(/[\\/]/).includes('..')) throw new Error('chart must stay inside the repository');
-  const method = body.method ?? 'canonical';
+  const method = body.method ?? defaultSurfaceMethod;
   if (typeof method !== 'string' || !surfaceMethods.has(method)) throw new Error('method must be naive, canonical, strip, or tension');
   if (body.crop !== undefined && body.crop !== null) {
     if (!Array.isArray(body.crop) || body.crop.length !== 4 || body.crop.some((v) => !Number.isFinite(v))) {

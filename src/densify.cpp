@@ -18,6 +18,8 @@
 #include "chart_quantizer.h"
 #include "geomorph/channel_axes_chart.h"
 #include "geomorph/confidence.h"
+#include "geomorph/expected_thalweg.h"
+#include "geomorph/isobath_channels.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/source_spacing.h"
 #include "land_mask.h"
@@ -761,6 +763,13 @@ SurfaceBuild loopRelaxedEntry(const CanonicalSurface &canonical, const SparseCha
   return out;
 }
 
+// What the solves inside bounds did (#280). A failed one left the last sound surface with its extrema cut.
+std::string boundedSolveDetail(const TensionSurfaceStats &ts)
+{
+  return ", extremum-rounds " + std::to_string(ts.extremumRounds) + ", cut-only " + std::to_string(ts.extremaCutOnly) +
+         ", failed-solves " + std::to_string(ts.failedSolves);
+}
+
 // CLI summary tail of the product canonical surface: topology counts plus what the heights did.
 std::string canonicalTensionDetail(const SchedulerStats &st, const TensionSurfaceStats &ts)
 {
@@ -771,7 +780,8 @@ std::string canonicalTensionDetail(const SchedulerStats &st, const TensionSurfac
          std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", corridor-capped " +
          std::to_string(ts.normalCorridorCapped) + ", pocket-flat " + std::to_string(ts.emptyPocketFlatNodes) +
          ", clamps " + std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall-nodes " +
-         std::to_string(ts.wallNodes) + ", hinge-rel " + std::to_string(ts.hingeReleasedVertices);
+         std::to_string(ts.wallNodes) + ", hinge-rel " + std::to_string(ts.hingeReleasedVertices) +
+         boundedSolveDetail(ts);
 }
 
 SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
@@ -813,6 +823,14 @@ SurfaceBuild buildCanonicalP1Entry(const SparseChart &chart, const SurfaceParams
   return out;
 }
 
+// The channels are those whose beds the surface has; without beds they are looked for here.
+std::vector<ThalwegLine> thalwegsOf(const SparseChart &chart, const TinField &base, const TensionSurfaceResult &tension)
+{
+  IsobathPairParams params;
+  params.channelsOnly = true;
+  return findThalwegs(chart, base, tension.channels ? *tension.channels : findIsobathPairs(chart, params));
+}
+
 SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &params)
 {
   const BaseTin base = buildBaseTin(chart);
@@ -823,6 +841,7 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   out.channelAxes = detectChartChannelAxes(base.tin, chart);
   TensionSurfaceResult tension =
       buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, params.tension, &out.channelAxes);
+  out.thalwegs = thalwegsOf(chart, base.tin, tension);
   out.originalNodeCount = tension.stats.originalNodes;
   const TensionSurfaceStats &ts = tension.stats;
   out.detail = "free " + std::to_string(ts.freeNodes) + ", pcg " + std::to_string(ts.pcgItersRun) +
@@ -832,7 +851,7 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
                ", corridor-capped " + std::to_string(ts.normalCorridorCapped) + ", pocket-flat " +
                std::to_string(ts.emptyPocketFlatNodes) + ", clamps " + std::to_string(ts.bracketClamped) + "/" +
                std::to_string(ts.depareClamped) + ", wall-nodes " + std::to_string(ts.wallNodes) + ", hinge-rel " +
-               std::to_string(ts.hingeReleasedVertices);
+               std::to_string(ts.hingeReleasedVertices) + boundedSolveDetail(ts);
   out.input = std::move(tension.input);
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;

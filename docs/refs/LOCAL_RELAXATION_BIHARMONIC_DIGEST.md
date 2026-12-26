@@ -173,7 +173,10 @@ primary PDFs before external publication.
   for a harmonic representative, which has none, and let the smooth function have extrema only where that one has them. `[read in PDF]`
 - **Zalesak 1979**, *J. Comput. Phys.* 31:335-362; algebraic form by **Kuzmin**. Flux-corrected transport: a monotone low-order solution plus as much of the high-order correction as makes no new extremum. `[Kuzmin read in PDF]`
 - **Ciarlet & Raviart 1973**. The discrete harmonic function obeys the maximum principle when the off-diagonal weights are not negative; our cotangent weights are clamped positive.
-- Ours: the extremum is defined by charted vertices, not by the harmonic function, and the correction is limited vertex by vertex (`src/interpolate/extremum_limiter.h`).
+- **Jacobson, Baran, Popovic & Sorkine 2011**, *ACM Trans. Graph.* 30(4). Bounded biharmonic weights: the least bending energy with every value in an interval. `[abstract only]`
+- **Dostal & Schoberl 2005**, *Comput. Optim. Appl.* 30:23-43. Conjugate gradients with projections for a quadratic function under bounds; ends after finitely many steps. `[abstract only]`
+- Ours: the extremum is defined by charted vertices. Since #280 it is cut at its rim and the spline is solved again under the rim (`src/interpolate/extremum_limiter.h`, `src/interpolate/bounded_quadratic.h`); the mix with the harmonic function
+  of #267 left soundings in narrow pits.
 
 ---
 

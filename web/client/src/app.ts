@@ -8,6 +8,7 @@ import { advisoryCaveat, composePlanPng, downloadBlob, downloadText, encodeGlbSu
 import { presetById, chartPresets } from './presets';
 import { buildDeckLayers, buildCatalog, type CatalogEntry } from './rendering';
 import { defaultLayerVisible, finiteScene, makeChartProjection, sceneDepthRange, sceneFocusBounds, sceneMeanDepth, sceneSpan, type ChartProjection } from './scene';
+import { defaultMethod, methodFromLink } from './methods';
 import { canonicalParams, normalizeParams, schemaDefaults } from './schema';
 import { buildSectionProfile } from './section';
 import type { ParamSchema, ParamValues, ProbeScene, RunRecord, RunRequest, SectionPoints, Vec2 } from './types';
@@ -150,7 +151,7 @@ export class WorkspaceApp {
   private schemaError = '';
   private params: ParamValues = {};
   private presetId = chartPresets[0]!.id;
-  private method = 'canonical';
+  private method = defaultMethod;
   private readonly runs = new Map<string, RunRecord>();
   private activeRunId: string | null = null;
   private visibility: Record<string, boolean> = {};
@@ -212,7 +213,7 @@ export class WorkspaceApp {
     if (!this.schema) return;
     const shared = readWorkspaceHash(window.location.hash);
     if (shared.presetId) this.presetId = presetById(shared.presetId).id;
-    if (shared.method) this.method = shared.method;
+    this.method = methodFromLink(shared.method);
     if (shared.params) {
       try {
         this.params = normalizeParams(this.schema, shared.params);
