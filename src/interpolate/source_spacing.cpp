@@ -324,7 +324,7 @@ DirectObjectEdgeStats splitDirectObjectEdges(const SparseChart &chart, const Qua
   for (int round = 0; round < kMaxRounds; ++round)
   {
     const TinField tin = buildTinField(delaunayConstrained(io.nodes, io.constraints), io.depth);
-    const std::vector<bool> land = shoreFaceMask(tin, chart);
+    const std::vector<bool> land = landFaceMask(tin, chart);
     const DirectEdgeCheckInput check{&tin, &land, &objId, &io.constraints, origN};
     const std::vector<EdgeKey> toSplit = collectSplittableEdges(check, hard, stats.remainingConstrained);
     stats.remainingSplittable = static_cast<int>(toSplit.size());

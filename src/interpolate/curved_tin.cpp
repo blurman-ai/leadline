@@ -647,11 +647,12 @@ private:
   std::vector<EdgeKey> whole_;                          // never cut
 };
 
-// By vertex: 1 where every neighbour is deeper, -1 where every one is shallower, else 0. A level edge is neither.
-std::vector<signed char> extremaOf(const TinField &tin)
+// By vertex: how far it stands out where every neighbour is deeper (positive) or every one is shallower (negative),
+// else 0. A level edge is neither.
+std::vector<double> extremaOf(const TinField &tin)
 {
-  std::vector<char> shallower(tin.depth.size(), 0);
-  std::vector<char> deeper(tin.depth.size(), 0);
+  std::vector<double> least(tin.depth.size(), kInf);
+  std::vector<double> most(tin.depth.size(), -kInf);
   for (const Triangle &t : tin.ct.mesh.triangles)
   {
     const Corners v = cornersOf(t);
@@ -660,42 +661,51 @@ std::vector<signed char> extremaOf(const TinField &tin)
       for (const int w : {v[(k + 1) % 3], v[(k + 2) % 3]})
       {
         const double rise = tin.depth[at(w)] - tin.depth[at(v[k])];
-        shallower[at(v[k])] |= rise < kFlatM ? 1 : 0;
-        deeper[at(v[k])] |= rise > -kFlatM ? 1 : 0;
+        least[at(v[k])] = std::min(least[at(v[k])], rise);
+        most[at(v[k])] = std::max(most[at(v[k])], rise);
       }
     }
   }
-  std::vector<signed char> out(tin.depth.size(), 0);
+  std::vector<double> out(tin.depth.size(), 0.0);
   for (std::size_t i = 0; i < out.size(); ++i)
   {
-    out[i] = static_cast<signed char>(shallower[i] == 0 ? 1 : (deeper[i] == 0 ? -1 : 0));
+    const bool used = std::isfinite(least[i]);
+    out[i] = used && least[i] >= kFlatM ? least[i] : (used && most[i] <= -kFlatM ? most[i] : 0.0);
   }
   return out;
 }
 
 // Faces round a top or a bottom that the flat triangles do not have.
-std::vector<int> facesOfNewExtrema(const std::vector<signed char> &flat, const TinField &tin, const DrawnTin &drawn)
+struct NewExtrema
 {
-  std::vector<signed char> now = extremaOf(drawn.tin);
+  std::vector<int> faces;
+  double worstM = 0.0; // how far the worst one stands out from the vertex next to it in depth
+};
+
+NewExtrema newExtremaOf(const std::vector<double> &flat, const TinField &tin, const DrawnTin &drawn)
+{
+  std::vector<double> now = extremaOf(drawn.tin);
   for (std::size_t i = 0; i < flat.size(); ++i)
   {
-    now[i] = flat[i] == 0 ? now[i] : static_cast<signed char>(0);
+    now[i] = flat[i] == 0.0 ? now[i] : 0.0;
   }
   for (const ConstraintSegment &c : tin.ct.constrained)
   {
-    now[at(c.u)] = now[at(c.v)] = 0;
+    now[at(c.u)] = now[at(c.v)] = 0.0;
   }
-  std::vector<int> out;
+  NewExtrema out;
   for (std::size_t f = 0; f < drawn.fromFace.size(); ++f)
   {
     const Corners v = cornersOf(drawn.tin.ct.mesh.triangles[f]);
-    if (now[at(v[0])] != 0 || now[at(v[1])] != 0 || now[at(v[2])] != 0)
+    const double worst = std::max({std::abs(now[at(v[0])]), std::abs(now[at(v[1])]), std::abs(now[at(v[2])])});
+    if (worst > 0.0)
     {
-      out.push_back(drawn.fromFace[f]);
+      out.faces.push_back(drawn.fromFace[f]);
+      out.worstM = std::max(out.worstM, worst);
     }
   }
-  std::sort(out.begin(), out.end());
-  out.erase(std::unique(out.begin(), out.end()), out.end());
+  std::sort(out.faces.begin(), out.faces.end());
+  out.faces.erase(std::unique(out.faces.begin(), out.faces.end()), out.faces.end());
   return out;
 }
 
@@ -707,14 +717,15 @@ CurvingStats curveTin(TinField &tin, const std::vector<bool> &land, const std::v
   std::vector<int> last;
   tin.slope.clear();
   Patches patches({&tin, &land, &levels});
-  const std::vector<signed char> flat = extremaOf(tin);
+  const std::vector<double> flat = extremaOf(tin);
   CurvingStats stats;
   for (;; ++stats.extremaRounds)
   {
     patches.limit(stats);
     tin.slope = patches.slopes();
-    const std::vector<int> bad = facesOfNewExtrema(flat, tin, drawTin(tin));
+    const auto [bad, worstM] = newExtremaOf(flat, tin, drawTin(tin));
     stats.extremaLeft = static_cast<int>(bad.size());
+    stats.extremaWorstM = worstM;
     LL_LOG("curved", "round=%d faces with a new top or bottom=%zu", stats.extremaRounds, bad.size());
     if (bad.empty() || stats.extremaRounds == kRounds || (stats.extremaRounds > 2 && bad == last))
     {

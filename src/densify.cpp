@@ -774,8 +774,12 @@ SurfaceBuild loopRelaxedEntry(const CanonicalSurface &canonical, const SparseCha
 // What the solves inside bounds did (#280). A failed one left the last sound surface with its extrema cut.
 std::string boundedSolveDetail(const TensionSurfaceStats &ts)
 {
+  const std::string curved = ts.curvedExtremaLeft == 0
+                                 ? ""
+                                 : ", new tops or bottoms " + std::to_string(ts.curvedExtremaLeft) + " faces, worst " +
+                                       std::to_string(ts.curvedExtremaWorstM) + " m";
   return ", extremum-rounds " + std::to_string(ts.extremumRounds) + ", cut-only " + std::to_string(ts.extremaCutOnly) +
-         ", failed-solves " + std::to_string(ts.failedSolves);
+         ", failed-solves " + std::to_string(ts.failedSolves) + curved;
 }
 
 // CLI summary tail of the product canonical surface: topology counts plus what the heights did.

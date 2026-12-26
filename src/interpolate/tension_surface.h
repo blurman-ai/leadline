@@ -29,7 +29,7 @@ struct TensionSurfaceParams
   int odtIters = 0;             // ODT passes on free vertices; after the refinement they only thin triangles (#288)
   int harmonicWarmIters = 150;  // harmonic warm-start sweeps before biharmonic PCG
   int pcgIters = 5000;          // preconditioned conjugate gradient iteration cap (#288: solve to tolerance)
-  double tensionScale = 1.0;    // #288: tension length L_t(x) = tensionScale * D(x) (independent of mesh edge h)
+  double tensionScale = 2.0;    // #288: tension length by the spacing of the soundings: it reaches past the next one
   bool depareClamp = true;      // tighten free-vertex brackets by containing DEPARE [DRVAL1, DRVAL2]
   bool navierContours = true;   // P1: zero curvature (Delta z = 0) at constrained contour vertices
   // #195: release contour vertices where the chart's own P1 slope continues across the contour. Off =
@@ -101,7 +101,8 @@ struct TensionSurfaceStats
 {
   int originalNodes = 0;
   int freeNodes = 0;
-  int curvedExtremaLeft = 0; // #288 faces with a hollow or a hill of the patches that no round took out
+  double curvedExtremaWorstM = 0.0; // #288 how far the worst of the next line stands out
+  int curvedExtremaLeft = 0;        // #288 faces with a hollow or a hill of the patches that no round took out
   double medianEdgeM = 0.0;
   double usedDepthPower = 1.0;
   int pcgItersRun = 0;

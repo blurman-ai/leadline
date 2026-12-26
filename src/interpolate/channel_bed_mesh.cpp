@@ -170,6 +170,47 @@ void mergeRepeated(std::vector<ConstraintSegment> &edges)
   edges = std::move(out);
 }
 
+std::vector<std::pair<Point, Point>> linksOf(const std::vector<ChannelBed> &beds)
+{
+  std::vector<std::pair<Point, Point>> links;
+  for (const ChannelBed &bed : beds)
+  {
+    for (std::size_t i = 0; i + 1 < bed.line.size(); ++i)
+    {
+      links.emplace_back(bed.line[i], bed.line[i + 1]);
+    }
+  }
+  return links;
+}
+
+// A free vertex of the mesh on a link of a bed would split it and hold a depth of its own there. The bed has its own
+// vertices, so such a vertex goes. Free vertices are the last ones and no constraint names them yet.
+void clearLinks(const std::vector<ChannelBed> &beds, TensionOdtCache &cache)
+{
+  const std::vector<std::pair<Point, Point>> links = linksOf(beds);
+  SegmentIndex index;
+  index.build(links);
+  const auto splits = [&](Point p)
+  {
+    return index.anyAlong(
+        p, p, [&](std::size_t i)
+        { return p != links[i].first && p != links[i].second && onSegment(links[i].first, links[i].second, p); });
+  };
+  CdtInput &in = cache.input;
+  auto kept = static_cast<std::size_t>(cache.originalNodes);
+  for (std::size_t i = kept; i < in.nodes.size(); ++i)
+  {
+    if (!splits(in.nodes[i]))
+    {
+      in.nodes[kept] = in.nodes[i];
+      in.depth[kept++] = in.depth[i];
+    }
+  }
+  cache.freeNodes -= static_cast<int>(in.nodes.size() - kept);
+  in.nodes.resize(kept);
+  in.depth.resize(kept);
+}
+
 } // namespace
 
 // A line of the chart is split where a free node lies on it, so the ends of an edge do not tell whose it is: it belongs
@@ -205,15 +246,18 @@ void forgetBedEdges(TensionOdtCache &cache)
   mergeRepeated(cache.ct.constrained);
 }
 
-void insertChannelBeds(const std::vector<ChannelBed> &beds, TensionOdtCache &cache)
+std::size_t insertChannelBeds(const std::vector<ChannelBed> &beds, TensionOdtCache &cache)
 {
   if (beds.empty())
   {
-    return;
+    return cache.input.nodes.size();
   }
+  clearLinks(beds, cache);
+  const std::size_t before = cache.input.nodes.size();
   cache.chartedConstraints = static_cast<int>(cache.input.constraints.size());
   BedInserter inserter(cache);
   std::for_each(beds.begin(), beds.end(), [&](const ChannelBed &bed) { inserter.insert(bed); });
+  return before;
 }
 
 } // namespace leadline

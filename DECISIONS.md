@@ -4569,3 +4569,39 @@ classifier tests. The classifier was built and no product code calls it.
 
 **Added the same day (author).** Classification is a stage before the surface: chart, forms, surface. Channels, banks and pits are found
 once and every later step reads the result (rule S7, #289).
+
+## 2026-12-26 — Even mesh, faces bent when a result is made, water up to the shore (#288)
+
+**Decision.** In the product by default. (1) Free vertices are as dense as the soundings around ask for, six cells to their spacing, twice
+as fine at the top of a bank and the bottom of a pit, nowhere else. (2) The TIN keeps its vertices and gets a slope at every corner; a
+face is a reduced Clough-Tocher patch. `baryDepth` is the one reader of depth. `drawTin` makes flat triangles for one result and throws
+them away; slicing a curved TIN as a flat one is an error. The mesh itself is not split (author). (3) A face is left out of the solve only
+if it is land or has a corner on a quay, whose top is no bottom. A face that touches the shore is water. Beside a quay the reference depth
+is that of the nearest vertex off it (2026-06-20). `shoreFaceMask` is left to routing alone. (4) The rim of the triangulation is no charted
+line and gets cells too. (5) The tension length is twice the spacing of the soundings. (6) An area dredged to one depth bounds the
+bottom from above only: that is its least depth. (7) A free vertex that lies on a link of a channel bed goes.
+
+**Why.** Every shore face used to count as land, by one corner alone, so between the shore and the first sounding there was no surface but
+long flat triangles. A flat facet breaks an isobath at every edge.
+
+**Folds of #065.** Slopes match across every free edge up to the rounding of the grid. Large breaks came only from needles on the rim, so
+those stay flat. A slope that would carry a patch past a charted level is made gentler; depths are never clipped.
+
+**What it gave.** Turns of 1 m isobaths over 10 m chords in open water, over 30/60/90 degrees, master -> now: US5AK1NB 1779/196/44 ->
+370/37/7, US5VDZGF 4117/314/43 -> 1422/54/6, NO5D1211 1245/130/34 -> 325/29/6, AU5HIN01 779/146/34 -> 586/109/16, JP44MONC 3374/532/112 ->
+1112/163/49. One sounding in eight hidden: tension length of one or two spacings, mean error within 0.5 % on four charts, so
+`verif_v2_dredged_channel_axis_recovers_maintained_depth` decided for two.
+
+**Cost.** Build and slice 9-11 s against 2-4 s; JP44MONC 56 s against 9 s, of which a third is the solve inside bounds. `.iso` 2.5 to 4
+times as large.
+
+**Rejected.** Rings of cells round soundings (rule M4). Splitting the mesh for good: the same lines, twice the memory.
+
+**Open.** Where a bottom is flat at exactly the level of an isobath, the isobath draws the outline of the flat (NO5D1211 near 250, 1050).
+More saddles than before lie on a level. On JP44MONC the limiter fills hollows inside dredged
+areas, and seven vertices end up to 0.5 m shallower than the charted least depth.
+
+**Public source.** Clough & Tocher (1965); Kosinka & Cashman (2015) and Speleers (2010) for the reduced patch; Max (1999) for the slopes;
+Schumaker & Speleers (2010) for keeping bounds; Ruppert (1995) and Shewchuk (2002) for the mesh; IHO S-57 for DRVAL1.
+
+**Rollback condition.** `--tension-no-curved` gives the flat faces back.

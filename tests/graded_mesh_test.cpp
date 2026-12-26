@@ -9,6 +9,7 @@
 #include "cdt.h"
 #include "chart_ops.h"
 #include "chart_quantizer.h"
+#include "dcel.h"
 #include "geomorph/chart_forms.h"
 #include "interpolate/tension_surface.h"
 #include "test_harness.h"
@@ -156,4 +157,29 @@ LL_TEST(mesh_is_denser_at_a_bank_and_at_no_other_sounding)
               top, others);
   CHECK(top > 2.0);
   CHECK(std::abs(others) <= 1.1);
+}
+
+// The rim between two soundings is no line of the chart: it gets cells like the water inside.
+LL_TEST(mesh_has_no_long_edges_on_the_rim)
+{
+  const SparseChart chart = planeChart();
+  const Quantizer q = quantizerFromChart(chart);
+  const CdtInput in = cdtInputFromChart(chart);
+  const TinField base = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  const TensionOdtCache mesh = prepareTensionMesh(base, in, chart, classifyChart(base, chart), {});
+  std::vector<double> rim;
+  std::vector<double> inside;
+  const Dcel dcel = buildDcel(mesh.ct);
+  for (const HalfEdge &e : dcel.halfEdges)
+  {
+    const Point a = mesh.input.nodes[static_cast<std::size_t>(e.origin)];
+    const Point b = mesh.input.nodes[static_cast<std::size_t>(dcel.halfEdges[static_cast<std::size_t>(e.next)].origin)];
+    const double length = std::hypot(q.toWorldX(b.x) - q.toWorldX(a.x), q.toWorldY(b.y) - q.toWorldY(a.y));
+    (e.twin < 0 ? rim : inside).push_back(length);
+  }
+  std::sort(inside.begin(), inside.end());
+  const double longest = *std::max_element(rim.begin(), rim.end());
+  const double usual = inside[inside.size() / 2];
+  std::printf("    longest edge on the rim %.0f m, the usual one inside %.0f m\n", longest, usual);
+  CHECK(longest <= 1.5 * kSpacingM); // it was 1.1 km: the rim of a triangulation is not quite convex
 }

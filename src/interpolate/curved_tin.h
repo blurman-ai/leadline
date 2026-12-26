@@ -12,10 +12,11 @@ namespace leadline
 // clough_tocher.h). The vertices stay as they are. `baryDepth` (sample.h) reads the patch.
 struct CurvingStats
 {
-  int limitedSlopes = 0; // made gentler to stay in bounds
-  int unlimited = 0;     // faces that no slope brings into bounds
-  int extremaRounds = 0; // passes that took out a top or a bottom of the patches
-  int extremaLeft = 0;   // faces that still have one
+  int limitedSlopes = 0;      // made gentler to stay in bounds
+  int unlimited = 0;          // faces that no slope brings into bounds
+  int extremaRounds = 0;      // passes that took out a top or a bottom of the patches
+  int extremaLeft = 0;        // faces that still have one
+  double extremaWorstM = 0.0; // how far the worst of those stands out
 };
 
 // Fills tin.slope. The slope at a vertex is the mean of the facets around it (Max 1999), one for each side of a charted

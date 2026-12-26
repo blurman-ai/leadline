@@ -50,10 +50,12 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // #258 added channelBeds, on by default: both hashes changed again.
   // #267 added limitExtrema, on by default: and again.
   // #288 raised pcgIters default from 250 to 5000 so PCG solves to tolerance.
-  CHECK(canonicalHash == "c91586e4d6dce15a");
+  // It then added cellsPerSpacing, formRefinement and curvedFacets, and tensionScale went from 2.5 to 2.0 and now
+  // counts in spacings of the soundings and not in mesh edges.
+  CHECK(canonicalHash == "ed5ae2c07d28a2c9");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
-  CHECK(tensionHash == "52797d28fe246260");
+  CHECK(tensionHash == "ad53f1065e583bd7");
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 

@@ -716,10 +716,13 @@ void clampOneFreeVertex(const FreeClampTarget &t, const ClampCtx &ctx, double &z
     ++ctx.stats->bracketClamped;
   }
   const std::optional<DepareRange> area = ctx.depare->has_value() ? (*ctx.depare)->containing(t.pt) : std::nullopt;
-  if (area.has_value() && area->zmin <= hi && area->zmax >= lo)
+  // An area dredged to one depth: that is the least depth in it (S-57 DRVAL1), and nothing tells the greatest.
+  const double deepest =
+      area.has_value() && area->zmax > area->zmin ? area->zmax : std::numeric_limits<double>::infinity();
+  if (area.has_value() && area->zmin <= hi && deepest >= lo)
   {
     const double dLo = std::max(lo, area->zmin);
-    const double dHi = std::min(hi, area->zmax);
+    const double dHi = std::min(hi, deepest);
     if (dLo < dHi && (z < dLo || z > dHi))
     {
       z = std::clamp(z, dLo, dHi);
@@ -2026,20 +2029,95 @@ std::optional<DepareIndex> buildDepareClampIndex(const SparseChart &chart, const
   return out;
 }
 
+// By vertex of a quay: the depth of the nearest vertex off it, over the water. The others keep theirs.
+std::vector<double> depthOffQuay(const TinField &base, const std::vector<bool> &quay, const std::vector<bool> &land)
+{
+  const std::vector<Point> &p = base.ct.mesh.vertices;
+  std::vector<double> depth = base.depth;
+  std::vector<double> nearest(p.size(), std::numeric_limits<double>::infinity());
+  const auto offer = [&](int at, int other)
+  {
+    const auto u = static_cast<std::size_t>(at);
+    const auto v = static_cast<std::size_t>(other);
+    const double d = std::hypot(static_cast<double>(p[v].x - p[u].x), static_cast<double>(p[v].y - p[u].y));
+    if (quay[u] && !quay[v] && d < nearest[u])
+    {
+      nearest[u] = d;
+      depth[u] = base.depth[v];
+    }
+  };
+  for (std::size_t f = 0; f < land.size(); ++f)
+  {
+    const Triangle &t = base.ct.mesh.triangles[f];
+    for (const auto &[a, b] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
+    {
+      if (!land[f])
+      {
+        offer(a, b);
+        offer(b, a);
+      }
+    }
+  }
+  return depth;
+}
+
+// The chart as it tells the depth of the water: a quay holds its top there. The bottom goes up to the wall at the depth
+// of the nearest vertex off the quay (DECISIONS 2026-06-20: a wall is a vertical fault).
+TinField waterReference(const TinField &base, const SparseChart &chart)
+{
+  TinField out = base;
+  const std::vector<bool> quay = quayVertices(base, chart);
+  if (std::any_of(quay.begin(), quay.end(), [](bool q) { return q; }))
+  {
+    out.depth = depthOffQuay(base, quay, landFaceMask(base, chart));
+  }
+  return out;
+}
+
+// The face at the rim next to a point: the vertices that the mesher puts on the rim stand a little outside of it.
+int rimFaceBeside(const Dcel &dcel, const Point &p)
+{
+  int face = -1;
+  double nearest = std::numeric_limits<double>::infinity();
+  for (const HalfEdge &e : dcel.halfEdges)
+  {
+    if (e.twin >= 0)
+    {
+      continue;
+    }
+    const Point a = dcel.vertices[static_cast<std::size_t>(e.origin)];
+    const Point b = dcel.vertices[static_cast<std::size_t>(dcel.halfEdges[static_cast<std::size_t>(e.next)].origin)];
+    const auto dx = static_cast<double>(b.x - a.x);
+    const auto dy = static_cast<double>(b.y - a.y);
+    const auto px = static_cast<double>(p.x - a.x);
+    const auto py = static_cast<double>(p.y - a.y);
+    const double t = std::clamp((px * dx + py * dy) / (dx * dx + dy * dy), 0.0, 1.0);
+    const double off = std::hypot(px - t * dx, py - t * dy);
+    if (off < nearest)
+    {
+      nearest = off;
+      face = e.face;
+    }
+  }
+  return face;
+}
+
 // Barycentric P1 of every free node on the original chart TIN (originals keep their own depth). A node
-// outside the original hull keeps its proposal height.
+// on the rim takes the face beside it.
 std::vector<double> originalTinP1(const GeomorphCtx &gctx, const TensionSurfaceResult &out)
 {
   std::vector<double> z = out.input.depth;
+  const TinField water = waterReference(*gctx.baseTin, *gctx.chart);
   const Dcel dcel = buildDcel(gctx.baseTin->ct);
   int hint = 0;
   for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < z.size(); ++i)
   {
-    const int f = locateFace(dcel, out.input.nodes[i], hint);
+    const int inside = locateFace(dcel, out.input.nodes[i], hint);
+    const int f = inside < 0 ? rimFaceBeside(dcel, out.input.nodes[i]) : inside;
     if (f >= 0)
     {
       hint = f;
-      z[i] = baryDepth(*gctx.baseTin, f, out.input.nodes[i]);
+      z[i] = baryDepth(water, f, out.input.nodes[i]);
     }
   }
   return z;
@@ -2257,7 +2335,7 @@ void logExtremaStats(const LimiterStats &s)
 
 void fillClosedRingTopology(const GeomorphCtx &gctx, const TensionSurfaceResult &out, LimiterMesh &mesh)
 {
-  const std::vector<bool> shore = shoreFaceMask(out.tin, *gctx.chart);
+  const std::vector<bool> shore = unsolvedFaceMask(out.tin, *gctx.chart);
   mesh.faces.reserve(out.tin.ct.mesh.triangles.size());
   for (std::size_t f = 0; f < out.tin.ct.mesh.triangles.size(); ++f)
   {
@@ -2405,7 +2483,7 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   const std::vector<double> zP1 = out.input.depth;
   const TensionSurfaceParams &p = *gctx.params;
   const std::vector<double> &zRef = p.referenceFromOriginals ? trueP1 : zP1;
-  CotanGraph g = buildCotanGraph(out.tin, shoreFaceMask(out.tin, *gctx.chart), *gctx.q);
+  CotanGraph g = buildCotanGraph(out.tin, unsolvedFaceMask(out.tin, *gctx.chart), *gctx.q);
   if (p.anisoGain > 1e-6)
     applyStrikeAnisotropy(out.input, *gctx.q, p.anisoGain, g);
   if (p.thalwegWeight > 1e-6)
@@ -2527,8 +2605,7 @@ void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const Cha
 {
   if (params.channelBeds)
   {
-    const std::size_t seedEnd = cache.input.nodes.size();
-    insertChannelBeds(findChannelBeds(chart, baseTin, forms.channels), cache);
+    const std::size_t seedEnd = insertChannelBeds(findChannelBeds(chart, baseTin, forms.channels), cache);
     referToBeds(seedEnd, cache);
   }
 }
@@ -2586,7 +2663,8 @@ std::vector<double> spacingAtNodes(const TinField &baseTin, const SoundingSpacin
   int hint = 0;
   for (std::size_t i = out.size(); i < mesh.nodes.size(); ++i)
   {
-    const int face = locateFace(dcel, mesh.nodes[i], hint);
+    const int inside = locateFace(dcel, mesh.nodes[i], hint);
+    const int face = inside < 0 ? rimFaceBeside(dcel, mesh.nodes[i]) : inside;
     out.push_back(face < 0 ? spacing.typicalM : baryDepth(field, face, mesh.nodes[i]));
     hint = std::max(face, 0);
   }
@@ -2612,9 +2690,10 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   cache.wallNodes = countWallNodes(cache.input);
   cache.originalNodes = static_cast<int>(baseIn.nodes.size());
   const Quantizer q = quantizerFromChart(chart);
-  const std::vector<bool> baseLand = shoreFaceMask(baseTin, chart);
+  const std::vector<bool> baseLand = landFaceMask(baseTin, chart);
+  const TinField water = waterReference(baseTin, chart);
   const SoundingSpacing spacing = measureSoundingSpacing(baseTin, baseLand, labelChartObjects(baseIn), q);
-  addGradedVertices({&baseIn, &baseTin, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
+  addGradedVertices({&baseIn, &water, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
                      placesOfForms(forms, baseTin, spacing.atNodeM, params)},
                     cache);
   odtRelocateFreeVertices(cache.input, cache.originalNodes, q, params.odtIters);
@@ -2657,10 +2736,11 @@ std::vector<char> bedNodesOf(const TensionOdtCache &cache)
 // #288: patches on the triangles, once the depths of the vertices are final.
 void curveFacets(const SparseChart &chart, TensionSurfaceResult &out)
 {
-  const CurvingStats s = curveTin(out.tin, shoreFaceMask(out.tin, chart), strip_detail::ladderLevels(chart));
+  const CurvingStats s = curveTin(out.tin, unsolvedFaceMask(out.tin, chart), strip_detail::ladderLevels(chart));
   out.stats.curvedExtremaLeft = s.extremaLeft;
-  LL_LOG("curved", "gentler=%d unlimited=%d rounds=%d extrema left=%d", s.limitedSlopes, s.unlimited, s.extremaRounds,
-         s.extremaLeft);
+  out.stats.curvedExtremaWorstM = s.extremaWorstM;
+  LL_LOG("curved", "gentler=%d unlimited=%d rounds=%d extrema left=%d worst=%.6f m", s.limitedSlopes, s.unlimited,
+         s.extremaRounds, s.extremaLeft, s.extremaWorstM);
 }
 
 } // namespace

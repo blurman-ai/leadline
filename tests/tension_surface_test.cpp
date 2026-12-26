@@ -247,6 +247,18 @@ LL_TEST(tension_surface_amle_iters_changes_solution_on_fixture)
   CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
 }
 
+// #288: the patches add no top and no bottom that anybody could see: a charted depth is told to 0.1 m.
+LL_TEST(tension_surface_curved_faces_add_no_top_or_bottom_past_a_millimetre)
+{
+  constexpr double kNewExtremumM = 0.001;
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const SurfaceBuild s = buildSurface(chart, surface::kDefaultSurfaceMethod, SurfaceParams{});
+  REQUIRE(!s.tin.slope.empty());
+  std::printf("    faces with a new top or bottom: %d, the worst %.6f m\n", s.tensionStats.curvedExtremaLeft,
+              s.tensionStats.curvedExtremaWorstM);
+  CHECK(s.tensionStats.curvedExtremaWorstM <= kNewExtremumM);
+}
+
 LL_TEST(tension_surface_p4_harbour_quay_wall_berth)
 {
   // Synthetic harbour berth: quay wall at y=0 separates shallow back (0 m) from dredged berth (12 m) & outer (15 m).
@@ -430,13 +442,13 @@ LL_TEST(tension_recompute_cache_keys_mesh_shape_params)
   TensionRecomputeRequest req;
   req.chartPath = std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart";
   req.params.odtIters = 1;
-  req.params.densityFactor = 1.0;
+  req.params.cellsPerSpacing = 2.0; // #288: the cells follow the spacing of the soundings, not a density factor
 
   TensionRecomputeSession session;
   const RecomputeOutput coarse1 = session.recompute(req);
-  req.params.densityFactor = 2.0;
+  req.params.cellsPerSpacing = 4.0;
   const RecomputeOutput fine = session.recompute(req);
-  req.params.densityFactor = 1.0;
+  req.params.cellsPerSpacing = 2.0;
   const RecomputeOutput coarse2 = session.recompute(req);
 
   CHECK(coarse1.metrics.freeNodes == coarse2.metrics.freeNodes);
@@ -703,13 +715,15 @@ LL_TEST(tension_surface_scale_field_is_opt_in_deterministic_and_answer_free)
   p.pcgIters = 80;
   const TensionOdtCache cache = prepareTensionMesh(baseTin, in, chart, classifyChart(baseTin, chart), p);
   const TensionSurfaceResult off = solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), p);
-  CHECK(off.stats.tensionFieldNodes == 0);
+  CHECK(off.stats.tensionFieldFallbackNodes == 0); // #288: off, the lengths come from the spacing of the soundings
 
   p.tensionScaleField = true;
   p.tensionFieldC = 0.07;
   const TensionSurfaceResult on = solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), p);
   REQUIRE(on.stats.freeNodes > 0);
   CHECK(on.stats.tensionFieldNodes > 0);
+  CHECK(on.stats.tensionFieldMedianM != off.stats.tensionFieldMedianM);
+  CHECK(on.input.depth != off.input.depth);
   CHECK(on.stats.tensionFieldMinM > 0.0);
   CHECK(on.stats.tensionFieldMinM <= on.stats.tensionFieldMedianM);
   CHECK(on.stats.tensionFieldMedianM <= on.stats.tensionFieldMaxM);
@@ -1125,13 +1139,13 @@ LL_TEST(chart_object_mesh_splits_direct_edges_on_scene)
   const CdtInput baseIn = cdtInputFromChart(chart);
   const TinField baseTin = buildTinField(delaunayConstrained(baseIn.nodes, baseIn.constraints), baseIn.depth);
   const std::vector<int> objId = labelChartObjects(baseIn);
-  const std::vector<bool> baseLand = shoreFaceMask(baseTin, chart);
+  const std::vector<bool> baseLand = landFaceMask(baseTin, chart);
   const DirectObjectEdgeStats before = countDirectObjectEdges(
       DirectEdgeCheckInput{&baseTin, &baseLand, &objId, &baseIn.constraints, static_cast<int>(baseIn.nodes.size())});
   CHECK(before.remainingSplittable > 0);
 
   const TensionSurfaceResult res = buildTensionSurface(baseTin, baseIn, chart, classifyChart(baseTin, chart));
-  const std::vector<bool> afterLand = shoreFaceMask(res.tin, chart);
+  const std::vector<bool> afterLand = landFaceMask(res.tin, chart);
   const DirectObjectEdgeStats after = countDirectObjectEdges(
       DirectEdgeCheckInput{&res.tin, &afterLand, &objId, &baseIn.constraints, static_cast<int>(baseIn.nodes.size())});
   CHECK(after.remainingSplittable == 0);
@@ -1147,7 +1161,7 @@ LL_TEST(chart_object_mesh_splits_direct_edges_on_real_fixture)
   const TinField baseTin = buildTinField(delaunayConstrained(baseIn.nodes, baseIn.constraints), baseIn.depth);
   const std::vector<int> objId = labelChartObjects(baseIn);
   const TensionSurfaceResult res = buildTensionSurface(baseTin, baseIn, chart, classifyChart(baseTin, chart));
-  const std::vector<bool> afterLand = shoreFaceMask(res.tin, chart);
+  const std::vector<bool> afterLand = landFaceMask(res.tin, chart);
   const DirectObjectEdgeStats after = countDirectObjectEdges(
       DirectEdgeCheckInput{&res.tin, &afterLand, &objId, &baseIn.constraints, static_cast<int>(baseIn.nodes.size())});
   CHECK(after.remainingSplittable == 0);

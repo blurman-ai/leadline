@@ -467,7 +467,8 @@ LL_TEST(service_worker_recompute_roundtrip)
   CHECK(response.find("\"maxOriginalDiffM\":0") != std::string::npos);
   CHECK(response.find("\"method\":\"tension\"") != std::string::npos);
   CHECK(response.find("\"originalNodes\":12") != std::string::npos);
-  CHECK(response.find("\"freeNodes\":3") != std::string::npos);
+  // #288: the cells are a sixth of the spacing of the soundings; it was three vertices at 50 m or more.
+  CHECK(response.find("\"freeNodes\":21") != std::string::npos);
   CHECK(response.find("\"holdoutLevel\":18") != std::string::npos);
 }
 

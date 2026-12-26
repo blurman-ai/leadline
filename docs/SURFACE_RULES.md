@@ -46,9 +46,9 @@ product breaks the rule today.
 |---|---|---|---|
 | C1 | No edge from one wall of a channel to the other, no dam across it. | #258, #262 | held: `channel_bed_keeps_edges_from_joining_the_walls_of_the_product_surface`, `channel_bed_opens_a_dam_and_builds_none` |
 | C2 | The bed runs near the middle of the channel and not through every sounding. | author, #258 | held: `channel_bed_runs_along_the_middle`; bends are #265 |
-| M1 | Mesh size and every other length follow the chart. No fixed metres, no constant for one chart. If the chart is cut into cells, their number is fixed and not their size. | author, 2026-12-26 | open: 2000 m cells, 50 m and 350 m limits in `tension_surface.cpp` |
+| M1 | Mesh size and every other length follow the chart. No fixed metres, no constant for one chart. If the chart is cut into cells, their number is fixed and not their size. | author, 2026-12-26 | open: the mesh follows the spacing of the soundings (#288); the old limits of 50 m and 350 m are parameters without effect, to be removed |
 | M2 | Averaging between neighbouring cells may make a place finer and never coarser. | author, 2026-12-26 | open |
-| M3 | No mesh edge in water joins two different charted objects (sounding, isobath, another isobath) directly; at least one computed vertex lies between them, so neighbouring soundings never form a pyramid. Exception: a hard constraint segment that itself joins two objects. | author, 2026-12-26 | held: `chart_object_mesh_splits_direct_edges_on_scene`, `chart_object_mesh_splits_direct_edges_on_real_fixture` |
+| M3 | No mesh edge in water joins two different charted objects (sounding, isobath, another isobath) directly; at least one computed vertex lies between them, so neighbouring soundings never form a pyramid. Exception: a hard constraint segment that itself joins two objects. | author, 2026-12-26 | held: `chart_object_mesh_splits_direct_edges_on_scene`, `chart_object_mesh_splits_direct_edges_on_real_fixture`; the shore is such an object: `shore_strip_has_vertices_between_the_shore_and_the_first_soundings` |
 | M4 | Soundings which are not local extrema must not concentrate anything around themselves. | author, 2026-12-26 | held: `mesh_is_no_denser_at_an_ordinary_sounding`, `mesh_is_denser_at_a_bank_and_at_no_other_sounding` |
 
 ## How a result is judged

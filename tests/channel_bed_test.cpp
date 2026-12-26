@@ -316,7 +316,9 @@ LL_TEST(channel_bed_keeps_edges_from_joining_the_walls_of_the_product_surface)
   }
   const SurfaceBuild without = surfaceOf(chart, false);
   const SurfaceBuild with = surfaceOf(chart, true);
-  CHECK(wallToWall(without) > 20);
+  // The triangles of the chart dam the channel. Rule M3 parts the walls in the product even where no bed is laid.
+  CHECK(wallToWall(buildSurface(chart, surface::SurfaceMethod::Naive, SurfaceParams{})) > 20);
+  CHECK(wallToWall(without) == 0);
   CHECK(wallToWall(with) == 0);
   // Every piece of the bed is an unbroken chain of edges of the mesh, and none of them passes for a line of the chart.
   const Triangulation &mesh = with.tin.ct.mesh;

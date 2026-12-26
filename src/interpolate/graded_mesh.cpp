@@ -108,6 +108,7 @@ public:
 
   std::vector<GradedVertex> run()
   {
+    splitRim();
     int rounds = 0;
     while (rounds < kMaxRounds && refineOnce())
     {
@@ -167,7 +168,50 @@ private:
   bool add(const Point &p, int hint)
   {
     const int face = locateFace(baseDcel_, p, hint);
-    if (face < 0 || (*in_.land)[static_cast<std::size_t>(face)] || !taken_.insert({p.x, p.y}).second)
+    return face >= 0 && !(*in_.land)[static_cast<std::size_t>(face)] && place(p, face);
+  }
+
+  // The rim of the triangulation is nobody's line. Left whole between two charted points it holds their depths in a
+  // straight line beside the solved water, and the isobaths double back in the needles along it.
+  void splitRim()
+  {
+    for (const HalfEdge &e : baseDcel_.halfEdges)
+    {
+      if (e.twin < 0 && !e.constrained && !e.wall && !(*in_.land)[static_cast<std::size_t>(e.face)])
+      {
+        splitRimEdge(nodes_[static_cast<std::size_t>(e.origin)],
+                     nodes_[static_cast<std::size_t>(baseDcel_.halfEdges[static_cast<std::size_t>(e.next)].origin)],
+                     e.face);
+      }
+    }
+  }
+
+  // The new vertices lie on a bow, a few grid steps outside: rounded to the grid on the straight line itself, some
+  // would fall inside and leave the needle that they are to take away.
+  void splitRimEdge(Point a, Point b, int face)
+  {
+    constexpr double kBow = 2.0;       // grid steps by which each vertex stands out from its neighbours
+    constexpr double kFlatness = 5e-3; // the bow by the length of the edge, at the most
+    const auto dx = static_cast<double>(b.x - a.x);
+    const auto dy = static_cast<double>(b.y - a.y);
+    const double length = std::hypot(dx, dy);
+    const Point mid{a.x + (b.x - a.x) / 2, a.y + (b.y - a.y) / 2};
+    const double cell = (cellAt(a, face) + cellAt(mid, face) + cellAt(b, face)) / 3.0;
+    const double pieces =
+        std::min(std::round(distance(world(a), world(b)) / cell), std::sqrt(4.0 * kFlatness * length / kBow));
+    const int n = static_cast<int>(pieces);
+    for (int i = 1; i < n && !full(); ++i)
+    {
+      const double t = static_cast<double>(i) / n;
+      const double out = kBow * i * (n - i) / length; // the water is on the left
+      place({a.x + std::llround(t * dx + out * dy), a.y + std::llround(t * dy - out * dx)}, face);
+    }
+  }
+
+  // `face` is the face of the chart that tells the depth and the spacing there.
+  bool place(const Point &p, int face)
+  {
+    if (!taken_.insert({p.x, p.y}).second)
     {
       return false;
     }
