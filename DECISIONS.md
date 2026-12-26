@@ -3,6 +3,30 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-26 — Experimental placement laws 1–13 removed (#290)
+
+**Decision.** Removed `placementLaw` modes 1–13 together with `placementAngleDeg`, `placementAspect`,
+`placementGrade`, their branches and helpers in `src/interpolate/insert_scheduler.{h,cpp}` and
+`src/interpolate/insert_generators.cpp`, their tests in `tests/insert_scheduler_test.cpp`, their rows
+in `docs/PARAM_FLAG_AUDIT.md`, and the `interpolate/insert_generators` exception for `contourSkeleton`
+in `scripts/stage_check.sh`. Mode 0 stays and is no longer a mode. The other #228/#232 lab controls
+(`postLoopHeightSolve`, `slopeWeight`, `slopeTargetMode`, `postLoopOdtIters`, correction loops) and
+`EvidenceSource::poll` / `InsertCandidate::forced` stay.
+
+**Where the results live.** All #228/#232 reports and ledgers stay in `backlog/glm/228/`
+(`BLIND_HOLDOUT_MODE12.md`, `FORCED_232_ITER.md`, `LEDGER.md`, etc.). The last commit that still has
+the placement-law code is `b30513d9` (parent of #290 on `t/289-classification-stage`).
+
+**Idea to remember for #288.** In `backlog/glm/228/FORCED_232_ITER.md`, mode 12 (one forced vertex on
+the angle bisector of the above-side plateau face at chart scale `h_base`) lowered an exact-level
+corner from ~75° to 47.73° (and W9 from 80.43° to 39.78°). Although mode 12 was a null result on the
+aggregate blind hold-out (paired shape geomean `1.0002`, CI `[1.0000, 1.0005]`), that plateau-side
+bisector placement idea is worth revisiting in #288.
+
+**Public source.** No new method; removal of unpromoted experiments.
+
+---
+
 ## 2026-12-14 — Bracket-deviation clamp for tension free nodes is opt-in (#212)
 
 **Decision.**

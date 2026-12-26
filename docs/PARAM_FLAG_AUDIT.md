@@ -61,10 +61,6 @@ files that spell the CLI flag. Reproduce any cell with, for example,
 | `--sched-local-relax-qp` (`localRelaxQp`) | `false` | scheduler | project:216 | product 1 file(s); lab 1; tests 1; cli 0 | **delete** | opt-in #216, not promoted (#224 parked) |
 | `--sched-post-loop-height` (`postLoopHeightSolve`) | `false` | scheduler | project:228 | product 1 file(s); lab 0; tests 1; cli 0 | **delete** | opt-in #228, parked (`future/`) |
 | `--sched-need-gain` (`needGain`) | `0` | scheduler | project:204 | product 1 file(s); lab 0; tests 1; cli 0 | **delete** | #204 default 0 (defect-only order kept) |
-| `--sched-placement-law` (`placementLaw`) | `0` | scheduler | project:228 | product 2 file(s); lab 0; tests 1; cli 0 | **delete** | opt-in #228, parked (`future/`) |
-| `--sched-placement-angle` (`placementAngleDeg`) | `140` | scheduler | project:228 | product 1 file(s); lab 0; tests 0; cli 0 | **delete** | only meaningful with `placementLaw` (#228) |
-| `--sched-placement-aspect` (`placementAspect`) | `4` | scheduler | project:228 | product 1 file(s); lab 0; tests 0; cli 0 | **delete** | only meaningful with `placementLaw` (#228) |
-| `--sched-placement-grade` (`placementGrade`) | `0.5` | scheduler | project:228 | product 1 file(s); lab 0; tests 0; cli 0 | **delete** | only meaningful with `placementLaw` (#228) |
 | `--sched-slope-weight` (`slopeWeight`) | `2` | scheduler | project:232 | product 2 file(s); lab 0; tests 2; cli 0 | **delete** | #232 lab sensitivity, parked (`future/`) |
 | `--sched-slope-target-mode` (`slopeTargetMode`) | `0` | scheduler | project:232 | product 2 file(s); lab 0; tests 1; cli 0 | **delete** | #232 lab sensitivity, parked (`future/`) |
 | `--sched-post-loop-odt-iters` (`postLoopOdtIters`) | `0` | scheduler | project:232 | product 1 file(s); lab 0; tests 1; cli 0 | **delete** | #232 lab move, parked (`future/`) |
