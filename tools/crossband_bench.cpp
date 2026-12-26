@@ -60,6 +60,7 @@
 #include "geomorph/flat_correct.h"
 #include "geomorph/segment_index.h"
 #include "interpolate/aniso_estimator.h"
+#include "interpolate/curved_tin.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/sample.h"
@@ -672,7 +673,7 @@ void assignIsobathDistances(const Stage4Mesh &mesh, std::vector<TruthIsoSample> 
   for (const auto &[level, idx] : byLevel)
   {
     std::vector<std::pair<std::array<double, 2>, std::array<double, 2>>> segs;
-    for (const Segment &sg : toSegments(contourLevel(mesh.tin, level + kIsoPosEps)))
+    for (const Segment &sg : toSegments(contourLevel(drawTin(mesh.tin).tin, level + kIsoPosEps)))
     {
       segs.push_back({{mesh.quant.toWorldX(sg.a.x), mesh.quant.toWorldY(sg.a.y)},
                       {mesh.quant.toWorldX(sg.b.x), mesh.quant.toWorldY(sg.b.y)}});
@@ -1507,7 +1508,7 @@ int main(int argc, char **argv)
         truthSegs.push_back(w);
       }
     }
-    const std::vector<Segment> recon = toSegments(contourLevel(mesh.tin, level));
+    const std::vector<Segment> recon = toSegments(contourLevel(drawTin(mesh.tin).tin, level));
     const IsoStats iso = isoStats(recon, mesh.quant.scaleX());
     const IsoStats refIso = isoStats(truthSegs, mesh.quant.scaleX());
     std::fprintf(stderr,

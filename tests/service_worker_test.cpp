@@ -12,6 +12,7 @@
 #include "chart_writer.h"
 #include "densify.h"
 #include "export/tension_recompute.h"
+#include "interpolate/curved_tin.h"
 #include "params/param_schema.h"
 #include "service/service_worker.h"
 #include "test_harness.h"
@@ -386,7 +387,7 @@ LL_TEST(service_worker_recompute_is_the_product_surface)
   const SurfaceBuild product = buildSurface(chart, surface::kDefaultSurfaceMethod, params);
   CHECK(live.provenance.paramsHash == params::makeOutputProvenance(surface::kDefaultSurfaceMethod, params).paramsHash);
   REQUIRE(!live.scene.surfaces.empty());
-  CHECK(live.scene.surfaces[0].z == product.tin.depth);
+  CHECK(live.scene.surfaces[0].z == drawTin(product.tin, {.undrawn = &product.landMask}).tin.depth);
   WorldPoints drawn;
   for (const Primitive &prim : live.scene.prims)
   {

@@ -399,7 +399,7 @@ std::array<PlaceConfidence, 4> ConfidenceField::faceConfidence(const TinField &t
   { return at(tin, face, {static_cast<double>(p.x), static_cast<double>(p.y)}, depth, cursor); };
   const P1Triangle t = faceTriangle(tin, face);
   const Point c = faceCentroid(tin, face);
-  return {place(t.a, t.za), place(t.b, t.zb), place(t.c, t.zc), place(c, baryDepth(t, c))};
+  return {place(t.a, t.za), place(t.b, t.zb), place(t.c, t.zc), place(c, baryDepth(tin, face, c))};
 }
 
 ConfidenceLayer ConfidenceField::layer(const TinField &tin, const std::vector<LandArea> &land) const

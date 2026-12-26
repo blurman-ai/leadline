@@ -257,6 +257,35 @@ std::array<CloughTocherMicro, 3> cloughTocherFaceMicros(const TinField &tin,
   return cloughTocherMicros(u, f, g);
 }
 
+namespace
+{
+
+std::array<Micro, 3> asMicros(const std::array<CloughTocherMicro, 3> &patch)
+{
+  std::array<Micro, 3> out{};
+  std::transform(patch.begin(), patch.end(), out.begin(),
+                 [](const CloughTocherMicro &m) { return Micro{{m.ax, m.ay}, {m.bx, m.by}, {m.cx, m.cy}, m.ord}; });
+  return out;
+}
+
+} // namespace
+
+double cloughTocherMicrosAt(const std::array<CloughTocherMicro, 3> &patch, Point q)
+{
+  const std::array<Micro, 3> micros = asMicros(patch);
+  std::array<double, 3> uvw = {1.0, 0.0, 0.0};
+  const std::size_t k = pickMicro(micros, {static_cast<double>(q.x), static_cast<double>(q.y)}, uvw);
+  return evalCubic(micros[k].ord, uvw[0], uvw[1], uvw[2]);
+}
+
+std::array<double, 2> cloughTocherMicrosGradAt(const std::array<CloughTocherMicro, 3> &patch, Point q)
+{
+  const std::array<Micro, 3> micros = asMicros(patch);
+  std::array<double, 3> uvw = {1.0, 0.0, 0.0};
+  const std::size_t k = pickMicro(micros, {static_cast<double>(q.x), static_cast<double>(q.y)}, uvw);
+  return cubicGrad(micros[k], uvw);
+}
+
 double cloughTocherPatchAt(const TinField &tin, const std::vector<std::array<double, 2>> &cornerGrad, int face, Point q)
 {
   const std::array<Micro, 3> micros = cornerMicros(tin, cornerGrad, face);

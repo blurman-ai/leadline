@@ -35,12 +35,6 @@ namespace
 
 std::array<double, 2> gridPoint(const Point &p) { return {static_cast<double>(p.x), static_cast<double>(p.y)}; }
 
-double minCornerDepth(const TinField &tin, int face)
-{
-  const std::array<double, 3> z = faceDepths(tin, face);
-  return std::min({z[0], z[1], z[2]});
-}
-
 // A zero-area face is the degenerate wall face: it has no interior to appraise.
 bool degenerateFace(const TinField &tin, int face)
 {
@@ -101,7 +95,7 @@ FacePassability evaluateFace(const EvalContext &ctx, int face, bool rawChart)
   if (blockedFace(ctx, face))
     return out;
   const TinField &tin = *ctx.tin;
-  double depth = minCornerDepth(tin, face);
+  double depth = leastDepth(tin, face);
   if (rawChart)
   {
     const std::optional<double> band = enclosingDepareZmin(*ctx.chart, centroid(faceTriangle(tin, face)));

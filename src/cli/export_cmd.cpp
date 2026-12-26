@@ -19,6 +19,7 @@
 #include "export/geojson_writer.h"
 #include "export/glb_writer.h"
 #include "geomorph/confidence.h"
+#include "interpolate/curved_tin.h"
 #include "params/param_schema.h"
 
 namespace leadline::cli
@@ -134,15 +135,15 @@ void setGlbConfidence(GlbMesh &mesh, const ConfidenceLayer &layer)
   }
 }
 
-std::vector<GlbProvenance> meshProvenance(const SurfaceBuild &built, const SparseChart &chart)
+std::vector<GlbProvenance> meshProvenance(const TinField &tin, int originalNodeCount, const SparseChart &chart)
 {
-  const std::vector<Point> &vertices = built.tin.ct.mesh.vertices;
+  const std::vector<Point> &vertices = tin.ct.mesh.vertices;
   const std::set<PointKey> restoredOnly = restoredOnlyPoints(chart);
   std::vector<GlbProvenance> out;
   out.reserve(vertices.size());
   for (std::size_t i = 0; i < vertices.size(); ++i)
   {
-    const bool original = i < static_cast<std::size_t>(built.originalNodeCount);
+    const bool original = i < static_cast<std::size_t>(originalNodeCount);
     const bool restored = original && restoredOnly.count({vertices[i].x, vertices[i].y}) != 0;
     out.push_back(!original ? GlbProvenance::Inserted : (restored ? GlbProvenance::Restored : GlbProvenance::Original));
   }
@@ -164,14 +165,15 @@ bool writeGlb(const GlbWriteInput &input)
   const SparseChart &chart = input.chart;
   const Quantizer quant = quantizerFromChart(chart);
   GlbMesh mesh;
-  const std::vector<Point> &vertices = built.tin.ct.mesh.vertices;
+  const TinField tin = drawTin(built.tin, {.undrawn = &built.landMask}).tin;
+  const std::vector<Point> &vertices = tin.ct.mesh.vertices;
   mesh.xy.reserve(vertices.size());
   for (const Point &v : vertices)
     mesh.xy.push_back({quant.toWorldX(v.x), quant.toWorldY(v.y)});
-  mesh.depth = built.tin.depth;
-  setGlbConfidence(mesh, input.confidence.layer(built.tin, chart.land));
-  mesh.provenance = meshProvenance(built, chart);
-  for (const Triangle &t : built.tin.ct.mesh.triangles)
+  mesh.depth = tin.depth;
+  setGlbConfidence(mesh, input.confidence.layer(tin, chart.land));
+  mesh.provenance = meshProvenance(tin, built.originalNodeCount, chart);
+  for (const Triangle &t : tin.ct.mesh.triangles)
     mesh.triangles.push_back(
         {static_cast<std::uint32_t>(t.a), static_cast<std::uint32_t>(t.b), static_cast<std::uint32_t>(t.c)});
   mesh.georef = chartGeorefPayload(chart.georef);

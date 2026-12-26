@@ -33,6 +33,7 @@
 #include "interpolate/chart_object_mesh.h"
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/contour_hinge.h"
+#include "interpolate/curved_tin.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/extremum_limiter.h"
 #include "interpolate/graded_mesh.h"
@@ -2643,6 +2644,25 @@ GeomorphCtx contextOf(const TensionOdtCache &cache, const TinField &baseTin, con
   return out;
 }
 
+std::vector<char> bedNodesOf(const TensionOdtCache &cache)
+{
+  std::vector<char> out(cache.bedTarget.size(), 0);
+  for (auto n = static_cast<std::size_t>(cache.originalNodes); n < out.size(); ++n)
+  {
+    out[n] = std::isfinite(cache.bedTarget[n]) ? 1 : 0;
+  }
+  return out;
+}
+
+// #288: patches on the triangles, once the depths of the vertices are final.
+void curveFacets(const SparseChart &chart, TensionSurfaceResult &out)
+{
+  const CurvingStats s = curveTin(out.tin, shoreFaceMask(out.tin, chart), strip_detail::ladderLevels(chart));
+  out.stats.curvedExtremaLeft = s.extremaLeft;
+  LL_LOG("curved", "gentler=%d unlimited=%d rounds=%d extrema left=%d", s.limitedSlopes, s.unlimited, s.extremaRounds,
+         s.extremaLeft);
+}
+
 } // namespace
 
 TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const TinField &baseTin,
@@ -2668,10 +2688,10 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
     }
     solveAndClampDepths(gctx, cache.ct, out);
   }
-  out.bedNode.assign(cache.bedTarget.size(), 0);
-  for (auto n = static_cast<std::size_t>(cache.originalNodes); n < cache.bedTarget.size(); ++n)
+  out.bedNode = bedNodesOf(cache);
+  if (params.curvedFacets && cache.freeNodes > 0)
   {
-    out.bedNode[n] = std::isfinite(cache.bedTarget[n]) ? 1 : 0;
+    curveFacets(chart, out);
   }
   return out;
 }

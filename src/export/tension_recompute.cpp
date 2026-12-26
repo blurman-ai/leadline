@@ -17,6 +17,7 @@
 #include "export/probe_json.h"
 #include "geomorph/confidence.h"
 #include "grid.h"
+#include "interpolate/curved_tin.h"
 #include "land_mask.h"
 #include "params/param_schema.h"
 #include "predicates.h"
@@ -229,8 +230,10 @@ void emitProductSurfaces(SceneProbe &probe, const TensionRecomputeSession::Cache
                          const TensionSurfaceResult &res, const ConfidenceField &confidence)
 {
   const Quantizer &q = c.naiveMesh->quant;
-  Surface tensionSurface = tinToProbeSurface("tension/live", res.tin, q, "");
-  setConfidence(tensionSurface, confidence.layer(res.tin, c.workChart.land));
+  const std::vector<bool> land = isobathFaceMask(res.tin, c.workChart);
+  const TinField drawn = drawTin(res.tin, {.undrawn = &land}).tin;
+  Surface tensionSurface = tinToProbeSurface("tension/live", drawn, q, "");
+  setConfidence(tensionSurface, confidence.layer(drawn, c.workChart.land));
   probe.addSurface(std::move(tensionSurface));
   Surface naiveSurface = tinToProbeSurface("naive/base", c.naiveMesh->tin, q, "#94a3b8");
   setConfidence(naiveSurface, confidence.layer(c.naiveMesh->tin, c.workChart.land));
@@ -350,10 +353,12 @@ std::string makeCacheKey(const std::string &chartPath, const std::optional<std::
 }
 
 void populateHoldoutLayerAndMetrics(SceneProbe &probe, const TensionRecomputeSession::CachedScene &c,
-                                    const TinField &tensTin, const ConfidenceField &confidence,
+                                    const TinField &surface, const ConfidenceField &confidence,
                                     TensionRecomputeMetrics &metrics)
 {
   const Quantizer &q = c.naiveMesh->quant;
+  const std::vector<bool> land = isobathFaceMask(surface, c.workChart);
+  const TinField tensTin = drawTin(surface, {.undrawn = &land}).tin;
   std::vector<IsoLevel> synthIso{contourLevel(tensTin, c.holdoutLevel, isobathFaceMask(tensTin, c.workChart))};
   confidence.attach(synthIso, tensTin);
   const std::vector<Segment> synthSegs = isoToSegments(synthIso.front());

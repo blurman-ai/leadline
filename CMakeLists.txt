@@ -96,6 +96,7 @@ add_library(leadline_product
   src/geomorph/anisotropy.cpp
   src/interpolate/aniso_estimator.cpp
   src/interpolate/clough_tocher.cpp
+  src/interpolate/curved_tin.cpp
   src/interpolate/c1_surface.cpp
   src/interpolate/c1_contour.cpp
   src/interpolate/local_quad.cpp
@@ -593,6 +594,7 @@ add_executable(leadline_tests
   tests/anisotropy_test.cpp
   tests/aniso_estimator_test.cpp
   tests/clough_tocher_test.cpp
+  tests/curved_tin_test.cpp
   tests/c1_surface_test.cpp
   tests/surface_comparison_test.cpp
   tests/nielson_test.cpp

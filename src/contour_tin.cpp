@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cstddef>
 #include <set>
+#include <stdexcept>
 #include <utility>
 
 #include "predicates.h"
@@ -186,10 +187,25 @@ void exactEdgesInFace(ExactEdgeScan &scan, int f, IsoLevel &out)
 
 } // namespace
 
+namespace
+{
+
+// A curved surface has no isobath in its flat triangles: it is drawn first (interpolate/curved_tin.h, #288).
+void requireFlat(const TinField &tin)
+{
+  if (!tin.slope.empty())
+  {
+    throw std::logic_error("contourLevel: the faces of this surface are patches, take drawTin() of it");
+  }
+}
+
+} // namespace
+
 IsoLevel contourLevel(const TinField &tin, double level) { return contourLevel(tin, level, {}); }
 
 IsoLevel contourLevel(const TinField &tin, double level, const std::vector<bool> &skipFace)
 {
+  requireFlat(tin);
   IsoLevel out;
   out.level = level;
   const std::vector<Point> &v = tin.ct.mesh.vertices;
@@ -218,6 +234,7 @@ IsoLevel contourLevel(const TinField &tin, double level, const std::vector<bool>
 
 IsoLevel contourLevelExactEdges(const TinField &tin, double level)
 {
+  requireFlat(tin);
   IsoLevel out = contourLevel(tin, level);
   ExactEdgeScan scan{tin, level, {}};
   for (int f = 0; f < static_cast<int>(tin.ct.mesh.triangles.size()); ++f)

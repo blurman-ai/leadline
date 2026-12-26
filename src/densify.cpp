@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -19,6 +20,7 @@
 #include "depare_contour.h"
 #include "geomorph/confidence.h"
 #include "geomorph/expected_thalweg.h"
+#include "interpolate/curved_tin.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/source_spacing.h"
 #include "land_mask.h"
@@ -162,6 +164,46 @@ int levelStride(const TinField &tin, double scale, const DensifyParams &p, const
 namespace
 {
 
+// #288: the isobaths of the patches, on triangles made for them and thrown away. A segment belongs to the face of the
+// surface that its triangle was cut from.
+std::vector<IsoLevel> contourPatches(const TinField &tin, const std::vector<double> &levels,
+                                     const std::vector<bool> &landMask)
+{
+  const DrawnTin drawn = drawTin(tin, {.undrawn = &landMask});
+  std::vector<bool> drawnLand;
+  if (!landMask.empty())
+  {
+    std::transform(drawn.fromFace.begin(), drawn.fromFace.end(), std::back_inserter(drawnLand),
+                   [&landMask](int f) { return landMask[static_cast<std::size_t>(f)]; });
+  }
+  std::vector<IsoLevel> out;
+  for (const double level : levels)
+  {
+    out.push_back(contourOne(drawn.tin, level, level > 0.0 ? drawnLand : std::vector<bool>{}, nullptr));
+    for (IsoSeg &s : out.back().segs)
+    {
+      s.face = s.face < 0 ? s.face : drawn.fromFace[static_cast<std::size_t>(s.face)];
+    }
+  }
+  return out;
+}
+
+std::vector<IsoLevel> contourLevelsMaskedImpl(const TinField &tin, const std::vector<double> &levels,
+                                              const std::vector<bool> &landMask, const C1Surface *c1)
+{
+  if (!tin.slope.empty())
+  {
+    return contourPatches(tin, levels, landMask);
+  }
+  std::vector<IsoLevel> out;
+  out.reserve(levels.size());
+  for (const double level : levels)
+  {
+    out.push_back(level > 0.0 ? contourOne(tin, level, landMask, c1) : contourOne(tin, level, {}, c1));
+  }
+  return out;
+}
+
 struct AdaptiveSlice
 {
   const TinField &tin;
@@ -174,20 +216,14 @@ struct AdaptiveSlice
 
 std::vector<IsoLevel> densifyAdaptiveImpl(const AdaptiveSlice &s)
 {
-  std::vector<IsoLevel> out;
-  out.reserve(s.levels.size());
-  const double base = s.levels.empty() ? 0.0 : s.levels.front();
-  for (const double level : s.levels)
+  std::vector<IsoLevel> out = contourLevelsMaskedImpl(s.tin, s.levels, s.skipFace, s.c1);
+  for (IsoLevel &level : out)
   {
-    const int idx = latticeIndex(level, base, s.p.interval);
-    const IsoLevel full = level > 0.0 ? contourOne(s.tin, level, s.skipFace, s.c1) : contourOne(s.tin, level, {}, s.c1);
-    if (full.segs.empty())
+    if (!level.segs.empty() &&
+        latticeIndex(level.level, s.levels.front(), s.p.interval) % levelStride(s.tin, s.scale, s.p, level) != 0)
     {
-      out.push_back(IsoLevel{level, {}});
-      continue;
+      level.segs.clear();
     }
-    const int stride = levelStride(s.tin, s.scale, s.p, full);
-    out.push_back(idx % stride == 0 ? full : IsoLevel{level, {}});
   }
   return out;
 }
@@ -199,23 +235,6 @@ std::vector<IsoLevel> densifyAdaptive(const TinField &tin, double scale, const D
 {
   return densifyAdaptiveImpl(AdaptiveSlice{tin, scale, p, levels, skipFace, nullptr});
 }
-
-namespace
-{
-
-std::vector<IsoLevel> contourLevelsMaskedImpl(const TinField &tin, const std::vector<double> &levels,
-                                              const std::vector<bool> &landMask, const C1Surface *c1)
-{
-  std::vector<IsoLevel> out;
-  out.reserve(levels.size());
-  for (const double level : levels)
-  {
-    out.push_back(level > 0.0 ? contourOne(tin, level, landMask, c1) : contourOne(tin, level, {}, c1));
-  }
-  return out;
-}
-
-} // namespace
 
 std::vector<IsoLevel> contourLevelsMasked(const TinField &tin, const std::vector<double> &levels,
                                           const std::vector<bool> &landMask)

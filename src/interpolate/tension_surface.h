@@ -73,6 +73,8 @@ struct TensionSurfaceParams
   bool channelBeds = true;
   // #267: take out hollows and humps that hold no charted depth (interpolate/extremum_limiter).
   bool limitExtrema = true;
+  // #288: the last stage: a slope at every vertex, so that a face is a cubic patch (interpolate/curved_tin).
+  bool curvedFacets = true;
   int boundedProducts = 20000; // #280: products with the operator in one solve inside bounds, then it has failed
   // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
   // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
@@ -99,6 +101,7 @@ struct TensionSurfaceStats
 {
   int originalNodes = 0;
   int freeNodes = 0;
+  int curvedExtremaLeft = 0; // #288 faces with a hollow or a hill of the patches that no round took out
   double medianEdgeM = 0.0;
   double usedDepthPower = 1.0;
   int pcgItersRun = 0;

@@ -43,6 +43,9 @@ cloughTocherFaceMicros(const TinField &tin, const std::vector<std::array<double,
 [[nodiscard]] std::array<CloughTocherMicro, 3> cloughTocherMicros(const std::array<V2, 3> &u,
                                                                   const std::array<double, 3> &f,
                                                                   const std::array<std::array<double, 2>, 3> &g);
+// Depth and slope on a patch that is at hand, for many points of one face.
+[[nodiscard]] double cloughTocherMicrosAt(const std::array<CloughTocherMicro, 3> &patch, Point q);
+[[nodiscard]] std::array<double, 2> cloughTocherMicrosGradAt(const std::array<CloughTocherMicro, 3> &patch, Point q);
 [[nodiscard]] double cloughTocherPatchAt(const TinField &tin, const std::vector<std::array<double, 2>> &cornerGrad,
                                          int face, Point q);
 [[nodiscard]] std::array<double, 2>
