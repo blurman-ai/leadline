@@ -51,6 +51,7 @@ do not start dependency-blocked tickets early.
 | Ticket | Outcome |
 |---|---|
 | [#281](completed/281_main_line_takes_the_deep_arm.md) | The main line of a channel goes on into the deeper arm, in the product by default |
+| [#287](completed/287_evidence_outlives_the_limiter.md) | Places that the limiter only moved err like assumed ones; the rule of #257 stays, no code changed |
 
 ## Completed on 2026-12-25
 
