@@ -15,7 +15,7 @@ import numpy as np
 import pyogrio
 import shapely
 
-from s57_slcons import is_hard_wall_slcons_part, is_open_pier_line
+from s57_slcons import is_hard_wall_slcons_part, is_open_pier_line, is_submerged_slcons
 
 
 def read_layer(path, layer, cols, bbox):
@@ -73,7 +73,7 @@ def main():
     soundg, _ = read_layer(path, "SOUNDG", ["RCID"], bbox)
     depare, darf = read_layer(path, "DEPARE", ["DRVAL1", "DRVAL2"], bbox)
     coalne, _coaf = read_layer(path, "COALNE", ["CATCOA"], bbox)
-    slcons, slcf = read_layer(path, "SLCONS", ["CATSLC", "HEIGHT", "VERLEN"], bbox)
+    slcons, slcf = read_layer(path, "SLCONS", ["CATSLC", "WATLEV", "HEIGHT", "VERLEN"], bbox)
 
     xs, ys = [], []
     for g in depcnt + depare:
@@ -121,14 +121,21 @@ def main():
                     nw += 1
         ignored_open_pier_rows = 0
         ignored_open_pier_lines = 0
-        for g, cat, height, verlen in zip(slcons, slcf["CATSLC"], slcf["HEIGHT"], slcf["VERLEN"]):
+        ignored_submerged_rows = 0
+        ignored_submerged_lines = 0
+        for g, cat, watlev, height, verlen in zip(slcons, slcf["CATSLC"], slcf["WATLEV"],
+                                                  slcf["HEIGHT"], slcf["VERLEN"]):
             geom_type = g.geom_type if g is not None else ""
             lines = lines_of(g)
+            if is_submerged_slcons(watlev) and is_hard_wall_slcons_part(cat, geom_type):
+                ignored_submerged_rows += 1
+                ignored_submerged_lines += len(lines)
+                continue
             if is_open_pier_line(cat, geom_type):
                 ignored_open_pier_rows += 1
                 ignored_open_pier_lines += len(lines)
                 continue
-            if not is_hard_wall_slcons_part(cat, geom_type):
+            if not is_hard_wall_slcons_part(cat, geom_type, watlev):
                 continue
             top = next((v for v in (safe_float(height, float("nan")), safe_float(verlen, float("nan")))
                         if math.isfinite(v)), 3.0)
@@ -141,7 +148,8 @@ def main():
 
     print(f"wrote {out}: {nc} contours, {ns} soundings, {nd} DEPARE, {nw} walls "
           f"(origin {lon0:.4f},{lat0:.4f}; ignored_open_pier rows={ignored_open_pier_rows} "
-          f"lines={ignored_open_pier_lines})")
+          f"lines={ignored_open_pier_lines}; ignored_submerged_watlev3 rows={ignored_submerged_rows} "
+          f"lines={ignored_submerged_lines})")
 
 
 if __name__ == "__main__":

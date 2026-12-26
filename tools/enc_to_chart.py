@@ -14,7 +14,7 @@ import sys
 import numpy as np
 import pyogrio
 
-from s57_slcons import is_hard_wall_slcons_part, is_open_pier_line
+from s57_slcons import is_hard_wall_slcons_part, is_open_pier_line, is_submerged_slcons
 
 # ONE-TO-ONE ingest (task 133). S-57 stores coordinates as integers * 1e-7 deg (COMF). We carry THOSE
 # integers, shifted to zero — no re-quantization, so the transfer is injective (distinct source vertices
@@ -76,6 +76,7 @@ class _Empty:
     DRVAL2 = []
     VALDCO = []
     CATSLC = []
+    WATLEV = []
     HEIGHT = []
     VERLEN = []
 
@@ -110,7 +111,7 @@ def main():
     dr = read_opt(src, "DRGARE", ["DRVAL1", "DRVAL2"])
     la = read_opt(src, "LNDARE")
     co = read_opt(src, "COALNE")
-    sl = read_opt(src, "SLCONS", ["CATSLC", "HEIGHT", "VERLEN"])
+    sl = read_opt(src, "SLCONS", ["CATSLC", "WATLEV", "HEIGHT", "VERLEN"])
     if len(dc.geometry):
         dc = dc[dc.VALDCO.notna()]
 
@@ -228,18 +229,27 @@ def main():
     quays = []
     ignored_open_pier_rows = 0
     ignored_open_pier_lines = 0
-    for geom, cat, height, verlen in zip(sl.geometry, sl.CATSLC, sl.HEIGHT, sl.VERLEN):
+    ignored_submerged_rows = 0
+    ignored_submerged_lines = 0
+    for geom, cat, watlev, height, verlen in zip(sl.geometry, sl.CATSLC, sl.WATLEV, sl.HEIGHT, sl.VERLEN):
         z = quay_height(height, verlen)
         ignored_in_row = 0
+        submerged_in_row = 0
         for geom_type, pts in line_parts(geom):
+            if is_submerged_slcons(watlev) and is_hard_wall_slcons_part(cat, geom_type):
+                submerged_in_row += 1
+                continue
             if is_open_pier_line(cat, geom_type):
                 ignored_in_row += 1
                 continue
-            if is_hard_wall_slcons_part(cat, geom_type):
+            if is_hard_wall_slcons_part(cat, geom_type, watlev):
                 quays.append((pts, "QUAY", z))
         ignored_open_pier_lines += ignored_in_row
         if ignored_in_row:
             ignored_open_pier_rows += 1
+        ignored_submerged_lines += submerged_in_row
+        if submerged_in_row:
+            ignored_submerged_rows += 1
     walls = coastlines + quays
 
     with open(out, "w") as f:
@@ -278,6 +288,7 @@ def main():
     print(f"wrote {out}: levels={len(by_level)} ({sorted(by_level)}) segments={ncs} soundings={len(snds)} "
           f"depare={len(depares)} (drgare={len(drgares)}) land={len(lands)} coalne={len(coastlines)} slcons={len(quays)} "
           f"ignored_open_pier(rows={ignored_open_pier_rows} lines={ignored_open_pier_lines}) "
+          f"ignored_submerged_watlev3(rows={ignored_submerged_rows} lines={ignored_submerged_lines}) "
           f"skipped_nonpolygon(depare/land)={skipped_nonpolygon + land_skipped}")
     print(f"grid: native S-57 ints, rescale a/b={rx}/{ry} (cos_lat0={cos_lat0:.4f}), "
           f"scaleX={scale_x:.4g} scaleY={scale_y:.4g} grid/m, residual-aniso={100 * aniso:.2f}%, "
