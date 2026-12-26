@@ -1,4 +1,4 @@
-# 275 — Should Go ask for the confidence layer?
+# 284 — Should Go ask for the confidence layer?
 
 - Stage: 5
 - Module: ROUTING

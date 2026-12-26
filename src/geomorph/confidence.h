@@ -149,7 +149,7 @@ private:
 };
 
 // The confidence of #171 and #208, kept for one reader: the advisory router (#173), whose cut at 0.55 was set on it.
-// Maps and exports use ConfidenceField (#257), which has another scale; whether Go should ask for it is ticket #275.
+// Maps and exports use ConfidenceField (#257), which has another scale; whether Go should ask for it is ticket #284.
 //
 // Inputs are the chart's own constraint geometry, the local inter-contour strip width, a
 // morphology-bracket ambiguity term, and the interpolated surface's departure from the chart's own

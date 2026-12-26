@@ -53,7 +53,7 @@ shore and stays there. The map has to say where it guesses.
 
 ## Result (2026-12-26, awaiting review)
 
-Three classes by evidence, as in item 3 of the work. Decision and numbers: DECISIONS 2026-12-26 (#257); ledger: `backlog/claude/257/LEDGER.md`; outputs: `docs/CONFIDENCE_FORMATS.md`. Routes are as in master, the question about Go is #275.
+Three classes by evidence, as in item 3 of the work. Decision and numbers: DECISIONS 2026-12-26 (#257); ledger: `backlog/claude/257/LEDGER.md`; outputs: `docs/CONFIDENCE_FORMATS.md`. Routes are as in master, the question about Go is #284.
 
 ## Do NOT
 

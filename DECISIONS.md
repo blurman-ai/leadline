@@ -4387,7 +4387,7 @@ the data make metres of depth. (2) **Bounded**, amber: charted data limit the de
 one contour interval. A triangle beside a sounding that has two shores or two branches of one isobath on opposite sides does not count, so the channel between soundings stays assumed. (3) **Assumed**, red: everything else, among it empty
 bays, flat pockets, closed isobaths without a sounding, strips along a shore, and all places that the limiter of #267 moved. (4) The number `C` has a third of the scale for each class and never leaves it; inside
 bounded and assumed it falls evenly with the distance to charted data over half the local gap between them (GLOSSARY). (5) On by default in every export with the class beside the number, and a layer to switch on in the web client. No depth depends on it.
-(6) The advisory router keeps the field of #173 and its results; whether Go should ask for this layer is ticket #275.
+(6) The advisory router keeps the field of #173 and its results; whether Go should ask for this layer is ticket #284.
 
 **What it does not say.** It promises no accuracy. On hidden soundings green and amber did not differ in error relative to the contour interval; only red stands apart. The legend says so.
 
