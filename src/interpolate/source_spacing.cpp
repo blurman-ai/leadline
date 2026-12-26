@@ -342,4 +342,87 @@ DirectObjectEdgeStats splitDirectObjectEdges(const SparseChart &chart, const Qua
   return stats;
 }
 
+namespace
+{
+
+using AdjList = std::vector<std::vector<std::pair<int, double>>>;
+
+using SpacingItem = std::pair<double, int>;
+
+std::vector<SpacingItem> initSpacingHeap(const std::vector<double> &dist)
+{
+  std::vector<SpacingItem> heap;
+  heap.reserve(dist.size());
+  for (std::size_t i = 0; i < dist.size(); ++i)
+  {
+    if (std::isfinite(dist[i]))
+    {
+      heap.push_back({dist[i], static_cast<int>(i)});
+    }
+  }
+  std::make_heap(heap.begin(), heap.end(), std::greater<SpacingItem>{});
+  return heap;
+}
+
+void relaxObjectSpacing(const AdjList &adj, std::vector<double> &dist, double fallbackM)
+{
+  constexpr double kGradingSlope = 0.35; // dimensionless: M2 smooth grading (only makes finer)
+  std::vector<SpacingItem> heap = initSpacingHeap(dist);
+  while (!heap.empty())
+  {
+    std::pop_heap(heap.begin(), heap.end(), std::greater<SpacingItem>{});
+    const auto [du, u] = heap.back();
+    heap.pop_back();
+    if (du > dist[static_cast<std::size_t>(u)] + 1e-12)
+    {
+      continue;
+    }
+    for (const auto &[v, len] : adj[static_cast<std::size_t>(u)])
+    {
+      const double cand = du + kGradingSlope * len;
+      if (cand + 1e-12 < dist[static_cast<std::size_t>(v)])
+      {
+        dist[static_cast<std::size_t>(v)] = cand;
+        heap.push_back({cand, v});
+        std::push_heap(heap.begin(), heap.end(), std::greater<SpacingItem>{});
+      }
+    }
+  }
+  for (double &d : dist)
+  {
+    d = std::isfinite(d) ? d : fallbackM;
+  }
+}
+
+} // namespace
+
+ObjectSpacingField buildObjectSpacingField(const TinField &baseTin, const std::vector<bool> &baseLand,
+                                           const std::vector<int> &objId, const Quantizer &q)
+{
+  const auto &verts = baseTin.ct.mesh.vertices;
+  const std::size_t n = verts.size();
+  ObjectSpacingField out;
+  out.nodeSpacingM.assign(n, std::numeric_limits<double>::infinity());
+  AdjList adj(n);
+  std::vector<double> crossLens;
+  for (const EdgeKey &e : uniqueWaterEdges(baseTin, baseLand))
+  {
+    const auto u = static_cast<std::size_t>(e.first);
+    const auto v = static_cast<std::size_t>(e.second);
+    const double len = std::max(1e-3, strip_detail::worldLen(q, static_cast<double>(verts[u].x - verts[v].x),
+                                                             static_cast<double>(verts[u].y - verts[v].y)));
+    adj[u].push_back({e.second, len});
+    adj[v].push_back({e.first, len});
+    if (isCrossObjectEdge(e, static_cast<int>(objId.size()), objId))
+    {
+      out.nodeSpacingM[u] = std::min(out.nodeSpacingM[u], len);
+      out.nodeSpacingM[v] = std::min(out.nodeSpacingM[v], len);
+      crossLens.push_back(len);
+    }
+  }
+  out.fallbackM = crossLens.empty() ? 1.0 : std::max(1e-3, medianOf(crossLens));
+  relaxObjectSpacing(adj, out.nodeSpacingM, out.fallbackM);
+  return out;
+}
+
 } // namespace leadline

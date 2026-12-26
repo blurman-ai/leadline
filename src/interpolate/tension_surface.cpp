@@ -71,52 +71,29 @@ double worldTriArea(const WorldTri &w)
   return 0.5 * std::abs((w.bx - w.ax) * (w.cy - w.ay) - (w.cx - w.ax) * (w.by - w.ay));
 }
 
-struct DensityField
-{
-  double cellM = 2000.0;
-  std::map<GridKey, int> counts;
-};
-
-DensityField buildDensityField(const std::vector<Point> &origNodes, const Quantizer &q, double linkM)
-{
-  DensityField df;
-  df.cellM = std::max(20.0 * linkM, 2000.0);
-  for (const Point &p : origNodes)
-  {
-    const auto cx = static_cast<std::int64_t>(std::floor(q.toWorldX(p.x) / df.cellM));
-    const auto cy = static_cast<std::int64_t>(std::floor(q.toWorldY(p.y) / df.cellM));
-    ++df.counts[{cx, cy}];
-  }
-  return df;
-}
-
-double faceTargetSpacingM(const DensityField &df, const WorldTri &w, double zMean, const TensionSurfaceParams &p)
-{
-  const double wx = (w.ax + w.bx + w.cx) / 3.0;
-  const double wy = (w.ay + w.by + w.cy) / 3.0;
-  const auto it = df.counts.find(
-      {static_cast<std::int64_t>(std::floor(wx / df.cellM)), static_cast<std::int64_t>(std::floor(wy / df.cellM))});
-  const int cnt = it != df.counts.end() ? std::max(1, it->second) : 1;
-  double h = std::sqrt((df.cellM * df.cellM) / static_cast<double>(cnt)) / std::max(1.0, p.densityFactor);
-  h *= (zMean <= 50.0) ? 0.85 : ((zMean > 200.0) ? 1.25 : 1.0);
-  return std::clamp(h, p.minSpacingM, p.maxSpacingM);
-}
-
 struct FreeSeed
 {
   Point pos;
   double zP1 = 0.0;
+  double spacingM = 1.0; // #288 M1/M2: local chart-object spacing D(x) at the seed
 };
 
-double faceTargetH(const TinField &tin, std::size_t f, const DensityField &df, const Quantizer &q,
-                   const TensionSurfaceParams &p)
+double faceObjectSpacingM(const TinField &tin, std::size_t f, const ObjectSpacingField &objSp)
 {
   const Triangle &t = tin.ct.mesh.triangles[f];
-  const WorldTri wt = worldTriOf(t, tin.ct.mesh.vertices, q);
-  return faceTargetSpacingM(df, wt, (tin.depth[t.a] + tin.depth[t.b] + tin.depth[t.c]) / 3.0, p);
+  return std::min({objSp.nodeSpacingM[static_cast<std::size_t>(t.a)], objSp.nodeSpacingM[static_cast<std::size_t>(t.b)],
+                   objSp.nodeSpacingM[static_cast<std::size_t>(t.c)]});
 }
 
-double estimateScaleFactor(const TinField &tin, const std::vector<bool> &land, const DensityField &df,
+double faceTargetHFromObjects(const TinField &tin, std::size_t f, const ObjectSpacingField &objSp,
+                              const TensionSurfaceParams &p)
+{
+  const double d = faceObjectSpacingM(tin, f, objSp);
+  const double n = std::max(1.0, p.cellsPerGap);
+  return std::max(1e-3, d / n);
+}
+
+double estimateScaleFactor(const TinField &tin, const std::vector<bool> &land, const ObjectSpacingField &objSp,
                            const Quantizer &q, const TensionSurfaceParams &p)
 {
   double est = 0.0;
@@ -124,7 +101,7 @@ double estimateScaleFactor(const TinField &tin, const std::vector<bool> &land, c
   {
     if (!land[f])
     {
-      const double h = faceTargetH(tin, f, df, q, p);
+      const double h = faceTargetHFromObjects(tin, f, objSp, p);
       const double area = worldTriArea(worldTriOf(tin.ct.mesh.triangles[f], tin.ct.mesh.vertices, q));
       if (area > 0.6 * h * h)
       {
@@ -171,6 +148,7 @@ struct SeedCtx
   const Quantizer *q = nullptr;
   std::set<GridKey> *taken = nullptr;
   std::vector<FreeSeed> *out = nullptr;
+  double spacingM = 1.0;
 };
 
 void seedFaceHex(const P1Triangle &tri, const WorldTri &wt, double h, SeedCtx &ctx)
@@ -196,19 +174,20 @@ void seedFaceHex(const P1Triangle &tri, const WorldTri &wt, double h, SeedCtx &c
       if (strictlyInsideTriangle(tri.a, tri.b, tri.c, pt) && farFromCorners(pt, tri, *ctx.q, 0.38 * h) &&
           ctx.taken->insert({pt.x, pt.y}).second)
       {
-        ctx.out->push_back(FreeSeed{pt, baryDepth(tri, pt)});
+        ctx.out->push_back(FreeSeed{pt, baryDepth(tri, pt), ctx.spacingM});
       }
     }
   }
 }
 
-std::vector<FreeSeed> seedWaterFreeNodes(const TinField &baseTin, const std::vector<bool> &land, const DensityField &df,
-                                         const Quantizer &q, const TensionSurfaceParams &p)
+std::vector<FreeSeed> seedWaterFreeNodes(const TinField &baseTin, const std::vector<bool> &land,
+                                         const ObjectSpacingField &objSp, const Quantizer &q,
+                                         const TensionSurfaceParams &p)
 {
-  const double scaleUp = estimateScaleFactor(baseTin, land, df, q, p);
+  const double scaleUp = estimateScaleFactor(baseTin, land, objSp, q, p);
   std::set<GridKey> taken = strip_detail::nodeKeySet(baseTin.ct.mesh.vertices);
   std::vector<FreeSeed> seeds;
-  SeedCtx ctx{&q, &taken, &seeds};
+  SeedCtx ctx{&q, &taken, &seeds, objSp.fallbackM};
   const auto &verts = baseTin.ct.mesh.vertices;
   for (std::size_t f = 0; f < baseTin.ct.mesh.triangles.size(); ++f)
   {
@@ -217,7 +196,8 @@ std::vector<FreeSeed> seedWaterFreeNodes(const TinField &baseTin, const std::vec
       continue;
     }
     const Triangle &t = baseTin.ct.mesh.triangles[f];
-    const double h = faceTargetH(baseTin, f, df, q, p) * scaleUp;
+    const double h = faceTargetHFromObjects(baseTin, f, objSp, p) * scaleUp;
+    ctx.spacingM = faceObjectSpacingM(baseTin, f, objSp);
     if (strip_detail::triMeanEdgeM(verts[t.a], verts[t.b], verts[t.c], q) > 1.15 * h)
     {
       const P1Triangle tri{verts[t.a],         verts[t.b],         verts[t.c],
@@ -2673,10 +2653,12 @@ void appendAndRelaxSeeds(const std::vector<FreeSeed> &seeds, const Quantizer &q,
 {
   cache.input.nodes.reserve(cache.input.nodes.size() + seeds.size());
   cache.input.depth.reserve(cache.input.depth.size() + seeds.size());
+  cache.nodeSpacingM.reserve(cache.input.nodes.size() + seeds.size());
   for (const FreeSeed &s : seeds)
   {
     cache.input.nodes.push_back(s.pos);
     cache.input.depth.push_back(s.zP1);
+    cache.nodeSpacingM.push_back(s.spacingM);
   }
   cache.freeNodes = static_cast<int>(seeds.size());
   if (!seeds.empty())
@@ -2690,8 +2672,8 @@ void appendAndRelaxSeeds(const std::vector<FreeSeed> &seeds, const Quantizer &q,
 std::string tensionMeshKey(const TensionSurfaceParams &params)
 {
   std::ostringstream key;
-  key << std::setprecision(17) << params.densityFactor << ',' << params.minSpacingM << ',' << params.maxSpacingM << ','
-      << params.maxFreeNodes << ',' << params.odtIters << ',' << params.channelBeds;
+  key << std::setprecision(17) << params.cellsPerGap << ',' << params.densityFactor << ',' << params.minSpacingM << ','
+      << params.maxSpacingM << ',' << params.maxFreeNodes << ',' << params.odtIters << ',' << params.channelBeds;
   return key.str();
 }
 
@@ -2703,12 +2685,14 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   cache.wallNodes = countWallNodes(cache.input);
   cache.originalNodes = static_cast<int>(baseIn.nodes.size());
   const Quantizer q = quantizerFromChart(chart);
-  const CdtInput &scaled = scaleInput(chart, baseIn);
-  const DensityField df = buildDensityField(scaled.nodes, q, strip_detail::medianLinkM(scaled, q));
-  const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, shoreFaceMask(baseTin, chart), df, q, params);
+  const std::vector<bool> baseLand = shoreFaceMask(baseTin, chart);
+  const ObjectSpacingField objSp = buildObjectSpacingField(baseTin, baseLand, labelChartObjects(baseIn), q);
+  cache.nodeSpacingM = objSp.nodeSpacingM;
+  const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, baseLand, objSp, q, params);
   appendAndRelaxSeeds(seeds, q, params.odtIters, cache);
   layChannelBeds(chart, baseTin, forms, params, cache);
   enforceRuleM3(chart, baseIn, q, cache);
+  cache.nodeSpacingM.resize(cache.input.nodes.size(), objSp.fallbackM);
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
   forgetBedEdges(cache);
   cache.initTin = buildTinField(cache.ct, cache.input.depth);

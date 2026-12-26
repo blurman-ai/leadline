@@ -44,4 +44,15 @@ struct DirectEdgeCheckInput
 [[nodiscard]] DirectObjectEdgeStats splitDirectObjectEdges(const SparseChart &chart, const Quantizer &q,
                                                            const std::vector<int> &objId, CdtInput &io);
 
+// Per-vertex distance to the nearest different charted object on the base water TIN, smoothly
+// graded by Dijkstra relaxation (rules M1/M2: no fixed metres, averaging only makes finer).
+struct ObjectSpacingField
+{
+  std::vector<double> nodeSpacingM; // indexed by base-TIN vertex [0, origN)
+  double fallbackM = 1.0;           // global median cross-object water edge length
+};
+
+[[nodiscard]] ObjectSpacingField buildObjectSpacingField(const TinField &baseTin, const std::vector<bool> &baseLand,
+                                                         const std::vector<int> &objId, const Quantizer &q);
+
 } // namespace leadline

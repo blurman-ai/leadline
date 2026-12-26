@@ -20,7 +20,8 @@ class Quantizer;
 // 1990, Geophysics 55(3):293-305; Bobenko & Springborn 2007 cotangent Laplacian; Chen & Xu 2004 ODT).
 struct TensionSurfaceParams
 {
-  double densityFactor = 2.0;  // target linear density multiplier over local source chart spacing
+  double cellsPerGap = 4.0;    // #288 M1/M2: target cells between neighbouring charted objects (no fixed metres)
+  double densityFactor = 2.0;  // legacy density multiplier (kept for schema/API compatibility)
   double minSpacingM = 50.0;   // lower floor on free-vertex spacing (world m)
   double maxSpacingM = 350.0;  // upper cap on free-vertex spacing inside wide strips (world m)
   int maxFreeNodes = 40000;    // cap on density vertices (scales spacing up); beds of #258 come on top
@@ -148,8 +149,9 @@ struct TensionOdtCache
   // #258: soft depth of a free node on the bed of a channel, by node index; NaN or missing where there is none. Pulls
   // the solve like the closed-contour targets, never fixes a depth.
   std::vector<double> bedTarget;
-  std::vector<double> bedMost; // #262: deepest the soundings near that node allow; as long as bedTarget
-  int chartedConstraints = -1; // #258: input.constraints of the chart, before those of beds; -1 without beds
+  std::vector<double> bedMost;      // #262: deepest the soundings near that node allow; as long as bedTarget
+  std::vector<double> nodeSpacingM; // #288 M1/M2/Step 4: local chart-object spacing D(x) per node (world m)
+  int chartedConstraints = -1;      // #258: input.constraints of the chart, before those of beds; -1 without beds
   int originalNodes = 0;
   int freeNodes = 0;
   int wallNodes = 0;
