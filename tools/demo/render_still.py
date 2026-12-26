@@ -230,6 +230,7 @@ if C.get("lines"):  # expected bottom lines of #118, laid on the surface shown: 
 
 sun = bpy.data.lights.new("sun", "SUN")
 sun.energy, sun.angle, sun.color = C.get("sun", 4.2), math.radians(1.5), (1.0, .93, .82)
+sun.use_shadow = C.get("cast_shadows", True)  # off: slopes are still shaded by the sun, nothing throws a shadow
 sun_ob = bpy.data.objects.new("sun", sun)
 sun_ob.rotation_euler = Vector([math.sin(math.radians(C["sun_from"])) * math.cos(math.radians(C.get("sun_height", 32))),
                                math.cos(math.radians(C["sun_from"])) * math.cos(math.radians(C.get("sun_height", 32))),

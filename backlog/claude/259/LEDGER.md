@@ -301,3 +301,12 @@ What still looks wrong (x, y of the chart):
 - (6666, 5285): a flat terrace of about 21 m at the south shore with facets on its slope, and facets along the south and north shores, e.g. (6938, 5604): the charted triangles. In the plain surface too.
 - (6148, 5202): a closed 50 m isobath, new. Soundings 49.3, 51.2 and 47.5 m within 150 m: an honest shallow hollow, but it draws the eye.
 - (7000..7200, 6200): the dark patch with a toothed edge in the wide frame is the shadow of the island: it goes when shadows are off. My light, not the bottom.
+
+### Light and crop (2026-12-26)
+
+- `"cast_shadows": false` in both camera files: the sun still shades the slopes, but the island throws no shadow. Lituya frames: `still/out281/lituya281_{on,wide}_soft.png`.
+- `lituya.json`: the point looked at moved 500 m west, (5450, 6850) -> (4965, 6730). The toothed strip at the east border of the chart is now outside the frame. It stays a known flaw (list above), in the plain surface too.
+- The plain frame has not been rendered again: it needs the same light and camera before it stands beside `on`.
+- Words of the film: never "more accurate than triangulation" (median error against H14228 1.95 m, plain 1.95 m).
+  "No false pits" and "isobaths without corners" are not literal by `sites_check.py`: 4 pits not on a sounding (plain 1; two are flats by a sounding, two at (1608, 0), 63.6 m, on the chart border, and (4887, 2455), 1.2 m)
+  and 0.58 sharp corners per km (plain 1.15).

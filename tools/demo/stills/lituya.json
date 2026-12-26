@@ -1,1 +1,1 @@
-{"vscale": 7, "centre": [5450, 6850], "azimuth": -14, "elevation": 42, "distance": 10300, "look_depth": 60, "step": 10, "sun_from": 285, "deepest": 150}
+{"vscale": 7, "centre": [4965, 6730], "azimuth": -14, "elevation": 42, "distance": 10300, "look_depth": 60, "step": 10, "sun_from": 285, "deepest": 150, "cast_shadows": false}
