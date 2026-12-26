@@ -1,0 +1,114 @@
+diff --git a/src/interpolate/extremum_limiter.cpp b/src/interpolate/extremum_limiter.cpp
+index 311e6cd7..5cc0f1f1 100644
+--- a/src/interpolate/extremum_limiter.cpp
++++ b/src/interpolate/extremum_limiter.cpp
+@@ -568,7 +568,7 @@ class Limiter
+ public:
+   Limiter(const LimiterMesh &mesh, double tolerance, const LimiterRun &run, std::vector<double> &depth)
+       : mesh_(mesh), star_(mesh), tolerance_(tolerance), run_(run), depth_(depth), spline_(depth), bounds_(run.bounds),
+-        told_(depth.size(), 0), contested_(depth.size(), 0)
++        told_(depth.size(), 0), contested_(depth.size(), 0), cut_(depth.size(), 0), capped_(depth.size(), 0)
+   {
+     if (run.limitClosedRingHollows && !mesh.faces.empty())
+     {
+@@ -614,7 +614,8 @@ private:
+     {
+       const bool moved = std::abs(depth_[i] - spline_[i]) > tolerance_;
+       stats_.movedNodes += moved ? 1 : 0;
+-      stats_.decided[i] = moved || told_[i] == kSettled ? 1 : 0;
++      const bool atCap = capped_[i] && (std::abs(depth_[i] - bounds_.most[i]) < 0.005 || std::abs(depth_[i] - bounds_.least[i]) < 0.005);
++      stats_.decided[i] = told_[i] == kSettled ? 1 : !moved ? 0 : cut_[i] ? 2 : atCap ? 3 : capped_[i] ? 4 : 5;
+     }
+   }
+ 
+@@ -694,6 +695,7 @@ private:
+       {
+         const auto i = static_cast<std::size_t>(m);
+         const double cap = capOf(e, rim, m);
++        capped_[i] = 1;
+         if (e.sign * (near[i] - cap) > 0.0)
+         {
+           near[i] = cap;
+@@ -722,6 +724,7 @@ private:
+         {
+           depth_[static_cast<std::size_t>(m)] = capOf(e, rim, m);
+           contested_[static_cast<std::size_t>(m)] = 1;
++          cut_[static_cast<std::size_t>(m)] = 1;
+         }
+       }
+       left = pastCaps();
+@@ -737,6 +740,7 @@ private:
+   LimiterBounds bounds_;
+   std::vector<char> told_;
+   std::vector<char> contested_;  // the rim of an extremum in open water goes before the spline behind a line
++  std::vector<char> cut_, capped_;
+   std::optional<FaceDual> dual_; // the depths of lines are all it reads
+   LimiterStats stats_;
+ };
+diff --git a/tools/confidence_probe.cpp b/tools/confidence_probe.cpp
+index f77b16bc..453eafbd 100644
+--- a/tools/confidence_probe.cpp
++++ b/tools/confidence_probe.cpp
+@@ -65,6 +65,16 @@ double intervalOf(const std::vector<double> &levels, double z)
+   return *up - *(up - 1);
+ }
+ 
++int kindOf(const TinField &tin, int f)
++{
++  int k = 9;
++  const Triangle &t = tin.ct.mesh.triangles[f];
++  for (const int v : {t.a, t.b, t.c})
++    if (!tin.limited.empty() && tin.limited[v])
++      k = std::min<int>(k, tin.limited[v]);
++  return k == 9 ? 0 : k;
++}
++
+ void writeFaces(const SparseChart &chart)
+ {
+   const SurfaceBuild s = buildSurface(chart, surface::kDefaultSurfaceMethod, {});
+@@ -74,6 +84,9 @@ void writeFaces(const SparseChart &chart)
+   int hint = 0;
+   const ConfidenceLayer layer = field.layer(s.tin, chart.land);
+   const std::vector<char> &limited = s.tin.limited;
++  TinField plain = s.tin;
++  plain.limited.clear();
++  const ConfidenceLayer ordinary = field.layer(plain, chart.land);
+   std::puts("FACE x0 y0 x1 y1 x2 y2 z0 z1 z2 class width sounding isobath limited evidence confidence");
+   for (std::size_t f = 0; f < s.tin.ct.mesh.triangles.size(); ++f)
+   {
+@@ -89,10 +102,11 @@ void writeFaces(const SparseChart &chart)
+       std::printf(" %.1f %.1f", q.toWorldX(p.x), q.toWorldY(p.y));
+     }
+     const DepthEvidence e = map.at(c, c, hint);
+-    std::printf(" %.2f %.2f %.2f %d %.1f %.1f %.1f %d %d %.4f\n", s.tin.depth[t.a], s.tin.depth[t.b], s.tin.depth[t.c],
++    std::printf(" %.2f %.2f %.2f %d %.1f %.1f %.1f %d %d %.4f %d %d\n", s.tin.depth[t.a], s.tin.depth[t.b], s.tin.depth[t.c],
+                 static_cast<int>(e.ground), e.widthM, e.soundingM, e.isobathM,
+                 !limited.empty() && (limited[t.a] || limited[t.b] || limited[t.c]) ? 1 : 0,
+-                static_cast<int>(layer.faces[f].evidence), layer.faces[f].value);
++                static_cast<int>(layer.faces[f].evidence), layer.faces[f].value, kindOf(s.tin, static_cast<int>(f)),
++                static_cast<int>(ordinary.faces[f].evidence));
+   }
+ }
+ 
+@@ -197,6 +211,8 @@ void hideSoundings(SparseChart chart, std::size_t every, std::size_t fold)
+   const Quantizer q = quantizerFromChart(chart);
+   std::vector<double> levels = strip_detail::ladderLevels(chart);
+   std::sort(levels.begin(), levels.end());
++  TinField plain = s.tin;
++  plain.limited.clear();
+   int hint = 0;
+   for (const auto &[key, z] : hidden)
+   {
+@@ -211,9 +227,10 @@ void hideSoundings(SparseChart chart, std::size_t every, std::size_t fold)
+     const double p1 = bf < 0 ? built : baryDepth(base, bf, p);
+     std::printf("HIDDEN %.1f %.1f %.2f %.2f %d %.1f %.1f %.1f %.4f", q.toWorldX(p.x), q.toWorldY(p.y), z, built,
+                 static_cast<int>(e.ground), e.widthM, e.soundingM, e.isobathM, field.atGrid(s.tin, f, g, built));
+-    std::printf(" %.2f %.5f %.5f %.2f %.2f %.1f %d %.2f\n", p1, slopeOf(base, bf, q), slopeOf(s.tin, f, q),
++    std::printf(" %.2f %.5f %.5f %.2f %.2f %.1f %d %.2f %d %d\n", p1, slopeOf(base, bf, q), slopeOf(s.tin, f, q),
+                 rangeOf(base, bf), e.stepM, field.referenceWidthM(),
+-                static_cast<int>(field.at(s.tin, f, g, built).evidence), intervalOf(levels, built));
++                static_cast<int>(field.at(s.tin, f, g, built).evidence), intervalOf(levels, built), kindOf(s.tin, f),
++                static_cast<int>(field.at(plain, f, g, built).evidence));
+   }
+ }
+ 
