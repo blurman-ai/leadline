@@ -104,3 +104,31 @@ The flat-triangle concern in #227, #254, and #266 targets false terraces between
 - `closed_no_next_level`: **31** (`NO3B1208` 30, `US5HPWCM` 1 — follow-up #274).
 - `closed_ambiguous`: **1** (`GR5QQK08`).
 - Follow-up tickets filed without expanding code: `#273` (per-vertex flag for `#257`), `#274` (`0 m` shore level for shoal rings).
+
+### SWE review fixes (narrow edits, `extremum_limiter.h` unchanged for #280)
+
+1. **DEPARE closure now live in code** (`src/interpolate/tension_surface.cpp`, `addDepareClosuresForOpenEnds`): open contour endpoints (`deg == 1`, `L > 0`) are connected by exact integer-grid DEPARE edges shared by two DEPARE polygons whose ranges bracket `L` (only when both endpoints carry depth `L`, so edges from other levels never close it). On `AU439145`, `closed_hollows` rose from `12 (217 nodes)` to **`15 (238 nodes)`**, `closed_shoals=2 (2)`, `closed_contradictions=6` (was 5).
+2. **Pit profile fixed** (`src/interpolate/extremum_limiter.cpp`, `applyPocketRamp`): every free vertex in the pocket receives `L + 0.1 * d / d_max`, including uniform `10.05 m` pockets (tested by `limiter_ramps_uniform_10_05_pocket_to_10_1`).
+3. **Island inside a ring**: shore (`z == 0`) is chart data, so such a pocket is left untouched (tested by `limiter_keeps_closed_ring_with_island`).
+4. **Exact sounding on the ring**: tested by `limiter_handles_exact_sounding_on_ring` (no contradiction, sounding unchanged).
+5. **Determinism**: `AU439145` with `OMP_NUM_THREADS=1` vs `OMP_NUM_THREADS=20` is byte-identical (`DIAG extrema` and `.iso` output `cmp` identical).
+6. **What is in code vs offline calculation**:
+   - **In code:** DEPARE closure of open contour ends (`addDepareClosuresForOpenEnds`), 2-colour side check stopping at data, deep `L -> L + 0.1 m` ramp for all pocket nodes, shoal `L -> nextShallower + 0.1 m` ramp, island exclusion.
+   - **Offline calculation only (not in product code):** the 31-chart hide-the-sounding experiment, the 17 DEPARE-vs-sounding contradiction table, and the `DEPARE` side-confirmation check (not duplicated into `faceEvidenceForLevel` so `extremum_limiter.h` stays untouched for #280).
+
+### Full 31-chart sweep on `be9213df` (DEPARE closure + full pocket ramp live in code)
+
+- Open contour endpoints (`L > 0`, 31 charts): 11 210 total; offline vertex-range split 10 770 (96.1%); exact 2-sided DEPARE edge touching open end **9 763 (87.1%)**; gap 1 007 (9.0%) from 3+ DEPARE junctions or edges without both endpoints at `L`.
+- `out_of_rounds = 0` on all 31 charts.
+- `hollow_inLine >1m`: **513 → 24** (−95.3%): `RU5NTL01` 11 (`rim=-3.00` wall), `GR3CFQQK` 7 (contra), `JP34NC8G` 3 (contra), `US3EC08M` 3 (contra); all other 27 charts **0**.
+- `closed_hollows`: **149 (1 290 nodes)** (up from 75/808 before DEPARE closure): `NO3B1208` 104/910, `AU439145` 15/238, `NO5E1209` 10/73, `US3EC08M` 8/40, `GR3CFQQK` 5/14, `GR5QQK08` 2/2, `GR5QQK01` 1/7, `AU5HAS01` 1/3, `JP54NC8H` 1/3.
+- `closed_shoals`: **58 (115 nodes)** (up from 36/73): `NO3B1208` 44/76, `GR3CFQQK` 6/6, `AU439145` 2/2, `GR4APP12` 2/2, `GR5QQK08` 1/1, `NO5D1311` 1/12, `NO5E1209` 1/2, `US3EC08M` 1/13.
+- `closed_contradictions`: **79** (`US3EC08M` 45, `NO3B1208` 16, `AU439145` 6, `JP34NC8G` 3, `JP44MONC` 3, `GR3CFQQK` 2, `NO5E1209` 2, `AU5HAS01` 1, `GR4APP12` 1).
+- `closed_no_next_level`: **71** (`NO3B1208` 68, `NO5E1209` 1, `US3EC08M` 1, `US5HPWCM` 1 — `#274`).
+- `closed_ambiguous`: **3** (`NO3B1208` 2, `GR5QQK08` 1).
+
+### Review 2: edge stitching removed (#275)
+
+- `addDepareClosuresForOpenEnds` was removed from `src/interpolate/tension_surface.cpp`: it raised `closed_contradictions` 22 -> 79 and left `hollow_inLine > 1 m` unchanged (24 -> 24).
+- `#270` keeps closed contour rings only, with the `applyPocketRamp` fix (all free vertices in the pocket receive `L + 0.1 * d / d_max`, catching uniform `10.05 m` pockets) and unit tests for uniform `10.05 m`, island inside ring, and exact sounding on ring.
+- Side-script count across 31 charts: 8 840 total `DEPARE` polygons, 1 749 with `zmin > 0`, `zmax > zmin`, and no interior soundings (mostly inter-contour strips or already-closed rings). Filed as `#275`.

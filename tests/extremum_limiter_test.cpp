@@ -677,3 +677,48 @@ LL_TEST(limiter_counts_contradictory_closed_ring_with_faces)
   CHECK(stats.closedRingContradictions == 1);
   CHECK(p.depth == before);
 }
+
+// #270 SWE review: uniform 10.05 m inside a 10.0 m deep ring must NOT stay flat; it ramps to 10.1 m at skeleton.
+LL_TEST(limiter_ramps_uniform_10_05_pocket_to_10_1)
+{
+  Pool p = poolWithClosedRing(5, 10.0, 0.05);
+  for (int y = kMiddle - 4; y <= kMiddle + 4; ++y)
+    for (int x = kMiddle - 4; x <= kMiddle + 4; ++x)
+      p.depth[static_cast<std::size_t>(at(x, y))] = 10.05;
+  p.depth[static_cast<std::size_t>(at(kMiddle, kMiddle))] = 10.2; // seed hollow above tolerance so sweep sees pocket
+  const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  const auto nearRim = static_cast<std::size_t>(at(kMiddle + 4, kMiddle));
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingHollows == 1);
+  CHECK(std::abs(p.depth[top] - 10.1) < 1e-12);
+  CHECK(p.depth[nearRim] < p.depth[top]);
+  CHECK(p.depth[nearRim] > 10.0);
+}
+
+// #270 SWE review: an island (shore z == 0) inside a closed deep ring is chart data; leave pocket untouched.
+LL_TEST(limiter_keeps_closed_ring_with_island)
+{
+  Pool p = poolWithClosedRing(5, kPlain, 5.0);
+  const auto island = static_cast<std::size_t>(at(kMiddle + 3, kMiddle + 3));
+  p.mesh.role[island] = LimiterRole::Line;
+  p.depth[island] = 0.0;
+  const std::vector<double> before = p.depth;
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingHollows == 0);
+  CHECK(p.depth == before);
+}
+
+// #270 SWE review: an exact sounding sitting right on the closed ring does not vote and leaves depth clean.
+LL_TEST(limiter_handles_exact_sounding_on_ring)
+{
+  Pool p = poolWithClosedRing(5, kPlain, 5.0);
+  const auto onRing = static_cast<std::size_t>(at(kMiddle + 5, kMiddle));
+  p.mesh.role[onRing] = LimiterRole::Sounding;
+  p.depth[onRing] = kPlain;
+  attachGridFaces(p);
+  const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, closedRingRun());
+  CHECK(stats.closedRingContradictions == 0);
+  CHECK(p.depth[onRing] == kPlain);
+  CHECK(p.depth[top] <= kPlain + 5.0);
+}

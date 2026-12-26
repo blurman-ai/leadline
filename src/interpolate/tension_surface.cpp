@@ -2208,9 +2208,7 @@ std::vector<char> closedLineVertices(const TensionSurfaceResult &out, const std:
   {
     ++deg[static_cast<std::size_t>(e.first)];
     ++deg[static_cast<std::size_t>(e.second)];
-    const int ra = findRoot(parent, e.first);
-    const int rb = findRoot(parent, e.second);
-    if (ra != rb)
+    if (const int ra = findRoot(parent, e.first), rb = findRoot(parent, e.second); ra != rb)
       parent[static_cast<std::size_t>(ra)] = rb;
   }
   std::vector<char> badComp(n, 0);
