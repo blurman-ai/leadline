@@ -49,10 +49,11 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // tension default, so both hashes changed with the declared parameter set alone.
   // #258 added channelBeds, on by default: both hashes changed again.
   // #267 added limitExtrema, on by default: and again.
-  CHECK(canonicalHash == "57744ced1a27b7e8");
+  // #288 raised pcgIters default from 250 to 5000 so PCG solves to tolerance.
+  CHECK(canonicalHash == "c91586e4d6dce15a");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
-  CHECK(tensionHash == "5ccaf08c38faa2ce");
+  CHECK(tensionHash == "52797d28fe246260");
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 

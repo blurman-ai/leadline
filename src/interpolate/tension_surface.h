@@ -26,7 +26,7 @@ struct TensionSurfaceParams
   int maxFreeNodes = 40000;    // cap on density vertices (scales spacing up); beds of #258 come on top
   int odtIters = 3;            // ODT/Lloyd vertex-relocation passes on free vertices only
   int harmonicWarmIters = 150; // harmonic warm-start sweeps before biharmonic PCG
-  int pcgIters = 250;          // preconditioned conjugate gradient iterations for tensioned spline
+  int pcgIters = 5000;         // preconditioned conjugate gradient iteration cap (#288: solve to tolerance)
   double tensionScale = 2.5;   // dimensionless tension length L_t = tensionScale * medianEdgeM
   bool depareClamp = true;     // tighten free-vertex brackets by containing DEPARE [DRVAL1, DRVAL2]
   bool navierContours = true;  // P1: zero curvature (Delta z = 0) at constrained contour vertices
@@ -100,6 +100,7 @@ struct TensionSurfaceStats
   double medianEdgeM = 0.0;
   double usedDepthPower = 1.0;
   int pcgItersRun = 0;
+  bool pcgHitCap = false; // #288: true when PCG stopped at pcgIters before reaching tolerance
   int bracketClamped = 0;
   int normalCorridorCapped = 0;    // #227 FC normal targets capped by the fed strip's secant corridor
   int bracketDeviationClamped = 0; // #212 free nodes clamped by the half-bracket deviation bound

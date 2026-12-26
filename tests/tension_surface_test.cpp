@@ -1050,3 +1050,32 @@ LL_TEST(tension_surface_empty_pocket_flat_accepts_gradient_rings_dome_rejects)
   const CdtLegality legal = cdtLegality(rflat.tin.ct);
   CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
 }
+
+// #288: PCG runs to tolerance by default and warns when the cap is hit.
+LL_TEST(tension_surface_pcg_runs_to_tolerance_and_warns_at_cap)
+{
+  const TensionSurfaceParams defaults;
+  CHECK(defaults.pcgIters >= 2000);
+
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+  const ChartForms forms = classifyChart(baseTin, chart);
+
+  TensionSurfaceParams capped = defaults;
+  capped.minSpacingM = 40.0;
+  capped.maxSpacingM = 80.0;
+  capped.odtIters = 1;
+  capped.harmonicWarmIters = 5;
+  capped.pcgIters = 1;
+  const TensionSurfaceResult rCap = buildTensionSurface(baseTin, in, chart, forms, capped);
+  CHECK(rCap.stats.freeNodes > 0);
+  CHECK(rCap.stats.pcgHitCap);
+
+  TensionSurfaceParams full = capped;
+  full.pcgIters = defaults.pcgIters;
+  const TensionSurfaceResult rFull = buildTensionSurface(baseTin, in, chart, forms, full);
+  CHECK(!rFull.stats.pcgHitCap);
+  CHECK(rFull.stats.pcgItersRun < full.pcgIters);
+}

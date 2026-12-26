@@ -472,11 +472,132 @@ std::vector<double> buildDiagPrecond(const CotanGraph &g, const CotanGraph *gTen
   return invP;
 }
 
+struct SsorPrecond
+{
+  int origN = 0;
+  std::vector<int> rowOff;
+  std::vector<int> colIdx;
+  std::vector<double> colW;
+  std::vector<double> diag;
+  std::vector<double> invDiag;
+  std::vector<double> mass;
+  std::vector<double> tmp;
+
+  void addAdjEdge(int u, int v, double w, std::vector<int> &cur)
+  {
+    const int pu = cur[static_cast<std::size_t>(u)]++;
+    colIdx[static_cast<std::size_t>(pu)] = v;
+    colW[static_cast<std::size_t>(pu)] = w;
+  }
+
+  void buildAdjacency(const CotanGraph &g)
+  {
+    const std::size_t n = g.rowSum.size();
+    std::vector<int> deg(n, 0);
+    for (const CotanGraph::Edge &e : g.edges)
+    {
+      if (e.u >= origN && e.v >= origN)
+      {
+        ++deg[static_cast<std::size_t>(e.u)];
+        ++deg[static_cast<std::size_t>(e.v)];
+      }
+    }
+    rowOff.assign(n + 1, 0);
+    for (std::size_t i = 0; i < n; ++i)
+    {
+      rowOff[i + 1] = rowOff[i] + deg[i];
+    }
+    colIdx.assign(static_cast<std::size_t>(rowOff[n]), 0);
+    colW.assign(static_cast<std::size_t>(rowOff[n]), 0.0);
+    std::vector<int> cur = rowOff;
+    for (const CotanGraph::Edge &e : g.edges)
+    {
+      if (e.u >= origN && e.v >= origN)
+      {
+        addAdjEdge(e.u, e.v, e.w, cur);
+        addAdjEdge(e.v, e.u, e.w, cur);
+      }
+    }
+  }
+
+  void build(const CotanGraph &g, const CotanGraph *gTension, const std::vector<double> *diagPen, double epsHarm)
+  {
+    const std::size_t n = g.rowSum.size();
+    const bool hasPen = diagPen != nullptr && !diagPen->empty();
+    const std::vector<double> &harmRow = gTension != nullptr ? gTension->rowSum : g.rowSum;
+    diag.assign(n, 0.0);
+    invDiag.assign(n, 0.0);
+    mass.assign(n, 1.0);
+    tmp.assign(n, 0.0);
+    buildAdjacency(g);
+    for (std::size_t i = static_cast<std::size_t>(origN); i < n; ++i)
+    {
+      mass[i] = 1.0 / std::max(g.invMass[i], 1e-12);
+      const double extra = std::max(0.0, epsHarm * harmRow[i] + (hasPen ? (*diagPen)[i] : 0.0));
+      const double d = g.rowSum[i] + std::sqrt(mass[i] * extra);
+      diag[i] = d;
+      invDiag[i] = d > 1e-12 ? 1.0 / d : 0.0;
+    }
+  }
+
+  void forwardSweep(const std::vector<double> &rhs, std::vector<double> &out) const
+  {
+    for (std::size_t i = static_cast<std::size_t>(origN); i < diag.size(); ++i)
+    {
+      double sum = rhs[i];
+      for (int p = rowOff[i]; p < rowOff[i + 1]; ++p)
+      {
+        const int j = colIdx[static_cast<std::size_t>(p)];
+        if (j < static_cast<int>(i))
+        {
+          sum += colW[static_cast<std::size_t>(p)] * out[static_cast<std::size_t>(j)];
+        }
+      }
+      out[i] = sum * invDiag[i];
+    }
+  }
+
+  void backwardSweep(std::vector<double> &out) const
+  {
+    for (int ii = static_cast<int>(diag.size()) - 1; ii >= origN; --ii)
+    {
+      const auto i = static_cast<std::size_t>(ii);
+      double sum = out[i] * diag[i];
+      for (int p = rowOff[i]; p < rowOff[i + 1]; ++p)
+      {
+        const int j = colIdx[static_cast<std::size_t>(p)];
+        if (j > ii)
+        {
+          sum += colW[static_cast<std::size_t>(p)] * out[static_cast<std::size_t>(j)];
+        }
+      }
+      out[i] = sum * invDiag[i];
+    }
+  }
+
+  void applySingle(const std::vector<double> &rhs, std::vector<double> &out) const
+  {
+    forwardSweep(rhs, out);
+    backwardSweep(out);
+  }
+
+  void apply(const std::vector<double> &rhs, std::vector<double> &z)
+  {
+    applySingle(rhs, tmp);
+    for (std::size_t i = static_cast<std::size_t>(origN); i < diag.size(); ++i)
+    {
+      tmp[i] *= mass[i];
+    }
+    applySingle(tmp, z);
+  }
+};
+
 struct PcgState
 {
-  const std::vector<double> *invP = nullptr;
+  SsorPrecond *precond = nullptr;
   int origN = 0;
   std::vector<double> r;
+  std::vector<double> zPre;
   std::vector<double> pDir;
   std::vector<double> ap;
 };
@@ -493,17 +614,21 @@ double pcgStep(PcgState &st, double rz, std::vector<double> &z)
     return 0.0;
   }
   const double alpha = rz / pAp;
-  double rzNew = 0.0;
   for (std::size_t i = static_cast<std::size_t>(st.origN); i < z.size(); ++i)
   {
     z[i] += alpha * st.pDir[i];
     st.r[i] -= alpha * st.ap[i];
-    rzNew += st.r[i] * (*st.invP)[i] * st.r[i];
+  }
+  st.precond->apply(st.r, st.zPre);
+  double rzNew = 0.0;
+  for (std::size_t i = static_cast<std::size_t>(st.origN); i < z.size(); ++i)
+  {
+    rzNew += st.r[i] * st.zPre[i];
   }
   const double beta = rzNew / rz;
   for (std::size_t i = static_cast<std::size_t>(st.origN); i < z.size(); ++i)
   {
-    st.pDir[i] = (*st.invP)[i] * st.r[i] + beta * st.pDir[i];
+    st.pDir[i] = st.zPre[i] + beta * st.pDir[i];
   }
   return rzNew;
 }
@@ -517,6 +642,7 @@ struct TensionSolveCfg
   int origN = 0;
   double epsHarm = 0.0;
   int maxIters = 0;
+  bool *hitCap = nullptr;
 };
 
 // Diagnostic (LL_DIAG env): true residual b - Hz on free nodes after the capped PCG, absolute and relative to b.
@@ -548,30 +674,56 @@ void reportPcgResidual(PcgWork &wk, const TensionSolveCfg &cfg, const std::vecto
                z.size() - static_cast<std::size_t>(cfg.origN), std::sqrt(rn));
 }
 
+void notePcgCap(const TensionSolveCfg &cfg, int it, double rz)
+{
+  const bool hitCap = (it == cfg.maxIters && rz > 1e-18);
+  if (cfg.hitCap != nullptr)
+  {
+    *cfg.hitCap = hitCap;
+  }
+  if (hitCap)
+  {
+    std::fprintf(stderr, "WARN pcg hit cap=%d rz=%.6g\n", cfg.maxIters, rz);
+  }
+}
+
+double initPcgResidual(PcgWork &wk, const TensionSolveCfg &cfg, const std::vector<double> &z, PcgState &st)
+{
+  applyTensionH(wk, z, st.r);
+  const bool hasRhs = cfg.rhsPen != nullptr && !cfg.rhsPen->empty();
+  for (std::size_t i = static_cast<std::size_t>(cfg.origN); i < z.size(); ++i)
+  {
+    st.r[i] = (hasRhs ? (*cfg.rhsPen)[i] : 0.0) - st.r[i];
+  }
+  st.precond->apply(st.r, st.zPre);
+  double rz = 0.0;
+  for (std::size_t i = static_cast<std::size_t>(cfg.origN); i < z.size(); ++i)
+  {
+    st.pDir[i] = st.zPre[i];
+    rz += st.r[i] * st.zPre[i];
+  }
+  return rz;
+}
+
 int solveTensionPcg(const CotanGraph &g, const TensionSolveCfg &cfg, std::vector<double> &z)
 {
   if (cfg.maxIters <= 0)
   {
     return 0;
   }
-  const std::vector<double> invP = buildDiagPrecond(g, cfg.gTension, cfg.diagPen, cfg.origN, cfg.epsHarm);
+  SsorPrecond precond;
+  precond.origN = cfg.origN;
+  precond.build(g, cfg.gTension, cfg.diagPen, cfg.epsHarm);
   PcgWork wk{&g, cfg.gTension, cfg.zeroCurv, cfg.diagPen, cfg.origN, cfg.epsHarm, {}, {}, {}};
-  PcgState st{&invP, cfg.origN, {}, std::vector<double>(z.size(), 0.0), {}};
-  applyTensionH(wk, z, st.r);
-  const bool hasRhs = cfg.rhsPen != nullptr && !cfg.rhsPen->empty();
-  double rz = 0.0;
-  for (std::size_t i = static_cast<std::size_t>(cfg.origN); i < z.size(); ++i)
-  {
-    st.r[i] = (hasRhs ? (*cfg.rhsPen)[i] : 0.0) - st.r[i];
-    st.pDir[i] = invP[i] * st.r[i];
-    rz += st.r[i] * st.pDir[i];
-  }
+  PcgState st{&precond, cfg.origN, {}, std::vector<double>(z.size(), 0.0), std::vector<double>(z.size(), 0.0), {}};
+  double rz = initPcgResidual(wk, cfg, z, st);
   int it = 0;
   for (; it < cfg.maxIters && rz > 1e-18; ++it)
   {
     applyTensionH(wk, st.pDir, st.ap);
     rz = pcgStep(st, rz, z);
   }
+  notePcgCap(cfg, it, rz);
   reportPcgResidual(wk, cfg, z, it);
   return it;
 }
@@ -1897,8 +2049,8 @@ SolvedSpline solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g,
       p.tensionScaleField && out.stats.tensionFieldNodes > 0 ? out.stats.tensionFieldMedianM : scalarLt;
   reportTensionLength(p, g, reportLt);
   reportTensionField(p, out.stats);
-  const TensionSolveCfg cfg{terms.zeroCurv,          terms.diag, terms.rhs, field ? &*field : nullptr,
-                            out.stats.originalNodes, epsHarm,    p.pcgIters};
+  const TensionSolveCfg cfg{terms.zeroCurv,          terms.diag, terms.rhs,  field ? &*field : nullptr,
+                            out.stats.originalNodes, epsHarm,    p.pcgIters, &out.stats.pcgHitCap};
   out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
   return {{}, {}, std::move(field), epsHarm, h.effPower};
 }
