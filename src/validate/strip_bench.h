@@ -127,12 +127,6 @@ struct StripBenchOptions
   TensionSurfaceParams tensionParams; // density/ODT/PCG params for densify == StripDensify::Tension
   bool curvedSourceIsobaths = false;  // #231 EXPERIMENTAL: curve the THINNED chart (DensifyParams flag)
   bool curveChordControl = false;     // #231 lab control: same new vertices, placed on the straight chord
-  bool c1CloughTocher = false;        // #229 opt-in: crease-aware C1 surface contours on the scheduler mesh
-  int c1ExactHaloDepth = 0;           // #229 plateau fix: exact-level P1 contour face-ring halo
-  int c1Variant = 0;                  // #229 opt-in experimental C1 gradient/range variant
-  bool c1ExactOppositeCubic = false;  // #229 opt-in cubic roots on edges opposite an exact-level vertex
-  bool c1MicroPairFix = false;        // #229 opt-in emit the single chord when a micro patch has two boundary crossings
-  bool c1BridgeConstrained = false;   // #229 opt-in C1 sectors across constrained edges with unequal endpoint depths
 };
 
 struct StripBenchResult

@@ -11,7 +11,6 @@
 #include "contour_tin.h"
 #include "geomorph/chart_forms.h"
 #include "geomorph/thalweg_line.h"
-#include "interpolate/c1_surface.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
@@ -39,10 +38,6 @@ struct DensifyParams
   // vertices before building the surface (chart_curve.h). Suspect it first if an artefact appears near a
   // source isobath in a run with it on.
   bool curvedSourceIsobaths = false;
-  // EXPERIMENTAL opt-in (#229 plateau fix): extend the P1 symbolic contour from exact-level TIN faces
-  // to N face-edge rings around them in contourLevelC1, so a non-exact face sharing P1-tied edges does
-  // not mix P1 edge roots with interior cubic roots. 0 keeps the frozen C1 behaviour.
-  int c1ExactHaloDepth = 0;
 };
 
 // Product surface methods reachable through one registry. The default is the method the last #161
@@ -57,8 +52,7 @@ enum class SurfaceMethod : std::uint8_t
   Naive = 0,
   Canonical = 1,
   Strip = 2,
-  Tension = 3,
-  CloughTocher = 4
+  Tension = 3
 };
 
 constexpr SurfaceMethod kDefaultSurfaceMethod = SurfaceMethod::Tension;
@@ -72,7 +66,6 @@ struct SurfaceParams
   DensifyParams densify;
   SchedulerParams scheduler;
   TensionSurfaceParams tension;
-  C1Params c1;
 };
 
 // One built product surface and the isobaths sliced from it. `detail` is the CLI summary tail; an
@@ -90,8 +83,7 @@ struct SurfaceBuild
   TensionSurfaceStats tensionStats;         // zero for non-tension methods
   std::vector<std::uint8_t> heightEvidence; // height_evidence bits where the method audits them
   std::vector<char> bedNode;                // 1 where the bed of a channel was inserted (#258), or empty
-  std::shared_ptr<const C1Surface> c1;      // #229 crease-aware C1 surface when applicable
-  ChartForms forms;                         // #289 the forms of the chart (tension, canonical, clough-tocher)
+  ChartForms forms;                         // #289 the forms of the chart (tension, canonical)
   std::vector<ThalwegLine> thalwegs;        // #118 channels, bays and side valleys (tension surface)
 };
 
@@ -118,7 +110,7 @@ struct SurfaceMethodInfo
 
 // The surface-method registry: naive, canonical, strip, tension. Lookup by enum or CLI name is
 // deterministic and contains no method branches at call sites.
-[[nodiscard]] const std::array<SurfaceMethodInfo, 5> &surfaceMethodRegistry();
+[[nodiscard]] const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry();
 [[nodiscard]] const SurfaceMethodInfo &surfaceMethodInfo(surface::SurfaceMethod method);
 [[nodiscard]] const SurfaceMethodInfo *findSurfaceMethod(const std::string &name);
 

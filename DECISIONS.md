@@ -4579,7 +4579,11 @@ them away; slicing a curved TIN as a flat one is an error. The mesh itself is no
 if it is land or has a corner on a quay, whose top is no bottom. A face that touches the shore is water. Beside a quay the reference depth
 is that of the nearest vertex off it (2026-06-20). `shoreFaceMask` is left to routing alone. (4) The rim of the triangulation is no charted
 line and gets cells too. (5) The tension length is twice the spacing of the soundings. (6) An area dredged to one depth bounds the
-bottom from above only: that is its least depth. (7) A free vertex that lies on a link of a channel bed goes.
+bottom from above only: that is its least depth. (7) A free vertex that lies on a link of a channel bed goes. (8) The old `clough-tocher`
+surface method (#229: `c1_surface`, `c1_contour`, `--c1-*`) is gone: one surface, one way to slice it. `SurfaceMethod::CloughTocher` of the
+diagnostic estimator is another thing and stays. (9) A patch that shows a new top or bottom, drawn as the product draws it, gets gentler and
+in the end is the plain triangle. (10) The result does not depend on the order of the objects in the chart: middles are rounded to even,
+ties go by place, and free vertices are numbered along a Morton curve.
 
 **Why.** Every shore face used to count as land, by one corner alone, so between the shore and the first sounding there was no surface but
 long flat triangles. A flat facet breaks an isobath at every edge.
@@ -4592,16 +4596,27 @@ those stay flat. A slope that would carry a patch past a charted level is made g
 1112/163/49. One sounding in eight hidden: tension length of one or two spacings, mean error within 0.5 % on four charts, so
 `verif_v2_dredged_channel_axis_recovers_maintained_depth` decided for two.
 
-**Cost.** Build and slice 9-11 s against 2-4 s; JP44MONC 56 s against 9 s, of which a third is the solve inside bounds. `.iso` 2.5 to 4
-times as large.
+**Cost.** Build and slice, master -> now: US5AK1NB 2.7 -> 5.7 s, JP44MONC 9.2 -> 21 s; processor time 5.2 -> 12.8 s and 18 -> 47 s; memory
+175 -> 380 MB on JP44MONC. The largest item is the solve inside bounds: its operator runs by rows on up to eight threads, in chunks of a
+fixed size, so the numbers do not depend on the cores. `.iso` 2.5 to 4 times as large.
 
-**Rejected.** Rings of cells round soundings (rule M4). Splitting the mesh for good: the same lines, twice the memory.
+**With the restored isobaths of #292.** They are in the chart before the mesh is made, so the density, the water up to the shore and the
+rim take them as isobaths: on five charts the surface is bit for bit that of the same chart with those lines charted. The drawn surface
+keeps their mark and their lower confidence. Same count, master with #292 -> now, turns within 20 m of a restored line apart: US5AK1NB
+1792/204/49 -> 371/36/7 in open water and 50/10/6 -> 30/7/4 at restored lines, JP44MONC 3357/530/115 -> 1101/165/48 and 108/41/14 -> 94/19/4.
 
-**Open.** Where a bottom is flat at exactly the level of an isobath, the isobath draws the outline of the flat (NO5D1211 near 250, 1050).
+**Rejected.** Exact cotangents and a free edge (Stein, Grinspun, Wardetzky & Jacobson 2018) for the solve: exact on a plane, but on real
+charts the surface runs away past the last soundings (JP44MONC 1130 -> 100320 turns over 30 degrees; hidden soundings 0.62 -> 2.85 m). The
+slope of the charted triangles as a condition on the edge: within noise on charts, and US5AK1NB turns more at the rim. Biased random
+insertion order in the triangulation: no faster. Rings of cells round soundings (rule M4). Splitting the mesh for good: the same lines, twice the memory.
+
+**Open (#294, #295).** The solve levels off towards the edge of the data. On a tilted plane with soundings 83 m apart it is up to 0.64 m off near the rim,
+between two soundings 3.4 m apart in depth; bending the faces adds nothing to that. Where a bottom is flat at exactly the level of an isobath, the isobath draws the outline of the flat (NO5D1211 near 250, 1050).
 More saddles than before lie on a level. On JP44MONC the limiter fills hollows inside dredged
-areas, and seven vertices end up to 0.5 m shallower than the charted least depth.
+areas, and two vertices end up to 0.74 m shallower than the charted least depth. A chart with soundings on an exact grid has more than one Delaunay
+triangulation, and turned by a right angle it may get another one.
 
 **Public source.** Clough & Tocher (1965); Kosinka & Cashman (2015) and Speleers (2010) for the reduced patch; Max (1999) for the slopes;
-Schumaker & Speleers (2010) for keeping bounds; Ruppert (1995) and Shewchuk (2002) for the mesh; IHO S-57 for DRVAL1.
+Schumaker & Speleers (2010) for keeping bounds; Ruppert (1995) and Shewchuk (2002) for the mesh; Mücke, Saias & Zhu (1999) and Morton (1966) for its order; IHO S-57 for DRVAL1.
 
 **Rollback condition.** `--tension-no-curved` gives the flat faces back.

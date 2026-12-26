@@ -817,21 +817,12 @@ std::string canonicalSurfaceParamsJson(surface::SurfaceMethod method, const Surf
 {
   std::ostringstream out;
   out << "{\"densify\":" << canonicalParamsJson(params.densify);
-  if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::CloughTocher)
+  if (method == surface::SurfaceMethod::Canonical)
     out << ",\"scheduler\":" << canonicalParamsJson(params.scheduler);
   // Canonical heights are solved by the tension surface on the scheduler topology (#191), so its
   // provenance must cover the tension group too; otherwise different height solves share one hash.
-  if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::Tension ||
-      method == surface::SurfaceMethod::CloughTocher)
+  if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::Tension)
     out << ",\"tension\":" << canonicalParamsJson(params.tension);
-  if (method == surface::SurfaceMethod::CloughTocher && params.c1.variant != 0)
-    out << ",\"c1Variant\":" << params.c1.variant;
-  if (method == surface::SurfaceMethod::CloughTocher && params.c1.exactOppositeCubic)
-    out << ",\"c1ExactOppositeCubic\":true";
-  if (method == surface::SurfaceMethod::CloughTocher && params.c1.microPairFix)
-    out << ",\"c1MicroPairFix\":true";
-  if (method == surface::SurfaceMethod::CloughTocher && params.c1.bridgeConstrained)
-    out << ",\"c1BridgeConstrained\":true";
   out << '}';
   return out.str();
 }

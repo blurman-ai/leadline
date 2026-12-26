@@ -2721,6 +2721,17 @@ std::vector<double> spacingAtNodes(const TinField &baseTin, const SoundingSpacin
 
 } // namespace
 
+std::vector<double> soundingSpacingAt(const TinField &baseTin, const SparseChart &chart, const CdtInput &mesh)
+{
+  if (baseTin.ct.mesh.triangles.empty())
+  {
+    return {};
+  }
+  const SoundingSpacing spacing = measureSoundingSpacing(
+      baseTin, landFaceMask(baseTin, chart), labelChartObjects(cdtInputFromChart(chart)), quantizerFromChart(chart));
+  return spacingAtNodes(baseTin, spacing, mesh);
+}
+
 std::string tensionMeshKey(const TensionSurfaceParams &params)
 {
   std::ostringstream key;
@@ -2819,7 +2830,7 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
     solveAndClampDepths(gctx, cache.ct, out);
   }
   out.bedNode = bedNodesOf(cache);
-  if (params.curvedFacets && cache.freeNodes > 0)
+  if (params.curvedFacets)
   {
     curveFacets(chart, out);
   }

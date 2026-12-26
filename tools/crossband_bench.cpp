@@ -203,22 +203,6 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.curveChordControl = true;
     }
-    else if (arg == "--c1-variant" && i + 1 < argc)
-    {
-      a.surface.c1.variant = std::atoi(argv[++i]);
-    }
-    else if (arg == "--c1-exact-opposite-cubic")
-    {
-      a.surface.c1.exactOppositeCubic = true;
-    }
-    else if (arg == "--c1-micro-pair-fix")
-    {
-      a.surface.c1.microPairFix = true;
-    }
-    else if (arg == "--c1-bridge-constrained")
-    {
-      a.surface.c1.bridgeConstrained = true;
-    }
     else if (arg == "--holdout" && i + 1 < argc)
     {
       a.holdoutBench = true;
@@ -1373,22 +1357,16 @@ void configureHoldoutOptions(const Args &args, const SparseChart &chart, StripBe
   opts.exactLevelEdges = args.exactLevelEdges;
   opts.schedulerParams = schedulerParamsFromArgs(args);
   opts.curvedSourceIsobaths = args.surface.densify.curvedSourceIsobaths;
-  opts.c1ExactHaloDepth = args.surface.densify.c1ExactHaloDepth;
   opts.curveChordControl = args.curveChordControl;
   const surface::SurfaceMethod method = benchSurfaceMethod(args.variant);
   if (canonicalTopologyControl(args.variant))
   {
     opts.densify = StripDensify::SchedulerTopology;
   }
-  else if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::CloughTocher)
+  else if (method == surface::SurfaceMethod::Canonical)
   {
     opts.densify = StripDensify::Scheduler;
     opts.tensionParams = args.surface.tension;
-    opts.c1CloughTocher = method == surface::SurfaceMethod::CloughTocher;
-    opts.c1Variant = args.surface.c1.variant;
-    opts.c1ExactOppositeCubic = args.surface.c1.exactOppositeCubic;
-    opts.c1MicroPairFix = args.surface.c1.microPairFix;
-    opts.c1BridgeConstrained = args.surface.c1.bridgeConstrained;
   }
   else if (method == surface::SurfaceMethod::Tension)
   {

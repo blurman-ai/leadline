@@ -424,6 +424,7 @@ LL_TEST(channel_bed_is_no_deeper_than_the_soundings_next_to_it)
   const TensionOdtCache cache =
       prepareTensionMesh(base, cdtInputFromChart(chart), chart, classifyChart(base, chart), params);
   const TensionSurfaceResult solved = solveTensionSurface(cache, base, chart, classifyChart(base, chart), params);
+  CHECK(cache.input.wallNode.size() == cache.input.nodes.size());
   int onBed = 0;
   for (auto i = static_cast<std::size_t>(cache.originalNodes); i < cache.bedMost.size(); ++i)
   {

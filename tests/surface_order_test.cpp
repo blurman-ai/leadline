@@ -12,6 +12,8 @@
 #include "chart_quantizer.h"
 #include "compartment_checks.h"
 #include "densify.h"
+#include "depare_contour.h"
+#include "geomorph/confidence.h"
 #include "interpolate/curved_tin.h"
 #include "interpolate/sample.h"
 #include "test_harness.h"
@@ -189,4 +191,56 @@ LL_TEST(surface_adds_no_top_or_bottom_where_isobaths_and_soundings_disagree)
     std::printf("  left=%d worst=%g m\n", b.tensionStats.curvedExtremaLeft, b.tensionStats.curvedExtremaWorstM);
     CHECK(b.tensionStats.curvedExtremaLeft == 0);
   }
+}
+
+// #292: an isobath restored on the border of two depth areas shapes the surface as a charted one does, and the drawn
+// surface still knows that it is not charted.
+LL_TEST(surface_takes_a_restored_isobath_as_a_charted_one)
+{
+  SparseChart restored = slopeChart(Listed::Forward, 0, false, true);
+  const Quantizer q = quantizerFromChart(restored);
+  const auto area = [&q](double x0, double x1, double least, double most)
+  {
+    std::vector<Point> ring;
+    for (double y = 0.0; y <= kSideM; y += 50.0)
+      ring.push_back(q.toGrid(x0, y));
+    for (double y = kSideM; y >= 0.0; y -= 50.0)
+      ring.push_back(q.toGrid(x1, y));
+    ring.push_back(ring.front());
+    return DeparePolygon{least, most, lineSegments(ring)};
+  };
+  restored.depare = {area(0, 250, 0.0, 30.0), area(250, kSideM, 30.0, 50.0)};
+  std::erase_if(restored.soundings, [&q](const Sounding &s) { return std::abs(q.toWorldX(s.pos.x) - 250.0) < 40.0; });
+  SparseChart charted = withRestoredIsobaths(restored);
+  std::size_t marked = 0;
+  for (Contour &c : charted.contours)
+  {
+    for (Segment &s : c.segments)
+    {
+      marked += s.restored ? 1 : 0;
+      s.restored = false;
+    }
+  }
+  CHECK(marked == 10);
+  const SurfaceBuild one = built(restored);
+  const SurfaceBuild two = built(charted);
+  CHECK(one.tin.depth == two.tin.depth);
+  CHECK(one.landMask == two.landMask);
+  CHECK(pieces(one) == pieces(two));
+
+  const TinField drawn = drawTin(one.tin, {.undrawn = &one.landMask}).tin;
+  const ConfidenceLayer less = ConfidenceField(restored).layer(drawn, restored.land);
+  const ConfidenceLayer more = ConfidenceField(charted).layer(drawn, charted.land);
+  int onLine = 0;
+  for (std::size_t i = 0; i < drawn.depth.size(); ++i)
+  {
+    const Point p = drawn.ct.mesh.vertices[i];
+    if (p.x == q.toGrid(250, 0).x && q.toWorldY(p.y) > 100.0 && q.toWorldY(p.y) < 400.0)
+    {
+      ++onLine;
+      CHECK(std::abs(drawn.depth[i] - 30.0) < 1e-9);
+      CHECK(less.vertices[i].value < more.vertices[i].value);
+    }
+  }
+  CHECK(onLine > 0);
 }

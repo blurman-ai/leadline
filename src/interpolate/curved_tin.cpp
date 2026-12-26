@@ -530,9 +530,26 @@ private:
     return out;
   }
 
+  void markEnds(const Middles &middle)
+  {
+    isEnd_.assign(pts().size(), 0);
+    for (const auto &[edge, unused] : middle)
+    {
+      const auto [i, j] = endsOf(edge);
+      isEnd_[at(i)] = isEnd_[at(j)] = 1;
+    }
+  }
+
+  // Quick no: a cut edge has both ends marked.
+  [[nodiscard]] bool mayBeCut(const Triangle &t) const
+  {
+    return isEnd_[at(t.a)] + isEnd_[at(t.b)] + isEnd_[at(t.c)] >= 2;
+  }
+
   bool cutOnce()
   {
     Middles middle = edgesToCut();
+    markEnds(middle);
     dropFlipped(middle);
     placeMiddles(middle);
     std::vector<Triangle> next;
@@ -540,6 +557,13 @@ private:
     std::vector<char> fresh;
     for (std::size_t f = 0; f < faces().size(); ++f)
     {
+      if (!mayBeCut(faces()[f]))
+      {
+        next.push_back(faces()[f]);
+        from.push_back(out_.fromFace[f]);
+        fresh.push_back(0);
+        continue;
+      }
       const std::vector<Triangle> pieces = piecesOf(faces()[f], middlesOf(cornersOf(faces()[f]), middle));
       next.insert(next.end(), pieces.begin(), pieces.end());
       from.insert(from.end(), pieces.size(), out_.fromFace[f]);
@@ -575,7 +599,7 @@ private:
       again = false;
       for (const Triangle &t : faces())
       {
-        if (!middle.empty() && flips(t, middle))
+        if (mayBeCut(t) && flips(t, middle))
         {
           const Corners v = cornersOf(t);
           for (std::size_t k = 0; k < 3; ++k)
@@ -610,7 +634,7 @@ private:
     for (std::size_t f = 0; f < faces().size(); ++f)
     {
       const Corners v = cornersOf(faces()[f]);
-      for (std::size_t k = 0; k < 3; ++k)
+      for (std::size_t k = 0; k < 3 && mayBeCut(faces()[f]); ++k)
       {
         const auto it = middle.find(keyOf(v[k], v[(k + 1) % 3]));
         if (it != middle.end() && it->second < 0)
@@ -681,6 +705,7 @@ private:
   DrawnTin out_;
   std::vector<std::array<CloughTocherMicro, 3>> patch_; // by face of the input
   std::vector<EdgeKey> whole_;                          // never cut
+  std::vector<char> isEnd_;                             // by vertex: of an edge that is to be cut
   std::vector<char> fresh_;                             // by drawn face: made by the last cut, so not yet looked at
 };
 

@@ -116,7 +116,7 @@ def main():
         dc = dc[dc.VALDCO.notna()]
 
 # Overall bbox: by DEPCNT if present (coord order unchanged — deterministic); else by DEPARE/land/
-# soundings (DEPARE-only cell). Isobaths will be reconstructed by C++ contoursFromDepare from DEPARE bounds.
+# soundings (DEPARE-only cell). Isobaths will be reconstructed by C++ restoreDepareIsobaths from DEPARE bounds.
     bounds = dc.total_bounds if len(dc.geometry) else union_bounds(da, dr, la, co, sl, sg)
     if bounds is None or not all(math.isfinite(v) for v in bounds):
         sys.exit(f"no geometry for projection: {src} (neither DEPCNT, nor DEPARE/LNDARE/COALNE/SOUNDG)")

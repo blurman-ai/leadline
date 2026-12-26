@@ -102,32 +102,6 @@ bool parseDensifyPositional(const std::string &arg, DensifyParseState &st)
   return true;
 }
 
-bool parseC1VariantFlag(int &i, int argc, char **argv, DensifyParseState &st)
-{
-  const std::string arg = argv[i];
-  if (arg == "--c1-variant" && i + 1 < argc)
-  {
-    st.cli.params.c1.variant = std::atoi(argv[++i]);
-    return true;
-  }
-  if (arg == "--c1-exact-opposite-cubic")
-  {
-    st.cli.params.c1.exactOppositeCubic = true;
-    return true;
-  }
-  if (arg == "--c1-micro-pair-fix")
-  {
-    st.cli.params.c1.microPairFix = true;
-    return true;
-  }
-  if (arg == "--c1-bridge-constrained")
-  {
-    st.cli.params.c1.bridgeConstrained = true;
-    return true;
-  }
-  return false;
-}
-
 bool parseDensifyArg(int &i, int argc, char **argv, DensifyParseState &st)
 {
   const std::string arg = argv[i];
@@ -159,7 +133,7 @@ DensifyCli parseDensifyCli(int argc, char **argv)
 void printDensifyUsage()
 {
   std::fprintf(stderr, "densify: usage: densify <chart> <out.iso> [interval] [maxDepth] "
-                       "[--surface naive|canonical|strip|tension|clough-tocher] [--uniform] [schema flags]\n"
+                       "[--surface naive|canonical|strip|tension] [--uniform] [schema flags]\n"
                        "  default: tension (#159 defaults, promoted 2026-12-14 by #170)\n"
                        "  parameter flags and ranges: leadline params --json\n");
 }

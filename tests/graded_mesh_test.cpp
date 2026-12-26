@@ -167,6 +167,8 @@ LL_TEST(mesh_has_no_long_edges_on_the_rim)
   const CdtInput in = cdtInputFromChart(chart);
   const TinField base = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
   const TensionOdtCache mesh = prepareTensionMesh(base, in, chart, classifyChart(base, chart), {});
+  CHECK(mesh.input.wallNode.size() == mesh.input.nodes.size());
+  CHECK(mesh.input.depth.size() == mesh.input.nodes.size());
   std::vector<double> rim;
   std::vector<double> inside;
   const Dcel dcel = buildDcel(mesh.ct);

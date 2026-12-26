@@ -85,7 +85,7 @@ public:
 
 private:
   static constexpr std::size_t kChunk = 4096;
-  static constexpr std::size_t kMostThreads = 4; // with the caller; past that the loops wait for memory
+  static constexpr std::size_t kMostThreads = 8; // with the caller
 
   void start()
   {

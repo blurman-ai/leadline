@@ -65,7 +65,7 @@ LL_TEST(chart_forms_stay_with_every_surface_that_used_them)
   { return buildSurface(chart, method, SurfaceParams{}).forms; };
   const ChartForms product = formsOf(surface::SurfaceMethod::Tension);
   CHECK(!product.axes.empty() && !product.landforms.objects.empty());
-  for (const surface::SurfaceMethod method : {surface::SurfaceMethod::Canonical, surface::SurfaceMethod::CloughTocher})
+  for (const surface::SurfaceMethod method : {surface::SurfaceMethod::Canonical})
   {
     const ChartForms forms = formsOf(method);
     CHECK(forms.axes.size() == product.axes.size());
@@ -81,7 +81,7 @@ namespace
 void checkNoForms(const SparseChart &chart)
 {
   using surface::SurfaceMethod;
-  for (const SurfaceMethod method : {SurfaceMethod::Tension, SurfaceMethod::Canonical, SurfaceMethod::CloughTocher})
+  for (const SurfaceMethod method : {SurfaceMethod::Tension, SurfaceMethod::Canonical})
   {
     const SurfaceBuild built = buildSurface(chart, method, SurfaceParams{});
     CHECK(built.tin.ct.mesh.triangles.empty());

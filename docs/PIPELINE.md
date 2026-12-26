@@ -21,8 +21,8 @@ held-out RMSE. Product v1 now formulated as **chart-preserving advisory layer**:
 C1/display surface + confidence + morphology/probe layers + honest per-region validation.
 
 So code and documentation have two different paths:
-- **Product path:** sparse chart → CDT/DCEL/walls → P1 baseline → C1/display surface (currently
-  Clough-Tocher with tension) → confidence → viewer/probe/VTK export → validation.
+- **Product path:** sparse chart → CDT/DCEL/walls → P1 baseline → tension surface with curved
+  faces (#288) → confidence → viewer/probe/VTK export → validation.
 - **Experiment path:** MLS/TangentBlend, DDT, sliver/off-center refinement, skeleton/thalweg, Hormann,
   error-driven placement, feature-labeling. These modules don't become product default without separate
   decision, testing, and visual gate.
@@ -188,7 +188,7 @@ branch not yet — see §8).
 | `geomorph/slope.{h,cpp}` | `faceSlope` — per-face gradient (dz/dx,dz/dy), inclination, aspect (−1 if flat) |
 | `geomorph/anisotropy.{h,cpp}` | per-vertex structure tensor S=Σ A·g·gᵀ over one-ring; `solve2x2` → `DirectionField{theta, coherence}` |
 | `geomorph/confidence.{h,cpp}` | `confidenceAt` = exp(−(d/dRef)²), d = min distance to face corners; C=1 at node, →0 in gaps |
-| `interpolate/clough_tocher.{h,cpp}` | product/display C1 surface: vertex-gradient Clough-Tocher with tension vs ringing; originals-pin via vertex interpolation |
+| `interpolate/clough_tocher.{h,cpp}` | reduced Clough-Tocher patch of one face: the curved faces of the product (`curved_tin`, #288) and the diagnostic estimator |
 | `interpolate/aniso_estimator.{h,cpp}` | common facade for `anisoEstimateAt`: MLS/TangentBlend/CloughTocher methods, k-ring wall barrier, hard-pin originals |
 | `validate/error_metrics.{h,cpp}` | `regionReports` — sample truth, P1 vs geomorph, RMSE/meanAbs/maxAbs by region (Channel/Bank/Slope/Wall) + reduction% |
 | `debug/probe.*`, `export/probe_json.*`, `export/viewer_*` | visual gate/debug channel: layers, landmarks, inserted points, viewer/probe export |
