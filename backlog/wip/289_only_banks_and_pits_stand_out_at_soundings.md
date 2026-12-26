@@ -41,3 +41,13 @@ No change of depths, mesh or limiter. Bringing the bottom to the soundings is th
 - [ ] The test fails on 3f8aacf2 against the list of 1606a8ce.
 - [ ] Surface byte-identical to master on the chart set.
 - [ ] `scripts/check.sh` green, review by another model.
+
+## Cost of the stage (step 0, 2026-12-26)
+
+US3EC08M, each detector alone, on a busy machine: channel pairs 30 to 32 s (over 200 s of processor time), axes 4 to 5 s, banks and pits 0.26 s,
+lifts 0.03 s. The pairs and the axes were searched before the stage too; new are only the last two. An earlier reading,
+"60 s to 88 s because of banks and pits", was wrong: runs of the same binary differ by more than that with the load of the machine.
+If the build is to be faster, the place is `findWaterReaches` under `findIsobathPairs`: 23 of 26 stack samples of the pair search lie there.
+
+Canonical and Clough-Tocher surfaces now run the stage as well: their memory rises from 58 to 252 MB on a small chart,
+which is the analysis grid of the axes. Accepted.
