@@ -348,3 +348,38 @@ Commands, in `data/demo259/film2` (W = `tools/demo`):
     uv run --with numpy --with pillow python -I $W/captions.py fly fly_c 0:40:150
 
 About 1.5 s a frame at 1920x1080: 40 s at 30 frames a second is about half an hour.
+
+## New scenario: classification, smooth bottom, confidence (2026-12-26)
+
+**DRAFTS, on the surface of dfc81a6c. No full render before #289 and #288.** Decided by the author: accuracy does not come into the film. Out: survey scene, medians, plain triangulation as a rival. Clock of `film.py`: 0 chart, 8 rises, 11 channels, 17 banks
+and pits, 24 all forms, 28 mesh, 42 seabed, 58 confidence, 69..78 s end. Not made: the route scene. Seen at full size: 15, 22, 26.5 and 66 s; the other scenes only as small trial frames.
+
+- **Everything about forms is read from files** by `film_forms.py`; after #289 run the commands again. Its one rule: sure = a sounding tells the height AND a charted isobath goes round it; the rest is weak (thin, dashed, "?"). Suppressed forms are left out.
+  This is stricter than the probe, whose state "Anchored" does not ask for an isobath: it makes all 5 pits weak.
+- Channel: rings of `isobath_channel_probe` that belong to a channel; solid line: rank 0 of `out.thalwegs` (middle of a channel); dashed: the other lines, mostly told by the shape of the water only.
+- The sheet of scene 2 is the triangulated chart in chart colours, half lit, **with averaged normals**, so its triangles do not show. It is a picture of the chart and not a surface of the engine. The seabed itself is still shaded flat.
+- Pins, labels and colours are chosen by hand; a label that would cover another is left out, its pin stays. Weak pins are shorter.
+- Confidence: `_CONFIDENCE` of the vertices of `leadline export --format glb` (its vertices are those of the scene, checked). A third of the colour does not depend on the light. By area of water: measured 3 %, bounded 50 %, assumed 47 %.
+- In the product the surface does not use banks and pits yet (S7 is open), so no caption says that the surface is built from them.
+
+**The 12 anchored forms on the chart, for #289.** x, y in chart metres.
+
+| form | verdict |
+|---|---|
+| pits (6066, 7913) 40.2 m; (6527, 7965) 40.2 m; (6994, 7953) 34.7 m; (7214, 8057) 32.9 m | not pits: the floor of one channel, the northern arm, with the 18.2 m isobath along both sides and no isobath round any of them. The middle line passes 7 to 67 m from them |
+| pit (6399, 6114) 140.8 m | not a pit: flat floor of the main basin, the same 140.8 m at two more soundings within 500 m, no isobath |
+| banks (2765, 5936) 4.1 m and (4067, 4961) 3.2 m | rings 10 and 9 m across, 26 and 54 m from the shore: single rocks rather than banks |
+| bank (6445, 5075) 8.6 m | a real ring of 80 m, but only 0.5 m above its 9.1 m isobath and at the end of a spur of the shore |
+| banks (1798, 5233), (2056, 5234), (2238, 5145), (6763, 5462) | good: a closed isobath and the shallowest sounding in it |
+
+The 3 candidates (962, 4559), (2128, 5170), (6841, 5374) each hold a sounding equal to the level of their ring (18.2, 9.1, 18.2 m), and the probe says "no extremum". By I2 such a sounding is on the shoal side.
+Not found, open isobath (S3): the spur (6560, 5250) with 12.8 and 11.4 m in a bend of the 18.2 m isobath; the pocket (6740, 5135) with 20.1 m between two spurs, open to the north.
+
+Commands, in `data/demo259/film3` (P = `build/release` with the probes, W = `tools/demo`):
+
+    $P/landform_object_probe --gate --chart US5AK1NB.chart > forms.txt
+    $P/isobath_channel_probe --chart US5AK1NB.chart --out pairs.txt
+    $P/leadline export US5AK1NB.chart conf --format glb
+    uv run --with numpy --with shapely python -I $W/film_forms.py US5AK1NB.chart scene.npz forms.txt pairs.txt out.thalwegs conf.surface.glb forms.npz
+    blender -b -P $W/film.py -- scene.npz forms.npz raw 15,22,26.5,66 100 32
+    uv run --with numpy --with pillow python -I $W/captions.py raw out 15,22,26.5,66

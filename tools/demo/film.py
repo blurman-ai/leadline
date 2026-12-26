@@ -1,11 +1,13 @@
-"""Frames of the Lituya Bay film in Blender (EEVEE). Reads the .npz of film_prep.py.
+"""Frames of the Lituya Bay film in Blender (EEVEE). Reads the .npz of film_prep.py and of film_forms.py.
 
 One clock for stills and film: a still is a frame of the film. Chosen by hand: camera, light, colours (land: by height
-and slope), order of appearance, the two vertical scales. Depths are the program's, the chart's or the survey's.
+and slope), order of appearance, the two vertical scales. Depths, forms and confidence are the program's or the chart's.
+OUTDIR/labels.json tells captions.py where the pins of the forms are on the screen.
 
-usage: blender -b -P film.py -- SCENE.npz OUTDIR TIMES [PERCENT] [SAMPLES]
+usage: blender -b -P film.py -- SCENE.npz FORMS.npz OUTDIR TIMES [PERCENT] [SAMPLES]
        TIMES is t0:t1:n (n frames spread evenly) or a list of seconds 3,10.5; files are named by number
 """
+import json
 import math
 import os
 import sys
@@ -13,27 +15,32 @@ import time
 
 import bpy
 import numpy as np
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 
-path, outdir, times, *more = sys.argv[sys.argv.index("--") + 1:]
-D = np.load(path)
+path, forms, outdir, times, *more = sys.argv[sys.argv.index("--") + 1:]
+D, F = np.load(path), np.load(forms)
 SEA, LAND = 7.0, 2.0  # vertical scales
 CX, CY, TOP = 4800., 6000., 150.
-SWEEP = np.array([.94, .34])  # way of the two wipes over the chart
+SWEEP = np.array([.94, .34])  # way of the wipes over the chart
 S0, S1 = 1800., 11000.  # where a wipe begins and ends along it
 
 # time, look-at x, y, depth on screen, distance, heading, elevation above the horizon
 CAMERA = np.array([
     [0.0, 5000, 5300, 0, 15500, 0, 88],
-    [4.2, 5000, 5450, 0, 14300, 2, 80],
-    [8.6, 5250, 6500, 60, 10900, 26, 36],
-    [12.5, 5350, 6600, 60, 10300, 31, 32],
-    [17.5, 5350, 6600, 60, 9900, 27, 34],
-    [23.0, 5850, 6900, 50, 10900, 43, 24],
-    [26.6, 4300, 6250, 60, 8200, 9, 42],
-    [29.5, 4350, 6250, 60, 8200, 8, 43],
-    [35.5, 5250, 6600, 60, 10000, 28, 33],
-    [40.0, 6300, 7600, 0, 14500, 49, 15]])
+    [7.5, 5000, 5450, 0, 14300, 2, 80],
+    [11.5, 5000, 6400, 30, 11500, 14, 50],
+    [15.5, 5000, 6500, 30, 10800, 18, 46],
+    [19.5, 6300, 6700, 40, 9400, 4, 52],
+    [22.5, 6300, 6700, 40, 9100, 1, 52],
+    [26.0, 4950, 6400, 30, 10900, 14, 50],
+    [31.0, 5350, 6600, 60, 10300, 31, 32],
+    [41.0, 5350, 6600, 60, 9900, 27, 34],
+    [48.0, 5850, 6900, 50, 10900, 43, 24],
+    [53.0, 4300, 6250, 60, 8200, 9, 42],
+    [60.0, 5000, 6450, 60, 10300, 16, 46],
+    [68.0, 5000, 6450, 60, 10300, 20, 44],
+    [78.0, 6300, 7600, 0, 14500, 49, 15]])
 
 
 def ease(t, a, b):
@@ -43,15 +50,20 @@ def ease(t, a, b):
 
 def state(t):
     """What is on the screen at a time."""
+    wipe = lambda a, b: S0 + (S1 - S0) * np.clip((t - a) / (b - a), 0, 1) if t > a else -1e5
     return dict(
-        rise=ease(t, 4.6, 7.6),  # the flat chart goes down to its depths, the land up to its heights
-        digits=1 - ease(t, 4.2, 5.4),
-        edges=ease(t, 6.6, 8.0) * (1 - ease(t, 18.2, 19.8)),
-        rebuilt=S0 + (S1 - S0) * np.clip((t - 13.0) / 5.0, 0, 1) if t > 13 else -1e5,
-        iso=ease(t, 18.6, 20.2),
-        line=ease(t, 24.2, 28.0) if t < 30 else 1 - ease(t, 30, 30.8),
-        line_on=1 - ease(t, 30, 30.8),
-        survey=S0 + (S1 - S0) * np.clip((t - 31.0) / 5.0, 0, 1) if t > 31 else -1e5)
+        rise=ease(t, 8, 11.5),  # the flat chart goes down to its depths, the land up to its heights
+        digits=1 - ease(t, 7.6, 8.8),
+        chart=1 - ease(t, 30, 32),  # lines of the chart
+        channel=ease(t, 11, 12.5) * (1 - ease(t, 28, 29.5)) * (1 - .75 * ease(t, 16, 17.5) * (1 - ease(t, 23, 24.5))),
+        course=ease(t, 11.5, 14.5),
+        bank=ease(t, 17, 18.2) * (1 - ease(t, 28, 29.5)),
+        pit=ease(t, 19.5, 20.7) * (1 - ease(t, 28, 29.5)),
+        real=ease(t, 28, 30),  # from the coloured sheet of the chart to a lit bottom under water
+        edges=ease(t, 28.5, 29.5) * (1 - ease(t, 40.5, 42.5)),
+        rebuilt=wipe(30.5, 40),
+        iso=ease(t, 42, 45),
+        conf=wipe(58, 64))
 
 
 def camera(t):
@@ -147,28 +159,33 @@ def body(n, colour, rough=.8, normal=None):
     return p.outputs[0]
 
 
-def seabed(name, before=None, after=None, mask=False):
+PAINT = dict(channel=(.02, .30, .80), bank=(1., .50, .04), pit=(.62, .10, .75))
+SURE = [(0, (.46, .075, .05)), (1 / 3, (.70, .33, .09)), (2 / 3, (.40, .52, .14)), (1, (.04, .40, .16))]
+
+
+def seabed(name, before=None, after=None):
     """Shown where the front `after` has passed and the front `before` has not; a thin light runs on the front."""
     n = Nodes(name)
-    flat = n("Emission", n.attribute("Chart"), 1.15)
-    lit = body(n, n.attribute("Col"))
-    look = n("MixShader", n.value("rise"), flat, lit)
+    paper, col = n.attribute("Chart"), n.attribute("Col")
     s = n.attribute("s", "Fac")
+    if before:  # the sheet of the chart, with the forms painted on it
+        for key, colour in PAINT.items():
+            paper = n.blend(n.math("MULTIPLY", n.attribute("is_" + key, "Fac"), n.value(key)), paper, (*colour, 1))
+    else:
+        col = n.blend(n.math("LESS_THAN", s, n.value("conf")), col, n.attribute("Sure"))
+    sheet = n("MixShader", n.math("MULTIPLY", n.value("rise"), .5), n("Emission", paper, 1.15), body(n, paper))
+    lit = body(n, col)
+    if not before:  # confidence is read by its colour: a third of it does not depend on the light
+        lit = n("MixShader", n.math("MULTIPLY", n.math("LESS_THAN", s, n.value("conf")), .35), lit, n("Emission", col, 1.))
+    look = n("MixShader", n.value("real"), sheet, lit)
     show = 1.
-    for key, op in ((after, "LESS_THAN"), (before, "GREATER_THAN")):
+    for key, op in ((after, "LESS_THAN"), (before, "GREATER_THAN"), (None if before else "conf", None)):
         if key:
             front = n.value(key)
-            show = n.math("MULTIPLY", show, n.math(op, s, front))
+            if op:
+                show = n.math("MULTIPLY", show, n.math(op, s, front))
             glow = n.math("LESS_THAN", n.math("ABSOLUTE", n.math("SUBTRACT", s, front)), 14.)
             look = n("MixShader", glow, look, n("Emission", (1., .86, .55, 1), 1.6))
-    if mask:  # where the survey has passed: grey, and nothing at all where there is a survey
-        front = n.value("survey")
-        passed = n.math("LESS_THAN", s, front)
-        im = bpy.data.images.new("cover", *mask_px.shape[::-1], float_buffer=True, is_data=True)
-        im.pixels.foreach_set(np.repeat(mask_px.astype(np.float32).ravel(), 4))
-        covered = n("TexImage", n.attribute("uv", "Vector"), image=im, interpolation="Closest", extension="EXTEND")
-        look = n("MixShader", n.math("MULTIPLY", passed, .8), look, body(n, (.10, .13, .16, 1)))
-        show = n.math("MULTIPLY", show, n.math("SUBTRACT", 1., n.math("MULTIPLY", passed, covered)))
     return n.end(n("MixShader", show, n("BsdfTransparent"), look))
 
 
@@ -216,6 +233,13 @@ def ccw(v, t):
     return t[np.abs(s) > 1e-6]
 
 
+def turned(v, t):
+    """The same triangles in the same order, all counter-clockwise."""
+    a, b, c = (v[t[:, i], :2] for i in range(3))
+    s = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+    return np.where(s[:, None] < 0, t[:, ::-1], t)
+
+
 def place(p, scale):
     return np.stack([p[..., 0] - CX, p[..., 1] - CY, p[..., 2] * scale], -1)
 
@@ -240,24 +264,17 @@ scene.view_settings.look = "AgX - Medium High Contrast"
 scene.view_settings.exposure = .35
 
 # the bottom
-z = D["survey"]
-gy, gx = z.shape
-cell = ~(np.isnan(z[:-1, :-1]) | np.isnan(z[1:, :-1]) | np.isnan(z[:-1, 1:]) | np.isnan(z[1:, 1:]))
-mask_px = cell
 beds = []
-for name, args in (("naive", dict(before="rebuilt")), ("on", dict(after="rebuilt", mask=True))):
-    v, f = D["v_" + name], ccw(D["v_" + name], D["f_" + name])
-    mean = D["v_" + name][f, 2].mean(1)
+for name, args in (("naive", dict(before="rebuilt")), ("on", dict(after="rebuilt"))):
+    v, f = D["v_" + name], turned(D["v_" + name], D["f_" + name])
+    mean = v[f, 2].mean(1)
+    if name == "naive":
+        more_ = {"is_" + key: F["tint"][:, i] for i, key in enumerate(PAINT)}
+    else:
+        more_ = dict(Sure=np.stack([np.interp(F["conf"], [a for a, _ in SURE], [c[i] for _, c in SURE]) for i in range(3)], -1))
     band = np.array([c for _, c in CHART])[np.searchsorted([a for a, _ in CHART], mean, "right") - 1]
-    uv = np.column_stack([v[:, 0] / ((gx - 1) * 10), v[:, 1] / ((gy - 1) * 10), np.zeros(len(v))])
-    beds.append(add(name, place(v * [1, 1, -1], SEA), f, seabed(name, **args), bool(os.environ.get("SMOOTH")), Col=deep(v[:, 2]), Chart=band, s=along(v), uv=uv))
-j, i = np.nonzero(cell)
-a = j * gx + i
-q = np.stack([a, a + 1, a + gx + 1, a + gx], 1)
-used, q = np.unique(q, return_inverse=True)
-p = np.column_stack([used % gx * 10., used // gx * 10., z.ravel()[used]])
-beds.append(add("survey", place(p * [1, 1, -1], SEA), q.reshape(-1, 4), seabed("survey", after="survey"), True, Col=deep(p[:, 2]),
-                Chart=deep(p[:, 2]), s=along(p)))
+    beds.append(add(name, place(v * [1, 1, -1], SEA), f, seabed(name, **args), name == "naive" or bool(os.environ.get("SMOOTH")), Col=deep(v[:, 2]),
+                    Chart=band, s=along(v), **more_))
 
 # cut of the block at the border of the chart
 v, f = D["v_on"], ccw(D["v_on"], D["f_on"])
@@ -320,7 +337,7 @@ for name, tint in (("water", (.80, .93, .97, 1)), ("ocean", None)):
         under = n_("BsdfTransparent", tint)
         wet = n_("MixShader", fres.outputs[0], under, gloss.outputs[0])
         water = add(name, place(D["v_on"] * [1, 1, 0], 1), ccw(v, D["f_on"][v[D["f_on"], 2].max(1) > .01]),
-                    n_.end(n_("MixShader", n_.value("rise"), n_("BsdfTransparent"), wet), True))
+                    n_.end(n_("MixShader", n_.value("real"), n_("BsdfTransparent"), wet), True))
     else:
         dark = body(n_, (.012, .060, .095, 1))
         wet = n_("MixShader", fres.outputs[0], dark, gloss.outputs[0])
@@ -385,8 +402,8 @@ def isobath(level):
 
 
 def drape(p):
-    """Depth of the product under points of a line."""
-    v, f = D["v_on"], ccw(D["v_on"], D["f_on"])
+    """Depth of the sheet of the chart under points of a line."""
+    v, f = D["v_naive"], ccw(D["v_naive"], D["f_naive"])
     a, b, c = (v[f[:, i]] for i in range(3))
     det = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
     out = []
@@ -399,13 +416,26 @@ def drape(p):
 
 
 ISO = [(lv, isobath(lv)) for lv in range(10, 150, 10)]
-q = D["main0"]
-q = np.concatenate([np.linspace(a, b, max(2, int(np.hypot(*(b - a)) / 12)), endpoint=False) for a, b in zip(q, q[1:])] + [q[-1:]])
-q = np.column_stack([q, -drape(q)])
-LINE = np.stack([q[:-1], q[1:]], 1)
+
+
+def course(weak):
+    """The lines of the channels on the sheet, in pieces of 12 m."""
+    out = []
+    for x0, y0, x1, y1, w in F["path"]:
+        if w == weak:
+            u = np.linspace(0, 1, max(2, int(math.hypot(x1 - x0, y1 - y0) / 12)))[:, None]
+            q = np.array([x0, y0]) * (1 - u) + np.array([x1, y1]) * u
+            out.append(np.stack([q[:-1], q[1:]], 1))
+    q = np.concatenate(out)
+    z = -drape(q.reshape(-1, 2)).reshape(-1, 2, 1)
+    return np.concatenate([q, z], -1)
+
+
+COURSE = {w: course(w) for w in (0, 1)}
+PIN = 32.  # metres of depth scale over the water
 EDGE = {k: D["v_" + k][D["e_" + k]] * [1, 1, -1] for k in ("naive", "on")}
 SHORE = np.concatenate([D["shore"], np.zeros((len(D["shore"]), 2, 1))], -1)
-FLAT_ISO = np.concatenate([D["iso"], np.zeros((len(D["iso"]), 2, 1))], -1)
+FLAT_ISO = np.concatenate([D["iso"], -drape(D["iso"].reshape(-1, 2)).reshape(-1, 2, 1)], -1)
 GLYPH = {}
 for text in {f"{x:g}" for x in D["snd"][:, 2]}:
     cu = bpy.data.curves.new("t", "FONT")
@@ -423,6 +453,7 @@ def frame(t):
     s = state(t)
     eye, rot = camera(t)
     cam_ob.matrix_world = Matrix.Translation(eye) @ rot.to_4x4()
+    bpy.context.view_layer.update()
     eye = np.array(eye)
     for key, sockets in values.items():
         for x in sockets:
@@ -434,9 +465,9 @@ def frame(t):
         ob.location.z = (12 - 4 * i) * (1 - rise)
     # where the two surfaces are the same, one must lie under the other for the renderer: a metre of depth, in the wipe only
     beds[1].location.z = -SEA if s["rebuilt"] < S1 else 0
-    water.hide_render = bool(s["rise"] == 0)
-    beds[3].hide_render = bool(s["rise"] == 0)
-    beds[0].hide_render, beds[1].hide_render, beds[2].hide_render = map(bool, (s["rebuilt"] >= S1, s["rebuilt"] < S0, s["survey"] < S0))
+    water.hide_render = bool(s["real"] == 0)
+    beds[2].hide_render = bool(s["rise"] == 0)
+    beds[0].hide_render, beds[1].hide_render = map(bool, (s["rebuilt"] >= S1, s["rebuilt"] < S0))
     quads, paints = [], []
 
     def draw(seg, px, rgb, alpha, lift=.004, scale=SEA):
@@ -446,15 +477,47 @@ def frame(t):
 
     keep = lambda seg, a, b: seg[(along(seg.mean(1)) > a) & (along(seg.mean(1)) < b)]
     flat = 1 - s["rise"]
-    draw(FLAT_ISO, 1.3, (.10, .22, .34), .9 * flat)
+    draw(FLAT_ISO, 1.3, (.10, .22, .34), .9 * s["chart"])
     draw(SHORE, 1.4 + flat, np.array((.75, .72, .60)) * (1 - flat) + np.array((.03, .04, .05)) * flat, .75 + .25 * flat, .002)
     draw(keep(EDGE["naive"], s["rebuilt"], 1e9), .9, (.80, .92, .95), .30 * s["edges"], .003)
     draw(keep(EDGE["on"], -1e9, s["rebuilt"]), .8, (.80, .92, .95), .22 * s["edges"], .003)
     for lv, seg in ISO:
         big = lv % 50 == 0
-        draw(keep(seg, s["survey"], 1e9), 2.0 if big else 1.1, (.80, .93, .95) if big else (.42, .68, .74), s["iso"] * (.95 if big else .75))
-    if s["line_on"] > 0:
-        draw(LINE[::-1][:int(len(LINE) * ease(t, 24.2, 28.0))], 5., (1., .22, .0), s["line_on"], .006)
+        draw(seg, 2.0 if big else 1.1, (.80, .93, .95) if big else (.42, .68, .74), s["iso"] * (.95 if big else .75))
+    if s["channel"] > .01:
+        line = COURSE[0]
+        draw(line[: int(len(line) * s["course"])], 5., (.01, .10, .45), s["channel"], .006)
+        line = COURSE[1]
+        gap = np.arange(len(line)) % 10 < 6  # dashes of 72 m
+        draw(line[gap], 2.4, (.01, .10, .45), s["channel"] * s["course"], .006)
+    labels = []
+    for i, (x, y, z, pit, weak) in enumerate(F["spots"]):
+        on, rgb = (s["pit"], (.28, .01, .42)) if pit else (s["bank"], (.80, .13, .0))
+        if on < .01:
+            continue
+        ring = F["ring"][F["owner"] == i]
+        u, top = np.linspace(0, 1, 25), PIN * (.4 if weak else 1)
+        pin = np.column_stack([np.full(25, x), np.full(25, y), -z + (z + top) * u])
+        pin = np.stack([pin[:-1], pin[1:]], 1)
+        if weak:
+            long = np.repeat(ring, 4, 0)
+            u = np.tile(np.arange(4) / 4, len(ring))[:, None]
+            a, b = long[:, 0], long[:, 1]
+            ring = np.stack([a + (b - a) * u, a + (b - a) * (u + .25)], 1)[::2]
+            pin = pin[::2]
+        draw(ring, 2. if weak else 4.5, rgb, on, .006)
+        draw(pin, 1.6 if weak else 3.2, rgb, on, .0)
+        head = Vector((x - CX, y - CY, top * SEA * rise))
+        way = head - Vector(eye)
+        hit = scene.ray_cast(bpy.context.evaluated_depsgraph_get(), Vector(eye), way.normalized(), distance=way.length)
+        uv = world_to_camera_view(scene, cam_ob, head)
+        if 0 < uv.x < 1 and 0 < uv.y < 1 and not (hit[0] and hit[4].name.startswith("land")):
+            labels.append([uv.x, 1 - uv.y, "Pit" if pit else "Bank", bool(weak), float(on)])
+    line = COURSE[0]
+    if s["channel"] > .5 and s["course"] == 1:
+        x, y, z = line[len(line) // 4, 0]
+        uv = world_to_camera_view(scene, cam_ob, Vector((x - CX, y - CY, z * SEA * rise)))
+        labels.append([uv.x, 1 - uv.y, "Channel", False, float(s["channel"])])
     if s["digits"] > 0:
         for x, y, d in D["snd"]:
             g = GLYPH[f"{d:g}"] * 118 + [x - CX, y - CY, 25]
@@ -466,6 +529,7 @@ def frame(t):
     inks.data = mesh(bpy.data.meshes.new("inks"), quads.reshape(-1, 3), np.arange(4 * len(quads)).reshape(-1, 4), Col=paints)
     inks.data.materials.append(ink)
     bpy.data.meshes.remove(old)
+    return labels
 
 
 os.makedirs(outdir, exist_ok=True)
@@ -474,12 +538,14 @@ if ":" in times:
     todo = np.linspace(float(a), float(b), int(n))
 else:
     todo = np.array(times.split(","), float)
+labels = {}
 for i, t in enumerate(todo):
     r.filepath = os.path.join(outdir, f"{i:04d}.png")
     if os.path.exists(r.filepath):
         continue
     t0 = time.time()
-    frame(t)
+    labels[i] = frame(t)
+    json.dump(labels, open(os.path.join(outdir, "labels.json"), "w"))
     t1 = time.time()
     bpy.ops.render.render(write_still=True)
     print(f"FRAME {i} t {t:.2f} build {t1 - t0:.1f} s, render {time.time() - t1:.1f} s", flush=True)

@@ -1,4 +1,5 @@
 """Captions of the Lituya Bay film over the raw frames. usage: captions.py RAWDIR OUTDIR TIMES   (TIMES as for film.py)"""
+import json
 import os
 import sys
 
@@ -7,16 +8,19 @@ from PIL import Image, ImageDraw, ImageFont
 
 raw, out, times = sys.argv[1:]
 FONT = "/usr/share/fonts/truetype/lato/Lato-%s.ttf"
-SCENES = [  # from, to, title, lines; the depths are of the chart, the medians of sites_check.py at 10 m
-    (.4, 4.6, "A nautical chart", ["692 soundings and a few depth contours.", "The chart gives no depth in between."]),
-    (8.0, 12.8, "Plain triangulation", ["Every depth is joined straight", "to its neighbours."]),
-    (13.2, 18.0, "The mesh is rebuilt", ["Triangles under water: 16,923 before, 41,568 after.", "The charted soundings stay."]),
-    (19.0, 23.9, "The seabed", ["Smooth, no sharp pits under soundings.", "Lines every 10 m, cut from the surface itself."]),
-    (24.6, 30.2, "Expected main line", ["The middle of the channel,", "estimated from the chart alone."]),
-    (31.2, 37.2, "Against the survey of 2025", ["The chart does not contain it. Grey: not surveyed.", "Median error: this surface 1.95 m,", "plain triangulation 1.95 m."]),
-    (37.8, 41., "Lituya Bay, Alaska", ["Code written with AI agents."])]
+SCENES = [  # from, to, title, lines
+    (.4, 7.8, "A nautical chart", ["Soundings and a few depth contours.", "This is all we know."]),
+    (11.2, 16.4, "Reading the chart: channels", ["Each with a line down its middle.", "Dashed: weak evidence."]),
+    (17.2, 23.4, "Reading the chart: banks and pits", ["Bank: a shallow sounding with a contour round it.", "Pit: a deep one. Dashed, with “?”: weak evidence."]),
+    (24., 28., "Forms of the seabed", ["Found from the chart alone.", "Dashed: weak evidence."]),
+    (30.6, 41.5, "Building the mesh", ["Fine where the shape needs it.", "The charted points stay."]),
+    (43., 57., "The seabed", ["Lines every 10 m, cut from the surface itself."]),
+    (58.2, 69., "Where the chart knows,\nand where it is a guess", ["Green: charted depths close by.", "Yellow: held between charted depths. Red: a guess."]),
+    (71., 79., "Lituya Bay, Alaska", ["Code written with AI agents."])]
 FOOT = ["Not for navigation   ·   Vertical scale: sea × 7, land × 2   ·   Code written with AI agents",
-        "Chart: NOAA ENC US5AK1NB   ·   Survey: NOAA H14228   ·   Land: USGS 3DEP, heights lowered to the water line within 150 m of the charted shore"]
+        "Chart: NOAA ENC US5AK1NB   ·   Land: USGS 3DEP, heights lowered to the water line within 150 m of the charted shore"]
+INK = dict(Channel=(20, 70, 190), Bank=(215, 95, 0), Pit=(140, 30, 175))
+marks = json.load(open(f"{raw}/labels.json")) if os.path.exists(f"{raw}/labels.json") else {}
 if ":" in times:
     a, b, n = times.split(":")
     times = np.linspace(float(a), float(b), int(n))
@@ -30,7 +34,7 @@ for i, t in enumerate(times):
     y, x = np.mgrid[0:h, 0:w] / k
     title = max((min(1, (t - a) / .5, (b - t) / .5), j) for j, (a, b, *_) in enumerate(SCENES))
     show = float(np.clip(title[0], 0, 1))
-    dark = np.maximum(.78 * show * np.exp(-(np.maximum(x - 420, 0) / 330) ** 2 - (np.maximum(y - 150, 0) / 120) ** 2),
+    dark = np.maximum(.78 * show * np.exp(-(np.maximum(x - 480, 0) / 330) ** 2 - (np.maximum(y - 150, 0) / 120) ** 2),
                       .72 * np.clip((y - 930) / 110, 0, 1))
     im = Image.fromarray((np.asarray(im) * (1 - dark[..., None]) + np.array([6, 14, 22]) * dark[..., None]).astype("uint8"))
     ink = Image.new("RGBA", im.size)
@@ -39,9 +43,21 @@ for i, t in enumerate(times):
     _, _, head, lines = SCENES[title[1]]
     a = int(255 * show)
     d.text((64 * k, 44 * k), head, (255, 255, 255, a), font("Bold", 50))
+    down = 60 * head.count("\n")
     for n, line in enumerate(lines):
-        d.text((64 * k, (116 + 38 * n) * k), line, (225, 234, 240, a), font("Regular", 29))
+        d.text((64 * k, (116 + down + 38 * n) * k), line, (225, 234, 240, a), font("Regular", 29))
     for n, line in enumerate(FOOT):
         d.text((64 * k, (992 + 34 * n) * k), line, (235, 240, 244, 245) if n == 0 else (190, 203, 212, 235), font("Medium" if n == 0 else "Regular", 23 if n == 0 else 20))
+    taken = []
+    for u, v, text, weak, on in sorted(marks.get(str(i), []), key=lambda m: m[3]):  # one label where several would overlap
+        f, name = font("Bold", 25), text + ("?" if weak else "")
+        half, x0, y0 = d.textlength(name, f) / 2 + 10 * k, u * w, v * h - 20 * k
+        box = (x0 - half, y0 - 18 * k, x0 + half, y0 + 18 * k)
+        if any(box[0] < q[2] and q[0] < box[2] and box[1] < q[3] and q[1] < box[3] for q in taken):
+            continue
+        taken.append(box)
+        paint = (*INK[text], int(255 * on))
+        d.rounded_rectangle(box, 6 * k, (255, 255, 255, int((190 if weak else 240) * on)), None if weak else paint, 0 if weak else max(1, round(2 * k)))
+        d.text((x0, y0), name, paint, f, anchor="mm")
     d.text((w - 64 * k, 44 * k), "DRAFT", (255, 255, 255, 150), font("Bold", 26), anchor="ra")
     Image.alpha_composite(im.convert("RGBA"), ink).convert("RGB").save(f"{out}/{i:04d}.png")
