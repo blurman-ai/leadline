@@ -472,6 +472,9 @@ add_executable(regions_bench tools/regions_bench.cpp)
 target_link_libraries(regions_bench PRIVATE leadline_lab)
 
 # --- #238: channel-axis detector bench (whole chart, timing, reference grid dump) -----
+add_executable(channel_disagreement tools/channel_disagreement.cpp)
+target_link_libraries(channel_disagreement PRIVATE leadline_product)
+
 add_executable(channel_axes_bench tools/channel_axes_bench.cpp)
 target_link_libraries(channel_axes_bench PRIVATE leadline_lab)
 

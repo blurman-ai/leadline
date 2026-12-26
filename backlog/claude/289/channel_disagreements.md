@@ -1,6 +1,7 @@
 # Where the two channel detectors disagree (#289, step 0)
 
-Measured on 88 charts on 2026-12-26 with both answers of `classifyChart`. Nothing is merged here.
+Measured on 88 charts on 2026-12-26 with both answers of `classifyChart`. Nothing is merged here. Made by
+`tools/channel_disagreement.cpp` (`-DLEADLINE_BUILD_LABS=ON`), one chart per call.
 
 - `axes`: `channel_axes.*` (#238). Only sections with status "supported" count.
 - `pairs`: `isobath_channels.*` (#255). Only pairs that belong to a channel count.
@@ -8,7 +9,7 @@ Measured on 88 charts on 2026-12-26 with both answers of `classifyChart`. Nothin
 - **B**: a channel of the pairs with no supported axis section in any of its parts.
 
 Being outside a ring does not show which detector is right. US5FAVCB, US5MD1EC, US5ME1KO, US5NYCKG, US5NYCLG, US5NYCMG and
-US5PSMCC gave no result in this measurement and are not in the list.
+US5PSMCC are not in the list: their lines cross and the chart cannot be triangulated, on master neither.
 
 | Chart | axes, km | of them outside pairs, km | A | channels of pairs | B |
 |---|---:|---:|---:|---:|---:|
