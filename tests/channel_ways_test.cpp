@@ -114,6 +114,31 @@ LL_TEST(channel_line_keeps_to_the_channel_where_the_chart_tells_no_depth)
   CHECK(isMiddle(channelWays(withArm(1500), flat), withArm(1500)));
 }
 
+LL_TEST(channel_line_stays_between_open_ends_however_long_the_arm)
+{
+  CHECK(isMiddle(channelWays(withArm(3000), flat), withArm(3000)));
+}
+
+LL_TEST(channel_that_ends_is_the_branch_of_an_arm_where_the_water_goes_on)
+{
+  // The arm is shorter than what is left of the channel in the west.
+  IsobathPair pair = withArm(1000);
+  pair.farOpen = false;
+  CHECK(channelWays(pair, flat).size() == 1U);
+  for (std::size_t i = pair.farEnd; i + 1 < pair.ring.size(); ++i)
+  {
+    if (pair.ring[i].y == -1000 && pair.ring[i + 1].y == -1000)
+    {
+      pair.openSteps.push_back(i);
+    }
+  }
+  const std::vector<ChannelWay> ways = channelWays(pair, flat);
+  CHECK(ways.size() == 2U);
+  CHECK(reaches(ways.front().middle, {2050, -1000}, 200.0));
+  CHECK(ways.front().frontOpen && ways.front().backOpen);
+  CHECK(ways.back().frontOpen != ways.back().backOpen);
+}
+
 LL_TEST(channel_that_ends_before_a_longer_arm_is_the_branch)
 {
   IsobathPair pair = withArm(3000);
@@ -125,10 +150,10 @@ LL_TEST(channel_that_ends_before_a_longer_arm_is_the_branch)
 
 LL_TEST(channel_line_does_not_turn_into_a_corner_at_its_end)
 {
-  // The arm leaves 300 before the closed end of the channel, which is 400 wide.
+  // The arm leaves 300 before the closed end of the channel in the east, which is 400 wide.
   IsobathPair pair =
       between({{2500, 400}, {0, 400}}, {{0, 0}, {1900, 0}, {1900, -600}, {2200, -600}, {2200, 0}, {2500, 0}});
-  pair.farOpen = false;
+  pair.nearOpen = false;
   CHECK(channelWays(pair, flat).size() == 1U);
   CHECK(channelWays(pair, [](Point a, Point b) { return a.y + b.y <= 0 ? 40.0 : 20.0; }).size() == 2U);
 }

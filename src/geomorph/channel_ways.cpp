@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -36,6 +37,7 @@ struct Fork
 {
   std::size_t before = 0; // index of the chord on the near side
   std::vector<Side> arm;
+  bool armOpen = false;
   bool nearEnds = false; // the near part of the middle ends here, otherwise the far one
 };
 
@@ -44,6 +46,7 @@ struct Arm
 {
   std::map<Side, Side> onward;
   std::map<Side, double> length;
+  std::set<Side> open; // the way from here comes to a place where the water goes on past the banks
 
   [[nodiscard]] Course from(Side s) const
   {
@@ -52,7 +55,7 @@ struct Arm
       const auto found = onward.find(at);
       return found == onward.end() ? nullptr : &found->second;
     };
-    return {s, length.at(s), false, next};
+    return {s, length.at(s), open.count(s) != 0, next};
   }
 };
 
@@ -76,7 +79,13 @@ private:
   [[nodiscard]] std::vector<std::pair<Side, int>> treeFrom(Side mouth, int triangle) const;
   [[nodiscard]] Arm armFrom(Side mouth, int triangle) const;
   [[nodiscard]] double step(Side a, Side b) const { return dist(midpoint(a, false).at, midpoint(b, false).at); }
-  [[nodiscard]] bool isArm(const Course &c) const { return c.open || c.length > width(c.mouth); }
+  // The channel is a way wherever it goes on; what leaves it has to be longer than its mouth is wide.
+  [[nodiscard]] bool isArm(const Course &c) const
+  {
+    return c.length > width(c.mouth) || (c.open && joinsBanks(c.mouth));
+  }
+  void findGaps();
+  [[nodiscard]] bool hasGap(int triangle) const;
   [[nodiscard]] double passOf(const Course &c, double length) const;
   [[nodiscard]] int deeperPass(const Course &a, const Course &b) const;
   [[nodiscard]] bool leadsDeeper(const Course &a, const Course &b) const;
@@ -92,6 +101,7 @@ private:
   std::vector<double> along_;               // of `middle_`
   std::vector<Side> middle_;                // chords from bank to bank, from the near end on
   std::map<Side, std::size_t> place_;       // in `middle_`
+  std::set<Side> gaps_;                     // steps of a bank without a line: the water goes on there
   std::map<Side, std::vector<int>> across_; // sides that are no bank: the triangles in the water at them
 };
 
@@ -120,6 +130,28 @@ RingAxis::RingAxis(const IsobathPair &pair, const DeepestAcross &deepest)
       }
     }
   }
+  findGaps();
+}
+
+void RingAxis::findGaps()
+{
+  std::map<std::pair<std::int64_t, std::int64_t>, int> vertex;
+  for (std::size_t v = 0; v < mesh_.first.size(); ++v)
+  {
+    vertex.emplace(std::pair{at(static_cast<int>(v)).x, at(static_cast<int>(v)).y}, static_cast<int>(v));
+  }
+  for (const std::size_t i : pair_.openSteps)
+  {
+    const Point a = pair_.ring[i];
+    const Point b = pair_.ring[(i + 1) % pair_.ring.size()];
+    gaps_.insert(std::minmax(vertex.at({a.x, a.y}), vertex.at({b.x, b.y})));
+  }
+}
+
+bool RingAxis::hasGap(int triangle) const
+{
+  const std::array<Side, 3> sides = sidesOf(triangle);
+  return std::any_of(sides.begin(), sides.end(), [&](Side s) { return gaps_.count(s) != 0; });
 }
 
 std::array<Side, 3> RingAxis::sidesOf(int triangle) const
@@ -185,8 +217,10 @@ bool RingAxis::leadsDeeper(const Course &a, const Course &b) const
   return a.open != b.open ? a.open : !b.open && a.length > b.length;
 }
 
-// The line leaves the rest of the middle for an arm. At the very end of a channel, where the rest is no longer than
-// wide, only for a deeper pass: a corner of the water there is no way on.
+// The line leaves the rest of the middle for an arm with a deeper pass. Between equal passes it stays where the channel
+// has an open end, because the channel goes on past what is known of it. It also stays at the very end of a channel,
+// where the rest is no longer than wide: a corner of the water there is no way on. Otherwise the longer way is the main
+// one, and an arm with an open end is longer than any closed one.
 bool RingAxis::takesOver(const Course &arm, const Course &rest) const
 {
   if (!isArm(arm))
@@ -194,7 +228,7 @@ bool RingAxis::takesOver(const Course &arm, const Course &rest) const
     return false;
   }
   const int deeper = deeperPass(arm, rest);
-  return deeper != 0 ? deeper > 0 : !rest.open && isArm(rest) && arm.length > rest.length;
+  return deeper != 0 ? deeper > 0 : !rest.open && isArm(rest) && (arm.open || arm.length > rest.length);
 }
 
 // The sides of an arm with the triangle that each leads into, from the mouth on: the triangles of a ring make a tree.
@@ -238,6 +272,11 @@ Arm RingAxis::armFrom(Side mouth, int triangle) const
         out.onward[from] = s;
         out.length[from] = step(from, s) + out.length[s];
       }
+    }
+    const auto best = out.onward.find(from);
+    if (hasGap(f->second) || (best != out.onward.end() && out.open.count(best->second) != 0))
+    {
+      out.open.insert(from);
     }
   }
   return out;
@@ -286,7 +325,7 @@ void RingAxis::addFork(int triangle, Side mouth, std::vector<Fork> &found) const
   const bool nearEnds = leadsDeeper(far, near);
   if (takesOver(arm, nearEnds ? near : far))
   {
-    found.push_back({before, {mouth}, nearEnds});
+    found.push_back({before, {mouth}, arm.open, nearEnds});
     for (const Side *s = arm.next(mouth); s != nullptr; s = arm.next(*s))
     {
       found.back().arm.push_back(*s);
@@ -339,12 +378,13 @@ public:
       {
         add(next, false);
         finish(true, first);
+        draft_.frontOpen = f.armOpen;
         std::for_each(f.arm.rbegin(), f.arm.rend(), [&](Side s) { draft_.through.push_back(axis_.midpoint(s, true)); });
       }
       else
       {
         std::for_each(f.arm.begin(), f.arm.end(), [&](Side s) { draft_.through.push_back(axis_.midpoint(s, true)); });
-        finish(false, first);
+        finish(f.armOpen, first);
         draft_.frontOpen = true;
         add(f.before, false);
       }

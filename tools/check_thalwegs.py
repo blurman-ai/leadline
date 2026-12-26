@@ -428,7 +428,8 @@ def main():
     checker = Checker(parse_chart(a.chart), read_lines(a.lines), a.tin)
     checker.run()
     forks = ChannelForks(checker, a.tin)
-    for k, (over, i, more) in forks.missed_arms(read_channels(a.channels) if a.channels else []).items():
+    missed = forks.missed_arms(read_channels(a.channels)) if a.channels else {}
+    for k, (over, i, more) in missed.items():
         checker.note('arm', k, i, more)
         checker.found[-1] += (round(over, 2),)
     found = checker.found

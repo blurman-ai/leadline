@@ -6,6 +6,10 @@ A channel line has no direction and may go over a sill between two pools, so a c
         length, by more than 0.5 m + 1 % (CATZOC A1): the main line should go on there. One per line, the worst. The way
         follows the sides of the chart triangles, so it is not deeper than told; near an end of a line there is no fork,
         nor where the deep water has a channel line of its own. A channel line that joins another one is held against it alike.
+Limits: this is no independent proof of the rule. It takes from the lines themselves which one ends on which (`joins`), how
+wide the water is and where another line runs; water with any other channel line in it is passed over, though that line may be
+a wrong one. It does not ask whether there is a fork at all, so a trough beside the axis of a wide channel (#272) is told
+too, and it does not see a longer arm of equal depth. Rings and distances are in floating point here.
 """
 import heapq
 import numpy as np
