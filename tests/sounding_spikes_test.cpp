@@ -200,7 +200,6 @@ LL_TEST(sounding_spikes_plane_reports_nothing_and_classes_apart)
     CHECK(recordAt(result, i).judged);
     CHECK(!recordAt(result, i).standingOut);
     CHECK(std::fabs(recordAt(result, i).value) < 1e-9);
-    CHECK(recordAt(result, i).limit >= kChartedDepthFloorM - 1e-12);
   }
   for (int c = 0; c < kSoundingSpikeClassCount; ++c)
   {
@@ -286,7 +285,6 @@ LL_TEST(sounding_spikes_bank_cone_found_with_sign_and_height)
   CHECK(bank.excessMax > 0.5 * height);
   CHECK(std::fabs(bank.excessMedian - bank.excessMax) < 1e-9);
   CHECK(std::fabs(bank.excessSum - bank.excessMax) < 1e-9);
-  CHECK(r.limit >= kChartedDepthFloorM - 1e-12);
 }
 
 LL_TEST(sounding_spikes_pit_cone_found_with_negative_sign_and_height)
@@ -397,7 +395,7 @@ LL_TEST(sounding_spikes_controls_stay_more_than_two_spacings_from_chart_features
   CHECK(base.controlNodes - withSounding.controlNodes == 13);
 }
 
-LL_TEST(sounding_spikes_limit_floor_follows_coarser_charted_depth_step)
+LL_TEST(sounding_spikes_limit_has_no_depth_step_floor)
 {
   const Scene scene = gridScene(21, 10, [](double, double) { return 20.0; },
                                 {Point{100, 100}, Point{120, 140}, Point{80, 160}, Point{140, 80}});
@@ -411,7 +409,7 @@ LL_TEST(sounding_spikes_limit_floor_follows_coarser_charted_depth_step)
   {
     CHECK(r.judged);
     CHECK(!r.standingOut);
-    CHECK(std::fabs(r.limit - 0.25) < 1e-9);
+    CHECK(r.limit < 1e-6);
   }
 }
 

@@ -181,30 +181,6 @@ private:
   }
   return angles;
 }
-[[nodiscard]] double chartedDepthStepM(const SparseChart &chart)
-{
-  std::vector<double> depths;
-  for (const Sounding &s : chart.soundings)
-    if (s.role == SoundingRole::Cartographic)
-      depths.push_back(s.depth);
-  for (const double level : strip_detail::ladderLevels(chart))
-    depths.push_back(level);
-  if (depths.empty())
-    return kChartedDepthStepM;
-  std::int64_t g = 0;
-  for (const double d : depths)
-  {
-    if (!std::isfinite(d))
-      continue;
-    const double scaled = d * 10.0;
-    if (std::fabs(scaled - std::round(scaled)) > 1e-6)
-      return kChartedDepthStepM;
-    const std::int64_t u = std::llround(std::fabs(scaled));
-    if (u > 0)
-      g = std::gcd(g, u);
-  }
-  return std::min(std::max(static_cast<double>(g) * 0.1, kChartedDepthStepM), 1.0);
-}
 struct SiteSample
 {
   bool inWater = false;
@@ -238,8 +214,7 @@ struct SiteContext
   SiteContext(const TinField &tinIn, const SparseChart &chartIn, const Quantizer &quantIn)
       : tin(&tinIn), chart(&chartIn), quant(quantIn), guard(chartIn, quantIn), dcel(buildDcel(tinIn.ct)),
         spacings(computeSpacings(tinIn, quantIn)), edgeAngles(computeEdgeAngles(tinIn, quantIn)),
-        faceAt(tinIn.ct.mesh.vertices.size(), -1), depthRange(depthRangeOf(tinIn)),
-        limitFloor(0.5 * chartedDepthStepM(chartIn))
+        faceAt(tinIn.ct.mesh.vertices.size(), -1), depthRange(depthRangeOf(tinIn))
   {
     for (int i = 0; i < static_cast<int>(tinIn.ct.mesh.vertices.size()); ++i)
     {
@@ -271,7 +246,6 @@ struct SiteContext
   std::map<PointKey, int> vertexAt;
   std::vector<int> faceAt;
   double depthRange = 0.0;
-  double limitFloor = kChartedDepthFloorM;
 };
 struct Ray
 {
@@ -483,7 +457,7 @@ void judgeSample(const SiteContext &ctx, const ControlPopulation &population, co
   }
   const double verticalScale = std::max({std::fabs(sample.depth), sample.slope * sample.spacingM, ctx.depthRange});
   const double numericFloor = 64.0 * std::numeric_limits<double>::epsilon() * verticalScale;
-  const LimitResult limit = population.limitFor(sample.slope, std::max(numericFloor, ctx.limitFloor));
+  const LimitResult limit = population.limitFor(sample.slope, numericFloor);
   record.controlCount = limit.count;
   if (!limit.available)
   {

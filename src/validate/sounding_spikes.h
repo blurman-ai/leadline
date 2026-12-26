@@ -22,16 +22,13 @@ struct TinField;
 // deeper. r is the median world length of the TIN edges incident to the site (M1: no fixed metres).
 //
 // Limit: the 99th percentile of the same |value| at free mesh nodes farther than twice their
-// local spacing from charted soundings and lines, at comparable local slope. Its floor is half the
-// charted depth recording step (S-57 SOMF=10 gives 0.1 m, hence 0.05 m; a coarser chart depth
-// step is derived from the chart's depths). With fewer than 8 control nodes no limit exists.
+// local spacing from charted soundings and lines, at comparable local slope. Only floating-point
+// roundoff bounds it from below; there is no chart depth-step floor. With fewer than 8 control
+// nodes no limit exists.
 //
 // Not judged: any ray leaves the water (outside the TIN hull, inside or across land or a wall), the
 // sounding is not on the surface, or there are too few control nodes. Classes (ordinary, bank, pit,
 // unknown) are an input and are reported apart; no detector is called.
-
-inline constexpr double kChartedDepthStepM = 0.1; // S-57 SOMF=10; same 0.1 m as #267
-inline constexpr double kChartedDepthFloorM = 0.5 * kChartedDepthStepM;
 
 enum class SoundingSpikeClass : std::uint8_t
 {
