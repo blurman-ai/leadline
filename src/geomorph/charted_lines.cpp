@@ -296,6 +296,16 @@ ChartedLines::Descent ChartedLines::descent(Point a, Point b, double reached) co
   return out;
 }
 
+double ChartedLines::deepestAcross(Point a, Point b) const
+{
+  double out = -std::numeric_limits<double>::infinity();
+  for (const Met &m : sidesMet(a, b))
+  {
+    out = std::max(out, m.depth);
+  }
+  return out;
+}
+
 bool ChartedLines::keepsOffCoast(Point a, Point b) const { return goesDown(a, b, kShore); }
 
 // A third of the way is a place that no edge of land touches if none is met on the way.

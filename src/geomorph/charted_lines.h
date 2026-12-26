@@ -50,6 +50,9 @@ public:
   };
   [[nodiscard]] Descent descent(Point a, Point b, double reached) const;
 
+  // The greatest depth of the chart as triangulated between a and b.
+  [[nodiscard]] double deepestAcross(Point a, Point b) const;
+
   // No coast, quay or edge of land is met between a and b.
   [[nodiscard]] bool keepsOffCoast(Point a, Point b) const;
 

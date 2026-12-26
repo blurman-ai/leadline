@@ -25,9 +25,14 @@ struct LimiterEdge
 
 struct LimiterMesh
 {
-  std::vector<LimiterEdge> edges;             // every edge in the water, once
-  std::vector<LimiterRole> role;              // by vertex
-  std::vector<std::array<double, 2>> worldAt; // by vertex, metres
+  std::vector<LimiterEdge> edges;              // every edge in the water, once
+  std::vector<LimiterRole> role;               // by vertex
+  std::vector<std::array<double, 2>> worldAt;  // by vertex, metres
+  std::vector<char> closedLine;                // optional (#270): 1 for a Line vertex on a closed isobath (>0 m)
+  std::vector<char> onFrame;                   // optional (#270): 1 for a vertex on the outer hull boundary
+  std::vector<std::array<int, 3>> faces;       // optional (#270): water triangles for exact 2-colouring
+  std::vector<std::pair<int, int>> levelEdges; // optional (#270): sorted unique constrained edges (min, max)
+  std::vector<double> chartLevels;             // optional (#270): sorted unique chart contour depths > 0
 };
 
 struct LimiterStats
@@ -36,14 +41,36 @@ struct LimiterStats
   int humps = 0;
   int rounds = 0;
   int movedNodes = 0;
-  int outOfRounds = 0; // extrema still there after the last round, whose waters then got the harmonic function
+  int outOfRounds = 0;              // extrema still there after the last solve and then cut only (#280)
+  int failedSolves = 0;             // the last sound surface was kept, and what it still had was cut (#280)
+  int leftBehindLines = 0;          // extrema past their caps, but behind a line in water with a rim of open water
+  int closedRingHollows = 0;        // #270: deep hollows inside closed isobaths ramped L -> L + 0.1 m
+  int closedRingNodes = 0;          // #270: free vertices moved inside those deep closed isobaths
+  int closedRingShoals = 0;         // #270: shoal humps ramped L -> nextShallower + 0.1 m
+  int closedRingShoalNodes = 0;     // #270: free vertices moved inside those shoal closed isobaths
+  int closedRingContradictions = 0; // #270: rings whose 2-colouring hit a contradiction or open merge
+  int closedRingNoNextLevel = 0;    // #270: shoal rings with no shallower chart contour level
+  int ambiguousClosedRings = 0;     // #270: rings with no reachable off-level evidence
+};
+
+// The interval of every vertex, empty for none.
+struct LimiterBounds
+{
+  std::vector<double> least;
+  std::vector<double> most;
 };
 
 struct LimiterRun
 {
-  int mostRounds = 100; // the corpus needs 38
-  // Brings depths into the bounds of the solve, an interval at every vertex; the surface to limit lies in them.
-  std::function<void(std::vector<double> &)> bound;
+  int mostRounds = 100; // of cut and solve
+  LimiterBounds bounds; // of the solve; one that makes an uncharted extremum yields
+  // Solves the spline anew inside the bounds; `depth` is the last solution on entry. False if there is no sound answer,
+  // and then `depth` is as it was: from there on extrema are only cut, as they are without this function.
+  std::function<bool(const LimiterBounds &, std::vector<double> &depth)> solve;
+  // #270: cap deep hollows inside closed isobaths with no sounding, bed, or deeper contour at ring level + ramp up to
+  // closedRingStepM (0.1 m per IHO S-57 UOC §5.3 SOMF=10) toward the ring skeleton.
+  bool limitClosedRingHollows = false;
+  double closedRingStepM = 0.1;
 };
 
 // A hollow of the surface that no charted vertex lies in: free vertices joined by water no shallower than the vertex
@@ -62,14 +89,13 @@ struct UnchartedExtremum
                                                               double sign);
 
 // Takes the extrema that the chart does not have out of a surface. A spline of fourth order has no maximum principle
-// and swings past its data; the harmonic function through the same data has one, with positive weights also on the mesh
-// (Ciarlet & Raviart 1973), so its extrema are all charted. It says where extrema may be (Jacobson, Weinkauf & Sorkine
-// 2012), and as in flux-corrected transport (Zalesak 1979) the surface is that function plus as much of the difference
-// as brings no new extremum. Free vertices away from such an extremum keep their depth. An extremum within `tolerance`
-// stays, and so does one inside a charted line. The harmonic function is brought into the bounds first, so every
-// mixture lies in them too; a bound that makes an uncharted extremum itself yields there, for the levels around a
-// vertex are those around its first guess. Where the rounds are not enough, the water between the charted vertices
-// around gets the harmonic function whole.
+// and swings past its data. An extremum is cut at its rim, and the rim is a one-sided bound under which the spline is
+// solved anew, as bounded biharmonic weights are (Jacobson, Baran, Popovic & Sorkine 2011): the surface comes to the
+// bound without a crease and keeps its shape at the soundings around. The inside of a closed isobath without a depth
+// (#270) is an interval of no width. Cut and solve go on until there is nothing to cut, and what the last solve leaves
+// is cut. An extremum within `tolerance` stays, and so does one inside a charted line that #270 does not speak of. The
+// harmonic function used before (#267) also has no such extrema, but one point hardly holds it, so soundings stood in
+// narrow pits.
 LimiterStats limitUnchartedExtrema(const LimiterMesh &mesh, double tolerance, std::vector<double> &depth,
                                    const LimiterRun &run = {});
 

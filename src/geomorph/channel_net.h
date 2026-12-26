@@ -15,10 +15,13 @@ namespace leadline
 {
 
 class ChartedLines;
+struct ChannelMiddle;
+struct ChannelWay;
 struct IsobathPair;
 
 // The middles of the channels as one network (#118): of channels inside each other the deepest keeps its line, the
-// shallower ones go on from its ends. The middle itself is the one on which the bed is laid (#258).
+// shallower ones go on from its ends. At a fork the line goes on into the deeper arm (#281), where the bed (#258) keeps
+// to the middle.
 class ChannelNet
 {
 public:
@@ -92,7 +95,7 @@ private:
   };
 
   void add(const IsobathPair &pair);
-  [[nodiscard]] std::vector<Stretch> wetMiddles(const IsobathPair &pair);
+  [[nodiscard]] std::vector<Stretch> wetParts(const IsobathPair &pair, const ChannelMiddle &middle);
   bool goAround(Stretch &line, Point to, const std::set<int> &water, double level);
   void smooth(Stretch &line) const;
   static void eraseLoops(Stretch &line);
@@ -103,7 +106,7 @@ private:
   static Stretch spaced(const Stretch &line);
   [[nodiscard]] std::vector<Stretch> freeParts(const Stretch &middle, double level) const;
   [[nodiscard]] bool isTaken(Point p, double width, double level, const std::vector<Junction> &laid) const;
-  void addPart(const IsobathPair &pair, Stretch part);
+  void addPart(const ChannelWay &way, double level, Stretch part);
   [[nodiscard]] bool isArm(const Stretch &part, const Joints &joints, double length, double level) const;
   void lay(ThalwegLine line, State state, const Joints &joints);
 

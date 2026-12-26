@@ -76,6 +76,7 @@ struct TensionSurfaceParams
   bool channelBeds = true;
   // #267: take out hollows and humps that hold no charted depth (interpolate/extremum_limiter).
   bool limitExtrema = true;
+  int boundedProducts = 20000; // #280: products with the operator in one solve inside bounds, then it has failed
   // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
   // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
   double thalwegMaxCorridorM = 0.0;
@@ -108,6 +109,9 @@ struct TensionSurfaceStats
   int normalCorridorCapped = 0;    // #227 FC normal targets capped by the fed strip's secant corridor
   int bracketDeviationClamped = 0; // #212 free nodes clamped by the half-bracket deviation bound
   int depareClamped = 0;
+  int extremumRounds = 0;            // #280 bounded solves after the first
+  int extremaCutOnly = 0;            // #280 extrema that no solve took out
+  int failedSolves = 0;              // #280 bounded solves without a sound answer: the last sound surface was kept
   int wallNodes = 0;                 // original nodes lying on wall constraints
   int coplanarFreeNodes = 0;         // final |z - zP1| <= 1 cm: resolution-only despite the solve
   int nonP1FreeNodes = 0;            // final heights measurably departing from coplanar P1

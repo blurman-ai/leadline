@@ -585,6 +585,10 @@ IsobathPair pairFrom(const ChartView &view, const LevelLines &lines, const Water
   out.maxWidthM = reach.maxWidthM;
   for (const WaterReach::Edge &edge : reach.ring)
   {
+    if (edge.shore == WaterReach::kClosure)
+    {
+      out.openSteps.push_back(out.ring.size());
+    }
     out.ring.push_back(edge.from);
     if (edge.shore >= 0 && lines.kind[static_cast<std::size_t>(edge.shore)] == LineKind::Link)
     {

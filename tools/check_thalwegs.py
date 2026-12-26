@@ -1,6 +1,6 @@
 """#118 independent check of <out>.iso.thalwegs: invariants that every line must keep, without any code of src/.
 
-usage: check_thalwegs.py <chart> <thalwegs> <tin> [--list N]
+usage: check_thalwegs.py <chart> <thalwegs> <tin> [--channels PAIRS] [--list N]
 Coordinates are read back to the integer grid of the chart; every answer below is a sign of an integer or a comparison of
 fractions. <tin> is the chart triangulation as charted (expected_thalweg_probe --tin).
   land:     a point of a line lies strictly inside a land area, or a line passes through a coast or quay, at a vertex too
@@ -16,11 +16,14 @@ fractions. <tin> is the chart triangulation as charted (expected_thalweg_probe -
   overlap:  a line repeats a point, turns back on itself, crosses itself, or shares a stretch with another line
   cross:    two lines cross where neither has a vertex
   beside:   a line runs beside another one, or beside itself, nearer than a quarter of its width for longer than that width
+  arm:      with --channels, the output of isobath_channel_probe: a channel line leaves deeper water aside at a fork (channel_forks.py)
+A line of a channel may go over a sill; how many do and how much is told and is no fault.
 """
 import argparse
 import sys
 from fractions import Fraction
 import numpy as np
+from channel_forks import ChannelForks, read_channels
 from chartio import parse_chart
 from plot_thalwegs import read_lines
 
@@ -419,11 +422,21 @@ def main():
     ap.add_argument('chart')
     ap.add_argument('lines')
     ap.add_argument('tin')
+    ap.add_argument('--channels')
     ap.add_argument('--list', type=int, default=10)
     a = ap.parse_args()
-    found = Checker(parse_chart(a.chart), read_lines(a.lines), a.tin).run()
-    kinds = ('land', *CLIMBS, 'joins', 'overlap', 'cross', 'beside')
+    checker = Checker(parse_chart(a.chart), read_lines(a.lines), a.tin)
+    checker.run()
+    forks = ChannelForks(checker, a.tin)
+    missed = forks.missed_arms(read_channels(a.channels)) if a.channels else {}
+    for k, (over, i, more) in missed.items():
+        checker.note('arm', k, i, more)
+        checker.found[-1] += (round(over, 2),)
+    found = checker.found
+    kinds = ('land', *CLIMBS, 'joins', 'overlap', 'cross', 'beside', *(['arm'] if a.channels else []))
     print(' '.join(f'{k} {sum(f[0] == k for f in found)}' for k in kinds))
+    over = [r for r in forks.sills() if r > 0]
+    print(f'channel lines {len(forks.lines)}, over a sill {len(over)}, highest {max(over, default=0.0):.1f} m')
     for kind in kinds:
         for f in sorted((f for f in found if f[0] == kind), key=lambda f: -f[5] if len(f) > 5 else 0)[:a.list]:
             print('   ', *f)

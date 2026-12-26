@@ -763,6 +763,13 @@ SurfaceBuild loopRelaxedEntry(const CanonicalSurface &canonical, const SparseCha
   return out;
 }
 
+// What the solves inside bounds did (#280). A failed one left the last sound surface with its extrema cut.
+std::string boundedSolveDetail(const TensionSurfaceStats &ts)
+{
+  return ", extremum-rounds " + std::to_string(ts.extremumRounds) + ", cut-only " + std::to_string(ts.extremaCutOnly) +
+         ", failed-solves " + std::to_string(ts.failedSolves);
+}
+
 // CLI summary tail of the product canonical surface: topology counts plus what the heights did.
 std::string canonicalTensionDetail(const SchedulerStats &st, const TensionSurfaceStats &ts)
 {
@@ -773,7 +780,8 @@ std::string canonicalTensionDetail(const SchedulerStats &st, const TensionSurfac
          std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", corridor-capped " +
          std::to_string(ts.normalCorridorCapped) + ", pocket-flat " + std::to_string(ts.emptyPocketFlatNodes) +
          ", clamps " + std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall-nodes " +
-         std::to_string(ts.wallNodes) + ", hinge-rel " + std::to_string(ts.hingeReleasedVertices);
+         std::to_string(ts.wallNodes) + ", hinge-rel " + std::to_string(ts.hingeReleasedVertices) +
+         boundedSolveDetail(ts);
 }
 
 SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
@@ -843,7 +851,7 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
                ", corridor-capped " + std::to_string(ts.normalCorridorCapped) + ", pocket-flat " +
                std::to_string(ts.emptyPocketFlatNodes) + ", clamps " + std::to_string(ts.bracketClamped) + "/" +
                std::to_string(ts.depareClamped) + ", wall-nodes " + std::to_string(ts.wallNodes) + ", hinge-rel " +
-               std::to_string(ts.hingeReleasedVertices);
+               std::to_string(ts.hingeReleasedVertices) + boundedSolveDetail(ts);
   out.input = std::move(tension.input);
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;
