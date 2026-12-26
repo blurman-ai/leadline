@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "debug/probe.h"
+#include "evidence_class.h"
 #include "stage4_mesh.h"
 #include "truth_field.h"
 
@@ -22,7 +23,8 @@ struct ViewerVertex
   double zNaive;
   double zGeo;
   double zThal;
-  double conf;
+  double conf; // of zNaive, with its evidence class (#257)
+  EvidenceClass evidence;
 };
 
 // Base CDT edge for skeleton overlay: indices in tinNodes, type 0=normal/1=constrained/2=wall.
@@ -61,6 +63,8 @@ struct ViewerData
   std::vector<std::array<int, 3>> tris; // triangles (indices into surface)
   std::vector<double> triSlopeDeg;      // slope of base face (degrees), parallel to tris
   std::vector<double> triAspectDeg;     // compass aspect of base face [0,360); -1=flat
+  std::vector<double> triConfidence;    // of zNaive at the centroid (#257), parallel to tris
+  std::vector<double> triEvidence;      // EvidenceClass as its integer, parallel to tris
   std::vector<ViewerPt> tinNodes;       // base CDT nodes (world)
   std::vector<double> tinNodeZ;         // CDT node depth (= z_naive == z_geomorph there)
   // Vertex provenance (#115/#148): nodes [0, originalNodeCount) are source chart vertices, the tail

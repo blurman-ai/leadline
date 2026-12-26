@@ -16,9 +16,11 @@ using leadline::CdtInput;
 using leadline::cdtInputFromChart;
 using leadline::confidenceAt;
 using leadline::ConfidenceField;
+using leadline::ConfidenceLayer;
 using leadline::ConstrainedTriangulation;
 using leadline::Contour;
 using leadline::delaunayConstrained;
+using leadline::EvidenceClass;
 using leadline::locateFace;
 using leadline::Point;
 using leadline::referenceScale;
@@ -90,18 +92,24 @@ TinField stripTin(SparseChart &chart, CdtInput &input)
 
 } // namespace
 
-// #171 DoD: product confidence is exactly 1 at original vertices and monotone non-increasing with
-// distance into a synthetic contour strip (until the strip centreline; the test stops there).
+// #171 DoD, narrowed by #257: product confidence is greatest and sure at original vertices with charted depth between
+// two levels around them, least where one side of the line is an empty pocket (inside the 10 m ring), and monotone
+// non-increasing with distance into a synthetic contour strip (until the strip centreline; the test stops there).
 LL_TEST(product_confidence_originals_one_and_strip_monotone)
 {
   SparseChart chart;
   CdtInput input;
   const TinField tin = stripTin(chart, input);
-  const ConfidenceField confidence(chart, input, static_cast<int>(input.nodes.size()));
+  const ConfidenceField confidence(chart);
 
-  for (int v = 0; v < static_cast<int>(tin.ct.mesh.vertices.size()); ++v)
+  const ConfidenceLayer layer = confidence.layer(tin, {});
+  for (std::size_t v = 0; v < layer.vertices.size(); ++v)
   {
-    CHECK(confidence.vertex(tin, v) == 1.0);
+    const bool pocket = tin.depth[v] == 10.0;
+    // 10 m in 700 m: an error of 20 m in the position of the line is 0.29 m of depth, against a ruler of 1.4 m.
+    CHECK(pocket ? layer.vertices[v].value < leadline::kBoundedConfidence
+                 : std::abs(layer.vertices[v].value - 0.96) < 0.01);
+    CHECK(layer.vertices[v].evidence == (pocket ? EvidenceClass::Assumed : EvidenceClass::Measured));
   }
 
   double previous = 2.0;
@@ -139,11 +147,11 @@ LL_TEST(product_confidence_hatches_spline_overshoot_three_intervals)
   input.wallNode.push_back(false);
   const ConstrainedTriangulation pushedCt = delaunayConstrained(input.nodes, input.constraints);
   const TinField pushedTin = buildTinField(pushedCt, input.depth);
-  const ConfidenceField confidence(chart, input, origN);
-  CHECK(confidence.vertex(pushedTin, origN) < 0.55);
+  const ConfidenceField confidence(chart);
+  CHECK(confidence.layer(pushedTin, {}).vertices.back().value < 0.55);
 
   input.depth[static_cast<std::size_t>(origN)] = zP1;
   const ConstrainedTriangulation okCt = delaunayConstrained(input.nodes, input.constraints);
   const TinField okTin = buildTinField(okCt, input.depth);
-  CHECK(confidence.vertex(okTin, origN) > 0.55);
+  CHECK(confidence.layer(okTin, {}).vertices.back().value > 0.55);
 }

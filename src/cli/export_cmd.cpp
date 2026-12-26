@@ -61,6 +61,8 @@ bool writeFgb(const SurfaceBuild &built, const SparseChart &chart, const std::st
       line.level = level.level;
       line.synthetic = true;
       line.confidence = seg.meanConfidence;
+      line.minConfidence = seg.minConfidence;
+      line.evidence = evidenceName(seg.evidence);
       line.parts.push_back({{gridToWorldX(quant, seg.ax), gridToWorldY(quant, seg.ay)},
                             {gridToWorldX(quant, seg.bx), gridToWorldY(quant, seg.by)}});
       lines.push_back(std::move(line));
@@ -73,6 +75,20 @@ bool writeFgb(const SurfaceBuild &built, const SparseChart &chart, const std::st
   return static_cast<bool>(out);
 }
 
+void setGlbConfidence(GlbMesh &mesh, const ConfidenceLayer &layer)
+{
+  for (const PlaceConfidence &v : layer.vertices)
+  {
+    mesh.confidence.push_back(v.value);
+    mesh.evidence.push_back(v.evidence);
+  }
+  for (const PlaceConfidence &f : layer.faces)
+  {
+    mesh.faceConfidence.push_back(f.value);
+    mesh.faceEvidence.push_back(f.evidence);
+  }
+}
+
 bool writeGlb(const SurfaceBuild &built, const SparseChart &chart, const ConfidenceField &confidence,
               const OutputProvenance &provenance, const std::string &path)
 {
@@ -83,7 +99,7 @@ bool writeGlb(const SurfaceBuild &built, const SparseChart &chart, const Confide
   for (const Point &v : vertices)
     mesh.xy.push_back({quant.toWorldX(v.x), quant.toWorldY(v.y)});
   mesh.depth = built.tin.depth;
-  mesh.confidence = confidence.vertices(built.tin);
+  setGlbConfidence(mesh, confidence.layer(built.tin, chart.land));
   for (std::size_t i = 0; i < vertices.size(); ++i)
     mesh.provenance.push_back(i < static_cast<std::size_t>(built.originalNodeCount) ? GlbProvenance::Original
                                                                                     : GlbProvenance::Inserted);
@@ -185,7 +201,7 @@ int runExport(const SparseChart &chart, const std::string &outPrefix, const Expo
   params.densify.interval = options.interval;
   params.densify.maxDepth = options.maxDepth;
   SurfaceBuild built = buildSurface(chart, options.method, params);
-  const ConfidenceField confidence(chart, built.input, built.originalNodeCount);
+  const ConfidenceField confidence(chart);
   const OutputProvenance provenance = params::makeOutputProvenance(options.method, params);
   if (wants(options, ExportFormat::GeoJson) && !writeGeoJson(built, chart, provenance, outPrefix))
     return 3;

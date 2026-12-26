@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <limits>
 #include <numeric>
+#include <queue>
+#include <tuple>
 #include <utility>
 
 #include "predicates.h"
@@ -330,6 +333,36 @@ bool SegmentIndex::nearestWithId(const Vec2 &p, Vec2 &out, std::size_t &segId) c
   segId = nearestSeg(p);
   projectOnSeg(p, segs_[segId], out);
   return true;
+}
+
+double SegmentIndex::nearestAccepted(const Vec2 &p, double reach, const std::function<bool(std::size_t)> &accept) const
+{
+  // Distance, whether it is a segment, its number: boxes first among equals, so that ties between segments resolve by
+  // ordinal.
+  using Entry = std::tuple<double, bool, std::size_t>;
+  std::priority_queue<Entry, std::vector<Entry>, std::greater<>> queue;
+  if (!segs_.empty())
+  {
+    queue.emplace(bboxDist2(p, nodes_.back()), false, nodes_.size() - 1);
+  }
+  while (!queue.empty() && std::get<0>(queue.top()) <= reach * reach)
+  {
+    const auto [d2, segment, id] = queue.top();
+    queue.pop();
+    if (segment && accept(id))
+    {
+      return std::sqrt(d2);
+    }
+    const Node box = segment ? Node{} : nodes_[id];
+    for (int k = 0; k < box.count; ++k)
+    {
+      const bool leaf = box.child < 0;
+      const std::size_t next = leaf ? segOrder_[static_cast<std::size_t>(box.first + k)]
+                                    : static_cast<std::size_t>(children_[static_cast<std::size_t>(box.child + k)]);
+      queue.emplace(leaf ? dist2ToSeg(p, segs_[next]) : bboxDist2(p, nodes_[next]), leaf, next);
+    }
+  }
+  return -1.0;
 }
 
 // Leaf test: proper crossing of p->q with any of the leaf's segments (packed order).

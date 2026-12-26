@@ -47,21 +47,26 @@ void writeSurface(const ViewerData &data, const std::string &path)
   std::vector<double> zn;
   std::vector<double> zg;
   std::vector<double> cf;
+  std::vector<double> evidence;
   for (const ViewerVertex &v : data.surface)
   {
     out << v.x << ' ' << v.y << " 0\n";
     zn.push_back(v.zNaive);
     zg.push_back(v.zGeo);
     cf.push_back(v.conf);
+    evidence.push_back(static_cast<double>(v.evidence));
   }
   writeCells(out, data);
   out << "POINT_DATA " << data.surface.size() << '\n';
   writeScalar(out, "z_naive", zn);
   writeScalar(out, "z_geomorph", zg);
   writeScalar(out, "confidence", cf);
+  writeScalar(out, "evidence", evidence);
   out << "CELL_DATA " << data.tris.size() << '\n';
   writeScalar(out, "slope_deg", data.triSlopeDeg);
   writeScalar(out, "aspect_deg", data.triAspectDeg);
+  writeScalar(out, "confidence", data.triConfidence);
+  writeScalar(out, "evidence", data.triEvidence);
 }
 
 void writeEdges(const ViewerData &data, const std::string &path)

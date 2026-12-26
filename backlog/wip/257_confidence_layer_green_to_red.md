@@ -4,6 +4,7 @@
 - Module: GEOMORPH / EXPORT / web client
 - Complexity: medium
 - Filed: 2026-12-24 (author)
+- Started: 2026-12-25
 - Relates: #171, #208 (confidence field), #253 (model layers), #254 (flat bays), #255 (channels), #118
 
 ## Author decisions (2026-12-24)
@@ -42,13 +43,17 @@ shore and stays there. The map has to say where it guesses.
 
 ## Definition of Done
 
-- [ ] Flat pockets and bays without soundings are never green on any chart of the corpus (test on the class, not on a picture).
-- [ ] Hidden soundings: the mean error grows from the green to the red class on charts not used for tuning. Hiding by the corrected rule of #254 (no scored point
+- [x] Flat pockets and bays without soundings are never green on any chart of the corpus (test on the class, not on a picture).
+- [ ] Hidden soundings: the error grows from the green to the red class on charts not used for tuning. Red against the rest: yes. Green against amber: no (blind, 2026-12-26). Hiding by the corrected rule of #254 (no scored point
   left in the chart).
-- [ ] Constructed scenes: empty bay, bay with one sounding, narrow river between two 0 m isobaths, ordinary strip, sounding beside the coast.
+- [x] Constructed scenes: empty bay, bay with one sounding, narrow river between two 0 m isobaths, ordinary strip, sounding beside the coast.
 - [ ] Pictures of GR4APP12 bay 190, AU5HIN01 river and one ordinary slope, looked at by the author.
-- [ ] No depth, vertex or isobath changes: geometry byte-identical with the layer on and off.
-- [ ] `scripts/check.sh` green.
+- [x] No depth, vertex or isobath changes: geometry byte-identical with the layer on and off.
+- [x] `scripts/check.sh` green.
+
+## Result (2026-12-26, awaiting review)
+
+Three classes by evidence, as in item 3 of the work. Decision and numbers: DECISIONS 2026-12-26 (#257); ledger: `backlog/claude/257/LEDGER.md`; outputs: `docs/CONFIDENCE_FORMATS.md`. Routes are as in master, the question about Go is #284.
 
 ## Do NOT
 

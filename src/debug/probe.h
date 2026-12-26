@@ -37,6 +37,14 @@ struct Attr
 };
 
 // One drawn primitive (passive data carrier). Order in DebugScene = call order.
+// #257, for isobaths: what holds every segment (two points each). All empty or all aligned.
+struct SegmentConfidence
+{
+  std::vector<double> mean;
+  std::vector<double> min;
+  std::vector<double> evidence; // evidence_class.h
+};
+
 struct Primitive
 {
   Kind kind;
@@ -46,6 +54,7 @@ struct Primitive
   std::string color;
   std::string label;
   double size = 0;
+  SegmentConfidence confidence;
 };
 
 // One NAMED surface = one layer (085: code adds named entities, they are the layers).
@@ -61,6 +70,11 @@ struct Surface
   // Product uncertainty (#171), index-aligned with verts/z; empty means no measured confidence.
   // Serialized as the #179 wire-contract attribute `_CONFIDENCE`.
   std::vector<double> confidence;
+  // #257: evidence class per vertex, confidence and class per triangle; `_EVIDENCE`, `_FACE_CONFIDENCE`,
+  // `_FACE_EVIDENCE`. All empty or all aligned.
+  std::vector<double> evidence;
+  std::vector<double> faceConfidence;
+  std::vector<double> faceEvidence;
   // Flat tint ("#rrggbb"). EMPTY = colour by depth, the default every scene used before this field
   // existed. Set it only to tell OVERLAPPING surfaces apart by identity (before vs after) — depth
   // colouring reads the terrain and stays the better default when one surface is shown alone.
@@ -113,6 +127,7 @@ public:
   void addPoints(const std::vector<Vec3> &pts, const Attr &a);
   void addLine(const Vec3 &from, const Vec3 &to, const Attr &a);
   void addSegments(const std::vector<Vec3> &pts, const Attr &a); // pts by pairs -> segments (wireframe)
+  void addSegments(const std::vector<Vec3> &pts, const Attr &a, const SegmentConfidence &confidence);
   void addPolyline(const std::vector<Vec3> &pts, const Attr &a);
   void addArrow(const Vec3 &from, const Vec3 &to, const Attr &a);
   void addFaces(const std::vector<Vec3> &tris, const Attr &a); // tris.size() % 3 == 0

@@ -51,6 +51,8 @@ struct LimiterStats
   int closedRingContradictions = 0; // #270: rings whose 2-colouring hit a contradiction or open merge
   int closedRingNoNextLevel = 0;    // #270: shoal rings with no shallower chart contour level
   int ambiguousClosedRings = 0;     // #270: rings with no reachable off-level evidence
+  // #257: 1 for a vertex that ends past the tolerance from the spline, by a cut or a solve, or on a ramp of #270.
+  std::vector<char> decided;
 };
 
 // The interval of every vertex, empty for none.

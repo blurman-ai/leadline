@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "evidence_class.h"
+
 namespace leadline
 {
 
@@ -26,6 +28,9 @@ struct GlbMesh
   std::vector<double> depth;
   std::vector<double> confidence;
   std::vector<GlbProvenance> provenance;
+  std::vector<EvidenceClass> evidence;     // per vertex, #257
+  std::vector<double> faceConfidence;      // per triangle
+  std::vector<EvidenceClass> faceEvidence; // per triangle
   std::vector<std::array<std::uint32_t, 3>> triangles;
   std::string georef;
   std::string method;
@@ -33,8 +38,9 @@ struct GlbMesh
 };
 
 // Binary glTF 2.0 (GLB) writer, no external dependency. Emits one indexed triangulated mesh with
-// POSITION plus `_DEPTH`, `_CONFIDENCE`, `_PROVENANCE` scalar attributes. Throws invalid_argument
-// for inconsistent attribute sizes or out-of-range indices.
+// POSITION plus `_DEPTH`, `_CONFIDENCE`, `_PROVENANCE`, `_EVIDENCE` scalar attributes. glTF has no attributes per
+// triangle: the primitive's extras name the accessors `faceConfidence` and `faceEvidence`, in triangle order. Throws
+// invalid_argument for inconsistent attribute sizes or out-of-range indices.
 void writeGlbMesh(const GlbMesh &mesh, std::ostream &out);
 
 } // namespace leadline

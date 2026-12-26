@@ -4382,6 +4382,7 @@ The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. 
 
 **Rollback condition.** A new product default (#161 rule) moves all entry points together; the tests of #268 fail when one stays behind.
 
+<<<<<<< HEAD
 ## 2026-12-25 — Shore of LNDARE without COALNE/SLCONS (`#263`, DRVAL1 foot depth)
 
 **Decision.** `cdtInputFromChart` adds every edge of `chart.land ∩ chart.depare` lacking a `WALL` as a wall constraint with foot depth `max(0, DRVAL1)` of the adjacent `DEPARE`/`DRGARE` (exact integer edge match; charts without `LAND` are unchanged; shared vertices take the shallower depth; shallower soundings win).
@@ -4401,6 +4402,36 @@ The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. 
 **Old and new defaults.** Product default (`master`) unchanged until promotion. Branch replaces bare `LAND ∩ DEPARE` gaps with `max(0, DRVAL1)` wall constraints.
 
 **Rollback condition.** Revert if blind `#161` hold-out against `master` fails or a survey shows systematic unsafe deepening at bare shore edges.
+
+## 2026-12-26 — The confidence layer tells what a depth rests on: measured, bounded, assumed (#257)
+
+**Decision (author).** Three classes by evidence. (1) **Measured**, green: charted data right here, at a sounding or isobath, no farther than half of 3 depths or 25 m, and not on a slope where 20 m of error in the position of
+the data make metres of depth. (2) **Bounded**, amber: charted data limit the depth from both sides. Either the place lies between isobaths of different level, or in a triangle of charted depths, one of them at least a sounding, that agree within
+one contour interval. A triangle beside a sounding that has two shores or two branches of one isobath on opposite sides does not count, so the channel between soundings stays assumed. (3) **Assumed**, red: everything else, among it empty
+bays, flat pockets, closed isobaths without a sounding, strips along a shore, and all places whose depth the limiter decided: moved by its cut or its bounded solve (#267, #280), or on a ramp in a closed isobath (#270). (4) The number `C` has a third of the scale for each class and never leaves it; inside
+bounded and assumed it falls evenly with the distance to charted data over half the local gap between them (GLOSSARY). (5) On by default in every export with the class beside the number, and a layer to switch on in the web client. No depth depends on it.
+(6) The advisory router keeps the field of #173 and its results; whether Go should ask for this layer is ticket #284.
+
+**What it does not say.** It promises no accuracy. On hidden soundings green and amber did not differ in error relative to the contour interval; only red stands apart. The legend says so.
+
+**Why.** The old field was 1 on every charted line, coast included, and hardly ranked the error of hidden soundings (rank correlation 0 to 0.1). A first version of this layer graded all places by possible error and survey spacing;
+75 to 99 % of the water came out red and the map told the reader nothing. The spacing of IHO S-44 is a demand on surveys and no scale for how well a chart supports a depth; it is kept for "right here" only.
+
+**Evidence.** Blind, one run with the engine frozen at a0efe14c: 80 NOAA cells drawn at random (seed 2570) from those no project file names and no earlier draw used; 70 with points, 5 that master cannot read either; folds 0 and 4 of 8, 6478 points.
+Error in contour intervals, measured / bounded / assumed: median 0.10 / 0.10 / 0.22, 90 % 0.64 / 0.44 / 0.94, more than one interval 10 % (3 of 30 points) / 1.7 % / 8.7 %. In metres: median 0.40 / 0.64 / 1.46, 90 % 1.9 / 7.3 / 13.8,
+worst 10.7 / 481 / 699. Assumed is worse than bounded in all of 1000 bootstrap draws of the charts; measured is better than bounded in 44 % of them, that is, not told apart, and 30 points hardly test it. Corpus, 85 readable charts: geometry, depths and passability of the faces are the same bytes as in master; found routes compared on 4 charts, the same.
+Details: `backlog/claude/257/LEDGER.md`.
+
+**Rejected.** Two colours: first see whether the classes separate. Triangles of soundings only (the strict variant): amber by triangles with an isobath corner has the same error (0.48 m median, 3.98 m 90 % with them, 3.99 m without), and the strict one leaves red bands along isobaths.
+Triangles with an isobath corner without the exception for channels: parts of the rivers of AU5HIN01 and US5BALAF turn amber. Estimated beds of #258 as evidence: they are computed.
+
+**Public source.** IHO S-4 Ed. 4.8.0, B-410 a: soundings are selected so that none inside a triangle of charted ones, nor between two adjacent ones, is less than the least of them. That limits the shoal side only, and between soundings only.
+Kastrisios et al. (2019), DOI 10.1080/10095020.2019.1618636: the same test with all charted bathymetry, isobaths included; they also show that real charts break it. IHO S-57 Ed. 3.1, CATZOC: 1 m + 2 % of depth, 20 m of position (A2). IHO S-44
+Ed. 6.1.0, 3.5.2: 3 depths or 25 m. GEBCO Type Identifier grid: a source class beside the value. MacEachren et al. (2012), IEEE TVCG 18(12):2496-2505. Ours: the deep side of the limit and the contour interval as its measure, the exception for channels
+(facing banks as in #119), the thirds, the fall inside a class.
+
+**Rollback condition.** Hidden soundings of new charts where assumed ground is no worse than bounded ground relative to the contour interval, or an empty bay or a channel between soundings that is not red: reopen #257.
+>>>>>>> 0d0fa017
 
 ## 2026-12-26 — Deferred: the bed on the side the chart tells (#265)
 

@@ -2351,10 +2351,16 @@ private:
 // #267: no hollow and no hump without a charted depth in it.
 // #270: deep hollows inside closed isobaths with no sounding, bed, or deeper contour stay at the ring level.
 // #280: both are bounds under which the spline is solved again, and so are the charted levels around a vertex.
-void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const SolvedSpline &solved,
-                             const ClampPass &bounds, TensionSurfaceResult &out)
+// Returns 1 for the vertices whose depth it decides (#257).
+std::vector<char> takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const SolvedSpline &solved,
+                                          const ClampPass &bounds, TensionSurfaceResult &out)
 {
   constexpr double kHalfDecimetre = 0.05; // a sounding is charted to 0.1 m
+  if (!gctx.params->limitExtrema)
+  {
+    clampFreeDepths(out, bounds, out.stats, out.input.depth);
+    return {};
+  }
   LimiterRun run;
   run.limitClosedRingHollows = true;
   run.bounds = clampBounds(out, bounds);
@@ -2362,12 +2368,13 @@ void takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGraph &g, const
   run.solve = [&](const LimiterBounds &b, std::vector<double> &depth)
   { return spline.solve(b, gctx.params->boundedProducts, depth); };
   clampFreeDepths(out, bounds, out.stats, out.input.depth);
-  const LimiterStats stats = limitUnchartedExtrema(limiterMesh(gctx, g, out), kHalfDecimetre, out.input.depth, run);
+  LimiterStats stats = limitUnchartedExtrema(limiterMesh(gctx, g, out), kHalfDecimetre, out.input.depth, run);
   out.stats.extremumRounds = stats.rounds;
   out.stats.extremaCutOnly = stats.outOfRounds;
   out.stats.failedSolves = stats.failedSolves;
   logExtremaStats(stats);
   spline.report();
+  return std::move(stats.decided);
 }
 
 void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)
@@ -2390,14 +2397,12 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   const SolvedSpline solved = solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, &trueP1, effPower}, out);
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
   const ClampPass bounds{&zRef, &trueP1, &levels, &depare, p.bracketDeviation, gctx.bedMost};
-  if (p.limitExtrema)
-    takeOutUnchartedExtrema(gctx, g, solved, bounds, out);
-  else
-    clampFreeDepths(out, bounds, out.stats, out.input.depth);
+  std::vector<char> limited = takeOutUnchartedExtrema(gctx, g, solved, bounds, out);
   reportPastBounds(out, bounds);
   auditFreeDepths(trueP1, out);
   reportSolveAudit(out, effPower, p.referenceFromOriginals);
   out.tin = buildTinField(ct, out.input.depth);
+  out.tin.limited = std::move(limited);
 }
 
 } // namespace

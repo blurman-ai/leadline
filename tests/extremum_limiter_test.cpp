@@ -471,6 +471,24 @@ LL_TEST(tension_surface_does_not_dive_where_no_sounding_is)
   CHECK(deepestUnchartedHollow(true) <= kTolerance + 1e-6);
 }
 
+// The confidence layer (#257) reads from the surface where the limiter was.
+LL_TEST(tension_surface_tells_which_vertices_the_limiter_moved)
+{
+  SurfaceParams plain;
+  plain.tension.limitExtrema = false;
+  const SurfaceBuild before = buildSurface(slopeIntoEmptyWater(), surface::SurfaceMethod::Tension, plain);
+  const SurfaceBuild after = buildSurface(slopeIntoEmptyWater(), surface::SurfaceMethod::Tension, {});
+  CHECK(before.tin.limited.empty());
+  REQUIRE(after.tin.limited.size() == after.tin.depth.size());
+  int moved = 0;
+  for (std::size_t v = 0; v < after.tin.depth.size(); ++v)
+  {
+    CHECK((after.tin.limited[v] != 0) == (std::abs(after.tin.depth[v] - before.tin.depth[v]) > kTolerance));
+    moved += after.tin.limited[v];
+  }
+  CHECK(moved > 0);
+}
+
 LimiterRun closedRingRun()
 {
   LimiterRun run;
@@ -756,6 +774,12 @@ LL_TEST(limiter_ramps_uniform_10_05_pocket_to_10_1)
   CHECK(std::abs(p.depth[top] - 10.1) < 1e-12);
   CHECK(p.depth[nearRim] < p.depth[top]);
   CHECK(p.depth[nearRim] > 10.0);
+  // #257: a ramp is a guess in all of its vertices, also where it comes within the tolerance of the spline.
+  CHECK(std::abs(p.depth[nearRim] - 10.05) < kTolerance);
+  for (int y = kMiddle - 4; y <= kMiddle + 4; ++y)
+    for (int x = kMiddle - 4; x <= kMiddle + 4; ++x)
+      CHECK(stats.decided[static_cast<std::size_t>(at(x, y))] == 1);
+  CHECK(stats.decided[static_cast<std::size_t>(at(kMiddle + 5, kMiddle))] == 0); // the charted line
 }
 
 // #270 SWE review: an island (shore z == 0) inside a closed deep ring is chart data; leave pocket untouched.
