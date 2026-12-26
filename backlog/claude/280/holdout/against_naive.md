@@ -87,9 +87,9 @@ Absent-level isobath: components reconstruction/truth (fragmentation; more = con
 
 | pair | naive | old | new |
 |---|---:|---:|---:|
-| NO3B1208__NO5D1211 | 401/2 | 405/2 | 403/2 |
+| NO3B1208__NO5D1211 | 401/2 | 402/2 | 403/2 |
 | NO3B1208__NO5D1311 | n/a | n/a | n/a |
-| NO3B1208__NO5E1209 | 401/51 | 405/51 | 403/51 |
+| NO3B1208__NO5E1209 | 401/51 | 402/51 | 403/51 |
 | JP44MONC__JP54MONC | n/a | n/a | n/a |
 | JP44MONC__JP54MOND | n/a | n/a | n/a |
 | JP34NC8G__JP54NC8J | n/a | n/a | n/a |
@@ -104,12 +104,12 @@ Absent-level isobath: components reconstruction/truth (fragmentation; more = con
 
 | coarse chart | naive | old | new |
 |---|---:|---:|---:|
-| NO3B1208 | 144439/355777 | 120199/422937 | 119039/422937 |
+| NO3B1208 | 144439/355777 | 120528/422937 | 119036/422937 |
 | JP44MONC | 14782/35348 | 10407/111051 | 10337/111051 |
 | JP34NC8G | 52910/96917 | 49507/166880 | 46661/166880 |
 | GR3CFQQK | 50851/140204 | 37366/204576 | 37285/204576 |
 | GR4APP12 | 30794/92890 | 23628/162809 | 23624/162809 |
-| AU439145 | 314850/559123 | 259864/642842 | 259331/642842 |
+| AU439145 | 314850/559123 | 259883/642842 | 259331/642842 |
 | US3EC08M | 313025/359314 | 296607/425742 | 296298/425742 |
 
 ## Axis 2 — depth guard: Band-5 SOUNDG RMSE (m), catastrophe tripwire only
@@ -124,9 +124,9 @@ Not a scored axis at this stage (DECISIONS 2026-12-04 staging amendment): baseli
 | JP44MONC__JP54MONC | n=0 | n=0 | n=0 |
 | JP44MONC__JP54MOND | n=0 | n=0 | n=0 |
 | JP34NC8G__JP54NC8J | 13.059 | 13.039 | 13.209 |
-| GR3CFQQK__GR5QQK08 | 7.156 | 6.468 | 6.507 |
+| GR3CFQQK__GR5QQK08 | 7.156 | 6.466 | 6.507 |
 | GR4APP12__GR5V6K03 | 8.231 | 7.534 | 7.439 |
-| AU439145__AU5HAS01 | 1.460 | 1.438 | 1.425 |
+| AU439145__AU5HAS01 | 1.460 | 1.400 | 1.425 |
 | AU439145__AU5HIN01 | 1.843 | 1.833 | 1.834 |
 | US3EC08M__US5BALAE | 1.011 | 0.994 | 0.994 |
 | US3EC08M__US5BALAF | 1.359 | 1.363 | 1.362 |
@@ -141,9 +141,9 @@ Ratio to naive:
 | JP44MONC__JP54MONC | 1.0000 | n=0 | n=0 |
 | JP44MONC__JP54MOND | 1.0000 | n=0 | n=0 |
 | JP34NC8G__JP54NC8J | 1.0000 | 0.9985 | 1.0115 |
-| GR3CFQQK__GR5QQK08 | 1.0000 | 0.9039 | 0.9093 |
+| GR3CFQQK__GR5QQK08 | 1.0000 | 0.9036 | 0.9093 |
 | GR4APP12__GR5V6K03 | 1.0000 | 0.9153 | 0.9038 |
-| AU439145__AU5HAS01 | 1.0000 | 0.9849 | 0.9760 |
+| AU439145__AU5HAS01 | 1.0000 | 0.9589 | 0.9760 |
 | AU439145__AU5HIN01 | 1.0000 | 0.9946 | 0.9951 |
 | US3EC08M__US5BALAE | 1.0000 | 0.9832 | 0.9832 |
 | US3EC08M__US5BALAF | 1.0000 | 1.0029 | 1.0022 |
@@ -158,9 +158,9 @@ Samples within 150 m of one of the variant's inserted vertices are `affected`; t
 | old | NO3B1208__NO5D1311 | 26: 17.827→17.061 | 227: 19.002→18.875 |
 | old | NO3B1208__NO5E1209 | 24: 22.413→20.507 | 407: 17.420→17.050 |
 | old | JP34NC8G__JP54NC8J | 2059: 15.380→15.315 | 1558: 9.127→9.205 |
-| old | GR3CFQQK__GR5QQK08 | 1194: 7.635→6.798 | 881: 6.451→5.991 |
+| old | GR3CFQQK__GR5QQK08 | 1194: 7.635→6.795 | 881: 6.451→5.991 |
 | old | GR4APP12__GR5V6K03 | 1434: 8.507→7.773 | 360: 7.021→6.496 |
-| old | AU439145__AU5HAS01 | 335: 1.359→1.329 | 82: 1.815→1.816 |
+| old | AU439145__AU5HAS01 | 335: 1.359→1.278 | 82: 1.815→1.816 |
 | old | AU439145__AU5HIN01 | 161: 1.614→1.588 | 188: 2.018→2.019 |
 | old | US3EC08M__US5BALAE | 116: 1.331→1.307 | 171: 0.718→0.707 |
 | old | US3EC08M__US5BALAF | 25: 1.296→1.229 | 523: 1.362→1.369 |
@@ -180,7 +180,7 @@ Samples within 150 m of one of the variant's inserted vertices are `affected`; t
 Promotion requires the objective axis to clear the noise floor on the frozen hold-out: the upper end of `shape_ci95` must be below 1.0 and no chart may be worse by more than 5%. The guard tripwire must also be clean (no measured cell above +2%). RMSE is not scored: it is the sanity check on the way in, and a discriminating instrument only in phase B. `shape_ci95` is a deterministic percentile bootstrap over coarse charts; `guard_ci95` resamples whole coarse-chart clusters because several truth cells share one coarse surface. Both use 10000 replicas and fixed seed 16720261208. Small chart counts make these intervals wide; that width is the promotion signal, not a reporting defect.
 
 ```
-VERDICT variant=old shape_geomean=0.9151 shape_ci95=[0.8455,0.9779] shape_signs better=6 worse=1 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=0.9701 guard_ci95=[0.9428,0.9883] guard_worst=1.0029 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=0 rule=MET
+VERDICT variant=old shape_geomean=0.9151 shape_ci95=[0.8455,0.9779] shape_signs better=6 worse=1 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=0.9675 guard_ci95=[0.9406,0.9848] guard_worst=1.0029 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=0 rule=MET
 VERDICT variant=new shape_geomean=0.9181 shape_ci95=[0.8367,0.9819] shape_signs better=6 worse=1 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=0.9698 guard_ci95=[0.9428,0.9891] guard_worst=1.0115 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=0 rule=MET
 CELLS present=36 of 36 failed=0
 ```

@@ -4444,11 +4444,11 @@ sounding: with no uncharted hollow the deepest point of a basin has to be a char
 1 m, as before. 81 vertices past a yielded bound, 591 with #267. The far change of the surface by a bed (8 m on US5AK1NB, #282) is 1.7 m at most. The angular patches that were there before #267 came from the clamp after the solve and
 are smooth now.
 
-**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/280/holdout/`. Against the plain TIN: **MET** (shape 0.918, interval 0.837 to 0.982, worst depth cell 1.012; the product before had 0.915). Against the product: **NOT MET**, no
-difference (1.003, interval 0.981 to 1.025; worst depth cell 1.013). No chart worse by more than 5%: GR4APP12 better by 5%, JP44MONC worse by 5%, JP34NC8G by 4%. The isobath drawn again bends less on all 7 charts and falls into 387 pieces
+**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/280/holdout/`. Against the plain TIN: **MET** (shape 0.918, interval 0.837 to 0.982, worst depth cell 1.012; the product before had 0.915). Against the product of master
+(`fb59bcdb`, without #270 and #280): **NOT MET**, no difference (1.003, interval 0.981 to 1.025; worst depth cell 1.018). No chart worse by more than 5%: GR4APP12 better by 5%, JP44MONC worse by 5%, JP34NC8G by 4%. The isobath drawn again bends less on all 7 charts and falls into 387 pieces
 instead of 398.
 
-**Hidden soundings.** 16 charts. Better by more than two standard errors on 8T62B201 (1.612 -> 1.556 m), JP44MONC and US5BALAF; worse on NO5D1211 (2.886 -> 2.982 m, 0.096 +- 0.044), where the largest error on the deep side falls from 7.7 to
+**Hidden soundings.** 16 charts, against the same master. Better by more than two standard errors on 8T62B201 (1.612 -> 1.556 m), JP44MONC and US5BALAF; worse on NO5D1211 (2.886 -> 2.982 m, 0.096 +- 0.044), where the largest error on the deep side falls from 7.7 to
 5.9 m. The rest is within two standard errors.
 
 **Time.** The new solves take 17 s on AU439145 and 17 s on NO3B1208, of 117 and 160 s for the whole build on a shared machine.

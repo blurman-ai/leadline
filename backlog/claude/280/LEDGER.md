@@ -25,3 +25,8 @@ NO3B1208, 9 and 7 on the 32 other charts.
 
 **Faults on the way.** The solve in bounds swung up behind the 200 m isobath of NO3B1208, 234 -> 165 m at (53980, 51377): capped by where the spline was. That cap and the rim of a hollow took turns for ever at one vertex of the same
 chart: the rim goes first.
+
+**#270 and #280 together.** This branch carries the final #270 (`3f92c8dd`). Its gate and its hidden soundings had not been run on its final code: the numbers in `holdout/` and in `DECISIONS.md` are for both tickets against `fb59bcdb`, which
+has neither. The final #270 changes 6 charts of 35 against the state before the merge (AU439145, NO3B1208, US3EC08M, NO5E1209, GR3CFQQK, AU5HAS01), 262 vertices, 0.10 m at most; gate cells of those coarse charts and the hidden soundings of
+AU5HAS01 were run again, all others have the same surface bit for bit. The product of master differs from the first #270 on 11 charts; their cells were run again too. The table of pits is the same with master in the place of "#267, #270".
+Humps of more than 1 m behind a line, 32 charts: 2 in master, 7 now; most come from the shoal ramps of #270, which go to the next shallower level by design.

@@ -87,9 +87,9 @@ Absent-level isobath: components reconstruction/truth (fragmentation; more = con
 
 | pair | naive | new |
 |---|---:|---:|
-| NO3B1208__NO5D1211 | 405/2 | 403/2 |
+| NO3B1208__NO5D1211 | 402/2 | 403/2 |
 | NO3B1208__NO5D1311 | n/a | n/a |
-| NO3B1208__NO5E1209 | 405/51 | 403/51 |
+| NO3B1208__NO5E1209 | 402/51 | 403/51 |
 | JP44MONC__JP54MONC | n/a | n/a |
 | JP44MONC__JP54MOND | n/a | n/a |
 | JP34NC8G__JP54NC8J | n/a | n/a |
@@ -104,12 +104,12 @@ Absent-level isobath: components reconstruction/truth (fragmentation; more = con
 
 | coarse chart | naive | new |
 |---|---:|---:|
-| NO3B1208 | 120199/422937 | 119039/422937 |
+| NO3B1208 | 120528/422937 | 119036/422937 |
 | JP44MONC | 10407/111051 | 10337/111051 |
 | JP34NC8G | 49507/166880 | 46661/166880 |
 | GR3CFQQK | 37366/204576 | 37285/204576 |
 | GR4APP12 | 23628/162809 | 23624/162809 |
-| AU439145 | 259864/642842 | 259331/642842 |
+| AU439145 | 259883/642842 | 259331/642842 |
 | US3EC08M | 296607/425742 | 296298/425742 |
 
 ## Axis 2 — depth guard: Band-5 SOUNDG RMSE (m), catastrophe tripwire only
@@ -124,9 +124,9 @@ Not a scored axis at this stage (DECISIONS 2026-12-04 staging amendment): baseli
 | JP44MONC__JP54MONC | n=0 | n=0 |
 | JP44MONC__JP54MOND | n=0 | n=0 |
 | JP34NC8G__JP54NC8J | 13.039 | 13.209 |
-| GR3CFQQK__GR5QQK08 | 6.468 | 6.507 |
+| GR3CFQQK__GR5QQK08 | 6.466 | 6.507 |
 | GR4APP12__GR5V6K03 | 7.534 | 7.439 |
-| AU439145__AU5HAS01 | 1.438 | 1.425 |
+| AU439145__AU5HAS01 | 1.400 | 1.425 |
 | AU439145__AU5HIN01 | 1.833 | 1.834 |
 | US3EC08M__US5BALAE | 0.994 | 0.994 |
 | US3EC08M__US5BALAF | 1.363 | 1.362 |
@@ -141,9 +141,9 @@ Ratio to naive:
 | JP44MONC__JP54MONC | 1.0000 | n=0 |
 | JP44MONC__JP54MOND | 1.0000 | n=0 |
 | JP34NC8G__JP54NC8J | 1.0000 | 1.0130 |
-| GR3CFQQK__GR5QQK08 | 1.0000 | 1.0060 |
+| GR3CFQQK__GR5QQK08 | 1.0000 | 1.0063 |
 | GR4APP12__GR5V6K03 | 1.0000 | 0.9874 |
-| AU439145__AU5HAS01 | 1.0000 | 0.9910 |
+| AU439145__AU5HAS01 | 1.0000 | 1.0179 |
 | AU439145__AU5HIN01 | 1.0000 | 1.0005 |
 | US3EC08M__US5BALAE | 1.0000 | 1.0000 blind |
 | US3EC08M__US5BALAF | 1.0000 | 0.9993 |
@@ -158,9 +158,9 @@ Samples within 150 m of one of the variant's inserted vertices are `affected`; t
 | new | NO3B1208__NO5D1311 | 26: 17.061→17.061 | 227: 18.875→18.875 |
 | new | NO3B1208__NO5E1209 | 24: 20.507→20.507 | 407: 17.050→17.050 |
 | new | JP34NC8G__JP54NC8J | 2059: 15.315→15.440 | 1558: 9.205→9.485 |
-| new | GR3CFQQK__GR5QQK08 | 1194: 6.798→6.862 | 881: 5.991→5.993 |
+| new | GR3CFQQK__GR5QQK08 | 1194: 6.795→6.862 | 881: 5.991→5.993 |
 | new | GR4APP12__GR5V6K03 | 1434: 7.773→7.658 | 360: 6.496→6.496 |
-| new | AU439145__AU5HAS01 | 335: 1.329→1.312 | 82: 1.816→1.816 |
+| new | AU439145__AU5HAS01 | 335: 1.278→1.312 | 82: 1.816→1.816 |
 | new | AU439145__AU5HIN01 | 161: 1.588→1.589 | 188: 2.019→2.019 |
 | new | US3EC08M__US5BALAE | 116: 1.307→1.307 | 171: 0.707→0.707 |
 | new | US3EC08M__US5BALAF | 25: 1.229→1.227 | 523: 1.369→1.368 |
@@ -170,6 +170,6 @@ Samples within 150 m of one of the variant's inserted vertices are `affected`; t
 Promotion requires the objective axis to clear the noise floor on the frozen hold-out: the upper end of `shape_ci95` must be below 1.0 and no chart may be worse by more than 5%. The guard tripwire must also be clean (no measured cell above +2%). RMSE is not scored: it is the sanity check on the way in, and a discriminating instrument only in phase B. `shape_ci95` is a deterministic percentile bootstrap over coarse charts; `guard_ci95` resamples whole coarse-chart clusters because several truth cells share one coarse surface. Both use 10000 replicas and fixed seed 16720261208. Small chart counts make these intervals wide; that width is the promotion signal, not a reporting defect.
 
 ```
-VERDICT variant=new shape_geomean=1.0033 shape_ci95=[0.9808,1.0254] shape_signs better=4 worse=3 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=0.9997 guard_ci95=[0.9954,1.0045] guard_worst=1.0130 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=4 rule=NOT MET
+VERDICT variant=new shape_geomean=1.0033 shape_ci95=[0.9808,1.0254] shape_signs better=4 worse=3 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=1.0024 guard_ci95=[0.9972,1.0076] guard_worst=1.0179 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=4 rule=NOT MET
 CELLS present=24 of 24 failed=0
 ```
