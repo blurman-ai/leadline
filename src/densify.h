@@ -91,7 +91,7 @@ struct SurfaceBuild
   std::vector<std::uint8_t> heightEvidence; // height_evidence bits where the method audits them
   std::vector<char> bedNode;                // 1 where the bed of a channel was inserted (#258), or empty
   std::shared_ptr<const C1Surface> c1;      // #229 crease-aware C1 surface when applicable
-  ChartForms forms;                         // #289 what the surface was built on (tension surface)
+  ChartForms forms;                         // #289 the forms of the chart (tension, canonical, clough-tocher)
   std::vector<ThalwegLine> thalwegs;        // #118 channels, bays and side valleys (tension surface)
 };
 

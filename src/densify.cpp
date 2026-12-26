@@ -772,23 +772,31 @@ std::string canonicalTensionDetail(const SchedulerStats &st, const TensionSurfac
          boundedSolveDetail(ts);
 }
 
-SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
+void takeHeights(const TensionSurfaceResult &heights, SurfaceBuild &out)
 {
-  const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
-  if (params.scheduler.localRelax)
-  {
-    return loopRelaxedEntry(canonical, chart, params);
-  }
-  const BaseTin base = buildBaseTin(chart);
-  const TensionSurfaceResult heights =
-      solveCanonicalProductHeights(canonical, base.tin, chart, classifyChart(base.tin, chart), params.tension);
-  SurfaceBuild out;
-  out.originalNodeCount = canonical.originalNodeCount;
-  out.detail = canonicalTensionDetail(canonical.stats, heights.stats);
   out.input = heights.input;
   out.tin = heights.tin;
   out.tensionStats = heights.stats;
   out.heightEvidence = heights.heightEvidence;
+}
+
+SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
+{
+  const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
+  const BaseTin base = buildBaseTin(chart);
+  ChartForms forms = classifyChart(base.tin, chart);
+  if (params.scheduler.localRelax)
+  {
+    SurfaceBuild relaxed = loopRelaxedEntry(canonical, chart, params);
+    relaxed.forms = std::move(forms);
+    return relaxed;
+  }
+  const TensionSurfaceResult heights = solveCanonicalProductHeights(canonical, base.tin, chart, forms, params.tension);
+  SurfaceBuild out;
+  out.forms = std::move(forms);
+  out.originalNodeCount = canonical.originalNodeCount;
+  out.detail = canonicalTensionDetail(canonical.stats, heights.stats);
+  takeHeights(heights, out);
   const CanonicalHeightEvidenceCounts hc = countCanonicalHeightEvidence(out);
   out.detail += ", height-src dean " + std::to_string(hc.dean) + "/coarse-p1 " + std::to_string(hc.coarseP1) +
                 "/hormann " + std::to_string(hc.hormann) + "/closed-pocket " + std::to_string(hc.closedPocket);
@@ -850,7 +858,9 @@ std::string c1DetailTail(const C1Surface &c1)
 SurfaceBuild buildC1Entry(const SparseChart &chart, const SurfaceParams &params)
 {
   const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
+  const BaseTin base = buildBaseTin(chart);
   SurfaceBuild out;
+  out.forms = classifyChart(base.tin, chart);
   out.originalNodeCount = canonical.originalNodeCount;
   if (params.scheduler.localRelax)
   {
@@ -861,13 +871,9 @@ SurfaceBuild buildC1Entry(const SparseChart &chart, const SurfaceParams &params)
   }
   else
   {
-    const BaseTin base = buildBaseTin(chart);
     const TensionSurfaceResult heights =
-        solveCanonicalProductHeights(canonical, base.tin, chart, classifyChart(base.tin, chart), params.tension);
-    out.input = heights.input;
-    out.tin = heights.tin;
-    out.tensionStats = heights.stats;
-    out.heightEvidence = heights.heightEvidence;
+        solveCanonicalProductHeights(canonical, base.tin, chart, out.forms, params.tension);
+    takeHeights(heights, out);
     out.detail = "c1 tension inserted " + std::to_string(canonical.stats.inserted);
   }
   out.c1 = std::make_shared<C1Surface>(
