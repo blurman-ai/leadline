@@ -4392,7 +4392,7 @@ The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. 
 
 **Shared isobath endpoints (accepted effect of `#209`).** Where a new bare shore edge shares a vertex with a charted isobath, `addNode` keeps the shallower depth. Script count across the 14 ticket charts: `+665` newly replaced endpoints (`US5HPWCM +4`, `RU5NTL01 +37`, `JP34NC8G +17`), largest drop `10.0 m` (`10 → 0`, `20 → 10`), shallower only.
 
-**Partial overlaps.** Collinear partial overlaps between `LAND` and `DEPARE`/`WALL` are counted exactly in `__int128` (`partial-shore` in `densify` summary); partial overlaps with `WALL` never emit duplicate constraints. All 29 checked charts report `partial-shore 0`.
+**Partial overlaps.** Collinear partial overlaps between `LAND` and `DEPARE`/`WALL` are counted exactly in `__int128` (`partial-shore` in `densify` summary); partial overlaps with `WALL` never emit duplicate constraints (known limit: the uncovered tail, e.g. `(5,0)-(10,0)` when `WALL` is `(0,0)-(5,0)`, stays unconstrained, as in `master`). All 29 checked charts report `partial-shore 0`.
 
 **Public source.** IHO S-57 Appendix B.1 Annex A (UOC Ed. 4.3.0), Group 1 ("Skin of the Earth"), §4.5 (`COALNE`/`SLCONS`), and `DRVAL1` (minimum depth of depth area).
 
