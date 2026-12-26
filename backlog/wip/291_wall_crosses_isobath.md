@@ -132,3 +132,34 @@ Why Option 1:
 - `tools/s57_slcons.py` does not emit submerged (`WATLEV=3`) `SLCONS` parts as hard dry walls, covered by tests.
 - All 7 charts are re-converted from raw S-57 `.000` and pass `delaunayConstrained` with 0 crossing constraints and
   the #129 guard unchanged.
+
+## Implementation (2026-12-26)
+
+- **Filter (`tools/s57_slcons.py`):** added `watlev_number` and `is_submerged_slcons` (`WATLEV=3`); extended
+  `is_hard_wall_slcons_part(catslc, geom_type, watlev=None)` so `WATLEV=3` is excluded for both lines and polygons,
+  while `WATLEV=2`, `4`, and missing keep existing behavior (dry `CATSLC=4` polygons stay walls).
+- **Ingesters (`tools/enc_to_chart.py`, `tools/ingest_s57.py`):** read `WATLEV` from `SLCONS`, pass it into the shared
+  filter, and count/print skipped submerged objects (`ignored_submerged_watlev3`).
+- **Tests (`tests/s57_slcons_test.py`):** added test-first coverage for `WATLEV=3` lines/polygons skipped and
+  `WATLEV=2`/`4`/missing kept.
+- **Re-conversion of the 7 US charts (scratch only; existing `.chart` untouched):** diff shows **only** removed
+  `WALL QUAY` blocks (`non_quay=0`, `added=0` on all 7) and `collapsed=0`:
+  - `US5FAVCB`: 8 removed (8 rows/8 lines), `leadline densify` exit=0, 10 levels / 6185 segs, `dangling_interior_ends=0 isobath_on_land=0`
+  - `US5MD1EC`: 10 removed (10/10), exit=0, 34 levels / 47296 segs, `dangling_interior_ends=0 isobath_on_land=0`
+  - `US5ME1KO`: 7 removed (7/7), exit=0, 23 levels / 39920 segs, `dangling_interior_ends=0 isobath_on_land=0`
+  - `US5NYCKG`: 5 removed (3/5), exit=0, 17 levels / 2476 segs, `dangling_interior_ends=0 isobath_on_land=0`
+  - `US5NYCLG`: 4 removed (4/4), exit=0, 37 levels / 14659 segs, `dangling_interior_ends=0 isobath_on_land=0`
+  - `US5NYCMG`: 1 removed (1/1), exit=0, 38 levels / 28948 segs, `dangling_interior_ends=0 isobath_on_land=0`
+  - `US5PSMCC`: 3 removed (3/3), exit=0, 20 levels / 31687 segs, `dangling_interior_ends=0 isobath_on_land=0`
+- **Tracked `.chart` status:** only 2 real `.chart` files (`tests/fixtures/real/enc_us5ny1cm_*.chart`) and 59 synthetic
+  fixtures are tracked in git; neither the 7 `demo259` charts nor the 27 `crossband` charts are tracked.
+- **Corpus `.000` scan (`data/enc/crossband/`, 27 cells):** 11 cells contain `WATLEV=3` `SLCONS`:
+  `GR3CFQQK` (2), `GR5QQK08` (3), `JP34NC8G` (3), `JP44MONC` (4), `JP54MOND` (1), `JP54NC8H` (1), `JP54NC8J` (6),
+  `RU5NTL01` (4), `US3EC08M` (21), `US5BALAD` (1), `US5BALAF` (15). Only **`US5BALAF`** drops a previously emitted hard
+  wall (1 `CATSLC=4` `WATLEV=3` polygon); the others are non-wall `CATSLC` or `CATSLC=4` lines already skipped by #194.
+  Re-converted 3 cells to scratch (`US5BALAF`, `US3EC08M`, `JP44MONC`): all `collapsed=0`; differences vs the older
+  pre-#192 `.chart` files are wall type headers (`WALL <n>` → `WALL COASTLINE`/`WALL QUAY`) plus the 1 dropped
+  submerged polygon in `US5BALAF`.
+- **Visual check:** inspected before/after close-up of `US5NYCMG wall[24]` (`RCID=12`, scratch PNG); the submerged
+  red `WALL QUAY 3m` crossing the 2–7 m slope is removed while all contours, soundings (`1, 1.8, 1.9 m`), `LNDARE`,
+  and `WALL COASTLINE` stay exact.
