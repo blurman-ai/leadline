@@ -105,6 +105,7 @@ FgbIsoline sampleLine()
   line.level = 12.5;
   line.synthetic = true;
   line.confidence = 0.75;
+  line.evidence = "assumed";
   line.parts = {{{0.0, 0.0}, {10.0, 0.0}, {10.0, 5.0}}, {{20.0, 2.0}, {30.0, 4.0}}};
   return line;
 }
@@ -142,11 +143,11 @@ LL_TEST(fgb_header_schema_georef_and_envelope)
   CHECK(readF64(*h.buf, env + 8) == 0.0);
   CHECK(readF64(*h.buf, env + 16) == 30.0);
   CHECK(readF64(*h.buf, env + 24) == 5.0);
-  REQUIRE(h.vectorLen(7) == 3);
+  REQUIRE(h.vectorLen(7) == 5);
   const std::size_t columns = h.vectorData(7);
-  const char *names[3] = {"level", "synthetic", "confidence"};
-  const unsigned types[3] = {10, 2, 9};
-  for (std::size_t i = 0; i < 3; ++i)
+  const char *names[5] = {"level", "synthetic", "confidence", "evidence", "min_confidence"};
+  const unsigned types[5] = {10, 2, 9, 11, 9};
+  for (std::size_t i = 0; i < 5; ++i)
   {
     const std::size_t elem = columns + i * 4;
     const FbTableView column{h.buf, elem + readU32(*h.buf, elem)};
@@ -181,7 +182,7 @@ LL_TEST(fgb_feature_geometry_and_properties_roundtrip)
     CHECK(readF64(fb, xy + i * 8) == expected[i]);
   }
   const std::size_t propsVec = feature.indirect(1);
-  REQUIRE(readU32(fb, propsVec) == 19);
+  REQUIRE(readU32(fb, propsVec) == 38);
   const std::size_t p = propsVec + 4;
   CHECK(readU16(fb, p) == 0);
   CHECK(readF64(fb, p + 2) == line.level);
@@ -189,6 +190,11 @@ LL_TEST(fgb_feature_geometry_and_properties_roundtrip)
   CHECK(static_cast<unsigned char>(fb[p + 12]) == 1);
   CHECK(readU16(fb, p + 13) == 2);
   CHECK(std::fabs(readF32(fb, p + 15) - static_cast<float>(line.confidence)) < 1e-7);
+  CHECK(readU16(fb, p + 19) == 3);
+  REQUIRE(readU32(fb, p + 21) == 7);
+  CHECK(fb.substr(p + 25, 7) == line.evidence);
+  CHECK(readU16(fb, p + 32) == 4);
+  CHECK(std::fabs(readF32(fb, p + 34) - static_cast<float>(line.minConfidence)) < 1e-7);
 }
 
 LL_TEST(fgb_output_is_deterministic_and_validates_parts)

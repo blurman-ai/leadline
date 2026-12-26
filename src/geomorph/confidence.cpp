@@ -1,18 +1,20 @@
 #include "geomorph/confidence.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <functional>
+#include <future>
+#include <limits>
 #include <map>
 #include <stdexcept>
 #include <utility>
 
-#include "cdt.h"
-#include "cdt_input.h"
-#include "dcel.h"
-#include "interpolate/height_evidence.h"
+#include "chart_quantizer.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
+#include "land_mask.h"
 #include "tin_build.h"
 #include "tin_face.h"
 
@@ -44,20 +46,6 @@ double distanceTo(const SegmentIndex &index, const Vec2 &p)
   return std::hypot(nearest[0] - p[0], nearest[1] - p[1]);
 }
 
-double directionAmbiguity(const Vec2 &q, const Vec2 &near1, const Vec2 &near2)
-{
-  const Vec2 v1{near1[0] - q[0], near1[1] - q[1]};
-  const Vec2 v2{near2[0] - q[0], near2[1] - q[1]};
-  const double len1 = std::hypot(v1[0], v1[1]);
-  const double len2 = std::hypot(v2[0], v2[1]);
-  if (len1 == 0.0 || len2 == 0.0)
-  {
-    return 0.0; // on a constraint direction cannot reduce confidence below the exact-data value
-  }
-  const double cosine = (v1[0] * v2[0] + v1[1] * v2[1]) / (len1 * len2);
-  return std::clamp((cosine + 1.0) / 2.0, 0.0, 1.0);
-}
-
 std::vector<std::pair<Vec2, Vec2>> worldSegmentPairs(const std::vector<std::pair<Point, Point>> &segments,
                                                      const Quantizer &q)
 {
@@ -83,26 +71,9 @@ std::map<double, std::vector<std::pair<Point, Point>>> contourSegmentsByLevel(co
   return byLevel;
 }
 
-void appendDataGeometry(const CdtInput &input, int originalNodeCount, const Quantizer &q,
-                        std::vector<std::pair<Vec2, Vec2>> &out)
+double densityFallbackWidthM(const CdtInput &input, const Quantizer &q)
 {
-  for (const ConstraintSegment &c : input.constraints)
-  {
-    const Point &a = input.nodes[static_cast<std::size_t>(c.u)];
-    const Point &b = input.nodes[static_cast<std::size_t>(c.v)];
-    out.push_back({worldPoint(q, a), worldPoint(q, b)});
-  }
-  const int n = std::min(originalNodeCount, static_cast<int>(input.nodes.size()));
-  for (int i = 0; i < n; ++i)
-  {
-    const Vec2 p = worldPoint(q, input.nodes[static_cast<std::size_t>(i)]);
-    out.push_back({p, p}); // point data (soundings/contour vertices) as degenerate segments
-  }
-}
-
-double densityFallbackWidthM(const CdtInput &input, int originalNodeCount, const Quantizer &q)
-{
-  const int n = std::min(originalNodeCount, static_cast<int>(input.nodes.size()));
+  const int n = static_cast<int>(input.nodes.size());
   if (n < 2)
   {
     return 1.0;
@@ -182,241 +153,275 @@ double confidenceAt(const TinField &tin, int face, Point q, double dRef)
 namespace
 {
 
-std::vector<int> firstIncidentFaces(const TinField &tin)
+// A hundredth inside the limits, so that no rounding in an output moves a number out of its class.
+constexpr double kMostBounded = 0.99 * kSureConfidence;
+constexpr double kLeastBounded = 1.01 * kBoundedConfidence;
+constexpr double kMostAssumed = 0.99 * kBoundedConfidence;
+
+double mostOf(EvidenceClass evidence)
 {
-  std::vector<int> incident(tin.ct.mesh.vertices.size(), -1);
-  for (int f = 0; f < static_cast<int>(tin.ct.mesh.triangles.size()); ++f)
-  {
-    const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
-    for (const int v : {t.a, t.b, t.c})
-    {
-      if (incident[static_cast<std::size_t>(v)] < 0)
-      {
-        incident[static_cast<std::size_t>(v)] = f;
-      }
-    }
-  }
-  return incident;
+  constexpr std::array<double, 4> kMost = {kMostAssumed, kMostBounded, 1.0, 1.0};
+  return kMost.at(static_cast<std::size_t>(evidence));
 }
 
-// Depth interval between the two charted rungs bracketing z; false outside the chart ladder.
-bool levelIntervalContaining(const std::vector<double> &levels, double z, double &interval)
+bool touchesLimited(const TinField &tin, int face)
 {
-  if (levels.size() < 2 || z < levels.front() || z > levels.back())
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const auto is = [&](int v) { return tin.limited[static_cast<std::size_t>(v)] != 0; };
+  return !tin.limited.empty() && (is(t.a) || is(t.b) || is(t.c));
+}
+
+double chartReferenceWidthM(const SparseChart &chart, const CdtInput &input, const Quantizer &quant)
+{
+  const std::map<double, std::vector<std::pair<Point, Point>>> byLevel = contourSegmentsByLevel(chart);
+  const std::vector<double> levels = strip_detail::ladderLevels(chart);
+  std::vector<SegmentIndex> index(levels.size());
+  for (std::size_t i = 0; i < levels.size(); ++i)
   {
-    return false;
+    const auto it = byLevel.find(levels[i]);
+    if (it != byLevel.end())
+    {
+      index[i].build(worldSegmentPairs(it->second, quant));
+    }
   }
-  std::size_t upper = 1;
-  while (upper < levels.size() && z > levels[upper])
-  {
-    ++upper;
-  }
-  if (upper >= levels.size())
-  {
-    upper = levels.size() - 1;
-  }
-  interval = levels[upper] - levels[upper - 1];
-  return interval > 0.0;
+  const double stripMedian = medianStripWidthM(byLevel, levels, index, quant);
+  return stripMedian > 0.0 ? stripMedian : densityFallbackWidthM(input, quant);
+}
+
+// Depth accuracy of ZOC A2 and B (IHO S-57 Ed. 3.1, attribute CATZOC): 1 m and 2 % of the depth.
+double zoneOfConfidenceB(double depth) { return 1.0 + 0.02 * std::abs(depth); }
+
+PlaceConfidence least(const PlaceConfidence &a, const PlaceConfidence &b)
+{
+  return {std::min(a.value, b.value), std::min(a.evidence, b.evidence)};
+}
+
+// The greatest spacing of registered depths that a survey may have, 3 depths or 25 m (IHO S-44 Ed. 6.1.0, 3.5.2; Ed. 5,
+// Table 1, Order 1b).
+double surveySpacingM(double depth) { return std::max(25.0, 3.0 * std::abs(depth)); }
+
+// The support points of the neatline carry a depth that nobody measured.
+SparseChart observed(const SparseChart &chart)
+{
+  SparseChart out = chart;
+  std::erase_if(out.soundings, [](const Sounding &s) { return s.role != SoundingRole::Cartographic; });
+  return out;
+}
+
+Point gridPoint(const Vec2 &g)
+{
+  return {static_cast<std::int64_t>(std::llround(g[0])), static_cast<std::int64_t>(std::llround(g[1]))};
+}
+
+double gaussian(double distanceM, double scaleM)
+{
+  return distanceM < 0.0 ? 0.0 : std::exp(-std::pow(distanceM / scaleM, 2.0));
 }
 
 } // namespace
 
-ConfidenceField::ConfidenceField(const SparseChart &chart, const CdtInput &input, int originalNodeCount)
-    : quant_(chart.scaleX, chart.scaleY, chart.originX, chart.originY), originalNodeCount_(originalNodeCount)
+ConfidenceField::ConfidenceField(const SparseChart &chart) : quant_(quantizerFromChart(chart)), evidence_(chart)
 {
-  std::vector<std::pair<Vec2, Vec2>> dataSegments;
-  appendDataGeometry(input, originalNodeCount_, quant_, dataSegments);
-  dataIndex_.build(dataSegments);
-
-  const std::map<double, std::vector<std::pair<Point, Point>>> byLevel = contourSegmentsByLevel(chart);
-  levels_ = strip_detail::ladderLevels(chart);
-  levelIndex_.resize(levels_.size());
-  for (std::size_t i = 0; i < levels_.size(); ++i)
-  {
-    const auto it = byLevel.find(levels_[i]);
-    if (it != byLevel.end())
-    {
-      levelIndex_[i].build(worldSegmentPairs(it->second, quant_));
-    }
-  }
-
-  const double stripMedian = medianStripWidthM(byLevel, levels_, levelIndex_, quant_);
-  referenceWidthM_ = stripMedian > 0.0 ? stripMedian : densityFallbackWidthM(input, originalNodeCount_, quant_);
-
-  hasFreeNodes_ = static_cast<int>(input.nodes.size()) > originalNodeCount_;
-  if (hasFreeNodes_)
-  {
-    const CdtInput base = cdtInputFromChart(chart);
-    ConstrainedTriangulation ct = delaunayConstrained(base.nodes, base.constraints);
-    originalTin_ = buildTinField(std::move(ct), base.depth);
-    originalDcel_ = buildDcel(originalTin_.ct);
-  }
+  const SparseChart seen = observed(chart);
+  const CdtInput base = cdtInputFromChart(seen);
+  referenceWidthM_ = chartReferenceWidthM(chart, base, quant_);
+  originalTin_ = buildTinField(delaunayConstrained(base.nodes, base.constraints), base.depth);
+  originalDcel_ = buildDcel(originalTin_.ct);
+  triangles_ = ChartedTriangles(seen, originalTin_, originalDcel_, quant_);
 }
 
-bool ConfidenceField::stripWidthAt(Vec2 qWorld, double depth, double &widthM, double &dirAmbiguity) const
+// How far the data hold there; under kSureConfidence where no charted depth is right there.
+double ConfidenceField::hold(const DepthEvidence &e, double nearestM, std::array<double, 2> inside,
+                             Cursor &cursor) const
 {
-  dirAmbiguity = 1.0;
-  if (levels_.size() < 2 || depth < levels_.front() || depth > levels_.back())
+  const double width = e.widthM > 0.0 ? e.widthM * referenceWidthM_ / (e.widthM + referenceWidthM_) : referenceWidthM_;
+  const double sounding = gaussian(e.soundingM, width);
+  // Where the chart's own triangle is flat between lines, the depth ignores the sounding next to it.
+  const bool bounded = e.ground == EvidenceClass::Bounded;
+  const bool atSounding = e.soundingM >= 0.0 && e.soundingM <= kSoundingSpotM && sounding >= kSureConfidence &&
+                          (bounded || !isUnsoundedFlat(inside, cursor));
+  const double lines =
+      bounded ? gaussian(nearestM, e.widthM > 0.0 ? std::min(e.widthM, referenceWidthM_) : referenceWidthM_) : 0.0;
+  return std::max(lines, atSounding ? sounding : 0.0);
+}
+
+PlaceConfidence ConfidenceField::between(EvidenceClass evidence, double nearestM, int chartFace) const
+{
+  const double gap = chartFace < 0 ? 0.0 : triangles_.gapM(chartFace);
+  const double closeness = gap > 0.0 ? 1.0 - std::min(2.0 * nearestM / gap, 1.0) : 0.0;
+  const bool bounded = evidence == EvidenceClass::Bounded;
+  const double bottom = bounded ? kLeastBounded : kLeast;
+  const double top = bounded ? kMostBounded : kMostAssumed;
+  return {bottom + closeness * (top - bottom), evidence};
+}
+
+PlaceConfidence ConfidenceField::at(const TinField &tin, int face, std::array<double, 2> qGrid, double depth,
+                                    Cursor &cursor) const
+{
+  // A sixteenth of the way to the centroid is off any line that the point lies on, on the side of the face.
+  const Point c = faceCentroid(tin, face);
+  const Vec2 inside{qGrid[0] + (static_cast<double>(c.x) - qGrid[0]) / 16.0,
+                    qGrid[1] + (static_cast<double>(c.y) - qGrid[1]) / 16.0};
+  const DepthEvidence e = evidence_.at(qGrid, inside, cursor.evidence);
+  const double nearest = std::min(e.soundingM >= 0.0 ? e.soundingM : std::numeric_limits<double>::infinity(),
+                                  e.isobathM >= 0.0 ? e.isobathM : std::numeric_limits<double>::infinity());
+  const int onChart = chartFace(gridPoint(inside), cursor);
+  // On a charted sounding or isobath the distance is exactly 0, found on the grid and not in metres.
+  if (nearest > 0.0 && touchesLimited(tin, face))
+  {
+    return between(EvidenceClass::Assumed, nearest, onChart);
+  }
+  const double miss = possibleMissM({qGrid, inside, depth}, e, nearest, cursor) / zoneOfConfidenceB(depth);
+  const double spacing = surveySpacingM(depth);
+  const double here = std::min(hold(e, nearest, inside, cursor) / (1.0 + miss * miss), spacing / (spacing + nearest));
+  if (here >= kSureConfidence)
+  {
+    return {here, EvidenceClass::Measured};
+  }
+  // A surface more than a whole step off the chart's own depth is outside the two isobaths (#208).
+  const bool betweenLines =
+      e.ground == EvidenceClass::Bounded &&
+      (onChart < 0 || std::abs(depth - baryDepth(originalTin_, onChart, gridPoint(qGrid))) <= e.stepM);
+  const bool bounded = betweenLines || (onChart >= 0 && triangles_.isBounded(onChart));
+  return between(bounded ? EvidenceClass::Bounded : EvidenceClass::Assumed, nearest, onChart);
+}
+
+int ConfidenceField::chartFace(Point p, Cursor &cursor) const
+{
+  const int face = locateFace(originalDcel_, p, cursor.chart);
+  cursor.chart = face < 0 ? cursor.chart : face;
+  return face;
+}
+
+bool ConfidenceField::isUnsoundedFlat(std::array<double, 2> qGrid, Cursor &cursor) const
+{
+  const int face = chartFace(gridPoint(qGrid), cursor);
+  if (face < 0)
   {
     return false;
   }
-  std::size_t upper = 1;
-  while (upper < levels_.size() && depth > levels_[upper])
-  {
-    ++upper;
-  }
-  if (upper >= levels_.size())
-  {
-    upper = levels_.size() - 1;
-  }
-  const std::size_t lower = upper - 1;
-  Vec2 near1{};
-  Vec2 near2{};
-  if (!levelIndex_[lower].nearest(qWorld, near1) || !levelIndex_[upper].nearest(qWorld, near2))
-  {
-    return false;
-  }
-  const double d1 = std::hypot(near1[0] - qWorld[0], near1[1] - qWorld[1]);
-  const double d2 = std::hypot(near2[0] - qWorld[0], near2[1] - qWorld[1]);
-  widthM = std::max(1e-9, d1 + d2);
-  dirAmbiguity = directionAmbiguity(qWorld, near1, near2);
-  return true;
+  const Triangle &t = originalTin_.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const auto a = static_cast<std::size_t>(t.a);
+  const auto b = static_cast<std::size_t>(t.b);
+  const auto c = static_cast<std::size_t>(t.c);
+  return originalTin_.depth[a] == originalTin_.depth[b] && originalTin_.depth[b] == originalTin_.depth[c] &&
+         !triangles_.isSounding(t.a) && !triangles_.isSounding(t.b) && !triangles_.isSounding(t.c);
 }
 
-double ConfidenceField::morphologyAmbiguity(const TinField &tin, int face, double depth,
-                                            double directionAmbiguity) const
+// Metres of depth per metre in the plane of one of the chart's own triangles.
+double ConfidenceField::chartSlope(int face) const
 {
-  if (levels_.size() < 2 || depth < levels_.front() || depth > levels_.back())
-  {
-    return 1.0;
-  }
-  const std::array<double, 3> z = faceDepths(tin, face);
-  const double zmin = std::min({z[0], z[1], z[2]});
-  const double zmax = std::max({z[0], z[1], z[2]});
-  for (std::size_t i = 0; i + 1 < levels_.size(); ++i)
-  {
-    if (zmin >= levels_[i] && zmax <= levels_[i + 1])
-    {
-      return directionAmbiguity; // one strip bracket; directional rung geometry carries morphology ambiguity
-    }
-  }
-  for (std::size_t i = 0; i + 2 < levels_.size(); ++i)
-  {
-    if (zmin >= levels_[i] && zmax <= levels_[i + 2])
-    {
-      return std::max(0.5, directionAmbiguity); // one bracket boundary crosses the face: mixed assignment
-    }
-  }
-  return 1.0;
+  const P1Triangle t = faceTriangle(originalTin_, face);
+  const Vec2 a = worldPoint(quant_, t.a);
+  const Vec2 b = worldPoint(quant_, t.b);
+  const Vec2 c = worldPoint(quant_, t.c);
+  const Vec2 u{b[0] - a[0], b[1] - a[1]};
+  const Vec2 v{c[0] - a[0], c[1] - a[1]};
+  const double area = u[0] * v[1] - u[1] * v[0];
+  const double zu = t.zb - t.za;
+  const double zv = t.zc - t.za;
+  return std::hypot(zu * v[1] - zv * u[1], zv * u[0] - zu * v[0]) / std::abs(area);
 }
 
-double ConfidenceField::atGrid(const TinField &tin, int face, std::array<double, 2> qGrid, double depth) const
+// What the chart's own slope makes of the distance to the nearest charted depth and of its error in position, and how
+// far the surface leaves the chart's own linear depth. Outside the triangulation the chart says neither.
+double ConfidenceField::possibleMissM(const Place &place, const DepthEvidence &e, double nearestM, Cursor &cursor) const
 {
-  const Vec2 qWorld = worldPoint(quant_, qGrid[0], qGrid[1]);
-  const double d = distanceTo(dataIndex_, qWorld);
-  if (d < 0.0)
-  {
-    throw std::invalid_argument("confidence field has no original chart data");
-  }
-  if (d == 0.0)
-  {
-    return 1.0;
-  }
-  double width = referenceWidthM_;
-  double direction = 1.0;
-  if (!stripWidthAt(qWorld, depth, width, direction))
-  {
-    width = referenceWidthM_;
-  }
-  const double scale = std::max(1e-9, width * referenceWidthM_ / (width + referenceWidthM_));
-  const double ambiguity = morphologyAmbiguity(tin, face, depth, direction);
-  const double r = d / scale;
-  return std::exp(-(1.0 + ambiguity) * r * r) * departureWeight(tin, qGrid, depth);
+  const Point p = gridPoint(place.grid);
+  const int face = chartFace(gridPoint(place.inside), cursor); // of the two sides of an edge the one that is meant
+  const double strip = e.ground == EvidenceClass::Bounded && e.widthM > 0.0 ? e.stepM / e.widthM : 0.0;
+  const double awayM = std::hypot(nearestM, kPositionErrorM);
+  return face < 0
+             ? strip * awayM
+             : std::max(chartSlope(face), strip) * awayM + std::abs(place.depth - baryDepth(originalTin_, face, p));
 }
 
-// #208 evidence term: the surface's departure from the chart's own linear P1 height, normalised by
-// the level interval L of the two charted rungs bracketing that original-chart P1 height. The
-// reference P1 is the original chart TIN (#195 true P1) and the tolerance is the height-evidence
-// coplanarity epsilon; the dimensionless departure Δ/L enters the same squared-exponential frame as
-// the distance term, with 0.3·L as the characteristic scale. Source: Hörmann et al. 2003 bracket
-// profile / linear between-contour height, Fritsch & Carlson 1980 shape-preserving interpolation
-// (overshoot criterion), Amante & Eakins 2016 for uncertainty growing away from what the chart says.
-double ConfidenceField::departureWeight(const TinField &tin, std::array<double, 2> qGrid, double depth) const
+namespace
 {
-  constexpr double kLevelFraction = 1.0 / 3.0;
-  if (!hasFreeNodes_ || static_cast<int>(tin.ct.mesh.vertices.size()) <= originalNodeCount_ || levels_.size() < 2)
+
+// Calls work(begin, end) for the whole range in chunks of a fixed size on a few threads. Every chunk starts from the
+// same state wherever it runs, so the answers do not depend on the number of cores.
+void inChunks(std::size_t count, const std::function<void(std::size_t, std::size_t)> &work)
+{
+  constexpr std::size_t kChunk = 2048;
+  constexpr std::size_t kMaxWorkers = 4;
+  std::atomic<std::size_t> next{0};
+  const auto run = [&]
   {
-    return 1.0;
-  }
-  const Point pnt{static_cast<std::int64_t>(std::llround(qGrid[0])), static_cast<std::int64_t>(std::llround(qGrid[1]))};
-  const int bf = locateFace(originalDcel_, pnt, originalHint_);
-  if (bf < 0)
+    for (std::size_t begin = next.fetch_add(kChunk); begin < count; begin = next.fetch_add(kChunk))
+    {
+      work(begin, std::min(begin + kChunk, count));
+    }
+  };
+  std::vector<std::future<void>> helpers;
+  for (std::size_t k = 1; k < kMaxWorkers && k * kChunk < count; ++k)
   {
-    return 1.0;
+    helpers.push_back(std::async(std::launch::async, run));
   }
-  originalHint_ = bf;
-  const double zP1 = baryDepth(originalTin_, bf, pnt);
-  double interval = 0.0;
-  if (!levelIntervalContaining(levels_, zP1, interval))
-  {
-    return 1.0;
-  }
-  const double departure = std::abs(depth - zP1);
-  if (departure <= height_evidence::kCoplanarEpsM)
-  {
-    return 1.0;
-  }
-  const double ratio = departure / (kLevelFraction * interval);
-  return std::exp(-ratio * ratio);
+  run();
+  std::for_each(helpers.begin(), helpers.end(), [](std::future<void> &f) { f.get(); });
 }
 
-double ConfidenceField::vertex(const TinField &tin, int vertex) const
-{
-  if (vertex < 0 || vertex >= static_cast<int>(tin.ct.mesh.vertices.size()))
-  {
-    throw std::out_of_range("confidence vertex outside TIN");
-  }
-  if (vertex < originalNodeCount_)
-  {
-    return 1.0;
-  }
-  const Point &p = tin.ct.mesh.vertices[static_cast<std::size_t>(vertex)];
-  // A vertex belongs to every incident face; the morphology term is face-local. Use the first incident
-  // face deterministically by scanning triangle order once (vertex confidence is exported per vertex).
-  for (int f = 0; f < static_cast<int>(tin.ct.mesh.triangles.size()); ++f)
-  {
-    const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
-    if (t.a == vertex || t.b == vertex || t.c == vertex)
-    {
-      return atGrid(tin, f, {static_cast<double>(p.x), static_cast<double>(p.y)},
-                    tin.depth[static_cast<std::size_t>(vertex)]);
-    }
-  }
-  return 0.0; // isolated vertices are outside every product face: no defensible confidence
-}
+} // namespace
 
-std::vector<double> ConfidenceField::vertices(const TinField &tin) const
+namespace
 {
-  const std::vector<int> incident = firstIncidentFaces(tin);
-  std::vector<double> out(tin.ct.mesh.vertices.size(), 0.0);
-  for (int v = 0; v < static_cast<int>(tin.ct.mesh.vertices.size()); ++v)
+
+// The layer from the corners and centroids of all faces. Land has the greatest class, so any water around a vertex
+// outranks it.
+ConfidenceLayer gather(const TinField &tin, const std::vector<std::array<PlaceConfidence, 4>> &ofFace,
+                       const PlaceConfidence &land)
+{
+  ConfidenceLayer out;
+  out.vertices.assign(tin.ct.mesh.vertices.size(), {1.0, EvidenceClass::Land});
+  for (std::size_t f = 0; f < ofFace.size(); ++f)
   {
-    const int f = incident[static_cast<std::size_t>(v)];
-    if (v < originalNodeCount_)
+    out.faces.push_back(ofFace[f][3]);
+    const Triangle &t = tin.ct.mesh.triangles[f];
+    const std::array<int, 3> corners{t.a, t.b, t.c};
+    for (std::size_t k = 0; k < 3 && out.faces[f].evidence != EvidenceClass::Land; ++k)
     {
-      out[static_cast<std::size_t>(v)] = 1.0;
-    }
-    else if (f >= 0)
-    {
-      const Point &p = tin.ct.mesh.vertices[static_cast<std::size_t>(v)];
-      out[static_cast<std::size_t>(v)] =
-          atGrid(tin, f, {static_cast<double>(p.x), static_cast<double>(p.y)}, tin.depth[static_cast<std::size_t>(v)]);
+      PlaceConfidence &v = out.vertices[static_cast<std::size_t>(corners[k])];
+      v = least(v, ofFace[f][k]);
     }
   }
+  std::replace_if(
+      out.vertices.begin(), out.vertices.end(),
+      [](const PlaceConfidence &v) { return v.evidence == EvidenceClass::Land; }, land);
   return out;
 }
 
-IsoConfidence ConfidenceField::segment(const TinField &tin, const IsoLevel &isoLevel, const IsoSeg &seg) const
+} // namespace
+
+std::array<PlaceConfidence, 4> ConfidenceField::faceConfidence(const TinField &tin, int face, Cursor &cursor) const
+{
+  const auto place = [&](Point p, double depth)
+  { return at(tin, face, {static_cast<double>(p.x), static_cast<double>(p.y)}, depth, cursor); };
+  const P1Triangle t = faceTriangle(tin, face);
+  const Point c = faceCentroid(tin, face);
+  return {place(t.a, t.za), place(t.b, t.zb), place(t.c, t.zc), place(c, baryDepth(t, c))};
+}
+
+ConfidenceLayer ConfidenceField::layer(const TinField &tin, const std::vector<LandArea> &land) const
+{
+  constexpr PlaceConfidence kLand{kLeast, EvidenceClass::Land};
+  const std::vector<Triangle> &triangles = tin.ct.mesh.triangles;
+  const LandQuery query(land);
+  std::vector<std::array<PlaceConfidence, 4>> ofFace(triangles.size(), {kLand, kLand, kLand, kLand});
+  const auto judge = [&](std::size_t begin, std::size_t end)
+  {
+    Cursor cursor;
+    for (std::size_t f = begin; f < end; ++f)
+    {
+      const int face = static_cast<int>(f);
+      ofFace[f] = query.contains(faceCentroid(tin, face)) ? ofFace[f] : faceConfidence(tin, face, cursor);
+    }
+  };
+  inChunks(triangles.size(), judge);
+  return gather(tin, ofFace, kLand);
+}
+
+IsoConfidence ConfidenceField::segment(const TinField &tin, double level, const IsoSeg &seg, Cursor &cursor) const
 {
   if (seg.face < 0 || seg.face >= static_cast<int>(tin.ct.mesh.triangles.size()))
   {
@@ -429,12 +434,40 @@ IsoConfidence ConfidenceField::segment(const TinField &tin, const IsoLevel &isoL
   {
     const double t = static_cast<double>(sample) / 4.0;
     const std::array<double, 2> q{seg.ax + t * (seg.bx - seg.ax), seg.ay + t * (seg.by - seg.ay)};
-    const double c = atGrid(tin, seg.face, q, isoLevel.level);
-    out.mean += c;
-    out.min = std::min(out.min, c);
+    const PlaceConfidence c = at(tin, seg.face, q, level, cursor);
+    out.mean += c.value;
+    out.min = std::min(out.min, c.value);
+    out.evidence = std::min(out.evidence, c.evidence);
   }
-  out.mean = std::max(out.min, out.mean / 5.0); // the mean of equal numbers may round to less than they are
+  // Not above the class of the weakest sample; five equal values may round below themselves.
+  out.mean = std::max(std::min(out.mean / 5.0, mostOf(out.evidence)), out.min);
   return out;
+}
+
+void ConfidenceField::attach(std::vector<IsoLevel> &isobaths, const TinField &tin) const
+{
+  std::vector<std::pair<double, IsoSeg *>> segments;
+  for (IsoLevel &level : isobaths)
+  {
+    for (IsoSeg &seg : level.segs)
+    {
+      segments.emplace_back(level.level, &seg);
+    }
+  }
+  const auto judge = [&](std::size_t begin, std::size_t end)
+  {
+    Cursor cursor;
+    for (std::size_t i = begin; i < end; ++i)
+    {
+      IsoSeg &seg = *segments[i].second;
+      const IsoConfidence c = segment(tin, segments[i].first, seg, cursor);
+      seg.meanConfidence = c.mean;
+      seg.minConfidence = c.min;
+      seg.evidence = c.evidence;
+      seg.hasConfidence = true;
+    }
+  };
+  inChunks(segments.size(), judge);
 }
 
 } // namespace leadline

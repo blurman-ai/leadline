@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.collections import LineCollection  # noqa: E402
 
-LOW_CONFIDENCE = 0.55
+LOW_CONFIDENCE = 1 / 3  # kBoundedConfidence: the assumed class ends here (#257)
 
 PANELS = [
     ("SRC", "source chart", "#444444"),
@@ -178,7 +178,7 @@ def caption_numbers():
     return ("#170 hold-out gate, post-#196 typed corpus (12 pairs / 7 coarse charts), tension #159 defaults:\n"
             "shape geomean 0.9207 CI [0.8347, 0.9876] (6 better / 1 worse, 0 charts > +5%), "
             "guard geomean 0.9643, guard worst 1.0022, rule=MET — promoted 2026-12-14\n"
-            "dashed + hatched = product segment mean confidence < 0.55")
+            "dashed + hatched = product segment of the assumed class")
 
 
 def grid_fields(row):
@@ -215,7 +215,7 @@ def draw_diag_case(fig, row, row_index, rows):
         mesh = ax.pcolormesh(xs, ys, field, cmap=cmap, vmin=vmin, vmax=vmax, shading="auto", rasterized=True)
         if k == 2:
             cs = ax.contour(xs, ys, field, levels=[LOW_CONFIDENCE], colors="#08306b", linewidths=0.7)
-            ax.clabel(cs, fmt={LOW_CONFIDENCE: "0.55"}, fontsize=6)
+            ax.clabel(cs, fmt={LOW_CONFIDENCE: "assumed"}, fontsize=6)
         add_segments(ax, row["plan"]["SRC"], "#222222", 0.5, zorder=3, alpha=0.6)
         add_segments(ax, row["plan"]["WALL"], "#000000", 0.9, zorder=4)
         add_segments(ax, row["plan"]["LAND"], "#666666", 0.8, zorder=4)
@@ -239,7 +239,7 @@ def write_diag(cases, out):
     fig.suptitle("Stage-4 headline diagnostics - where the reconstruction differs from truth, and whether "
                  "the confidence field admits it\n"
                  "coolwarm = signed depth error (blue shallower, red deeper), clipped at the 95th percentile; "
-                 "confidence: dark line = 0.55 hatching threshold", fontsize=10)
+                 "confidence: dark line = limit of the assumed class (hatched)", fontsize=10)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
     fig.savefig(out)
     print(f"wrote {out}")
@@ -319,7 +319,7 @@ def main():
     legend = [
         plt.Line2D([], [], color="#1a9850", lw=1.4, label="truth"),
         plt.Line2D([], [], color="#08589e", lw=1.4, label=f"product ({method})"),
-        plt.Line2D([], [], color="#08589e", lw=1.4, ls=(0, (2, 1.4)), alpha=0.6, label="product, confidence < 0.55 (hatched)"),
+        plt.Line2D([], [], color="#08589e", lw=1.4, ls=(0, (2, 1.4)), alpha=0.6, label="product, assumed (hatched)"),
         plt.Line2D([], [], color="#d95f0e", lw=1.4, label="naive P1"),
         plt.Line2D([], [], color="#444444", lw=1.2, label="charted contour"),
         plt.Line2D([], [], color="#e7298a", lw=1.0, ls=":", label="cross-section line"),

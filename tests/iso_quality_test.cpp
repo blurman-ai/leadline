@@ -365,7 +365,7 @@ LL_TEST(iso_quality_reads_iso_and_iso2_headers_and_rows)
     std::ofstream out(v2);
     out << "ISO2 1000 0 0\nMETA method=tension params_hash=abc git_describe=deadbeef\n";
     out << "L 12.5 2\n1000 2000 3000 4000 0.9 0.8\n5000 6000 7000 8000 0.1 0.2\n";
-    out << "L 15 1\n0 0 1000 0 1 1\n";
+    out << "L 15 1\n0 0 1000 0 1 1 2\n";
   }
   IsoFileData file;
   REQUIRE(readIsoFile(v2.string(), file));

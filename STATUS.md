@@ -27,7 +27,9 @@ byte-identical to pre-#238 `master`.
 
 **Browser (2026-12-25, #268, branch `t/268-web-product-surface`, in review).** The web client and the gateway start with `tension`, the product surface; before, they showed `canonical` and no channel bed.
 
-**Running.** `backlog/wip/`: `#262`, `#268`. Ready work is listed in
+**Confidence (2026-12-25, #257, branch `t/257-confidence-layer`, in review).** Evidence class and possible miss in metres per vertex, face and isobath in every export; confidence map in the web client.
+
+**Running.** `backlog/wip/`: `#257`, `#268`. Ready work is listed in
 [backlog/QUEUE.md](backlog/QUEUE.md): product tickets `#247`, `#244`, `#245`, `#246`; landform tickets
 `#119`, `#251`, `#255` and `#258` are done; `#118` is startable, `#252` and `#253` wait for it. Next: `#257` (confidence layer) and `#259` (demo).
 

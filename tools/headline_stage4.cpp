@@ -464,7 +464,7 @@ void emitIsobaths(std::ostream &out, const SparseChart &chart, const SurfaceBuil
         ++counts.product;
         counts.confidenceSum += s.meanConfidence;
         counts.confidenceMin = std::min(counts.confidenceMin, s.minConfidence);
-        counts.lowConfidence += s.meanConfidence < 0.55 ? 1 : 0;
+        counts.lowConfidence += s.evidence == EvidenceClass::Assumed ? 1 : 0;
       }
       else
       {
@@ -672,6 +672,7 @@ struct GridSample
   double zp = std::numeric_limits<double>::quiet_NaN();
   double zt = std::numeric_limits<double>::quiet_NaN();
   double conf = std::numeric_limits<double>::quiet_NaN();
+  bool assumed = false;
 };
 
 constexpr int kAuditGrid = 61;
@@ -711,7 +712,10 @@ std::vector<GridSample> sampleGrid(const SparseChart &chart, const SurfaceBuild 
       if (zp.has_value() && face >= 0)
       {
         const Point p = q.toGrid(s.x, s.y);
-        s.conf = confidence.atGrid(product.tin, face, {static_cast<double>(p.x), static_cast<double>(p.y)}, *zp);
+        const PlaceConfidence c =
+            confidence.at(product.tin, face, {static_cast<double>(p.x), static_cast<double>(p.y)}, *zp);
+        s.conf = c.value;
+        s.assumed = c.evidence == EvidenceClass::Assumed;
       }
       samples.push_back(s);
     }
@@ -853,12 +857,11 @@ void printDiffStats(std::ostream &out, const char *tag, const std::vector<GridSa
   out << "STATS diff_" << tag << "_max " << maxAbs << ' ' << worstX << ' ' << worstY << '\n';
 }
 
-// Is the error admitted? Split the product-vs-truth error by whether the segment-level confidence at
-// that node is below the figure's hatching threshold: admitted error is what BRIEF 0.5 promises, silent
+// Is the error admitted? Split the product-vs-truth error by whether that node is of the assumed
+// class, the one the figure hatches (#257): admitted error is what BRIEF 0.5 promises, silent
 // error is what it forbids.
 void printAdmittedError(std::ostream &out, const std::vector<GridSample> &samples)
 {
-  constexpr double kLow = 0.55;
   double low2 = 0.0;
   double high2 = 0.0;
   long lowN = 0;
@@ -870,7 +873,7 @@ void printAdmittedError(std::ostream &out, const std::vector<GridSample> &sample
       continue;
     }
     const double d2 = (s.zp - s.zt) * (s.zp - s.zt);
-    if (s.conf < kLow)
+    if (s.assumed)
     {
       low2 += d2;
       ++lowN;
@@ -1350,7 +1353,7 @@ int run(const Args &args)
   const ConfidenceField confidence = [&chart, &product]()
   {
     LL_PROFILE_SCOPE("headline.confidence_field_build");
-    return ConfidenceField(chart, product.input, product.originalNodeCount);
+    return ConfidenceField(chart);
   }();
   phase("confidence-field", mark);
   OutputProvenance provenance;

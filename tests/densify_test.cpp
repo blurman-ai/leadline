@@ -569,13 +569,14 @@ LL_TEST(iso_v2_confidence_columns_and_missing_rejected)
   leadline::IsoSeg seg{0.0, 0.0, 10.0, 0.0, 0};
   seg.meanConfidence = 0.75;
   seg.minConfidence = 0.5;
+  seg.evidence = leadline::EvidenceClass::Bounded;
   seg.hasConfidence = true;
   const std::vector<IsoLevel> levels{IsoLevel{10.0, {seg}}};
   std::ostringstream out;
   leadline::writeIsoV2(out, levels, chart);
   const std::string text = out.str();
   CHECK(text.find("ISO2 ") == 0);
-  CHECK(text.find("0 0 10 0 0.75 0.5") != std::string::npos);
+  CHECK(text.find("0 0 10 0 0.75 0.5 1\n") != std::string::npos);
 
   leadline::IsoSeg missing = seg;
   missing.hasConfidence = false;

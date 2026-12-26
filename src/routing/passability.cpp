@@ -66,8 +66,8 @@ std::optional<double> enclosingDepareZmin(const SparseChart &chart, Point centro
   return zmin;
 }
 
-// Minimum ConfidenceField value over the face's three corners and its centroid (#173).
-double faceConfidence(const ConfidenceField &field, const TinField &tin, int face)
+// Minimum DistanceConfidence value over the face's three corners and its centroid (#173).
+double faceConfidence(const DistanceConfidence &field, const TinField &tin, int face)
 {
   const P1Triangle tri = faceTriangle(tin, face);
   double c = field.atGrid(tin, face, gridPoint(tri.a), tri.za);
@@ -83,7 +83,7 @@ struct EvalContext
   const TinField *tin = nullptr;
   const SparseChart *chart = nullptr;
   const PassabilityParams *params = nullptr;
-  const ConfidenceField *confidence = nullptr;
+  const DistanceConfidence *confidence = nullptr;
   const std::vector<bool> *landMask = nullptr;
 };
 
@@ -130,10 +130,10 @@ void buildRawField(PassabilityField &out, const SparseChart &chart)
   out.landMask = shoreFaceMask(out.tin, chart);
 }
 
-// Builds the mode surface; returns the ConfidenceField that must stay alive for the appraisal
+// Builds the mode surface; returns the DistanceConfidence that must stay alive for the appraisal
 // (Advisory only, null otherwise).
-std::unique_ptr<ConfidenceField> buildSolvedField(PassabilityField &out, const SparseChart &chart, AppraisalMode mode,
-                                                  const SurfaceParams &surfaceParams)
+std::unique_ptr<DistanceConfidence> buildSolvedField(PassabilityField &out, const SparseChart &chart,
+                                                     AppraisalMode mode, const SurfaceParams &surfaceParams)
 {
   const surface::SurfaceMethod method =
       mode == AppraisalMode::Naive ? surface::SurfaceMethod::Naive : surface::kDefaultSurfaceMethod;
@@ -143,7 +143,7 @@ std::unique_ptr<ConfidenceField> buildSolvedField(PassabilityField &out, const S
   if (mode != AppraisalMode::Advisory)
     return nullptr;
   out.channelAxes = std::move(built.channelAxes);
-  return std::make_unique<ConfidenceField>(chart, built.input, built.originalNodeCount);
+  return std::make_unique<DistanceConfidence>(chart, built.input, built.originalNodeCount);
 }
 
 } // namespace
@@ -154,7 +154,7 @@ PassabilityField appraiseChart(const SparseChart &chart, AppraisalMode mode, con
   PassabilityField out;
   out.mode = mode;
   out.quant = quantizerFromChart(chart);
-  std::unique_ptr<ConfidenceField> held;
+  std::unique_ptr<DistanceConfidence> held;
   if (mode == AppraisalMode::RawChart)
     buildRawField(out, chart);
   else

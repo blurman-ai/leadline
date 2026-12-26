@@ -5,10 +5,12 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <numeric>
 #include <sstream>
+#include <string>
 #include <unordered_map>
 
 #include "geomorph/segment_index.h"
@@ -1545,7 +1547,7 @@ namespace
 {
 
 // One `L <level> <count>` row plus its segment rows; a short row (an ISO2 file missing its confidence
-// columns) is a parse failure, never a defaulted 0.
+// columns) is a parse failure, never a defaulted 0. ISO2 has a seventh column since #257, the evidence class.
 bool readIsoLevel(std::istream &in, std::size_t columns, IsoGridLevel &level)
 {
   std::size_t count = 0;
@@ -1562,13 +1564,13 @@ bool readIsoLevel(std::istream &in, std::size_t columns, IsoGridLevel &level)
     {
       return false;
     }
-    for (std::size_t extra = 4; extra < columns; ++extra)
+    std::string rest;
+    std::getline(in, rest);
+    std::istringstream trailing(rest);
+    const auto extra = std::distance(std::istream_iterator<double>(trailing), std::istream_iterator<double>());
+    if (static_cast<std::size_t>(extra) + 4 < columns)
     {
-      double ignored = 0.0;
-      if (!(in >> ignored))
-      {
-        return false;
-      }
+      return false;
     }
     level.segments.push_back(seg);
   }

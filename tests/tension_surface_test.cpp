@@ -572,7 +572,7 @@ LL_TEST(tension_recompute_holdout_populates_comparison_metrics)
   {
     sawTruth = sawTruth || prim.layer == "truth/holdout";
     sawNaiveIso = sawNaiveIso || prim.layer == "naive/isobath";
-    sawSynthetic = sawSynthetic || prim.layer == "synthetic/live";
+    sawSynthetic = sawSynthetic || prim.layer == "synthetic/live" || prim.layer == "synthetic/assumed";
   }
   CHECK(sawTruth);
   CHECK(sawNaiveIso);

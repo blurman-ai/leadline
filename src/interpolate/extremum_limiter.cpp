@@ -602,14 +602,22 @@ public:
     }
     stats_.outOfRounds = run_.solve ? static_cast<int>(left.size()) : 0;
     cut(std::move(left));
-    for (std::size_t i = 0; i < depth_.size(); ++i)
-    {
-      stats_.movedNodes += std::abs(depth_[i] - spline_[i]) > tolerance_ ? 1 : 0;
-    }
+    tellDecided();
     return stats_;
   }
 
 private:
+  void tellDecided()
+  {
+    stats_.decided.assign(depth_.size(), 0);
+    for (std::size_t i = 0; i < depth_.size(); ++i)
+    {
+      const bool moved = std::abs(depth_[i] - spline_[i]) > tolerance_;
+      stats_.movedNodes += moved ? 1 : 0;
+      stats_.decided[i] = moved || told_[i] == kSettled ? 1 : 0;
+    }
+  }
+
   bool solve()
   {
     const bool solved = run_.solve && run_.solve(bounds_, depth_);

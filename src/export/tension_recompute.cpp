@@ -12,6 +12,7 @@
 #include "chart_reader.h"
 #include "contour_tin.h"
 #include "densify.h"
+#include "export/confidence_attributes.h"
 #include "export/probe_json.h"
 #include "geomorph/confidence.h"
 #include "grid.h"
@@ -224,16 +225,14 @@ Surface tinToProbeSurface(const std::string &name, const TinField &tin, const Qu
 }
 
 void emitProductSurfaces(SceneProbe &probe, const TensionRecomputeSession::CachedScene &c,
-                         const TensionSurfaceResult &res)
+                         const TensionSurfaceResult &res, const ConfidenceField &confidence)
 {
   const Quantizer &q = c.naiveMesh->quant;
   Surface tensionSurface = tinToProbeSurface("tension/live", res.tin, q, "");
-  tensionSurface.confidence = ConfidenceField(c.workChart, res.input, res.stats.originalNodes).vertices(res.tin);
+  setConfidence(tensionSurface, confidence.layer(res.tin, c.workChart.land));
   probe.addSurface(std::move(tensionSurface));
-  const CdtInput naiveInput = cdtInputFromChart(c.workChart);
   Surface naiveSurface = tinToProbeSurface("naive/base", c.naiveMesh->tin, q, "#94a3b8");
-  naiveSurface.confidence =
-      ConfidenceField(c.workChart, naiveInput, static_cast<int>(naiveInput.nodes.size())).vertices(c.naiveMesh->tin);
+  setConfidence(naiveSurface, confidence.layer(c.naiveMesh->tin, c.workChart.land));
   probe.addSurface(std::move(naiveSurface));
 }
 
@@ -249,22 +248,6 @@ void emitSegmentsLayer(SceneProbe &probe, const std::vector<Segment> &segs, cons
     pts.push_back(Vec3{q.toWorldX(s.b.x), q.toWorldY(s.b.y), z});
   }
   probe.addSegments(pts, a);
-}
-
-void emitIsoLevelsLayer(SceneProbe &probe, const std::string &name, const std::vector<IsoLevel> &isos,
-                        const Quantizer &q, const std::string &color)
-{
-  std::vector<Vec3> pts;
-  for (const IsoLevel &lv : isos)
-  {
-    for (const IsoSeg &s : lv.segs)
-    {
-      pts.push_back(Vec3{gridToWorldX(q, s.ax), gridToWorldY(q, s.ay), lv.level});
-      pts.push_back(Vec3{gridToWorldX(q, s.bx), gridToWorldY(q, s.by), lv.level});
-    }
-  }
-  if (!pts.empty())
-    probe.addSegments(pts, Attr{name, color, 0.0, {}});
 }
 
 void emitChartBaseLayers(SceneProbe &probe, const SparseChart &chart, const Quantizer &q)
@@ -352,14 +335,16 @@ std::string makeCacheKey(const std::string &chartPath, const std::optional<std::
 }
 
 void populateHoldoutLayerAndMetrics(SceneProbe &probe, const TensionRecomputeSession::CachedScene &c,
-                                    const TinField &tensTin, TensionRecomputeMetrics &metrics)
+                                    const TinField &tensTin, const ConfidenceField &confidence,
+                                    TensionRecomputeMetrics &metrics)
 {
   const Quantizer &q = c.naiveMesh->quant;
-  const IsoLevel synthIso = contourLevel(tensTin, c.holdoutLevel, isobathFaceMask(tensTin, c.workChart));
-  const std::vector<Segment> synthSegs = isoToSegments(synthIso);
+  std::vector<IsoLevel> synthIso{contourLevel(tensTin, c.holdoutLevel, isobathFaceMask(tensTin, c.workChart))};
+  confidence.attach(synthIso, tensTin);
+  const std::vector<Segment> synthSegs = isoToSegments(synthIso.front());
   emitSegmentsLayer(probe, c.truthSegments, q, Attr{"truth/holdout", "#00ff88", 0.0, {}}, c.holdoutLevel);
   emitSegmentsLayer(probe, c.naiveIsoSegments, q, Attr{"naive/isobath", "#ff6b6b", 0.0, {}}, c.holdoutLevel);
-  emitIsoLevelsLayer(probe, "synthetic/live", {synthIso}, q, "#38bdf8");
+  addIsobaths(probe, synthIso, q, "synthetic/live");
 
   const BracketDeviation recon = directionalBracketedDeviation(
       {&synthSegs, &c.truthSegments, &c.shallowSegments, &c.deepSegments, &q, 10.0, c.reachM});
@@ -374,13 +359,16 @@ void populateHoldoutLayerAndMetrics(SceneProbe &probe, const TensionRecomputeSes
 
 // The isobaths of the product (`leadline densify`) with its default parameters, by the same function.
 void emitProductIsobaths(SceneProbe &probe, const TensionSurfaceResult &surface, const SparseChart &chart,
-                         const Quantizer &q)
+                         const ConfidenceField &confidence, const Quantizer &q)
 {
   SurfaceBuild product;
   product.tin = surface.tin;
+  product.input = surface.input;
+  product.originalNodeCount = surface.stats.originalNodes;
   product.bedNode = surface.bedNode;
   sliceBuiltSurface(product, chart, SurfaceParams{});
-  emitIsoLevelsLayer(probe, "synthetic/live", product.isobaths, q, "#38bdf8");
+  confidence.attach(product.isobaths, product.tin);
+  addIsobaths(probe, product.isobaths, q, "synthetic/live");
 }
 
 TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, const TensionSurfaceParams &params)
@@ -525,13 +513,14 @@ RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest
 
   SceneProbe probe;
   const auto st = probe.stage("tension");
-  emitProductSurfaces(probe, c, res);
+  const ConfidenceField confidence(c.workChart);
+  emitProductSurfaces(probe, c, res, confidence);
   emitChartBaseLayers(probe, c.workChart, q);
   emitSoundingsLayer(probe, c.workChart, q);
   if (c.hasHoldout)
-    populateHoldoutLayerAndMetrics(probe, c, res.tin, out.metrics);
+    populateHoldoutLayerAndMetrics(probe, c, res.tin, confidence, out.metrics);
   else
-    emitProductIsobaths(probe, res, c.workChart, q);
+    emitProductIsobaths(probe, res, c.workChart, confidence, q);
   out.scene = probe.scene();
   out.metrics.wallMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
   return out;

@@ -60,6 +60,29 @@ void emitScalars(std::ostream &out, const char *key, const std::vector<double> &
   emitJsonArray(out, v);
 }
 
+void emitConfidence(std::ostream &out, const Surface &s)
+{
+  if (!s.confidence.empty())
+  {
+    if (s.confidence.size() != s.verts.size())
+    {
+      throw std::logic_error("surface confidence is not aligned with vertices");
+    }
+    emitScalars(out, "_CONFIDENCE", s.confidence);
+  }
+  if (!s.faceConfidence.empty())
+  {
+    if (s.evidence.size() != s.verts.size() || s.faceConfidence.size() != s.tris.size() ||
+        s.faceEvidence.size() != s.tris.size())
+    {
+      throw std::logic_error("surface evidence is not aligned with the mesh");
+    }
+    emitScalars(out, "_EVIDENCE", s.evidence);
+    emitScalars(out, "_FACE_CONFIDENCE", s.faceConfidence);
+    emitScalars(out, "_FACE_EVIDENCE", s.faceEvidence);
+  }
+}
+
 void emitSurface(std::ostream &out, const Surface &s)
 {
   out << "{\"name\":\"" << esc(s.name) << "\",\"stage\":\"" << esc(s.stage) << "\",\"vertices\":[";
@@ -74,14 +97,7 @@ void emitSurface(std::ostream &out, const Surface &s)
   }
   out << ']';
   emitScalars(out, "z", s.z);
-  if (!s.confidence.empty())
-  {
-    if (s.confidence.size() != s.verts.size())
-    {
-      throw std::logic_error("surface confidence is not aligned with vertices");
-    }
-    emitScalars(out, "_CONFIDENCE", s.confidence);
-  }
+  emitConfidence(out, s);
   if (!s.color.empty()) // omitted when unset -> viewer keeps its depth colouring, scenes unchanged
   {
     out << ",\"color\":\"" << esc(s.color) << '"';
@@ -141,6 +157,22 @@ std::vector<Layer> groupLayers(const DebugScene &scene)
   return layers;
 }
 
+void emitSegmentConfidence(std::ostream &out, const Primitive &p)
+{
+  const SegmentConfidence &c = p.confidence;
+  if (c.mean.empty())
+  {
+    return;
+  }
+  if (2 * c.mean.size() != p.pts.size() || c.min.size() != c.mean.size() || c.evidence.size() != c.mean.size())
+  {
+    throw std::logic_error("confidence is not aligned with the segments");
+  }
+  emitScalars(out, "_CONFIDENCE", c.mean);
+  emitScalars(out, "_MIN_CONFIDENCE", c.min);
+  emitScalars(out, "_EVIDENCE", c.evidence);
+}
+
 void emitLayer(std::ostream &out, const Layer &ly)
 {
   out << "{\"name\":\"" << esc(ly.name) << "\",\"stage\":\"" << esc(ly.stage) << "\",\"kind\":\"" << kindStr(ly.kind)
@@ -150,7 +182,9 @@ void emitLayer(std::ostream &out, const Layer &ly)
     const Primitive &p = *ly.prims[i];
     out << (i ? "," : "") << "{\"pts\":";
     emitPts(out, p.pts);
-    out << ",\"color\":\"" << esc(p.color) << "\",\"size\":" << p.size << ",\"label\":\"" << esc(p.label) << "\"}";
+    out << ",\"color\":\"" << esc(p.color) << "\",\"size\":" << p.size << ",\"label\":\"" << esc(p.label) << '"';
+    emitSegmentConfidence(out, p);
+    out << '}';
   }
   out << "]}";
 }

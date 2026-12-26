@@ -17,6 +17,13 @@ void Probe::addLine(const Vec3 &from, const Vec3 &to, const Attr &a) { record(st
 
 void Probe::addSegments(const std::vector<Vec3> &pts, const Attr &a) { record(stamp(Kind::Line, pts, a)); }
 
+void Probe::addSegments(const std::vector<Vec3> &pts, const Attr &a, const SegmentConfidence &confidence)
+{
+  Primitive p = stamp(Kind::Line, pts, a);
+  p.confidence = confidence;
+  record(p);
+}
+
 void Probe::addPolyline(const std::vector<Vec3> &pts, const Attr &a) { record(stamp(Kind::Polyline, pts, a)); }
 
 void Probe::addArrow(const Vec3 &from, const Vec3 &to, const Attr &a) { record(stamp(Kind::Arrow, {from, to}, a)); }

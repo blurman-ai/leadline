@@ -126,6 +126,30 @@ std::string writeChannelChart()
   return path;
 }
 
+// A pocket inside one isobath with one sounding: the slope from the ring to the sounding is an assumption. The second
+// ring stands apart; the levels between the two are drawn in the pocket.
+std::string writePocketChart()
+{
+  SparseChart chart;
+  chart.contours = {rectangle(10.0, 0, 0, 1000, 1000), rectangle(20.0, 2000, 0, 3000, 1000)};
+  chart.soundings = {Sounding{Point{500, 500}, 15.0}};
+  const std::string path = lltest::scratchPath("service_worker_pocket.chart");
+  writeChart(chart, path);
+  return path;
+}
+
+// Segments drawn in one layer of a scene: two points each.
+double segmentsIn(const std::string &scene, const std::string &layer)
+{
+  const std::size_t from = scene.find("\"pts\":[[", scene.find('"' + layer + '"'));
+  const std::size_t to = scene.find("]]", from);
+  CHECK(to != std::string::npos);
+  double points = 1.0;
+  for (std::size_t i = scene.find("],[", from); i < to; i = scene.find("],[", i + 1))
+    points += 1.0;
+  return points / 2.0;
+}
+
 std::string prepareJson(const std::string &chartPath, const std::string &crop)
 {
   return "{\"protocol\":1,\"id\":\"prep\",\"op\":\"prepare\",\"chart\":\"" + chartPath +
@@ -153,7 +177,7 @@ std::string recomputeJson(const std::string &chartPath)
 
 using WorldPoints = std::vector<std::array<double, 3>>;
 
-// The ends of all isobath segments in metres, in the order of the product.
+// The ends of all isobath segments in metres, ordered by coordinates: the scene splits them into two layers (#257).
 WorldPoints isobathPoints(const SurfaceBuild &surface, const SparseChart &chart)
 {
   const Quantizer q = quantizerFromChart(chart);
@@ -166,6 +190,7 @@ WorldPoints isobathPoints(const SurfaceBuild &surface, const SparseChart &chart)
       out.push_back({gridToWorldX(q, s.bx), gridToWorldY(q, s.by), level.level});
     }
   }
+  std::sort(out.begin(), out.end());
   return out;
 }
 
@@ -180,6 +205,7 @@ WorldPoints drawnIsobaths(const JsonValue &scene)
       for (const JsonValue &p : member(prim, "pts")->array)
         out.push_back({p.array.at(0).number, p.array.at(1).number, p.array.at(2).number});
   }
+  std::sort(out.begin(), out.end());
   return out;
 }
 
@@ -367,7 +393,36 @@ LL_TEST(service_worker_recompute_is_the_product_surface)
     if (prim.layer.rfind("synthetic/", 0) == 0)
       drawn.insert(drawn.end(), prim.pts.begin(), prim.pts.end());
   }
+  std::sort(drawn.begin(), drawn.end());
   CHECK(worstDifference(drawn, isobathPoints(product, chart)) == 0.0);
+}
+
+// The web client draws every method, not only the tension surface: each scene carries the confidence layer.
+LL_TEST(service_worker_scene_of_any_method_carries_the_confidence_layer)
+{
+  ServiceWorker worker;
+  REQUIRE(responseOk(worker.handleLine(prepareJson(writePocketChart(), "[0,0,3000,1000]"))));
+  const std::string solved = worker.handleLine(solveJson("solve"));
+  REQUIRE(responseOk(solved));
+  const std::string exported = worker.handleLine(R"({"protocol":1,"id":"export","op":"export","solve":"r1"})");
+  REQUIRE(exported.find("\"synthetic/assumed\"") != std::string::npos);
+  REQUIRE(exported.find("\"synthetic/isobaths\"") != std::string::npos);
+  CHECK(segmentsIn(exported, "synthetic/assumed") + segmentsIn(exported, "synthetic/isobaths") ==
+        metricNumber(solved, "segments"));
+  for (const char *const name : {"_CONFIDENCE", "_EVIDENCE", "_FACE_CONFIDENCE", "_FACE_EVIDENCE"})
+    CHECK(exported.find('"' + std::string(name) + '"') != std::string::npos);
+}
+
+// Isobaths between charted levels are supported by the chart; without a class of their own all would count as assumed.
+LL_TEST(service_worker_tension_isobaths_have_their_evidence)
+{
+  ServiceWorker worker;
+  std::string prepare = prepareJson(writeContourChart(), "[0,0,1000,1000]");
+  prepare.replace(prepare.find("naive"), 5, "tension");
+  REQUIRE(responseOk(worker.handleLine(prepare)));
+  REQUIRE(responseOk(worker.handleLine(solveJson("solve"))));
+  const std::string exported = worker.handleLine(R"({"protocol":1,"id":"export","op":"export","solve":"r1"})");
+  CHECK(exported.find("\"synthetic/isobaths\"") != std::string::npos);
 }
 
 // Per-solve generation params are applied to the copied prepared parameters and are visible in the

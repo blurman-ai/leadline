@@ -15,6 +15,7 @@
 namespace
 {
 
+using leadline::EvidenceClass;
 using leadline::GlbMesh;
 using leadline::GlbProvenance;
 using leadline::params::JsonValue;
@@ -93,6 +94,9 @@ GlbMesh tinMesh()
   mesh.confidence = {1.0, 0.75, 0.5, 0.25};
   mesh.provenance = {GlbProvenance::Original, GlbProvenance::Original, GlbProvenance::Inserted,
                      GlbProvenance::Inserted};
+  mesh.evidence = {EvidenceClass::Measured, EvidenceClass::Bounded, EvidenceClass::Assumed, EvidenceClass::Land};
+  mesh.faceConfidence = {0.9, 0.2};
+  mesh.faceEvidence = {EvidenceClass::Bounded, EvidenceClass::Assumed};
   for (const leadline::Triangle &t : tin.triangles)
   {
     mesh.triangles.push_back(
@@ -123,7 +127,7 @@ LL_TEST(glb_roundtrip_equals_tin)
   const ParsedGlb glb = parseGlb(bytes);
   const JsonValue root = leadline::params::parseJson(glb.json);
   const JsonValue &attrs = member(member(member(root, "meshes").array[0], "primitives").array[0], "attributes");
-  for (const char *key : {"POSITION", "_DEPTH", "_CONFIDENCE", "_PROVENANCE"})
+  for (const char *key : {"POSITION", "_DEPTH", "_CONFIDENCE", "_PROVENANCE", "_EVIDENCE"})
   {
     CHECK(attrs.object.count(key) == 1);
   }
@@ -150,6 +154,22 @@ LL_TEST(glb_roundtrip_equals_tin)
     {
       CHECK(readU32(glb.bin, indicesAt + (i * 3 + k) * 4) == mesh.triangles[i][k]);
     }
+  }
+  const JsonValue &perFace = member(member(member(root, "meshes").array[0], "primitives").array[0], "extras");
+  const std::size_t evidenceAt = accessorOffset(root, 5);
+  const std::size_t faceConfAt =
+      accessorOffset(root, static_cast<std::size_t>(member(perFace, "faceConfidence").number));
+  const std::size_t faceClassAt =
+      accessorOffset(root, static_cast<std::size_t>(member(perFace, "faceEvidence").number));
+  for (std::size_t i = 0; i < mesh.xy.size(); ++i)
+  {
+    CHECK(static_cast<unsigned char>(glb.bin[evidenceAt + i]) == static_cast<unsigned char>(mesh.evidence[i]));
+  }
+  REQUIRE(mesh.triangles.size() == 2);
+  for (std::size_t i = 0; i < 2; ++i)
+  {
+    CHECK(near(readF32(glb.bin, faceConfAt + i * 4), mesh.faceConfidence[i]));
+    CHECK(static_cast<unsigned char>(glb.bin[faceClassAt + i]) == static_cast<unsigned char>(mesh.faceEvidence[i]));
   }
   const JsonValue &extras = member(member(root, "asset"), "extras");
   CHECK(member(extras, "georef").string == mesh.georef);

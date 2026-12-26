@@ -9,8 +9,11 @@
 #include <string>
 #include <vector>
 
+#include "chart_reader.h"
 #include "chart_writer.h"
 #include "cli/report.h"
+#include "densify.h"
+#include "evidence_class.h"
 #include "seabed.h"
 #include "seabed_sampling.h"
 #include "stage4.h"
@@ -126,4 +129,18 @@ LL_TEST(report_cli_metrics_deterministic_and_invariants_zero)
   const std::map<std::string, std::string> real = rowOf(csv, "enc_us5ny1cm_sub.chart");
   REQUIRE(!real.empty());
   checkHardInvariants(real);
+  // The low share is the share of the assumed class (#257), not of the numbers under some cut.
+  const leadline::SurfaceBuild built =
+      leadline::buildSurface(leadline::readChart(kRealChart), leadline::surface::kDefaultSurfaceMethod, {});
+  double assumed = 0.0;
+  double all = 0.0;
+  for (const leadline::IsoLevel &level : built.isobaths)
+  {
+    for (const leadline::IsoSeg &seg : level.segs)
+    {
+      assumed += seg.evidence == leadline::EvidenceClass::Assumed ? 1.0 : 0.0;
+      all += 1.0;
+    }
+  }
+  CHECK(std::abs(std::stod(real.at("low_confidence_share")) - assumed / all) < 1e-3);
 }

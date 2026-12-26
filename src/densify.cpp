@@ -451,24 +451,14 @@ void writeIsoV2(std::ostream &out, const std::vector<IsoLevel> &isos, const Spar
         throw std::logic_error("ISO2 writer received a segment without confidence");
       }
       out << s.ax << ' ' << s.ay << ' ' << s.bx << ' ' << s.by << ' ' << s.meanConfidence << ' ' << s.minConfidence
-          << '\n';
+          << ' ' << static_cast<int>(s.evidence) << '\n';
     }
   }
 }
 
 void attachIsoConfidence(SurfaceBuild &surface, const SparseChart &chart)
 {
-  const ConfidenceField confidence(chart, surface.input, surface.originalNodeCount);
-  for (IsoLevel &level : surface.isobaths)
-  {
-    for (IsoSeg &seg : level.segs)
-    {
-      const IsoConfidence c = confidence.segment(surface.tin, level, seg);
-      seg.meanConfidence = c.mean;
-      seg.minConfidence = c.min;
-      seg.hasConfidence = true;
-    }
-  }
+  ConfidenceField(chart).attach(surface.isobaths, surface.tin);
 }
 
 StripSurface buildStripSurface(const SparseChart &chart, const StripRefineParams &refineParams,
@@ -851,7 +841,8 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
                ", corridor-capped " + std::to_string(ts.normalCorridorCapped) + ", pocket-flat " +
                std::to_string(ts.emptyPocketFlatNodes) + ", clamps " + std::to_string(ts.bracketClamped) + "/" +
                std::to_string(ts.depareClamped) + ", wall-nodes " + std::to_string(ts.wallNodes) + ", hinge-rel " +
-               std::to_string(ts.hingeReleasedVertices) + boundedSolveDetail(ts);
+               std::to_string(ts.hingeReleasedVertices) + ", partial-shore " +
+               std::to_string(tension.input.partialShoreOverlaps) + boundedSolveDetail(ts);
   out.input = std::move(tension.input);
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;

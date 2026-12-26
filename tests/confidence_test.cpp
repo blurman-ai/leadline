@@ -16,9 +16,11 @@ using leadline::CdtInput;
 using leadline::cdtInputFromChart;
 using leadline::confidenceAt;
 using leadline::ConfidenceField;
+using leadline::ConfidenceLayer;
 using leadline::ConstrainedTriangulation;
 using leadline::Contour;
 using leadline::delaunayConstrained;
+using leadline::EvidenceClass;
 using leadline::locateFace;
 using leadline::Point;
 using leadline::referenceScale;
@@ -90,18 +92,24 @@ TinField stripTin(SparseChart &chart, CdtInput &input)
 
 } // namespace
 
-// #171 DoD: product confidence is exactly 1 at original vertices and monotone non-increasing with
-// distance into a synthetic contour strip (until the strip centreline; the test stops there).
+// #171 DoD, narrowed by #257: product confidence is greatest and sure at original vertices with charted depth between
+// two levels around them, least where one side of the line is an empty pocket (inside the 10 m ring), and monotone
+// non-increasing with distance into a synthetic contour strip (until the strip centreline; the test stops there).
 LL_TEST(product_confidence_originals_one_and_strip_monotone)
 {
   SparseChart chart;
   CdtInput input;
   const TinField tin = stripTin(chart, input);
-  const ConfidenceField confidence(chart, input, static_cast<int>(input.nodes.size()));
+  const ConfidenceField confidence(chart);
 
-  for (int v = 0; v < static_cast<int>(tin.ct.mesh.vertices.size()); ++v)
+  const ConfidenceLayer layer = confidence.layer(tin, {});
+  for (std::size_t v = 0; v < layer.vertices.size(); ++v)
   {
-    CHECK(confidence.vertex(tin, v) == 1.0);
+    const bool pocket = tin.depth[v] == 10.0;
+    // 10 m in 700 m: an error of 20 m in the position of the line is 0.29 m of depth, against a ruler of 1.4 m.
+    CHECK(pocket ? layer.vertices[v].value < leadline::kBoundedConfidence
+                 : std::abs(layer.vertices[v].value - 0.96) < 0.01);
+    CHECK(layer.vertices[v].evidence == (pocket ? EvidenceClass::Assumed : EvidenceClass::Measured));
   }
 
   double previous = 2.0;
@@ -139,11 +147,51 @@ LL_TEST(product_confidence_hatches_spline_overshoot_three_intervals)
   input.wallNode.push_back(false);
   const ConstrainedTriangulation pushedCt = delaunayConstrained(input.nodes, input.constraints);
   const TinField pushedTin = buildTinField(pushedCt, input.depth);
-  const ConfidenceField confidence(chart, input, origN);
-  CHECK(confidence.vertex(pushedTin, origN) < 0.55);
+  const ConfidenceField confidence(chart);
+  CHECK(confidence.layer(pushedTin, {}).vertices.back().value < 0.55);
 
   input.depth[static_cast<std::size_t>(origN)] = zP1;
   const ConstrainedTriangulation okCt = delaunayConstrained(input.nodes, input.constraints);
   const TinField okTin = buildTinField(okCt, input.depth);
-  CHECK(confidence.vertex(okTin, origN) > 0.55);
+  CHECK(confidence.layer(okTin, {}).vertices.back().value > 0.55);
+}
+
+// #263 + #257: a bare LAND-DEPARE shore edge with DRVAL1=10 m is a limit, not a measurement:
+// never Measured (green) and never counts as the second side for Bounded (amber).
+LL_TEST(confidence_bare_land_shore_is_not_measured_or_bounded_side)
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  chart.land = {leadline::LandArea{
+      {leadline::Segment{Point{-500, 0}, Point{0, 0}}, leadline::Segment{Point{0, 0}, Point{0, 1000}},
+       leadline::Segment{Point{0, 1000}, Point{-500, 1000}}, leadline::Segment{Point{-500, 1000}, Point{-500, 0}}}}};
+  chart.depare = {leadline::DeparePolygon{
+      10.0,
+      20.0,
+      {leadline::Segment{Point{0, 0}, Point{1000, 0}}, leadline::Segment{Point{1000, 0}, Point{1000, 1000}},
+       leadline::Segment{Point{1000, 1000}, Point{0, 1000}}, leadline::Segment{Point{0, 1000}, Point{0, 0}}}}};
+  Contour c;
+  c.level = 20.0;
+  c.segments = {leadline::Segment{Point{1000, 0}, Point{1000, 1000}}};
+  chart.contours = {c};
+  chart.soundings = {Sounding{Point{500, 500}, 15.0}};
+
+  const CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  const TinField tin = buildTinField(ct, in.depth);
+  const ConfidenceField confidence(chart);
+  const ConfidenceLayer layer = confidence.layer(tin, {});
+  for (std::size_t v = 0; v < tin.ct.mesh.vertices.size(); ++v)
+  {
+    const Point p = tin.ct.mesh.vertices[v];
+    if (p.x == 0)
+    {
+      CHECK(layer.vertices[v].evidence == EvidenceClass::Assumed);
+    }
+  }
+  const leadline::Dcel dcel = leadline::buildDcel(tin.ct);
+  const int f = locateFace(dcel, Point{200, 500}, 0);
+  REQUIRE(f >= 0);
+  CHECK(confidence.at(tin, f, {200.0, 500.0}, baryDepth(tin, f, Point{200, 500})).evidence == EvidenceClass::Assumed);
 }

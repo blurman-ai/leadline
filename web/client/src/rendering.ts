@@ -1,7 +1,23 @@
 import { COORDINATE_SYSTEM, type LayersList, type Position } from '@deck.gl/core';
+import { PathStyleExtension } from '@deck.gl/extensions';
 import { LineLayer, PathLayer, ScatterplotLayer, SolidPolygonLayer, TextLayer } from '@deck.gl/layers';
 
-import { depthRgba, displaySurfaces, layerGroup, rgba, sceneDepthRange, sceneFocusBounds, surfaceConfidence } from './scene';
+import { confidenceHatchOpacity, tokens } from '@leadline/visual-tokens';
+
+import {
+  confidenceRgba,
+  depthRgba,
+  displaySurfaces,
+  evidenceNames,
+  faceConfidence,
+  hasConfidence,
+  isAssumedIsobathLayer,
+  isLandFace,
+  layerGroup,
+  rgba,
+  sceneDepthRange,
+  sceneFocusBounds,
+} from './scene';
 import type { ChartProjection } from './scene';
 import type { ProbeLayer, ProbePrimitive, ProbeScene, ProbeSurface, Rgba, SectionPoints, Vec2, Vec3 } from './types';
 
@@ -13,6 +29,8 @@ export interface RenderOptions {
   visible: Readonly<Record<string, boolean>>;
   wireframe: boolean;
   confidenceEncoding: boolean;
+  /** Colour the surface by confidence instead of depth. */
+  confidenceMap?: boolean;
   verticalExaggeration: number;
   section?: SectionPoints | null;
   sliceLevel?: number | null;
@@ -71,38 +89,49 @@ function displayPosition(
   return [lon, lat, 0];
 }
 
+function faceColor(surface: ProbeSurface, face: number, meanDepth: number, range: [number, number], options: RenderOptions): Rgba {
+  const land = isLandFace(surface, face);
+  if (options.confidenceMap && hasConfidence(surface)) {
+    return land ? rgba(tokens.color.light.land, 255) : confidenceRgba(faceConfidence(surface, face), surface._FACE_EVIDENCE?.[face]);
+  }
+  const alpha = options.confidenceEncoding && !land ? 70 + Math.round(165 * faceConfidence(surface, face)) : 225;
+  return surface.color ? rgba(surface.color, alpha) : depthRgba(meanDepth, range[0], range[1], alpha);
+}
+
+function faceLabel(surface: ProbeSurface, face: number, meanDepth: number): string {
+  const depth = `${surface.name}: ${meanDepth.toFixed(1)} m`;
+  const evidence = evidenceNames[surface._FACE_EVIDENCE?.[face] ?? -1];
+  if (!hasConfidence(surface) || evidence === 'land') return depth;
+  return `${depth}, confidence ${faceConfidence(surface, face).toFixed(2)}${evidence ? ` (${evidence})` : ''}`;
+}
+
 function surfaceTriangles(surface: ProbeSurface, scene: ProbeScene, options: RenderOptions): TriangleDatum[] {
-  const [zmin, zmax] = sceneDepthRange(scene);
-  const tint = surface.color ? rgba(surface.color, 225) : null;
-  return surface.triangles.map((triangle) => {
+  const range = sceneDepthRange(scene);
+  return surface.triangles.map((triangle, face) => {
     const polygon = triangle.map((index) => {
       const xy = surface.vertices[index] ?? [0, 0];
       const depth = surface.z[index] ?? 0;
       return displayPosition(options.mode, scene, options.projection, xy, depth, options.verticalExaggeration);
     });
     const meanDepth = triangle.reduce((sum, index) => sum + (surface.z[index] ?? 0), 0) / triangle.length;
-    const meanConfidence = triangle.reduce((sum, index) => sum + surfaceConfidence(surface, index), 0) / triangle.length;
-    const alpha = options.confidenceEncoding ? 70 + Math.round(165 * meanConfidence) : 225;
-    const fillColor = tint ? ([...tint.slice(0, 3), alpha] as Rgba) : depthRgba(meanDepth, zmin, zmax, alpha);
     return {
       polygon,
-      fillColor,
+      fillColor: faceColor(surface, face, meanDepth, range, options),
       lineColor: [23, 40, 50, options.wireframe ? 90 : 0],
-      label: `${surface.name}: ${meanDepth.toFixed(1)} m`,
+      label: faceLabel(surface, face, meanDepth),
     };
   });
 }
 
 
 function surfaceConfidenceHatches(surface: ProbeSurface, scene: ProbeScene, options: RenderOptions): LineDatum[] {
-  if (!options.confidenceEncoding) return [];
+  if (!hasConfidence(surface) || (!options.confidenceEncoding && !options.confidenceMap)) return [];
   const out: LineDatum[] = [];
-  for (const triangle of surface.triangles) {
-    const indices = triangle;
-    const meanConfidence = indices.reduce((sum, index) => sum + surfaceConfidence(surface, index), 0) / indices.length;
-    const uncertainty = 1 - meanConfidence;
-    if (uncertainty < 0.12) continue;
-    const [ia, ib, ic] = indices;
+  for (const [face, triangle] of surface.triangles.entries()) {
+    const confidence = faceConfidence(surface, face);
+    const opacity = confidenceHatchOpacity(confidence, surface._FACE_EVIDENCE?.[face]);
+    if (opacity <= 0 || isLandFace(surface, face)) continue;
+    const [ia, ib, ic] = triangle;
     const a = surface.vertices[ia];
     const b = surface.vertices[ib];
     const c = surface.vertices[ic];
@@ -118,9 +147,9 @@ function surfaceConfidenceHatches(surface: ProbeSurface, scene: ProbeScene, opti
       out.push({
         sourcePosition: displayPosition(options.mode, scene, options.projection, p0, z0, options.verticalExaggeration),
         targetPosition: displayPosition(options.mode, scene, options.projection, p1, z1, options.verticalExaggeration),
-        color: [23, 40, 50, Math.min(170, Math.round(60 + uncertainty * 130))],
+        color: rgba(tokens.color.light.hatch, Math.round(opacity * 255)),
         width: 0.8,
-        label: `${surface.name}: confidence ${meanConfidence.toFixed(2)}`,
+        label: `${surface.name}: confidence ${confidence.toFixed(2)}`,
       });
     }
   }
@@ -158,6 +187,49 @@ function lineData(layer: ProbeLayer, scene: ProbeScene, options: RenderOptions):
     }
   }
   return out;
+}
+
+/** Joins the loose segments of an isobath into paths, so that a dash runs along the line and not per segment. */
+export function stitchSegments(points: readonly Vec3[]): Vec3[][] {
+  const key = (p: Vec3) => p.join(',');
+  const segments: [Vec3, Vec3][] = [];
+  for (let i = 0; i + 1 < points.length; i += 2) segments.push([points[i]!, points[i + 1]!]);
+  const at = new Map<string, number[]>();
+  segments.forEach((segment, i) => segment.forEach((p) => at.set(key(p), [...(at.get(key(p)) ?? []), i])));
+  const used = new Set<number>();
+  const extend = (path: Vec3[]): void => {
+    for (;;) {
+      const here = key(path[path.length - 1]!);
+      const touching = at.get(here) ?? [];
+      const next = touching.length === 2 ? touching.find((i) => !used.has(i)) : undefined;
+      if (next === undefined) return;
+      used.add(next);
+      const [a, b] = segments[next]!;
+      path.push(key(a) === here ? b : a);
+    }
+  };
+  const paths: Vec3[][] = [];
+  segments.forEach(([a, b], i) => {
+    if (used.has(i)) return;
+    used.add(i);
+    const forward = [a, b];
+    extend(forward);
+    const back = [b, a];
+    extend(back);
+    paths.push([...back.slice(2).reverse(), ...forward]);
+  });
+  return paths;
+}
+
+function dashedData(layer: ProbeLayer, scene: ProbeScene, options: RenderOptions): PathDatum[] {
+  return layer.prims.flatMap((primitive) =>
+    stitchSegments(primitive.pts).map((points) => ({
+      path: points.map((point) => primitivePosition(options.mode, scene, options.projection, point, options.verticalExaggeration)),
+      color: primitiveColor(primitive, 190),
+      width: Math.max(1, primitive.size ?? 1),
+      label: `${primitive.label || layer.name} (assumed)`,
+    })),
+  );
 }
 
 function pathData(layer: ProbeLayer, scene: ProbeScene, options: RenderOptions): PathDatum[] {
@@ -222,6 +294,24 @@ function pushPrimitiveLayer(layers: LayersList, layer: ProbeLayer, scene: ProbeS
     pickable: true,
     coordinateSystem: options.mode === 'orbit' ? COORDINATE_SYSTEM.CARTESIAN : COORDINATE_SYSTEM.LNGLAT,
   };
+  if (layer.kind === 'line' && isAssumedIsobathLayer(layer.name)) {
+    layers.push(
+      new PathLayer<PathDatum, { getDashArray: [number, number]; dashJustified: boolean }>({
+        ...common,
+        id,
+        data: dashedData(layer, scene, options),
+        getPath: (d) => d.path,
+        getColor: (d) => d.color,
+        getWidth: (d) => d.width,
+        widthUnits: 'pixels',
+        widthMinPixels: 1,
+        extensions: [new PathStyleExtension({ dash: true, highPrecisionDash: true })],
+        getDashArray: [5, 4],
+        dashJustified: false,
+      }),
+    );
+    return;
+  }
   if (layer.kind === 'line' || layer.kind === 'arrow') {
     layers.push(
       new LineLayer<LineDatum>({

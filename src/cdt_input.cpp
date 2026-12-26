@@ -1,10 +1,13 @@
 #include "cdt_input.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <set>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -47,6 +50,172 @@ void addConstraint(CdtInput &in, NodeIndex &idx, const Segment &seg, double d, b
   if (ia != ib) // skip degenerate (zero-length) segment
   {
     in.constraints.push_back(ConstraintSegment{ia, ib, wall});
+  }
+}
+
+using EdgeCoords = std::pair<std::pair<std::int64_t, std::int64_t>, std::pair<std::int64_t, std::int64_t>>;
+
+EdgeCoords canonicalEdge(const Point &a, const Point &b)
+{
+  const auto pa = std::make_pair(a.x, a.y);
+  const auto pb = std::make_pair(b.x, b.y);
+  return pa < pb ? EdgeCoords{pa, pb} : EdgeCoords{pb, pa};
+}
+
+std::set<EdgeCoords> collectWallEdges(const SparseChart &chart)
+{
+  std::set<EdgeCoords> wallEdges;
+  for (const Wall &w : chart.walls)
+  {
+    for (std::size_t i = 0; i + 1 < w.line.size(); ++i)
+    {
+      if (w.line[i] != w.line[i + 1])
+      {
+        wallEdges.insert(canonicalEdge(w.line[i], w.line[i + 1]));
+      }
+    }
+  }
+  return wallEdges;
+}
+
+// Shallowest safe foot depth (max(0, DRVAL1)) for each DEPARE/DRGARE boundary edge.
+std::map<EdgeCoords, double> collectDepareFoot(const SparseChart &chart)
+{
+  std::map<EdgeCoords, double> depareFoot;
+  for (const DeparePolygon &d : chart.depare)
+  {
+    const double foot = (std::isfinite(d.zmin) && d.zmin > 0.0) ? d.zmin : 0.0;
+    for (const Segment &s : d.boundary)
+    {
+      if (s.a != s.b)
+      {
+        const EdgeCoords key = canonicalEdge(s.a, s.b);
+        const auto [it, inserted] = depareFoot.emplace(key, foot);
+        if (!inserted && foot < it->second)
+        {
+          it->second = foot;
+        }
+      }
+    }
+  }
+  return depareFoot;
+}
+
+using LineKey = std::tuple<std::int64_t, std::int64_t, __int128>;
+using Span = std::pair<std::int64_t, std::int64_t>;
+using LineIndex = std::map<LineKey, std::vector<Span>>;
+
+std::pair<LineKey, Span> edgeLineSpan(const Point &a, const Point &b)
+{
+  std::int64_t dx = b.x - a.x;
+  std::int64_t dy = b.y - a.y;
+  const std::int64_t g = std::gcd(dx < 0 ? -dx : dx, dy < 0 ? -dy : dy);
+  dx /= g;
+  dy /= g;
+  if (dx < 0 || (dx == 0 && dy < 0))
+  {
+    dx = -dx;
+    dy = -dy;
+  }
+  const __int128 c = static_cast<__int128>(dx) * a.y - static_cast<__int128>(dy) * a.x;
+  const std::int64_t t0 = dx != 0 ? a.x : a.y;
+  const std::int64_t t1 = dx != 0 ? b.x : b.y;
+  return {{dx, dy, c}, t0 < t1 ? Span{t0, t1} : Span{t1, t0}};
+}
+
+LineIndex indexEdgeLines(const std::set<EdgeCoords> &edges)
+{
+  LineIndex out;
+  for (const EdgeCoords &e : edges)
+  {
+    const Point a{e.first.first, e.first.second};
+    const Point b{e.second.first, e.second.second};
+    auto [key, span] = edgeLineSpan(a, b);
+    out[key].push_back(span);
+  }
+  return out;
+}
+
+bool hasCollinearOverlap(const LineIndex &index, const Point &a, const Point &b)
+{
+  const auto [key, span] = edgeLineSpan(a, b);
+  const auto it = index.find(key);
+  if (it == index.end())
+  {
+    return false;
+  }
+  return std::any_of(it->second.begin(), it->second.end(), [&span](const Span &s)
+                     { return std::max(span.first, s.first) < std::min(span.second, s.second); });
+}
+
+LineIndex indexDepareLines(const std::map<EdgeCoords, double> &depareFoot)
+{
+  LineIndex out;
+  for (const auto &[key, _] : depareFoot)
+  {
+    const Point a{key.first.first, key.first.second};
+    const Point b{key.second.first, key.second.second};
+    auto [lineKey, span] = edgeLineSpan(a, b);
+    out[lineKey].push_back(span);
+  }
+  return out;
+}
+
+struct ShoreMatchContext
+{
+  const std::set<EdgeCoords> &wallEdges;
+  const std::map<EdgeCoords, double> &depareFoot;
+  const LineIndex &wallLines;
+  const LineIndex &depareLines;
+  std::set<EdgeCoords> seen;
+};
+
+void processLandShoreSegment(CdtInput &in, NodeIndex &idx, const Segment &s, ShoreMatchContext &ctx)
+{
+  if (s.a == s.b)
+  {
+    return;
+  }
+  const EdgeCoords key = canonicalEdge(s.a, s.b);
+  if (!ctx.seen.insert(key).second || ctx.wallEdges.count(key) != 0)
+  {
+    return;
+  }
+  if (hasCollinearOverlap(ctx.wallLines, s.a, s.b))
+  {
+    ++in.partialShoreOverlaps;
+  }
+  else if (const auto depIt = ctx.depareFoot.find(key); depIt != ctx.depareFoot.end())
+  {
+    addConstraint(in, idx, s, depIt->second, true);
+  }
+  else if (hasCollinearOverlap(ctx.depareLines, s.a, s.b))
+  {
+    ++in.partialShoreOverlaps;
+  }
+}
+
+// #263: Under S-57 App. B.1 Group 1, a LAND edge shared with DEPARE/DRGARE separates land from water
+// (not an open pile pier over water). Add any such edge lacking a WALL using the safe foot depth
+// max(0, DRVAL1) of the adjacent depth area(s); shallower depth wins at shared edges/vertices.
+// Exact integer line-overlap check counts partial overlaps and prevents duplicate constraints on WALL.
+void addMissingLandShore(CdtInput &in, NodeIndex &idx, const SparseChart &chart)
+{
+  if (chart.land.empty() || chart.depare.empty())
+  {
+    return;
+  }
+  const std::set<EdgeCoords> wallEdges = collectWallEdges(chart);
+  const std::map<EdgeCoords, double> depareFoot = collectDepareFoot(chart);
+  const LineIndex wallLines = indexEdgeLines(wallEdges);
+  const LineIndex depareLines = indexDepareLines(depareFoot);
+  ShoreMatchContext ctx{wallEdges, depareFoot, wallLines, depareLines, {}};
+  for (const LandArea &l : chart.land)
+  {
+    for (const Segment &s : l.boundary)
+    {
+      processLandShoreSegment(in, idx, s, ctx);
+    }
   }
 }
 
@@ -102,6 +271,7 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
     }
   }
   addWalls(in, idx, chart.walls);
+  addMissingLandShore(in, idx, chart);
   return in;
 }
 

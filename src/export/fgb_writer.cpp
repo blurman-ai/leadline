@@ -20,6 +20,7 @@ namespace
 constexpr std::uint8_t kColumnBool = 2;
 constexpr std::uint8_t kColumnFloat = 9;
 constexpr std::uint8_t kColumnDouble = 10;
+constexpr std::uint8_t kColumnString = 11;
 constexpr std::uint8_t kGeometryMultiLineString = 5;
 
 void appendU16(std::vector<std::uint8_t> &out, std::uint16_t v)
@@ -343,11 +344,13 @@ std::vector<std::uint8_t> buildHeader(const std::vector<FgbIsoline> &lines, cons
   const std::array<double, 4> e = envelopeOf(lines);
   b.link(h, 1, b.appendDoubleVector({e[0], e[1], e[2], e[3]}));
   b.writeU8(h, 2, kGeometryMultiLineString);
-  const std::size_t columns = b.appendOffsetVector(3);
+  const std::size_t columns = b.appendOffsetVector(5);
   b.link(h, 7, columns);
   writeColumn(b, columns, 0, "level", kColumnDouble);
   writeColumn(b, columns, 1, "synthetic", kColumnBool);
   writeColumn(b, columns, 2, "confidence", kColumnFloat);
+  writeColumn(b, columns, 3, "evidence", kColumnString);
+  writeColumn(b, columns, 4, "min_confidence", kColumnFloat);
   b.writeU64(h, 8, lines.size());
   b.writeU16(h, 9, 0); // no packed R-tree index: features start immediately after the header
   const std::string metadata = std::string("{\"coordinate_system\":\"chart-local metres\",\"georef\":\"") +
@@ -366,6 +369,11 @@ std::vector<std::uint8_t> propertiesOf(const FgbIsoline &line)
   out.push_back(line.synthetic ? 1 : 0);
   appendU16(out, 2);
   appendF32(out, static_cast<float>(line.confidence));
+  appendU16(out, 3);
+  appendU32(out, static_cast<std::uint32_t>(line.evidence.size()));
+  out.insert(out.end(), line.evidence.begin(), line.evidence.end());
+  appendU16(out, 4);
+  appendF32(out, static_cast<float>(line.minConfidence));
   return out;
 }
 

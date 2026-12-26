@@ -4,7 +4,7 @@
 //
 // ADVISORY RECONSTRUCTION FOR SIMULATION AND APPRAISAL — NEVER AUTHORITATIVE NAVIGATION DEPTH
 //
-// The appraisal transfers the product ConfidenceField (#171/#208) into a three-state passability
+// The appraisal transfers the confidence field of #171 and #208 (DistanceConfidence) into a three-state passability
 // and is the only input of the face-dual route planner. It never asserts safe passage.
 
 #include <cstdint>
@@ -21,7 +21,7 @@ enum class AppraisalMode : std::uint8_t
 {
   RawChart = 0, // conservative chart band: a DEPARE range is its shallow bound
   Naive = 1,    // plain P1 interpolation, no uncertainty awareness
-  Advisory = 2  // promoted product surface plus ConfidenceField
+  Advisory = 2  // promoted product surface plus DistanceConfidence
 };
 
 // Order matters: a larger value is a more permissive appraisal.

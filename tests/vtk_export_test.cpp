@@ -159,3 +159,24 @@ LL_TEST(vtk_surface_slope_aspect_cell_data)
   CHECK(surf.find("SCALARS aspect_deg double") != std::string::npos);
   CHECK(headerCount(surf, "CELL_DATA") == static_cast<long>(d.tris.size()));
 }
+
+// #257: the confidence and its class once per vertex and once per face, the number of a face in the third of its class.
+LL_TEST(vtk_confidence_and_class_per_vertex_and_per_face)
+{
+  const ViewerData d = smallData();
+  REQUIRE(d.triConfidence.size() == d.tris.size());
+  REQUIRE(d.triEvidence.size() == d.tris.size());
+  for (std::size_t i = 0; i < d.tris.size(); ++i)
+  {
+    CHECK(static_cast<int>(d.triEvidence[i]) == std::min(2, static_cast<int>(d.triConfidence[i] * 3.0)));
+  }
+  const std::string dir = lltest::scratchDir("vtk");
+  writeVtkBundle(d, dir);
+  const std::string surf = readFile(dir + "/tin_surface.vtk");
+  const std::size_t cells = surf.find("CELL_DATA");
+  for (const std::string name : {"SCALARS confidence double", "SCALARS evidence double"})
+  {
+    CHECK(surf.find(name) < cells);
+    CHECK(surf.find(name, cells) != std::string::npos);
+  }
+}

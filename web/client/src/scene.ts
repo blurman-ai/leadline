@@ -1,4 +1,4 @@
-import { depthColor01, hexToRgb01 } from '@leadline/visual-tokens';
+import { confidenceColor01, depthColor01, hexToRgb01 } from '@leadline/visual-tokens';
 
 import type { ProbeGrid, ProbeScene, ProbeSurface, Rgba, Vec2 } from './types';
 
@@ -117,6 +117,30 @@ export function surfaceConfidence(surface: ProbeSurface, index: number): number 
   return typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
 }
 
+export const evidenceNames = ['assumed', 'bounded', 'measured', 'land'] as const;
+const landEvidence = 3;
+
+/** Confidence of one triangle: the engine's own value, else the least of its corners. */
+export function faceConfidence(surface: ProbeSurface, face: number): number {
+  const value = surface._FACE_CONFIDENCE?.[face];
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.min(1, Math.max(0, value));
+  return Math.min(...(surface.triangles[face] ?? []).map((index) => surfaceConfidence(surface, index)));
+}
+
+export function isLandFace(surface: ProbeSurface, face: number): boolean {
+  return surface._FACE_EVIDENCE?.[face] === landEvidence;
+}
+
+export function hasConfidence(surface: ProbeSurface): boolean {
+  return (surface._CONFIDENCE ?? surface.confidence) !== undefined;
+}
+
+/** The colour of the evidence class where it is known; the number sets the lightness only. */
+export function confidenceRgba(confidence: number, evidence?: number): Rgba {
+  const [r, g, b] = confidenceColor01(confidence, evidence);
+  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), 255];
+}
+
 export function gridToSurface(grid: ProbeGrid): ProbeSurface {
   const vertices: Vec2[] = [];
   const z: number[] = [];
@@ -155,6 +179,11 @@ export function layerGroup(name: string): [string, string] {
 
 export function isSyntheticIsobathLayer(name: string): boolean {
   return name === 'synthetic/isobaths' || name.startsWith('synthetic/') || name.startsWith('iso/');
+}
+
+/** Synthetic isobaths whose course is assumed, not supported by the chart. */
+export function isAssumedIsobathLayer(name: string): boolean {
+  return name === 'synthetic/assumed';
 }
 
 export function finiteScene(scene: ProbeScene): boolean {

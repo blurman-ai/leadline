@@ -3,9 +3,11 @@
 #include <string>
 
 #include "debug/probe.h"
+#include "export/confidence_attributes.h"
 #include "export/probe_json.h"
 #include "export/viewer_data.h"
 #include "export/viewer_json.h"
+#include "geomorph/confidence.h"
 #include "seabed.h"
 #include "seabed_fixture.h"
 #include "seabed_sampling.h"
@@ -267,10 +269,34 @@ LL_TEST(probe_json_serializes_vertex_confidence)
   s.tris = {{0, 1, 2}};
   s.z = {10, 11, 12};
   s.confidence = {1.0, 0.8, 0.4};
+  s.evidence = {2, 1, 0};
+  s.faceConfidence = {0.25};
+  s.faceEvidence = {0};
   probe.addSurface(s);
   std::ostringstream out;
   writeProbeJson(probe.scene(), out);
   const std::string js = out.str();
   CHECK(js.find("\"_CONFIDENCE\"") != std::string::npos);
   CHECK(js.find("0.4") != std::string::npos);
+  CHECK(js.find("\"_EVIDENCE\":[2,1,0]") != std::string::npos);
+  CHECK(js.find("\"_FACE_CONFIDENCE\":[0.25]") != std::string::npos);
+  CHECK(js.find("\"_FACE_EVIDENCE\":[0]") != std::string::npos);
+}
+
+// A second layer replaces the first one, on vertices and on faces (#257).
+LL_TEST(probe_set_confidence_twice_keeps_one_value_per_vertex_and_face)
+{
+  leadline::ConfidenceLayer layer;
+  layer.vertices.assign(3, {0.9, leadline::EvidenceClass::Measured});
+  layer.faces.assign(1, {0.5, leadline::EvidenceClass::Bounded});
+  leadline::Surface surface;
+  leadline::setConfidence(surface, layer);
+  layer.faces[0] = {0.1, leadline::EvidenceClass::Assumed};
+  leadline::setConfidence(surface, layer);
+  CHECK(surface.confidence.size() == 3);
+  CHECK(surface.evidence.size() == 3);
+  REQUIRE(surface.faceConfidence.size() == 1);
+  REQUIRE(surface.faceEvidence.size() == 1);
+  CHECK(surface.faceConfidence[0] == 0.1);
+  CHECK(surface.faceEvidence[0] == 0.0);
 }

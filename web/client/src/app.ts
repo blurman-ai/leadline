@@ -7,7 +7,7 @@ import { chartGrid, chartPlateStyle } from './basemap';
 import { advisoryCaveat, composePlanPng, downloadBlob, downloadText, encodeGlbSurface, isobathsGeoJson } from './exporters';
 import { presetById, chartPresets } from './presets';
 import { buildDeckLayers, buildCatalog, type CatalogEntry } from './rendering';
-import { defaultLayerVisible, finiteScene, makeChartProjection, sceneDepthRange, sceneFocusBounds, sceneMeanDepth, sceneSpan, type ChartProjection } from './scene';
+import { defaultLayerVisible, displaySurfaces, finiteScene, hasConfidence, makeChartProjection, sceneDepthRange, sceneFocusBounds, sceneMeanDepth, sceneSpan, type ChartProjection } from './scene';
 import { defaultMethod, methodFromLink } from './methods';
 import { canonicalParams, normalizeParams, schemaDefaults } from './schema';
 import { buildSectionProfile } from './section';
@@ -161,6 +161,7 @@ export class WorkspaceApp {
   private slicePresetKey = '';
   private wireframe = false;
   private confidenceEncoding = true;
+  private confidenceMap = false;
   private sectionMode = false;
   private pendingSectionPoint: Vec2 | null = null;
   private section: SectionPoints | null = null;
@@ -352,6 +353,8 @@ export class WorkspaceApp {
       verticalExaggeration: this.verticalExaggeration,
       wireframe: this.wireframe,
       confidenceEncoding: this.confidenceEncoding,
+      confidenceMap: this.confidenceMap,
+      confidenceAvailable: scene ? displaySurfaces(scene).some(hasConfidence) : false,
       sectionMode: this.sectionMode,
       depthRange,
       sliceLevel: this.sliceLevel ?? (depthRange[0] + depthRange[1]) / 2,
@@ -370,6 +373,10 @@ export class WorkspaceApp {
       },
       onConfidenceEncoding: (value) => {
         this.confidenceEncoding = value;
+        this.render();
+      },
+      onConfidenceMap: (value) => {
+        this.confidenceMap = value;
         this.render();
       },
       onSliceLevel: (value) => {
@@ -502,6 +509,7 @@ export class WorkspaceApp {
       visible: this.visibility,
       wireframe: this.wireframe,
       confidenceEncoding: this.confidenceEncoding,
+      confidenceMap: this.confidenceMap,
       verticalExaggeration: this.verticalExaggeration,
       section: this.section,
       sliceLevel: this.sliceLevel,
