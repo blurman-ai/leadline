@@ -1,18 +1,17 @@
 # 263 — ledger
 
-## 2026-12-25 — shore of LNDARE without COALNE or SLCONS
+## 2026-12-25 — shore of LNDARE without COALNE or SLCONS (`max(0, DRVAL1)` foot depth)
 
-### 1. Root cause and S-57 standard rule
+### 1. Root cause and rule
 
-- `tools/enc_to_chart.py` writes `LAND` from `LNDARE` polygons, `WALL COASTLINE 0` from `COALNE`, and `WALL QUAY` only from `SLCONS` with `is_hard_wall_slcons_part` (`CATSLC` in `{4, 5, 6}`, excluding linear `CATSLC=4` via `is_open_pier_line`, #194).
-- Almost all bare `LNDARE ∩ (DEPARE ∪ DRGARE)` shore is dropped `SLCONS` (`CATSLC` absent/`NA`, `1`, `8`, `9`, `10`, `12`, `13`, plus linear `CATSLC=4` along `LNDARE`).
-- Under **IHO S-57 Appendix B.1 Annex A (UOC Ed. 4.3.0), Group 1 ("Skin of the Earth") and §4.5 (`COALNE`/`SLCONS`)**, `LNDARE` and `DEPARE`/`DRGARE` partition the chart without overlap; an open pile pier over water lies over `DEPARE`/`DRGARE`, not on a `LNDARE` boundary. Confirmed on `AU439145`: all `5 947 m` of linear `CATSLC=4` lie off `LNDARE`/`DEPARE` (`0 m` on the boundary).
+- `tools/enc_to_chart.py` emits `WALL QUAY` only for `SLCONS` with `CATSLC ∈ {4, 5, 6}` (excluding linear `CATSLC=4` via `is_open_pier_line`, #194). Almost all bare `LNDARE ∩ (DEPARE ∪ DRGARE)` shore is dropped `SLCONS` (mostly `CATSLC=NA`, `1`, `8`, `9`, `10`, `12`, `13`, plus linear `CATSLC=4` along `LNDARE`).
+- Under **IHO S-57 Appendix B.1 Annex A (UOC Ed. 4.3.0), Group 1 ("Skin of the Earth") and §4.5 (`COALNE`/`SLCONS`)**, an open pile pier over water lies over `DEPARE`/`DRGARE`, not on a `LNDARE` boundary (`AU439145`: all `5 947 m` of linear `CATSLC=4` lie off `LNDARE`/`DEPARE`).
 - `US5HPWCM.000` is absent from `data/` and `data-local/`; only `data/demo259/cand/US5HPWCM.chart` exists (`bare = 3 906 m`, 442 segments).
-- Implemented in `src/cdt_input.cpp` (`addMissingLandShore`) using exact integer edge matching against `chart.land ∩ chart.depare \ chart.walls`. Charts without `LAND` are unchanged. No corpus regeneration, no `enc_to_chart.py` change, no `DEPARE` depth values used.
+- Implemented in `src/cdt_input.cpp` (`addMissingLandShore`, merged with `origin/master` `fb59bcdb` at `fa437fe1`): exact integer edge matching against `chart.land ∩ chart.depare \ chart.walls`. Each new edge gets foot depth `max(0, DRVAL1)` of the adjacent `DEPARE`/`DRGARE` (shallowest across shared areas; shallower sounding wins; `DRVAL1 <= 0` or non-finite → `0 m`). Existing `WALL QUAY` edges are untouched (noted in `backlog/new/264_foot_of_a_quay.md`). Charts without `LAND` are unchanged.
 
-### 2. Closed-face area with centroid in water (before vs after, `varA`)
+### 2. Closed-face area with centroid in water (14 charts, CDT identical for 0 m and DRVAL1)
 
-| Chart | base ha (faces) | varA ha (faces) | dup v | added v |
+| Chart | base ha (faces) | after ha (faces) | dup v | added v |
 |---|---:|---:|---:|---:|
 | JP34NC8G | 6310.06 (310) | 74.98 (9) | 0 | 4250 |
 | US3EC08M | 410782.21 (221) | 398646.73 (52) | 0 | 2659 |
@@ -29,41 +28,40 @@
 | NO3B1208 | 5283.27 (15) | 5283.27 (15) | 0 | 0 |
 | US5HPWCM | 38.82 (56) | 0.00 (0) | 0 | 406 |
 
-CDT succeeded with 0 crossings and 0 duplicate vertices on all 14 charts. `dangling_interior_ends=0` and `isobath_on_land=0` on `US5HPWCM`, `JP44MONC`, `RU5NTL01`, `JP34NC8G`, `US3EC08M` for `base`, `varA`, and `varB`.
+0 constraint crossings and 0 duplicate vertices on all 14 charts. `dangling_interior_ends=0` and `isobath_on_land=0` on `US5HPWCM` (`8815` segs), `JP44MONC` (`40159`), `RU5NTL01` (`17481`), `JP34NC8G` (`398384`).
 
-### 3. Depth changes and dangerous side (`varA − base`, water centroids of changed faces)
+### 3. Depth changes and dangerous side (P1 `foot(DRVAL1) − master`, water centroids of changed faces)
 
-| Chart | changed | mean \|Δ\| m | max \|Δ\| m | deeper >1 m | worst deeper m | max-change (x, y) | >0.1 m & >200 m away |
-|---|---:|---:|---:|---:|---:|---|---:|
-| JP34NC8G | 5537 | 2.928 | 19.709 | 82 | 14.54 | (64078, 26107) | 334 |
-| US3EC08M | 3376 | 0.646 | 4.986 | 0 | 0.43 | (14012, 221501) | 134 |
-| JP44MONC | 2104 | 1.374 | 7.834 | 0 | 0.69 | (651, 23933) | 75 |
-| GR5QQK08 | 8253 | 1.991 | 16.202 | 22 | 7.29 | (6307, 4281) | 2 |
-| JP54NC8H | 4612 | 1.318 | 19.239 | 26 | 5.13 | (6058, 12869) | 14 |
-| GR3CFQQK | 1181 | 3.818 | 17.597 | 10 | 2.50 | (33497, 52421) | 34 |
-| JP54NC8J | 4733 | 1.837 | 25.194 | 12 | 9.34 | (7291, 9965) | 6 |
-| RU5NTL01 | 2278 | 1.498 | 11.699 | 145 | 5.42 | (527, 2011) | 1 |
-| JP54MONC | 969 | 0.411 | 5.177 | 3 | 1.28 | (845, 2451) | 0 |
-| US5BALAF | 920 | 0.278 | 1.808 | 0 | 0.32 | (2188, 6483) | 2 |
-| AU439145 | 912 | 1.038 | 14.445 | 0 | 0.84 | (19670, 69966) | 14 |
-| AU5HAS01 | 829 | 1.261 | 10.272 | 4 | 1.03 | (2765, 3355) | 0 |
-| NO3B1208 | 0 | 0.000 | 0.000 | 0 | 0.00 | — | 0 |
-| US5HPWCM | 626 | 0.256 | 3.398 | 1 | 1.53 | (3806, 4719) | 0 |
+| Chart | changed | mean \|Δ\| m | max \|Δ\| m | deeper >1 m | worst deeper m | worst deeper (x, y) |
+|---|---:|---:|---:|---:|---:|---|
+| JP34NC8G | 5537 | 2.631 | 19.709 | 285 | 16.88 | (48648, 22054) |
+| US3EC08M | 3376 | 0.646 | 4.986 | 0 | 0.43 | (5340, 265292) |
+| JP44MONC | 2104 | 0.979 | 4.968 | 7 | 3.33 | (1998, 23060) |
+| GR5QQK08 | 8253 | 1.009 | 11.202 | 69 | 10.62 | (5564, 4392) |
+| JP54NC8H | 4612 | 0.641 | 9.398 | 256 | 7.13 | (21238, 12290) |
+| GR3CFQQK | 1181 | 2.851 | 10.000 | 62 | 9.16 | (51933, 49024) |
+| JP54NC8J | 4733 | 0.732 | 10.002 | 124 | 10.00 | (12120, 10105) |
+| RU5NTL01 | 2278 | 1.230 | 9.225 | 219 | 9.22 | (600, 1949) |
+| JP54MONC | 969 | 0.241 | 3.690 | 6 | 2.00 | (1718, 2084) |
+| US5BALAF | 920 | 0.278 | 1.808 | 0 | 0.32 | (4608, 4991) |
+| AU439145 | 912 | 0.423 | 4.840 | 53 | 4.40 | (19943, 76547) |
+| AU5HAS01 | 829 | 0.588 | 7.672 | 46 | 7.67 | (2771, 5164) |
+| NO3B1208 | 0 | 0.000 | 0.000 | 0 | 0.00 | — |
+| US5HPWCM | 626 | 0.130 | 1.667 | 18 | 1.67 | (3588, 4557) |
 
-### 4. Variant (a) vs (b)
+Relative to the earlier `0 m` variant, `mean |Δ|` and `max |Δ|` drop across nearly all charts; `deeper > 1 m` rises where `master` drew a fake `0 m` (or quay-top) slope into water and `DRVAL1` starts the face at the guaranteed minimum depth.
 
-- **(a)** (ordinary 0 m coastline): fixes all three `US5HPWCM` creek gaps `(6180,1590)`, `(6130,1150)`, `(6460,850)`, `US3EC08M (14012,221501)`, and `JP34NC8G (64078,26107)`. Creates fake stacked 0 m→10–12 m slopes next to steep port walls on `JP44MONC` and `RU5NTL01` (same open issue as #264).
-- **(b)** (0 m constraint, faces touching the new edge closed like a quay): removes the port wall stack on `JP44MONC` and `RU5NTL01`, but leaves the three `US5HPWCM` creek gaps and `US3EC08M`/`JP34NC8G` broken.
+### 4. Hold-out gate #161 vs `origin/master` (`fb59bcdb`, 12 pairs)
 
-### 5. Hold-out gate #161 (`corpus/holdout.txt`, 12 pairs, `varA`)
+- Earlier `0 m` variant vs `3f8aacf2`: `GR3CFQQK__GR5QQK08` `6.466 → 6.625` (`1.0246`), `AU439145__AU5HAS01` `1.400 → 1.433` (`1.0236`) — both exceeded the `+2%` guard tripwire (`NOT MET`).
+- With `max(0, DRVAL1)` vs `fb59bcdb`:
+  - [against_naive.md](holdout/against_naive.md): `shape_geomean=0.9131 CI=[0.8452,0.9754]`, `guard_geomean=0.9682`, `guard_worst=0.9962`, **`rule=MET`** (36/36).
+  - [against_product.md](holdout/against_product.md): `shape_geomean=1.0029 CI=[0.9952,1.0100]` (`better=3 worse=3 unchanged=1`), `guard_geomean=1.0001 CI=[0.9964,1.0039]`, **`guard_worst=1.0150`** (no cell above `+2%`), `GR3CFQQK__GR5QQK08` `6.466 → 6.444` (`0.9966`), `AU439145__AU5HAS01` `1.400 → 1.421` (`1.0150`). `rule=NOT MET` only on the strict `<1.0` shape CI upper bound against `master`.
+- Two gate basins: `GR3CFQQK (52251.8, 50651.7)` (`truth=30`): `old=20.09`, `0m=4.26`, `foot=20.00`; `AU439145 (19947.6, 76424.4)` (`truth=12`): `old=4.72`, `0m=2.34`, `foot=3.05`.
 
-- [against_naive.md](holdout/against_naive.md): `shape_geomean=0.9117 CI=[0.8433,0.9748]`, `guard_worst=0.9962`, `rule=MET` (36/36 cells).
-- [against_product.md](holdout/against_product.md): `shape_geomean=1.0001 CI=[0.9857,1.0109]`, `guard_geomean=1.0037`, `guard_worst=1.0246` (`GR3CFQQK__GR5QQK08`: 6.466→6.625 m, `untouched n=858`: 6.182→6.571; `AU439145__AU5HAS01`: 1.400→1.433 m, `1.0236`), **`rule=NOT MET`** (2 cells exceed the +2% guard tripwire).
-- Kept on branch `t/263-shore-without-line`, not promoted/merged until #264 solves the quay-foot slope (or bare `SLCONS` walls receive two depths/proper foot depth).
+### 5. Unit tests (`tests/cdt_input_test.cpp`)
 
-### 6. Unit tests
-
-Added in `tests/cdt_input_test.cpp`:
 - `cdt_input_adds_bare_land_depare_shore_at_zero_m`
+- `cdt_input_bare_shore_uses_shallower_foot_or_sounding`
 - `cdt_input_does_not_duplicate_existing_wall_on_land_depare_edge`
 - `cdt_input_without_land_adds_no_shore_constraints`
