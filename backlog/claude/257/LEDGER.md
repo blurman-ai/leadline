@@ -14,9 +14,11 @@ On origin/master `fb59bcdb`. **This section is the current one; all sections bel
 | bounded | 2979 | 0.10 | 0.44 | 1.7 % | 0.64 | 7.34 | 481, US3NC1AE, 3030 m deep |
 | assumed | 3469 | 0.22 | 0.94 | 8.7 % | 1.46 | 13.83 | 699, US4VI1DE, 3877 m deep |
 
-4. **Corpus**, master `fb59bcdb` against the branch (`scripts/same_geometry_and_routes.sh`): @@CORPUS@@
+4. **Corpus**, master `fb59bcdb` against the branch (`scripts/same_geometry_and_routes.sh`): 92 charts, 85 the same bytes in isobaths (without the confidence columns), GLB positions, depths and
+   indices, and passability of every face (draft 0). 7 are read by neither: US5NYCKG, US5NYCLG, US5FAVCB, US5NYCMG, US5ME1KO, US5MD1EC, US5PSMCC. That run found no routes, its end points were at the chart corner. Real routes were
+   compared apart, on 4 charts (AU5HIN01, GR4APP12, JP44MONC, US5CA1FJ; draft 2 and 10 m, 15 runs of 3 modes, 42 of 45 routes found): all files the same.
 5. **Tests**: 897 pass. 8 mutations of the engine caught: channel, agreement within an interval, shore corner, side across a mouth, local gap, mean of an isobath segment, surface off the chart by a step, limiter of #267.
-6. **scripts/check.sh**: @@CHECK@@
+6. **scripts/check.sh**: green, whole script, exit 0. `parity.py`, `densify` against the service worker: US5CA1FJ, 43691 segments, no class differs, worst difference of the number 1e-10.
 
 Known: a sounding on a steep slope is not green, by the slope rule; in a narrow channel it is even red. Among the 30 green points one missed by 10.7 m. Green is 0 to 2 % of the water.
 

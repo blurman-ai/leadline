@@ -4396,7 +4396,7 @@ bounded and assumed it falls evenly with the distance to charted data over half 
 
 **Evidence.** Blind, one run with the engine frozen at a0efe14c: 80 NOAA cells drawn at random (seed 2570) from those no project file names and no earlier draw used; 70 with points, 5 that master cannot read either; folds 0 and 4 of 8, 6478 points.
 Error in contour intervals, measured / bounded / assumed: median 0.10 / 0.10 / 0.22, 90 % 0.64 / 0.44 / 0.94, more than one interval 10 % (3 of 30 points) / 1.7 % / 8.7 %. In metres: median 0.40 / 0.64 / 1.46, 90 % 1.9 / 7.3 / 13.8,
-worst 10.7 / 481 / 699. Assumed is worse than bounded in all of 1000 bootstrap draws of the charts; measured is better than bounded in 44 % of them, that is, not told apart, and 30 points hardly test it. Corpus: geometry, depths and routes are the same bytes as in master.
+worst 10.7 / 481 / 699. Assumed is worse than bounded in all of 1000 bootstrap draws of the charts; measured is better than bounded in 44 % of them, that is, not told apart, and 30 points hardly test it. Corpus, 85 readable charts: geometry, depths and passability of the faces are the same bytes as in master; found routes compared on 4 charts, the same.
 Details: `backlog/claude/257/LEDGER.md`.
 
 **Rejected.** Two colours: first see whether the classes separate. Triangles of soundings only (the strict variant): amber by triangles with an isobath corner has the same error (0.48 m median, 3.98 m 90 % with them, 3.99 m without), and the strict one leaves red bands along isobaths.
