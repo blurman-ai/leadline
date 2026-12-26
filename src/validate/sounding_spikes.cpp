@@ -367,7 +367,7 @@ struct ControlSample
     const double r = ctx.spacings[static_cast<std::size_t>(v)];
     if (ctx.guard.isChartNode(p) || !(r > 0.0))
       continue;
-    if (ctx.guard.lineDistance(worldOf(ctx.quant, p)) <= r)
+    if (ctx.guard.lineDistance(worldOf(ctx.quant, p)) <= 2.0 * r)
       continue;
     const SiteSample sample = measureSite(ctx, v);
     if (sample.inWater)

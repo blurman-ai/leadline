@@ -379,6 +379,24 @@ LL_TEST(sounding_spikes_few_control_nodes_are_not_judged)
   CHECK(middle.reason == SoundingSpikeReason::InsufficientControls);
 }
 
+LL_TEST(sounding_spikes_controls_stay_more_than_two_spacings_from_chart_features)
+{
+  const auto fn = [](double x, double y) { return 10.0 + 0.01 * x + 0.02 * y; };
+  const Scene plain = gridScene(21, 10, fn, {});
+  const SoundingSpikeResult base = measureSoundingSpikes(plain.tin, plain.chart);
+  REQUIRE(base.controlNodes == 289);
+  Scene lineScene = gridScene(21, 10, fn, {});
+  Contour contour;
+  contour.level = 10.0;
+  contour.segments.push_back(Segment{Point{-10, 100}, Point{210, 100}});
+  lineScene.chart.contours.push_back(contour);
+  const SoundingSpikeResult withLine = measureSoundingSpikes(lineScene.tin, lineScene.chart);
+  CHECK(base.controlNodes - withLine.controlNodes == 5 * 17);
+  const Scene soundingScene = gridScene(21, 10, fn, {Point{100, 100}});
+  const SoundingSpikeResult withSounding = measureSoundingSpikes(soundingScene.tin, soundingScene.chart);
+  CHECK(base.controlNodes - withSounding.controlNodes == 13);
+}
+
 LL_TEST(sounding_spikes_limit_floor_follows_coarser_charted_depth_step)
 {
   const Scene scene = gridScene(21, 10, [](double, double) { return 20.0; },

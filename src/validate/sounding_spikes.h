@@ -21,8 +21,8 @@ struct TinField;
 // smallest |n(d)|, positive when the sounding is shallower than its surroundings, negative when
 // deeper. r is the median world length of the TIN edges incident to the site (M1: no fixed metres).
 //
-// Limit: the 99th percentile of the same |value| at free mesh nodes farther than their local
-// spacing from charted soundings and lines, at comparable local slope. Its floor is half the
+// Limit: the 99th percentile of the same |value| at free mesh nodes farther than twice their
+// local spacing from charted soundings and lines, at comparable local slope. Its floor is half the
 // charted depth recording step (S-57 SOMF=10 gives 0.1 m, hence 0.05 m; a coarser chart depth
 // step is derived from the chart's depths). With fewer than 8 control nodes no limit exists.
 //
