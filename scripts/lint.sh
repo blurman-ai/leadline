@@ -86,4 +86,11 @@ note "classification stage (#289)"
 scripts/stage_check.sh || FAIL=1
 scripts/test-stage-check.sh || FAIL=1
 
+note "surface-rules (docs/SURFACE_RULES.md test names)"
+if ./scripts/check_surface_rules.sh; then
+  true
+else
+  FAIL=1
+fi
+
 exit "$FAIL"
