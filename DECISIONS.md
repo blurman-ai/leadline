@@ -4527,3 +4527,18 @@ next, 69 m into a basin of NO3B1208.
 **Public source.** Prasad (1997) for the chordal axis, Favalli & Pareschi (2004) for the deepest pass, Wu, Yin & Li (2019) for strokes through junctions. The length over which passes are compared and the rules for equal passes are our own.
 
 **Rollback condition.** A chart where the line leaves a channel for an arm that a survey shows to be shallower.
+
+## 2026-12-26 — One page of surface rules; the author's rules on soundings, open isobaths and the naive surface (author)
+
+**Decision (author).** `docs/SURFACE_RULES.md` is the one list of what the surface must do and stands above this log where they differ.
+New in it: only banks and pits stand out at soundings, and nothing is a spike; a bank or a pit needs an isobath that goes round it at
+least partly, not a closed one; the landform classifier (#251) is the one place that names them; the naive surface is never a bar;
+mesh sizes follow the chart.
+
+**Why.** The rules were spread over 145 entries here, tickets and `JOURNEY.md`. #267 pulled soundings out into spikes, #280 took most of
+it back, and no test noticed, because the rule was written nowhere. "Partly surrounded" (2026-06-22) had turned into "closed" in the
+classifier tests. The classifier was built and no product code calls it.
+
+**Evidence.** `backlog/new/289_only_banks_and_pits_stand_out_at_soundings.md`. No code changed.
+
+**Rollback.** None needed.

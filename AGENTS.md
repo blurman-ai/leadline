@@ -7,6 +7,10 @@ Be warm, concise and direct.
 Read [BRIEF.md](BRIEF.md) before substantive work. It defines the product, surface model and stage
 gates. It takes precedence over tickets, memories and historical decisions.
 
+Read [docs/SURFACE_RULES.md](docs/SURFACE_RULES.md) before any change to depths, mesh, isobaths or the landform
+classifier. It is the one list of what the surface must do. Name the rules your ticket touches and show their checks
+before and after. Only the author changes a rule. Never narrow one to what is easy to compute.
+
 ## Research ownership
 
 **The orchestrator (dispatcher) is the lead researcher. Subagents are lab assistants.**
