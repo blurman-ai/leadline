@@ -17,7 +17,7 @@ product breaks the rule today.
 | D1 | Charted soundings and isobath vertices keep place and depth exactly. | BRIEF 1 | held: `tension_surface_originals_exact_invariants_and_determinism` |
 | D2 | A computed depth is never held fixed. | author, 2026-12-24 | partly |
 | D3 | A synthetic isobath stays between its charted neighbours in value and place. | BRIEF 7 | partly; 51 vertices past a level (#271) |
-| D4 | DEPARE, DRGARE and FAIRWY are no evidence of a depth or a landform. DEPARE may give a side. | #233, #262, #270 | partly |
+| D4 | Soundings and charted isobaths outrank depth areas. The border of two depth areas with a common limit L (one ends at L, the other begins at L) is an isobath of L where the chart draws none and no sounding contradicts; it is marked as restored, not as charted. The range inside a depth area is no evidence of a depth, but the area may give a side. DRGARE and FAIRWY are no evidence of a depth or a landform. | author, 2026-12-26; #233, #262, #270, #292 | open: restored isobaths not built yet (#292) |
 
 ## Soundings, banks and pits
 
