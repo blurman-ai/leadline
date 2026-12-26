@@ -74,3 +74,29 @@ LL_TEST(chart_forms_stay_with_every_surface_that_used_them)
     CHECK(forms.lifts.size() == product.lifts.size());
   }
 }
+
+namespace
+{
+
+void checkNoForms(const SparseChart &chart)
+{
+  using surface::SurfaceMethod;
+  for (const SurfaceMethod method : {SurfaceMethod::Tension, SurfaceMethod::Canonical, SurfaceMethod::CloughTocher})
+  {
+    const SurfaceBuild built = buildSurface(chart, method, SurfaceParams{});
+    CHECK(built.tin.ct.mesh.triangles.empty());
+    CHECK(built.forms.axes.empty() && built.forms.channels.empty());
+    CHECK(built.forms.landforms.objects.empty() && built.forms.lifts.empty());
+  }
+}
+
+} // namespace
+
+LL_TEST(chart_forms_of_a_chart_without_data) { checkNoForms(SparseChart{}); }
+
+LL_TEST(chart_forms_of_two_soundings_without_an_isobath)
+{
+  SparseChart chart;
+  chart.soundings = {Sounding{Point{200, 200}, 5.0}, Sounding{Point{800, 800}, 15.0}};
+  checkNoForms(chart);
+}
