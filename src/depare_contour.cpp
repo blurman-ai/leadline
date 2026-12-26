@@ -216,25 +216,26 @@ bool latticeSpan(const Segment &s, LatticeSpan &out)
 }
 
 using LineKey = std::tuple<std::int64_t, std::int64_t, __int128>;
-using CoverageByLevel = std::map<double, std::map<LineKey, std::vector<LatticeSpan>>>;
+// Charted isobaths of any level: where the chart draws a line, that line speaks, not the area border.
+using ChartedCoverage = std::map<LineKey, std::vector<LatticeSpan>>;
 
 LineKey lineKey(const LatticeSpan &span) { return {span.dx, span.dy, span.c}; }
 
-void addCoverage(CoverageByLevel &coverage, double level, const Segment &segment)
+void addCoverage(ChartedCoverage &coverage, const Segment &segment)
 {
   LatticeSpan span;
   if (latticeSpan(segment, span))
   {
-    coverage[level][lineKey(span)].push_back(span);
+    coverage[lineKey(span)].push_back(span);
   }
 }
 
-CoverageByLevel collectCoverage(const SparseChart &chart)
+ChartedCoverage collectCoverage(const SparseChart &chart)
 {
-  CoverageByLevel coverage;
+  ChartedCoverage coverage;
   for (const Contour &c : chart.contours)
     for (const Segment &s : c.segments)
-      addCoverage(coverage, c.level, s);
+      addCoverage(coverage, s);
   return coverage;
 }
 
@@ -269,20 +270,15 @@ std::vector<LatticeSpan> subtractCoverage(const LatticeSpan &base, std::vector<L
   return out;
 }
 
-std::vector<LatticeSpan> uncoveredSpans(const Segment &segment, double level, const CoverageByLevel &coverage)
+std::vector<LatticeSpan> uncoveredSpans(const Segment &segment, const ChartedCoverage &coverage)
 {
   LatticeSpan base;
   if (!latticeSpan(segment, base))
   {
     return {};
   }
-  const auto levelIt = coverage.find(level);
-  if (levelIt == coverage.end())
-  {
-    return {base};
-  }
-  const auto lineIt = levelIt->second.find(lineKey(base));
-  return lineIt == levelIt->second.end() ? std::vector<LatticeSpan>{base} : subtractCoverage(base, lineIt->second);
+  const auto lineIt = coverage.find(lineKey(base));
+  return lineIt == coverage.end() ? std::vector<LatticeSpan>{base} : subtractCoverage(base, lineIt->second);
 }
 
 Point pointOnLine(const LatticeSpan &span, std::int64_t t)
@@ -438,7 +434,7 @@ const Sounding *contradictionFor(const SparseChart &chart, const Candidate &cand
 struct RestorationContext
 {
   const SparseChart &chart;
-  const CoverageByLevel &coverage;
+  const ChartedCoverage &coverage;
   FrameBox frame;
   double corridorM = 0.0;
 };
@@ -453,7 +449,7 @@ void restoreCandidate(const Candidate &candidate, const RestorationContext &ctx,
     ++out.frameEdges;
     return;
   }
-  const std::vector<LatticeSpan> spans = uncoveredSpans(candidate.segment, candidate.level, ctx.coverage);
+  const std::vector<LatticeSpan> spans = uncoveredSpans(candidate.segment, ctx.coverage);
   out.chartedEdges += spans.empty() ? 1 : 0;
   for (const LatticeSpan &span : spans)
   {
@@ -485,7 +481,7 @@ std::vector<Contour> contoursByLevel(PiecesByLevel &pieces)
 DepareRestoration restoreDepareIsobaths(const SparseChart &chart)
 {
   DepareRestoration out;
-  const CoverageByLevel coverage = collectCoverage(chart);
+  const ChartedCoverage coverage = collectCoverage(chart);
   RestorationContext ctx{chart, coverage, chartFrameBox(chart), corridorWidthM(chart)};
   PiecesByLevel pieces;
   for (const Candidate &candidate : candidateEdges(chart.depare))

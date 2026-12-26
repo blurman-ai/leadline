@@ -122,6 +122,21 @@ bool hasEndpoints(const Segment &s, Endpoints e)
 
 } // namespace
 
+// The chart draws another level on part of the border: the charted line stays alone there.
+LL_TEST(depare_restoration_yields_to_charted_isobath_of_another_level)
+{
+  SparseChart chart = meetingAreasChart();
+  Contour charted;
+  charted.level = 4.0;
+  charted.segments.push_back(Segment{Point{0, 10}, Point{4, 10}});
+  chart.contours.push_back(charted);
+
+  const DepareRestoration restored = restoreDepareIsobaths(chart);
+  REQUIRE(restored.contours.size() == 1);
+  REQUIRE(restored.contours[0].segments.size() == 1);
+  CHECK(hasEndpoints(restored.contours[0].segments[0], Endpoints{4, 10, 10, 10}));
+}
+
 LL_TEST(depare_restoration_closes_partial_gap_in_charted_isobath)
 {
   SparseChart chart = meetingAreasChart();
