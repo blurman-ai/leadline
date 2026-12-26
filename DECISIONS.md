@@ -4462,3 +4462,17 @@ next, 69 m into a basin of NO3B1208.
 30:23-43, for the solver. The rim as the bound, the order of cut and solve and the rules for yielding are our own.
 
 **Rollback condition.** A survey not used here in whose open water the surface is worse than the spline: turn `limitExtrema` off and reopen #280.
+
+## 2026-12-26 — The main line of a channel goes on into the deeper arm (#281)
+
+**Decision.** In the product by default. At a fork the main line takes the way with the deeper pass, the other ways end on it. An arm between two parts of one bank is a way if it is longer than its mouth is wide. The bed (#258) stays on the middle, the surface does not change.
+
+**Equal passes** (within 0.5 m + 1 %, CATZOC A1). Where the channel has an open end the line stays in it, because the channel goes on past the known data and its length is not known. It stays also where the rest of the channel is no longer than wide. Otherwise the longer way is the main one; an arm with an open end counts as longer than any closed way.
+
+**What it gave.** Lines change on 7 of 27 charts and on US5AK1NB, where the line now leads to the entrance. Deeper arms left aside 15 -> 14, `slope` 34 -> 35.
+
+**Rejected.** The longer way at every equal pass: lines turned into corners at the ends of channels.
+
+**Public source.** Prasad (1997) for the chordal axis, Favalli & Pareschi (2004) for the deepest pass, Wu, Yin & Li (2019) for strokes through junctions. The length over which passes are compared and the rules for equal passes are our own.
+
+**Rollback condition.** A chart where the line leaves a channel for an arm that a survey shows to be shallower.

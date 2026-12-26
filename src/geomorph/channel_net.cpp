@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "geomorph/channel_middle.h"
+#include "geomorph/channel_ways.h"
 #include "geomorph/charted_lines.h"
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
@@ -208,21 +209,23 @@ std::vector<ChannelNet::Junction> ChannelNet::within(Point p) const
 
 void ChannelNet::add(const IsobathPair &pair)
 {
-  std::vector<Stretch> parts;
-  for (const Stretch &middle : wetMiddles(pair))
+  for (const ChannelWay &way : channelWays(pair, [&](Point a, Point b) { return charted_.deepestAcross(a, b); }))
   {
-    const std::vector<Stretch> free = freeParts(middle, pair.level);
-    parts.insert(parts.end(), free.begin(), free.end());
+    std::vector<Stretch> parts;
+    for (const Stretch &wet : wetParts(pair, way.middle))
+    {
+      const std::vector<Stretch> free = freeParts(wet, pair.level);
+      parts.insert(parts.end(), free.begin(), free.end());
+    }
+    std::for_each(parts.begin(), parts.end(), [&](const Stretch &part) { addPart(way, pair.level, part); });
   }
-  std::for_each(parts.begin(), parts.end(), [&](const Stretch &part) { addPart(pair, part); });
   waters_.push_back({RingRegion(pair.ring), pair.level, boxOf(pair.ring, 0.0)});
 }
 
 // The middle of the outer walls may run over an island or a bank. There the line goes around it through the water of
 // the channel, or is cut if the banks leave no way. Vertices on land smaller than a triangle are left out.
-std::vector<ChannelNet::Stretch> ChannelNet::wetMiddles(const IsobathPair &pair)
+std::vector<ChannelNet::Stretch> ChannelNet::wetParts(const IsobathPair &pair, const ChannelMiddle &middle)
 {
-  const ChannelMiddle middle = channelMiddle(pair);
   const std::set<int> water = faces_.waterOf(pair.ring, pair.level);
   std::vector<Stretch> out;
   bool next = false; // no vertex off the water since the last one laid
@@ -444,13 +447,13 @@ std::vector<ChannelNet::Stretch> ChannelNet::freeParts(const Stretch &middle, do
 }
 
 // Where the middle was cut the part is led to the line it was cut by.
-void ChannelNet::addPart(const IsobathPair &pair, Stretch part)
+void ChannelNet::addPart(const ChannelWay &way, double level, Stretch part)
 {
   const std::vector<Junction> all = allVertices();
   Joints joints;
-  joints.front = part.frontCut ? nearest(all, pair.level, part.at.front(), part.width.front()) : std::nullopt;
-  joints.back = part.backCut ? nearest(all, pair.level, part.at.back(), part.width.back()) : std::nullopt;
-  trim(part, joints, pair.level);
+  joints.front = part.frontCut ? nearest(all, level, part.at.front(), part.width.front()) : std::nullopt;
+  joints.back = part.backCut ? nearest(all, level, part.at.back(), part.width.back()) : std::nullopt;
+  trim(part, joints, level);
   ThalwegLine line;
   line.rank = ThalwegRank::Channel;
   line.line = part.at;
@@ -463,10 +466,10 @@ void ChannelNet::addPart(const IsobathPair &pair, Stretch part)
   {
     extend(line, true, at(*joints.back), widthAt(*joints.back));
   }
-  if (line.line.size() >= 2 && isArm(part, joints, lengthOf(line.line), pair.level))
+  if (line.line.size() >= 2 && isArm(part, joints, lengthOf(line.line), level))
   {
-    const State state{pair.level, part.frontCut ? !joints.front : pair.nearOpen,
-                      part.backCut ? !joints.back : pair.farOpen, static_cast<int>(lines_.size())};
+    const State state{level, part.frontCut ? !joints.front : way.frontOpen, part.backCut ? !joints.back : way.backOpen,
+                      static_cast<int>(lines_.size())};
     lay(std::move(line), state, joints);
   }
 }

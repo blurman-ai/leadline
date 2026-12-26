@@ -144,8 +144,10 @@ add_library(leadline_product
   src/geomorph/hard_lines.cpp
   src/geomorph/isobath_breaks.cpp
   src/geomorph/channel_bed.cpp
+  src/geomorph/channel_chords.cpp
   src/geomorph/channel_middle.cpp
   src/geomorph/channel_net.cpp
+  src/geomorph/channel_ways.cpp
   src/geomorph/charted_lines.cpp
   src/geomorph/thalweg_meetings.cpp
   src/geomorph/water_faces.cpp
@@ -599,6 +601,7 @@ add_executable(leadline_tests
   tests/corridor_test.cpp
   tests/embayment_test.cpp
   tests/channel_bed_test.cpp
+  tests/channel_ways_test.cpp
   tests/expected_thalweg_test.cpp
   tests/bounded_quadratic_test.cpp
   tests/extremum_limiter_test.cpp
