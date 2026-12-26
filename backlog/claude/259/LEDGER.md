@@ -383,3 +383,6 @@ Commands, in `data/demo259/film3` (P = `build/release` with the probes, W = `too
     uv run --with numpy --with shapely python -I $W/film_forms.py US5AK1NB.chart scene.npz forms.txt pairs.txt out.thalwegs conf.surface.glb forms.npz
     blender -b -P $W/film.py -- scene.npz forms.npz raw 15,22,26.5,66 100 32
     uv run --with numpy --with pillow python -I $W/captions.py raw out 15,22,26.5,66
+
+**After review:** the soundings and isobaths of the chart stay drawn on the sheet through scene 2 (soundings at 65 % once the forms light up); they lie a little over the slope towards the camera so as not to sink into it. The bottom goes back to blue
+at 69..73 s for the end frame. Seen at 10.8, 15, 26.5 and 76 s. Flaws left: soundings overlap in the mouth of the bay, a few on steep slopes are cut. Corners of the main line are the engine's and are not touched here.

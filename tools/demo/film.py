@@ -53,7 +53,7 @@ def state(t):
     wipe = lambda a, b: S0 + (S1 - S0) * np.clip((t - a) / (b - a), 0, 1) if t > a else -1e5
     return dict(
         rise=ease(t, 8, 11.5),  # the flat chart goes down to its depths, the land up to its heights
-        digits=1 - ease(t, 7.6, 8.8),
+        digits=(1 - .35 * ease(t, 11.2, 12.5)) * (1 - ease(t, 28, 29.5)),  # the sheet stays a chart until the mesh is built
         chart=1 - ease(t, 30, 32),  # lines of the chart
         channel=ease(t, 11, 12.5) * (1 - ease(t, 28, 29.5)) * (1 - .75 * ease(t, 16, 17.5) * (1 - ease(t, 23, 24.5))),
         course=ease(t, 11.5, 14.5),
@@ -63,7 +63,7 @@ def state(t):
         edges=ease(t, 28.5, 29.5) * (1 - ease(t, 40.5, 42.5)),
         rebuilt=wipe(30.5, 40),
         iso=ease(t, 42, 45),
-        conf=wipe(58, 64))
+        conf=wipe(58, 64) if t < 69 else S1 - (S1 - S0 + 100) * ease(t, 69, 73))  # and back to blue for the end
 
 
 def camera(t):
@@ -477,7 +477,7 @@ def frame(t):
 
     keep = lambda seg, a, b: seg[(along(seg.mean(1)) > a) & (along(seg.mean(1)) < b)]
     flat = 1 - s["rise"]
-    draw(FLAT_ISO, 1.3, (.10, .22, .34), .9 * s["chart"])
+    draw(FLAT_ISO, 1.3 + .9 * s["rise"], (.04, .13, .25), .95 * s["chart"])
     draw(SHORE, 1.4 + flat, np.array((.75, .72, .60)) * (1 - flat) + np.array((.03, .04, .05)) * flat, .75 + .25 * flat, .002)
     draw(keep(EDGE["naive"], s["rebuilt"], 1e9), .9, (.80, .92, .95), .30 * s["edges"], .003)
     draw(keep(EDGE["on"], -1e9, s["rebuilt"]), .8, (.80, .92, .95), .22 * s["edges"], .003)
@@ -520,7 +520,8 @@ def frame(t):
         labels.append([uv.x, 1 - uv.y, "Channel", False, float(s["channel"])])
     if s["digits"] > 0:
         for x, y, d in D["snd"]:
-            g = GLYPH[f"{d:g}"] * 118 + [x - CX, y - CY, 25]
+            g = GLYPH[f"{d:g}"] * 118 + [x - CX, y - CY, 25 - d * SEA * rise]
+            g = g + (eye - g) * .012 * rise  # over the slope, not in it
             g = np.concatenate([g, g[:, 2:]], 1)
             quads.append(g)
             paints.append(np.column_stack([np.tile((.02, .05, .10), (len(g), 1)), np.full(len(g), s["digits"])]))
