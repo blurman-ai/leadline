@@ -82,4 +82,7 @@ else
   echo "lizard: no src/ files in set"
 fi
 
+note "classification stage (#289)"
+scripts/stage_check.sh || FAIL=1
+
 exit "$FAIL"
