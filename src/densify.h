@@ -9,7 +9,7 @@
 
 #include "chart.h"
 #include "contour_tin.h"
-#include "geomorph/channel_axes.h"
+#include "geomorph/chart_forms.h"
 #include "geomorph/thalweg_line.h"
 #include "interpolate/c1_surface.h"
 #include "interpolate/insert_scheduler.h"
@@ -87,12 +87,12 @@ struct SurfaceBuild
   std::vector<IsoLevel> isobaths;
   std::vector<bool> landMask;
   std::string detail;
-  TensionSurfaceStats tensionStats;               // zero for non-tension methods
-  std::vector<std::uint8_t> heightEvidence;       // height_evidence bits where the method audits them
-  std::vector<char> bedNode;                      // 1 where the bed of a channel was inserted (#258), or empty
-  std::shared_ptr<const C1Surface> c1;            // #229 crease-aware C1 surface when applicable
-  std::vector<channels::ChannelAxis> channelAxes; // #238 source-evidence channel axes (tension surface)
-  std::vector<ThalwegLine> thalwegs;              // #118 channels, bays and side valleys (tension surface)
+  TensionSurfaceStats tensionStats;         // zero for non-tension methods
+  std::vector<std::uint8_t> heightEvidence; // height_evidence bits where the method audits them
+  std::vector<char> bedNode;                // 1 where the bed of a channel was inserted (#258), or empty
+  std::shared_ptr<const C1Surface> c1;      // #229 crease-aware C1 surface when applicable
+  ChartForms forms;                         // #289 what the surface was built on (tension surface)
+  std::vector<ThalwegLine> thalwegs;        // #118 channels, bays and side valleys (tension surface)
 };
 
 // Worst per-axis displacement of the chart's original nodes in a built surface. Every product method
@@ -230,6 +230,7 @@ struct CanonicalSurface
 // insertion topology; the returned tension result owns the shape-bearing heights and their evidence audit.
 [[nodiscard]] TensionSurfaceResult solveCanonicalProductHeights(const CanonicalSurface &surface,
                                                                 const TinField &baseTin, const SparseChart &chart,
+                                                                const ChartForms &forms,
                                                                 const TensionSurfaceParams &params = {});
 
 // Full canonical-mode densify pipeline: build the canonical surface, then slice it exactly like the

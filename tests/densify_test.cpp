@@ -13,6 +13,7 @@
 #include "chart_reader.h"
 #include "contour_extract.h"
 #include "densify.h"
+#include "geomorph/chart_forms.h"
 #include "interpolate/sample.h"
 #include "interpolate/tension_surface.h"
 #include "point.h"
@@ -462,8 +463,10 @@ LL_TEST(densify_surface_tension_matches_viewer_worker_pipeline)
   CdtInput meshInput = cdtInputFromChart(chart);
   ConstrainedTriangulation baseCt = delaunayConstrained(meshInput.nodes, meshInput.constraints);
   const TinField baseTin = buildTinField(std::move(baseCt), meshInput.depth);
-  const TensionOdtCache cache = leadline::prepareTensionMesh(baseTin, cdtInputFromChart(chart), chart, params.tension);
-  const TensionSurfaceResult viewer = leadline::solveTensionSurface(cache, baseTin, chart, params.tension);
+  const TensionOdtCache cache = leadline::prepareTensionMesh(baseTin, cdtInputFromChart(chart), chart,
+                                                             classifyChart(baseTin, chart), params.tension);
+  const TensionSurfaceResult viewer =
+      leadline::solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), params.tension);
 
   REQUIRE(product.input.nodes == viewer.input.nodes);
   REQUIRE(product.input.depth == viewer.input.depth);

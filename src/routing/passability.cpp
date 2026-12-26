@@ -142,7 +142,7 @@ std::unique_ptr<DistanceConfidence> buildSolvedField(PassabilityField &out, cons
   out.landMask = shoreFaceMask(out.tin, chart); // the mask of the build is the one for isobaths
   if (mode != AppraisalMode::Advisory)
     return nullptr;
-  out.channelAxes = std::move(built.channelAxes);
+  out.channelAxes = std::move(built.forms.axes);
   return std::make_unique<DistanceConfidence>(chart, built.input, built.originalNodeCount);
 }
 

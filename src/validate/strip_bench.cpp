@@ -637,7 +637,8 @@ Stage4Mesh buildScheduledMesh(const SparseChart &heldChart, const StripBenchOpti
     return withC1(canonicalMesh(heldChart, surf));
   }
   const Stage4Mesh base = buildMeshFromChart(heldChart);
-  const TensionSurfaceResult heights = solveCanonicalProductHeights(surf, base.tin, heldChart, opts.tensionParams);
+  const TensionSurfaceResult heights =
+      solveCanonicalProductHeights(surf, base.tin, heldChart, classifyChart(base.tin, heldChart), opts.tensionParams);
   res.steinerNodes.assign(heights.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), heights.input.nodes.end());
   res.steinerDepth.assign(heights.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), heights.input.depth.end());
   return withC1(buildMeshFromCdtInput(heights.input, base.quant, heldChart));
@@ -647,7 +648,8 @@ Stage4Mesh buildTensionMesh(const SparseChart &heldChart, const TensionSurfacePa
 {
   const Stage4Mesh base = buildMeshFromChart(heldChart);
   const CdtInput in = cdtInputFromChart(heldChart);
-  const TensionSurfaceResult tr = buildTensionSurface(base.tin, in, heldChart, params);
+  const TensionSurfaceResult tr =
+      buildTensionSurface(base.tin, in, heldChart, classifyChart(base.tin, heldChart), params);
   const std::size_t orig = in.nodes.size();
   res.steinerNodes.assign(tr.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), tr.input.nodes.end());
   res.steinerDepth.assign(tr.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), tr.input.depth.end());

@@ -11,6 +11,7 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart.h"
+#include "geomorph/chart_forms.h"
 #include "interpolate/contour_hinge.h"
 #include "interpolate/tension_surface.h"
 #include "quantizer.h"
@@ -108,8 +109,8 @@ LL_TEST(tension_surface_kink_hinges_release_through_the_solve_and_keep_originals
   p.harmonicWarmIters = 40;
   p.pcgIters = 60;
   p.contourKinkHinges = true;
-  const TensionSurfaceResult a = buildTensionSurface(f.baseTin, f.input, f.chart, p);
-  const TensionSurfaceResult b = buildTensionSurface(f.baseTin, f.input, f.chart, p);
+  const TensionSurfaceResult a = buildTensionSurface(f.baseTin, f.input, f.chart, classifyChart(f.baseTin, f.chart), p);
+  const TensionSurfaceResult b = buildTensionSurface(f.baseTin, f.input, f.chart, classifyChart(f.baseTin, f.chart), p);
   CHECK(a.stats.freeNodes > 0);
   CHECK(a.stats.hingeReleasedVertices == 2);
   CHECK(a.input.nodes == b.input.nodes);

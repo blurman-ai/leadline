@@ -371,6 +371,13 @@ void emitProductIsobaths(SceneProbe &probe, const TensionSurfaceResult &surface,
   addIsobaths(probe, product.isobaths, q, "synthetic/live");
 }
 
+void classifyAndMesh(const TensionSurfaceParams &params, TensionRecomputeSession::CachedScene &entry)
+{
+  const TinField &base = entry.naiveMesh->tin;
+  entry.forms = classifyChart(base, entry.workChart);
+  entry.odtCache = prepareTensionMesh(base, cdtInputFromChart(entry.workChart), entry.workChart, entry.forms, params);
+}
+
 TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, const TensionSurfaceParams &params)
 {
   SparseChart full = readChart(spec.chartPath);
@@ -397,8 +404,7 @@ TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, 
     entry.naiveIsoSegments = isoToSegments(contourLevel(entry.naiveMesh->tin, spec.holdout, entry.landMask));
     pickBracketSegments(entry.workChart, spec.holdout, entry.shallowSegments, entry.deepSegments);
   }
-  entry.odtCache =
-      prepareTensionMesh(entry.naiveMesh->tin, cdtInputFromChart(entry.workChart), entry.workChart, params);
+  classifyAndMesh(params, entry);
   return entry;
 }
 
@@ -499,7 +505,7 @@ RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest
   const auto t0 = std::chrono::steady_clock::now();
   std::string presetId;
   const CachedScene &c = getOrPrepare(req, presetId);
-  const TensionSurfaceResult res = solveTensionSurface(c.odtCache, c.naiveMesh->tin, c.workChart, req.params);
+  const TensionSurfaceResult res = solveTensionSurface(c.odtCache, c.naiveMesh->tin, c.workChart, c.forms, req.params);
   const Quantizer &q = c.naiveMesh->quant;
 
   RecomputeOutput out;

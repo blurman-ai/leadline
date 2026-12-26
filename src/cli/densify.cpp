@@ -188,10 +188,10 @@ void printDensifyInvariants(const DensifyRun &run, const std::vector<leadline::I
 // The lines that the surface goes with, each kind in a file beside the .iso.
 void writeLines(const DensifyRun &run)
 {
-  if (!run.surface.channelAxes.empty())
+  if (!run.surface.forms.axes.empty())
   {
     std::ofstream ch(std::string(run.outPath) + ".channels");
-    leadline::writeChannelAxes(ch, run.surface.channelAxes);
+    leadline::writeChannelAxes(ch, run.surface.forms.axes);
   }
   if (!run.surface.thalwegs.empty())
   {

@@ -12,6 +12,7 @@
 #include "compartment_checks.h"
 #include "densify.h"
 #include "geomorph/channel_bed.h"
+#include "geomorph/chart_forms.h"
 #include "geomorph/charted_faces.h"
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
@@ -418,8 +419,9 @@ LL_TEST(channel_bed_is_no_deeper_than_the_soundings_next_to_it)
   }
   const TinField base = buildMeshFromChart(chart).tin;
   const TensionSurfaceParams params = SurfaceParams{}.tension;
-  const TensionOdtCache cache = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
-  const TensionSurfaceResult solved = solveTensionSurface(cache, base, chart, params);
+  const TensionOdtCache cache =
+      prepareTensionMesh(base, cdtInputFromChart(chart), chart, classifyChart(base, chart), params);
+  const TensionSurfaceResult solved = solveTensionSurface(cache, base, chart, classifyChart(base, chart), params);
   int onBed = 0;
   for (auto i = static_cast<std::size_t>(cache.originalNodes); i < cache.bedMost.size(); ++i)
   {
@@ -617,9 +619,11 @@ LL_TEST(channel_bed_opens_a_dam_and_builds_none)
   chart.soundings.push_back({{3200, 50}, 10.0});
   const TinField base = buildMeshFromChart(chart).tin;
   TensionSurfaceParams params = SurfaceParams{}.tension;
-  const TensionOdtCache with = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  const TensionOdtCache with =
+      prepareTensionMesh(base, cdtInputFromChart(chart), chart, classifyChart(base, chart), params);
   params.channelBeds = false;
-  const TensionOdtCache without = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  const TensionOdtCache without =
+      prepareTensionMesh(base, cdtInputFromChart(chart), chart, classifyChart(base, chart), params);
   REQUIRE(with.input.nodes.size() > without.input.nodes.size());
   int opened = 0;
   for (std::size_t i = 0; i < without.input.nodes.size(); ++i)

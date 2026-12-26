@@ -33,6 +33,7 @@ public:
     SparseChart chart;
     CdtInput input;
     TinField baseTin;
+    ChartForms forms;
     std::optional<TensionOdtCache> tensionCache;
     surface::SurfaceMethod method = surface::kDefaultSurfaceMethod;
     SurfaceParams params;

@@ -16,6 +16,7 @@
 #include "dcel.h"
 #include "densify.h"
 #include "export/tension_recompute.h"
+#include "geomorph/chart_forms.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "interpolate/tension_surface.h"
@@ -45,8 +46,8 @@ LL_TEST(tension_surface_originals_exact_invariants_and_determinism)
   p.odtIters = 2;
   p.harmonicWarmIters = 60;
   p.pcgIters = 100;
-  const TensionSurfaceResult a = buildTensionSurface(baseTin, in, chart, p);
-  const TensionSurfaceResult b = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult a = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
+  const TensionSurfaceResult b = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
 
   REQUIRE(a.stats.freeNodes > 0);
   CHECK(a.stats.originalNodes == static_cast<int>(in.nodes.size()));
@@ -123,7 +124,7 @@ LL_TEST(tension_surface_navier_and_dean_power_preserve_invariants)
   p.pcgIters = 80;
   p.navierContours = true;
   p.depthPower = 1.5;
-  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
 
   REQUIRE(r.stats.freeNodes > 0);
   CHECK(std::equal(in.nodes.begin(), in.nodes.end(), r.input.nodes.begin()));
@@ -147,9 +148,9 @@ LL_TEST(tension_surface_navier_flag_is_live_under_fc_penalty)
   p.harmonicWarmIters = 40;
   p.pcgIters = 80;
   REQUIRE(p.fcNormalWeight > 0.0);
-  const TensionSurfaceResult hinged = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult hinged = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   p.navierContours = false;
-  const TensionSurfaceResult free = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult free = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   REQUIRE(hinged.stats.freeNodes > 0);
   CHECK(hinged.input.nodes == free.input.nodes);
   CHECK(hinged.input.depth != free.input.depth);
@@ -170,9 +171,9 @@ LL_TEST(tension_surface_reference_from_originals_is_opt_in)
   p.odtIters = 1;
   p.harmonicWarmIters = 40;
   p.pcgIters = 80;
-  const TensionSurfaceResult proposal = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult proposal = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   p.referenceFromOriginals = true;
-  const TensionSurfaceResult originals = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult originals = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   REQUIRE(originals.stats.freeNodes > 0);
   CHECK(std::equal(in.depth.begin(), in.depth.end(), originals.input.depth.begin()));
   CHECK(originals.stats.coplanarFreeNodes + originals.stats.nonP1FreeNodes <= originals.stats.freeNodes);
@@ -197,8 +198,8 @@ LL_TEST(tension_surface_p1_p2_p3_p8_p10_promoted_defaults)
   CHECK(p.planCurvGain < 0.0);
   CHECK(p.anisoGain > 0.0);
 
-  const TensionSurfaceResult a = buildTensionSurface(baseTin, in, chart, p);
-  const TensionSurfaceResult b = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult a = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
+  const TensionSurfaceResult b = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   REQUIRE(a.stats.freeNodes > 0);
   CHECK(a.stats.usedDepthPower >= 1.0 && a.stats.usedDepthPower <= 1.7);
   CHECK(a.input.nodes == b.input.nodes);
@@ -220,9 +221,9 @@ LL_TEST(tension_surface_amle_iters_changes_solution_on_fixture)
   p.odtIters = 1;
   p.harmonicWarmIters = 40;
   p.pcgIters = 80;
-  const TensionSurfaceResult plain = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult plain = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   p.amleIters = 20;
-  const TensionSurfaceResult amle = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult amle = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
 
   REQUIRE(plain.stats.freeNodes > 0);
   CHECK(plain.input.nodes == amle.input.nodes); // AMLE moves free heights only
@@ -261,7 +262,7 @@ LL_TEST(tension_surface_p4_harbour_quay_wall_berth)
   p.odtIters = 1;
   p.harmonicWarmIters = 40;
   p.pcgIters = 80;
-  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   REQUIRE(r.stats.freeNodes > 0);
   CHECK(std::equal(in.depth.begin(), in.depth.end(), r.input.depth.begin()));
   const CdtLegality legal = cdtLegality(r.tin.ct);
@@ -296,7 +297,7 @@ LL_TEST(tension_surface_p5_p6_p7_opt_in_geomorph_guidance)
   p.pcgIters = 60;
   p.bankWeight = 1.0;
   p.thalwegWeight = 1.0;
-  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   REQUIRE(r.stats.freeNodes > 0);
   CHECK(std::equal(in.depth.begin(), in.depth.end(), r.input.depth.begin()));
   const CdtLegality legal = cdtLegality(r.tin.ct);
@@ -333,8 +334,8 @@ LL_TEST(tension_surface_p9_river_bend_opposite_sign_to_p3)
   TensionSurfaceParams pRiver = pCoast; // P9 fluvial cut-bank: concave outer bank steeper (deeper near bank)
   pRiver.planCurvGain = +0.5;
 
-  const TensionSurfaceResult rCoast = buildTensionSurface(baseTin, in, chart, pCoast);
-  const TensionSurfaceResult rRiver = buildTensionSurface(baseTin, in, chart, pRiver);
+  const TensionSurfaceResult rCoast = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), pCoast);
+  const TensionSurfaceResult rRiver = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), pRiver);
   REQUIRE(rCoast.input.nodes == rRiver.input.nodes);
 
   // Near the concave bend apex (x in [140..260], y in [-50..80]), river cut-bank must be deeper than open-coast bay.
@@ -377,7 +378,7 @@ LL_TEST(tension_surface_flat_face_at_contour_level_does_not_spike)
   p.odtIters = 1;
   p.harmonicWarmIters = 40;
   p.pcgIters = 80;
-  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   REQUIRE(r.stats.freeNodes > 0);
 
   // Free vertices inside the flat 20 m bay mouth (x in [110..190], y in [-35..0]) must deepen > 20.5 m.
@@ -444,14 +445,14 @@ LL_TEST(tension_surface_odt_cache_matches_full_build)
   p2.planCurvGain = 0.5;
   p2.fcNormalWeight = 2.0;
 
-  const TensionOdtCache cache = prepareTensionMesh(baseTin, in, chart, p1);
-  const TensionSurfaceResult fromCache1 = solveTensionSurface(cache, baseTin, chart, p1);
-  const TensionSurfaceResult direct1 = buildTensionSurface(baseTin, in, chart, p1);
+  const TensionOdtCache cache = prepareTensionMesh(baseTin, in, chart, classifyChart(baseTin, chart), p1);
+  const TensionSurfaceResult fromCache1 = solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), p1);
+  const TensionSurfaceResult direct1 = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p1);
   REQUIRE(fromCache1.input.nodes == direct1.input.nodes);
   REQUIRE(fromCache1.input.depth == direct1.input.depth);
 
-  const TensionSurfaceResult fromCache2 = solveTensionSurface(cache, baseTin, chart, p2);
-  const TensionSurfaceResult direct2 = buildTensionSurface(baseTin, in, chart, p2);
+  const TensionSurfaceResult fromCache2 = solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), p2);
+  const TensionSurfaceResult direct2 = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p2);
   REQUIRE(fromCache2.input.nodes == direct2.input.nodes);
   REQUIRE(fromCache2.input.depth == direct2.input.depth);
 }
@@ -647,13 +648,13 @@ LL_TEST(tension_surface_flat_sounding_tension_is_opt_in_and_harmonises_a_plateau
   p.harmonicWarmIters = 40;
   p.pcgIters = 200;
   p.adaptiveDepthPower = false;
-  const TensionSurfaceResult off = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult off = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   REQUIRE(off.stats.freeNodes > 0);
   CHECK(off.stats.flatSoundingPins == 0);
   CHECK(off.stats.flatSoundingNodes == 0);
 
   p.flatSoundingTension = 100.0;
-  const TensionSurfaceResult on = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult on = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   CHECK(on.stats.flatSoundingPins >= 2);      // the plateau soundings
   CHECK(on.stats.flatSoundingSlopePins >= 1); // the 19 m sounding beside the rung keeps the plain operator
   CHECK(on.stats.flatSoundingNodes > 0);
@@ -668,7 +669,7 @@ LL_TEST(tension_surface_flat_sounding_tension_is_opt_in_and_harmonises_a_plateau
   CHECK(onDev < offDev);
 
   // Determinism: the same settings give a byte-identical height vector.
-  const TensionSurfaceResult again = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult again = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   CHECK(on.input.depth == again.input.depth);
 }
 
@@ -687,13 +688,13 @@ LL_TEST(tension_surface_scale_field_is_opt_in_deterministic_and_answer_free)
   p.odtIters = 1;
   p.harmonicWarmIters = 40;
   p.pcgIters = 80;
-  const TensionOdtCache cache = prepareTensionMesh(baseTin, in, chart, p);
-  const TensionSurfaceResult off = solveTensionSurface(cache, baseTin, chart, p);
+  const TensionOdtCache cache = prepareTensionMesh(baseTin, in, chart, classifyChart(baseTin, chart), p);
+  const TensionSurfaceResult off = solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), p);
   CHECK(off.stats.tensionFieldNodes == 0);
 
   p.tensionScaleField = true;
   p.tensionFieldC = 0.07;
-  const TensionSurfaceResult on = solveTensionSurface(cache, baseTin, chart, p);
+  const TensionSurfaceResult on = solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), p);
   REQUIRE(on.stats.freeNodes > 0);
   CHECK(on.stats.tensionFieldNodes > 0);
   CHECK(on.stats.tensionFieldMinM > 0.0);
@@ -703,12 +704,12 @@ LL_TEST(tension_surface_scale_field_is_opt_in_deterministic_and_answer_free)
   const CdtLegality legal = cdtLegality(on.tin.ct);
   CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
 
-  const TensionSurfaceResult again = solveTensionSurface(cache, baseTin, chart, p);
+  const TensionSurfaceResult again = solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), p);
   CHECK(on.input.depth == again.input.depth);
   CHECK(on.stats.tensionFieldMedianM == again.stats.tensionFieldMedianM);
 
   p.tensionFieldC = 0.09;
-  const TensionSurfaceResult wider = solveTensionSurface(cache, baseTin, chart, p);
+  const TensionSurfaceResult wider = solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), p);
   CHECK(wider.input.nodes == on.input.nodes);
   CHECK(wider.input.depth != on.input.depth);
 
@@ -720,7 +721,7 @@ LL_TEST(tension_surface_scale_field_is_opt_in_deterministic_and_answer_free)
   {
     mutated.input.depth[i] += 2.0;
   }
-  const TensionSurfaceResult shifted = solveTensionSurface(mutated, baseTin, chart, p);
+  const TensionSurfaceResult shifted = solveTensionSurface(mutated, baseTin, chart, classifyChart(baseTin, chart), p);
   CHECK(shifted.stats.tensionFieldNodes == on.stats.tensionFieldNodes);
   CHECK(shifted.stats.tensionFieldMinM == on.stats.tensionFieldMinM);
   CHECK(shifted.stats.tensionFieldMedianM == on.stats.tensionFieldMedianM);
@@ -742,12 +743,12 @@ LL_TEST(tension_surface_bracket_deviation_is_opt_in_and_bounds_departure)
   p.odtIters = 1;
   p.harmonicWarmIters = 40;
   p.pcgIters = 80;
-  const TensionOdtCache cache = prepareTensionMesh(baseTin, in, chart, p);
-  const TensionSurfaceResult off = solveTensionSurface(cache, baseTin, chart, p);
+  const TensionOdtCache cache = prepareTensionMesh(baseTin, in, chart, classifyChart(baseTin, chart), p);
+  const TensionSurfaceResult off = solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), p);
   CHECK(off.stats.bracketDeviationClamped == 0);
 
   p.bracketDeviation = true;
-  const TensionSurfaceResult on = solveTensionSurface(cache, baseTin, chart, p);
+  const TensionSurfaceResult on = solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), p);
   REQUIRE(on.stats.freeNodes > 0);
   CHECK(on.stats.bracketDeviationClamped > 0);
   CHECK(off.input.depth != on.input.depth);
@@ -780,7 +781,7 @@ LL_TEST(tension_surface_bracket_deviation_is_opt_in_and_bounds_departure)
   CHECK(checked > 0);
   const CdtLegality legal = cdtLegality(on.tin.ct);
   CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
-  const TensionSurfaceResult again = solveTensionSurface(cache, baseTin, chart, p);
+  const TensionSurfaceResult again = solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), p);
   CHECK(on.input.depth == again.input.depth);
   CHECK(on.stats.bracketDeviationClamped == again.stats.bracketDeviationClamped);
 }
@@ -792,7 +793,8 @@ LL_TEST(tension_odt_relocate_free_vertices_deterministic_originals_fixed)
   const int origN = static_cast<int>(in.nodes.size());
   const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
   const TinField baseTin = buildTinField(baseCt, in.depth);
-  const TensionOdtCache seeds = prepareTensionMesh(baseTin, in, chart, TensionSurfaceParams{});
+  const TensionOdtCache seeds =
+      prepareTensionMesh(baseTin, in, chart, classifyChart(baseTin, chart), TensionSurfaceParams{});
   CHECK(seeds.freeNodes > 0);
   CdtInput zero = seeds.input;
   odtRelocateFreeVertices(zero, origN, quantizerFromChart(chart), 0);
@@ -871,11 +873,11 @@ LL_TEST(tension_surface_corridor_cap_is_live_and_opt_in)
 
   TensionSurfaceParams off = base;
   off.normalCorridorCap = false;
-  const TensionSurfaceResult roff = buildTensionSurface(baseTin, in, chart, off);
+  const TensionSurfaceResult roff = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), off);
 
   TensionSurfaceParams on = base;
   on.normalCorridorCap = true;
-  const TensionSurfaceResult ron = buildTensionSurface(baseTin, in, chart, on);
+  const TensionSurfaceResult ron = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), on);
 
   // The flag is live and opt-in: with it the cap fires on the wall-against-plain evidence and the
   // solve changes; without it nothing is capped. (The soft FC prior is weak against the pinned rungs
@@ -945,11 +947,11 @@ LL_TEST(tension_surface_empty_pocket_flat_is_opt_in_no_invented_crest)
   TensionSurfaceParams dome = base;
   dome.emptyPocketFlat = false;
   dome.limitExtrema = false; // compare raw dome guidance against emptyPocketFlat (#270 caps the default product)
-  const TensionSurfaceResult rdome = buildTensionSurface(baseTin, in, chart, dome);
+  const TensionSurfaceResult rdome = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), dome);
 
   TensionSurfaceParams flat = base;
   flat.emptyPocketFlat = true;
-  const TensionSurfaceResult rflat = buildTensionSurface(baseTin, in, chart, flat);
+  const TensionSurfaceResult rflat = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), flat);
 
   // The pocket was detected and guided in both; the flat rule retargeted exactly the guided nodes.
   REQUIRE(rdome.stats.closedContourPockets >= 1);
@@ -1034,11 +1036,11 @@ LL_TEST(tension_surface_empty_pocket_flat_accepts_gradient_rings_dome_rejects)
   TensionSurfaceParams dome = base;
   dome.emptyPocketFlat = false;
   dome.limitExtrema = false; // compare raw dome guidance against emptyPocketFlat (#270 caps the default product)
-  const TensionSurfaceResult rdome = buildTensionSurface(baseTin, in, chart, dome);
+  const TensionSurfaceResult rdome = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), dome);
 
   TensionSurfaceParams flat = base;
   flat.emptyPocketFlat = true;
-  const TensionSurfaceResult rflat = buildTensionSurface(baseTin, in, chart, flat);
+  const TensionSurfaceResult rflat = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), flat);
 
   // The dome detector rejects the mixed-sign ring; the flat rule accepts and flattens it.
   CHECK(rdome.stats.closedContourPockets == 0);

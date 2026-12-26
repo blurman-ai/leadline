@@ -40,7 +40,7 @@ bool writeGeoJson(const SurfaceBuild &built, const SparseChart &chart, const Out
   std::ofstream channels(prefix + ".channels.geojson");
   if (!channels)
     return false;
-  writeChannelAxesGeoJson(channels, built.channelAxes, chart.georef, provenance);
+  writeChannelAxesGeoJson(channels, built.forms.axes, chart.georef, provenance);
   return static_cast<bool>(isobaths) && static_cast<bool>(channels);
 }
 
@@ -210,7 +210,7 @@ int runExport(const SparseChart &chart, const std::string &outPrefix, const Expo
   if (wants(options, ExportFormat::Glb) && !writeGlb(built, chart, confidence, provenance, outPrefix + ".surface.glb"))
     return 3;
   std::printf("export: %s (%zu isobath levels, %zu channel axes)\n", outPrefix.c_str(), built.isobaths.size(),
-              built.channelAxes.size());
+              built.forms.axes.size());
   return 0;
 }
 

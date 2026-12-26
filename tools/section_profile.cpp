@@ -14,6 +14,7 @@
 #include "cdt_input.h"
 #include "chart_reader.h"
 #include "dcel.h"
+#include "geomorph/chart_forms.h"
 #include "interpolate/sample.h"
 #include "interpolate/tension_surface.h"
 #include "stage4.h"
@@ -135,8 +136,9 @@ void writeCompareProfile(const leadline::SparseChart &chart, const ProfileArgs &
   const leadline::Stage4Mesh full = leadline::buildMeshFromChart(chart);
   const leadline::HoldoutChart held = leadline::holdOutLevel(chart, *a.holdout);
   const leadline::Stage4Mesh naive = leadline::buildMeshFromChart(held.chart);
-  const auto tens = leadline::buildTensionSurface(naive.tin, leadline::cdtInputFromChart(held.chart), held.chart,
-                                                  tensionParamsFromArgs(a));
+  const auto tens =
+      leadline::buildTensionSurface(naive.tin, leadline::cdtInputFromChart(held.chart), held.chart,
+                                    leadline::classifyChart(naive.tin, held.chart), tensionParamsFromArgs(a));
   const leadline::Dcel tensDcel = leadline::buildDcel(tens.tin.ct);
   std::fprintf(f, "dist_m,z_full,z_naive,z_tension,wx,wy\n");
   const double dx = a.x2 - a.x1, dy = a.y2 - a.y1, len = std::hypot(dx, dy);

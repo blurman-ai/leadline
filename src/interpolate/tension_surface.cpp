@@ -24,9 +24,8 @@
 #include "chart_quantizer.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
-#include "geomorph/channel_axes_chart.h"
 #include "geomorph/channel_bed.h"
-#include "geomorph/isobath_channels.h"
+#include "geomorph/chart_forms.h"
 #include "geomorph/segment_index.h"
 #include "geomorph/skeleton.h"
 #include "interpolate/bounded_quadratic.h"
@@ -1178,6 +1177,7 @@ struct GeomorphCtx
   const TinField *baseTin = nullptr;
   const SparseChart *chart = nullptr;
   const Quantizer *q = nullptr;
+  const ChartForms *forms = nullptr;
   const TensionSurfaceParams *params = nullptr;
   double effPower = 1.0;
   const std::vector<double> *bedTarget = nullptr; // #258 soft depths of channel-bed nodes
@@ -1186,15 +1186,10 @@ struct GeomorphCtx
 };
 
 // #238: channel-axis corridor from the source-evidence detector (supported axis runs only).
-// `known` (#241 review): axes the caller already detected on the same base TIN and chart; null detects.
-[[nodiscard]] AxisCorridor measureChannelAxisCorridor(const GeomorphCtx &gctx,
-                                                      const std::vector<channels::ChannelAxis> *known)
+[[nodiscard]] AxisCorridor measureChannelAxisCorridor(const std::vector<channels::ChannelAxis> &axes)
 {
   AxisCorridor ac;
-  std::vector<channels::ChannelAxis> detected;
-  if (known == nullptr)
-    detected = detectChartChannelAxes(*gctx.baseTin, *gctx.chart);
-  for (const channels::ChannelAxis &a : known != nullptr ? *known : detected)
+  for (const channels::ChannelAxis &a : axes)
     for (std::size_t k = 1; k < a.points.size(); ++k)
     {
       if (a.evidence[k - 1].status != channels::SectionStatus::Supported ||
@@ -1265,7 +1260,7 @@ void applyOneBankLift(const GeomorphCtx &gctx, const CotanGraph &g, const BankLi
 // regressed US3EC08M. Bank (shoal-bias) lifts follow `bankWeight` and are never gated.
 void addBankPitGuidance(const GeomorphCtx &gctx, const CotanGraph &g, TensionSurfaceResult &out, FcPenalty &pen)
 {
-  const std::vector<BankLift> lifts = detectBankLifts(*gctx.baseTin, buildDcel(gctx.baseTin->ct), *gctx.chart);
+  const std::vector<BankLift> &lifts = gctx.forms->lifts;
   if (lifts.empty())
     return;
   // #238: with channel axes, a deep-bias pit lift is kept only inside a source-evidence channel corridor;
@@ -2501,16 +2496,13 @@ void referToBeds(std::size_t seedEnd, TensionOdtCache &cache)
   }
 }
 
-void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const TensionSurfaceParams &params,
-                    TensionOdtCache &cache)
+void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const ChartForms &forms,
+                    const TensionSurfaceParams &params, TensionOdtCache &cache)
 {
   if (params.channelBeds)
   {
-    IsobathPairParams channels;
-    channels.channelsOnly = true;
     const std::size_t seedEnd = cache.input.nodes.size();
-    cache.channels = std::make_shared<const std::vector<IsobathPair>>(findIsobathPairs(chart, channels));
-    insertChannelBeds(findChannelBeds(chart, baseTin, *cache.channels), cache);
+    insertChannelBeds(findChannelBeds(chart, baseTin, forms.channels), cache);
     referToBeds(seedEnd, cache);
   }
 }
@@ -2526,7 +2518,7 @@ std::string tensionMeshKey(const TensionSurfaceParams &params)
 }
 
 TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
-                                   const TensionSurfaceParams &params)
+                                   const ChartForms &forms, const TensionSurfaceParams &params)
 {
   TensionOdtCache cache;
   cache.input = baseIn;
@@ -2549,7 +2541,7 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   {
     odtRelocateFreeVertices(cache.input, origN, q, params.odtIters);
   }
-  layChannelBeds(chart, baseTin, params, cache);
+  layChannelBeds(chart, baseTin, forms, params, cache);
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
   forgetBedEdges(cache);
   cache.initTin = buildTinField(cache.ct, cache.input.depth);
@@ -2562,7 +2554,11 @@ namespace
 GeomorphCtx contextOf(const TensionOdtCache &cache, const TinField &baseTin, const SparseChart &chart,
                       const Quantizer &q, const TensionSurfaceParams &params)
 {
-  GeomorphCtx out{&baseTin, &chart, &q, &params};
+  GeomorphCtx out;
+  out.baseTin = &baseTin;
+  out.chart = &chart;
+  out.q = &q;
+  out.params = &params;
   out.bedTarget = cache.bedTarget.empty() ? nullptr : &cache.bedTarget;
   out.bedMost = cache.bedMost.empty() ? nullptr : &cache.bedMost;
   return out;
@@ -2571,13 +2567,12 @@ GeomorphCtx contextOf(const TensionOdtCache &cache, const TinField &baseTin, con
 } // namespace
 
 TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const TinField &baseTin,
-                                         const SparseChart &chart, const TensionSurfaceParams &params,
-                                         const std::vector<channels::ChannelAxis> *channelAxes)
+                                         const SparseChart &chart, const ChartForms &forms,
+                                         const TensionSurfaceParams &params)
 {
   TensionSurfaceResult out;
   out.input = cache.input;
   out.tin = cache.initTin;
-  out.channels = cache.channels;
   out.stats.originalNodes = cache.originalNodes;
   out.stats.freeNodes = cache.freeNodes;
   out.stats.wallNodes = cache.wallNodes;
@@ -2585,10 +2580,11 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
   {
     const Quantizer q = quantizerFromChart(chart);
     GeomorphCtx gctx = contextOf(cache, baseTin, chart, q, params);
+    gctx.forms = &forms;
     AxisCorridor corridor;
     if (params.thalwegWeight > 1e-6)
     {
-      corridor = measureChannelAxisCorridor(gctx, channelAxes);
+      corridor = measureChannelAxisCorridor(forms.axes);
       gctx.corridor = &corridor;
     }
     solveAndClampDepths(gctx, cache.ct, out);
@@ -2602,10 +2598,9 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
 }
 
 TensionSurfaceResult buildTensionSurface(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
-                                         const TensionSurfaceParams &params,
-                                         const std::vector<channels::ChannelAxis> *channelAxes)
+                                         const ChartForms &forms, const TensionSurfaceParams &params)
 {
-  return solveTensionSurface(prepareTensionMesh(baseTin, baseIn, chart, params), baseTin, chart, params, channelAxes);
+  return solveTensionSurface(prepareTensionMesh(baseTin, baseIn, chart, forms, params), baseTin, chart, forms, params);
 }
 
 } // namespace leadline

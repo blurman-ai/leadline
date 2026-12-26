@@ -250,7 +250,10 @@ ServiceWorker::PreparedChart buildPrepared(const ServiceWorker::PreparedKey &key
   out.input = cdtInputFromChart(out.chart);
   out.baseTin = buildBaseTin(out.input);
   if (out.method == surface::SurfaceMethod::Tension)
-    out.tensionCache = prepareTensionMesh(out.baseTin, out.input, out.chart, key.params.tension);
+  {
+    out.forms = classifyChart(out.baseTin, out.chart);
+    out.tensionCache = prepareTensionMesh(out.baseTin, out.input, out.chart, out.forms, key.params.tension);
+  }
   return out;
 }
 
@@ -413,7 +416,7 @@ ServiceWorker::SolveRecord ServiceWorker::solve(const PreparedChart &prepared, s
   if (prepared.tensionCache && tensionMeshKey(params.tension) == tensionMeshKey(prepared.params.tension))
   {
     TensionSurfaceResult tension =
-        solveTensionSurface(*prepared.tensionCache, prepared.baseTin, prepared.chart, params.tension);
+        solveTensionSurface(*prepared.tensionCache, prepared.baseTin, prepared.chart, prepared.forms, params.tension);
     out.surface.originalNodeCount = tension.stats.originalNodes;
     out.surface.input = std::move(tension.input);
     out.surface.tin = std::move(tension.tin);

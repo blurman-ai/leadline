@@ -16,10 +16,8 @@
 
 #include "chart_curve.h"
 #include "chart_quantizer.h"
-#include "geomorph/channel_axes_chart.h"
 #include "geomorph/confidence.h"
 #include "geomorph/expected_thalweg.h"
-#include "geomorph/isobath_channels.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/source_spacing.h"
 #include "land_mask.h"
@@ -782,7 +780,8 @@ SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &
     return loopRelaxedEntry(canonical, chart, params);
   }
   const BaseTin base = buildBaseTin(chart);
-  const TensionSurfaceResult heights = solveCanonicalProductHeights(canonical, base.tin, chart, params.tension);
+  const TensionSurfaceResult heights =
+      solveCanonicalProductHeights(canonical, base.tin, chart, classifyChart(base.tin, chart), params.tension);
   SurfaceBuild out;
   out.originalNodeCount = canonical.originalNodeCount;
   out.detail = canonicalTensionDetail(canonical.stats, heights.stats);
@@ -813,25 +812,14 @@ SurfaceBuild buildCanonicalP1Entry(const SparseChart &chart, const SurfaceParams
   return out;
 }
 
-// The channels are those whose beds the surface has; without beds they are looked for here.
-std::vector<ThalwegLine> thalwegsOf(const SparseChart &chart, const TinField &base, const TensionSurfaceResult &tension)
-{
-  IsobathPairParams params;
-  params.channelsOnly = true;
-  return findThalwegs(chart, base, tension.channels ? *tension.channels : findIsobathPairs(chart, params));
-}
-
 SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &params)
 {
   const BaseTin base = buildBaseTin(chart);
   SurfaceBuild out;
-  // #241: the channel detector is this entry's memory peak and needs only the base TIN, so it runs
-  // before the tension solve; its scratch is released before the surface and confidence fields
-  // reach their own peak. Same input and function, so the axes are unchanged.
-  out.channelAxes = detectChartChannelAxes(base.tin, chart);
+  out.forms = classifyChart(base.tin, chart);
   TensionSurfaceResult tension =
-      buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, params.tension, &out.channelAxes);
-  out.thalwegs = thalwegsOf(chart, base.tin, tension);
+      buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, out.forms, params.tension);
+  out.thalwegs = findThalwegs(chart, base.tin, out.forms.channels);
   out.originalNodeCount = tension.stats.originalNodes;
   const TensionSurfaceStats &ts = tension.stats;
   out.detail = "free " + std::to_string(ts.freeNodes) + ", pcg " + std::to_string(ts.pcgItersRun) +
@@ -874,7 +862,8 @@ SurfaceBuild buildC1Entry(const SparseChart &chart, const SurfaceParams &params)
   else
   {
     const BaseTin base = buildBaseTin(chart);
-    const TensionSurfaceResult heights = solveCanonicalProductHeights(canonical, base.tin, chart, params.tension);
+    const TensionSurfaceResult heights =
+        solveCanonicalProductHeights(canonical, base.tin, chart, classifyChart(base.tin, chart), params.tension);
     out.input = heights.input;
     out.tin = heights.tin;
     out.tensionStats = heights.stats;
@@ -905,9 +894,10 @@ SurfaceBuild buildCanonicalTopologyControlSurface(const SparseChart &chart, cons
 }
 
 TensionSurfaceResult solveCanonicalProductHeights(const CanonicalSurface &surface, const TinField &baseTin,
-                                                  const SparseChart &chart, const TensionSurfaceParams &params)
+                                                  const SparseChart &chart, const ChartForms &forms,
+                                                  const TensionSurfaceParams &params)
 {
-  TensionSurfaceResult out = solveTensionSurface(canonicalHeightCache(surface), baseTin, chart, params);
+  TensionSurfaceResult out = solveTensionSurface(canonicalHeightCache(surface), baseTin, chart, forms, params);
   const std::size_t n = std::min(out.heightEvidence.size(), surface.heightEvidence.size());
   for (std::size_t i = 0; i < n; ++i)
   {
