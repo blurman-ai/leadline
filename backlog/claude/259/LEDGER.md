@@ -386,3 +386,8 @@ Commands, in `data/demo259/film3` (P = `build/release` with the probes, W = `too
 
 **After review:** the soundings and isobaths of the chart stay drawn on the sheet through scene 2 (soundings at 65 % once the forms light up); they lie a little over the slope towards the camera so as not to sink into it. The bottom goes back to blue
 at 69..73 s for the end frame. Seen at 10.8, 15, 26.5 and 76 s. Flaws left: soundings overlap in the mouth of the bay, a few on steep slopes are cut. Corners of the main line are the engine's and are not touched here.
+
+**Charted data in two colours (author, 2026-12-26).** Scene 1 is dim water and land with the soundings (yellow points) and then the charted isobaths (pink, depth on the line). Both stay to the end of the film, thinner; the computed isobaths are thin and pale. The sheet of scene 2 is
+dark now, without bands of depth. Counts in the caption are read from the chart: 692 soundings, 7 levels (0, the shore side, to 73.1 m).
+Every sounding has its point. Numbers are chosen for the picture only: shallowest first, then what fits; none on another number, a point or an isobath: 147 in scene 1, of them 133 stay in scene 2, where they were chosen to be free in 8 views of it.
+In the narrow mouth and close to the shore none fits. Seen: 2.2, 7, 14.5, 35, 50, 66 s.

@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 raw, out, times = sys.argv[1:]
 FONT = "/usr/share/fonts/truetype/lato/Lato-%s.ttf"
 SCENES = [  # from, to, title, lines
-    (.4, 7.8, "A nautical chart", ["Soundings and a few depth contours.", "This is all we know."]),
+    (.4, 7.8, "The source data", ["{soundings} soundings", "depth contours at {levels} levels", "", "Everything that follows", "is built from these."]),
     (11.2, 16.4, "Reading the chart: channels", ["Each with a line down its middle.", "Dashed: weak evidence."]),
     (17.2, 23.4, "Reading the chart: banks and pits", ["Bank: a shallow sounding with a contour round it.", "Pit: a deep one. Dashed, with “?”: weak evidence."]),
     (24., 28., "Forms of the seabed", ["Found from the chart alone.", "Dashed: weak evidence."]),
@@ -19,7 +19,7 @@ SCENES = [  # from, to, title, lines
     (71., 79., "Lituya Bay, Alaska", ["Code written with AI agents."])]
 FOOT = ["Not for navigation   ·   Vertical scale: sea × 7, land × 2   ·   Code written with AI agents",
         "Chart: NOAA ENC US5AK1NB   ·   Land: USGS 3DEP, heights lowered to the water line within 150 m of the charted shore"]
-INK = dict(Channel=(20, 70, 190), Bank=(215, 95, 0), Pit=(140, 30, 175))
+INK = dict(Channel=(20, 70, 190), Bank=(215, 95, 0), Pit=(0, 125, 100))
 marks = json.load(open(f"{raw}/labels.json")) if os.path.exists(f"{raw}/labels.json") else {}
 if ":" in times:
     a, b, n = times.split(":")
@@ -45,9 +45,22 @@ for i, t in enumerate(times):
     d.text((64 * k, 44 * k), head, (255, 255, 255, a), font("Bold", 50))
     down = 60 * head.count("\n")
     for n, line in enumerate(lines):
+        came = [t > .8, t > 3.8, 1, t > 6, t > 6][n] if head == "The source data" else 1  # each count with its data
+        if not came:
+            continue
+        line = line.format(**marks.get("counts", {}))
         d.text((64 * k, (116 + down + 38 * n) * k), line, (225, 234, 240, a), font("Regular", 29))
     for n, line in enumerate(FOOT):
         d.text((64 * k, (992 + 34 * n) * k), line, (235, 240, 244, 245) if n == 0 else (190, 203, 212, 235), font("Medium" if n == 0 else "Regular", 23 if n == 0 else 20))
+    legend = [((246, 217, 166), 1, "Charted: sounding", .8), ((253, 136, 165), 0, "Charted: contour", 3.8), ((176, 204, 212), 0, "Computed contour", 43)]
+    for n, (rgb, dot, text, since) in enumerate(legend):
+        x, y = (1610 * k, (926 + 36 * n) * k)
+        if t > since:
+            if dot:
+                d.ellipse((x + 14 * k, y - 6 * k, x + 26 * k, y + 6 * k), rgb)
+            else:
+                d.line((x, y, x + 40 * k, y), rgb, max(1, round((4 if n == 1 else 1.5) * k)))
+            d.text((x + 56 * k, y), text, (235, 240, 244, 245), font("Medium", 22), anchor="lm")
     taken = []
     for u, v, text, weak, on in sorted(marks.get(str(i), []), key=lambda m: m[3]):  # one label where several would overlap
         f, name = font("Bold", 25), text + ("?" if weak else "")

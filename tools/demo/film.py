@@ -27,8 +27,8 @@ S0, S1 = 1800., 11000.  # where a wipe begins and ends along it
 
 # time, look-at x, y, depth on screen, distance, heading, elevation above the horizon
 CAMERA = np.array([
-    [0.0, 5000, 5300, 0, 15500, 0, 88],
-    [7.5, 5000, 5450, 0, 14300, 2, 80],
+    [0.0, 3300, 4100, 0, 23800, 0, 89],
+    [7.8, 3350, 4150, 0, 23000, 0, 87],
     [11.5, 5000, 6400, 30, 11500, 14, 50],
     [15.5, 5000, 6500, 30, 10800, 18, 46],
     [19.5, 6300, 6700, 40, 9400, 4, 52],
@@ -53,8 +53,9 @@ def state(t):
     wipe = lambda a, b: S0 + (S1 - S0) * np.clip((t - a) / (b - a), 0, 1) if t > a else -1e5
     return dict(
         rise=ease(t, 8, 11.5),  # the flat chart goes down to its depths, the land up to its heights
-        digits=(1 - .35 * ease(t, 11.2, 12.5)) * (1 - ease(t, 28, 29.5)),  # the sheet stays a chart until the mesh is built
-        chart=1 - ease(t, 30, 32),  # lines of the chart
+        points=ease(t, .8, 3.4) * 1.02,  # what the chart gives comes from left to right: soundings, then its isobaths
+        lines=ease(t, 3.8, 6.4) * 1.02,
+        digits=1 - ease(t, 28, 29.5),
         channel=ease(t, 11, 12.5) * (1 - ease(t, 28, 29.5)) * (1 - .75 * ease(t, 16, 17.5) * (1 - ease(t, 23, 24.5))),
         course=ease(t, 11.5, 14.5),
         bank=ease(t, 17, 18.2) * (1 - ease(t, 28, 29.5)),
@@ -84,7 +85,8 @@ def camera(t):
 
 
 RAMP = [(0, (.56, .52, .38)), (.012, (.48, .66, .52)), (.05, (.24, .56, .50)), (.15, (.06, .36, .43)), (.4, (.015, .16, .32)), (1, (.008, .035, .14))]
-CHART = [(-9, (.42, .55, .42)), (.05, (.30, .52, .66)), (5.4, (.43, .63, .74)), (9.1, (.56, .72, .80)), (18.2, (.70, .80, .85)), (36.5, (.78, .85, .88))]
+CHART = [(-9, (.022, .062, .092))]  # dim water
+SOUNDING, ISOBATH = (2.4, 1.35, -.45), (1.7, -.25, .30)  # charted data, the same in every scene; below 0: the film curve of the renderer washes bright colours out
 SKY_LOW, SKY_HIGH, HAZE = (.62, .70, .76), (.10, .22, .42), (.50, .61, .70)
 values = {}
 
@@ -159,7 +161,7 @@ def body(n, colour, rough=.8, normal=None):
     return p.outputs[0]
 
 
-PAINT = dict(channel=(.02, .30, .80), bank=(1., .50, .04), pit=(.62, .10, .75))
+PAINT = dict(channel=(.02, .30, .80), bank=(1., .50, .04), pit=(.05, .62, .50))
 SURE = [(0, (.46, .075, .05)), (1 / 3, (.70, .33, .09)), (2 / 3, (.40, .52, .14)), (1, (.04, .40, .16))]
 
 
@@ -294,7 +296,7 @@ bump = n_("Bump", .25, 6., None, grain)
 lit = body(n_, n_.attribute("Col"), .9, bump)
 stuff = n_.end(n_.haze(n_("MixShader", n_.value("rise"), n_("Emission", n_.attribute("Chart"), 1.), lit)))
 grounds = []
-PAPER = (.05, .075, .10)
+PAPER = (.008, .012, .017)
 
 
 def on_chart(x, y):
@@ -317,7 +319,7 @@ for i in range(3):
     c = c * np.clip(1 + hollow / 45, .55, 1.35)[:, None]
     t = ccw(D[f"land{i}"], D[f"land_f{i}"])
     grounds.append(add(f"land{i}", place(np.column_stack([x, y, h - 4 * i]), LAND), t, stuff, True, Col=np.clip(c, 0, .9),
-                       Chart=np.where(on_chart(x, y)[:, None], (.72, .62, .40), PAPER)))
+                       Chart=np.where(on_chart(x, y)[:, None], (.045, .046, .038), PAPER)))
 
 # water: clear over the chart, closed outside it, where nothing is known here
 for name, tint in (("water", (.80, .93, .97, 1)), ("ocean", None)):
@@ -435,9 +437,11 @@ COURSE = {w: course(w) for w in (0, 1)}
 PIN = 32.  # metres of depth scale over the water
 EDGE = {k: D["v_" + k][D["e_" + k]] * [1, 1, -1] for k in ("naive", "on")}
 SHORE = np.concatenate([D["shore"], np.zeros((len(D["shore"]), 2, 1))], -1)
-FLAT_ISO = np.concatenate([D["iso"], -drape(D["iso"].reshape(-1, 2)).reshape(-1, 2, 1)], -1)
+CHARTED = np.concatenate([D["iso"], -drape(D["iso"].reshape(-1, 2)).reshape(-1, 2, 1)], -1)
+LEVEL = D["contours"][np.abs(-CHARTED[:, 0, 2:] - D["contours"]).argmin(1)]
+PX_TEXT, X_END = 21., D["v_on"][:, 0].max()
 GLYPH = {}
-for text in {f"{x:g}" for x in D["snd"][:, 2]}:
+for text in {f"{x:g}" for x in [*D["snd"][:, 2], *D["contours"]]}:
     cu = bpy.data.curves.new("t", "FONT")
     cu.body, cu.align_x, cu.align_y, cu.resolution_u = text, "CENTER", "CENTER", 2
     ob = bpy.data.objects.new("t", cu)
@@ -447,6 +451,120 @@ for text in {f"{x:g}" for x in D["snd"][:, 2]}:
     me.calc_loop_triangles()
     GLYPH[text] = np.array([v.co[:] for v in me.vertices])[np.array([t.vertices[:] for t in me.loop_triangles])]
     bpy.data.objects.remove(ob)
+
+
+def view(t):
+    """Eye, axes of the camera and rise at a time."""
+    eye, rot = camera(t)
+    return np.array(eye), np.array(rot), max(state(t)["rise"], 1e-4)
+
+
+def pixels(p, v):
+    q = (p - v[0]) @ v[1]
+    return np.stack([960 - q[..., 0] / q[..., 2] / PIXEL, 540 + q[..., 1] / q[..., 2] / PIXEL], -1)
+
+
+def chains():
+    """The charted isobaths as polylines: the segments joined at their ends."""
+    key = lambda p: (round(p[0], 2), round(p[1], 2))
+    out = []
+    for lv in D["contours"]:
+        at, segs = {}, CHARTED[LEVEL == lv][:, :, :2]
+        for i, g in enumerate(segs):
+            for p in g:
+                at.setdefault(key(p), []).append(i)
+        left = set(range(len(segs)))
+        while left:
+            i = min(left)
+            left.remove(i)
+            line = [segs[i][0], segs[i][1]]
+            for _ in range(2):
+                while True:
+                    j = next((j for j in at[key(line[-1])] if j in left), None)
+                    if j is None:
+                        break
+                    left.remove(j)
+                    line.append(segs[j][1] if key(segs[j][0]) == key(line[-1]) else segs[j][0])
+                line.reverse()
+            out.append((lv, np.array(line)))
+    return out
+
+
+def boxes(at, shift, size, v):
+    """Screen rectangle of a text of `size` (em) put `shift` (em) beside the places, lying on the chart."""
+    w = place(at, SEA * v[2])
+    em = PX_TEXT * PIXEL * np.linalg.norm(v[0] - w, axis=-1)[:, None, None]
+    c = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * .5
+    q = np.repeat(w[:, None], 4, 1)
+    q[..., :2] += (shift[:, None] + c * size[:, None]) * em
+    q = pixels(q, v)
+    return np.concatenate([q.min(1) - 2, q.max(1) + 2], -1)
+
+
+def lettering():
+    """Which soundings get a number, and where: the shallowest first, then what fits; no number on another one, on a
+    point or on an isobath. The first set holds in all views of scene 2, the second adds to it in scene 1."""
+    snd = D["snd"] * [1, 1, -1]
+    views = [view(t) for t in (6.5, 10.8, 13, 15.5, 19.5, 22.5, 26, 28)]
+    size = np.array([[np.ptp(GLYPH[f"{d:g}"][..., 0]), .75] for d in D["snd"][:, 2]])
+    lines, taken = [], [[] for _ in views]
+    for lv, c in CHAINS:  # the depth on the line, every 9 km, where it runs straightest
+        long = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))])
+        if long[-1] < 1300:
+            continue
+        for k in range(max(1, int(long[-1] / 9000))):
+            n = max(1, int(long[-1] / 9000))
+            best = None
+            for m in np.linspace((k + .15) / n, (k + .85) / n, 25) * long[-1]:
+                a, o, b = (np.array([np.interp(m + h, long, c[:, i]) for i in (0, 1)]) for h in (-170, 0, 170))
+                chord = np.hypot(*(b - a))
+                box = [boxes(np.array([[*o, -lv]]), np.zeros((1, 2)), np.array([[1.9, 1.5]]), v)[0] for v in views[:1]][0]
+                clash = any(box[0] < q[2] and q[0] < box[2] and box[1] < q[3] and q[1] < box[3] for q in taken[0])
+                if not clash and (best is None or chord > best[0]):
+                    best = chord, o, math.atan2(*(b - a)[::-1])
+            if best:
+                turn = (best[2] + math.pi / 2) % math.pi - math.pi / 2
+                lines.append((lv, *best[1], turn))
+                for i, v in enumerate(views):
+                    taken[i].append(boxes(np.array([[*best[1], -lv]]), np.zeros((1, 2)), np.array([[1.9, 1.5]]), v)[0])
+    dots = [pixels(place(snd, SEA * v[2]), v) for v in views]
+    w = size[:, 0] / 2 + .32
+    sides = [np.column_stack([w, 0 * w]), np.column_stack([-w, 0 * w]), np.column_stack([0 * w, 0 * w + .72]), np.column_stack([0 * w, 0 * w - .72])]
+    rect = [[boxes(snd, sh, size, v) for v in views] for sh in sides]
+    ink = pixels(place(np.concatenate([CHARTED[:, 0] * (1 - q) + CHARTED[:, 1] * q for q in np.linspace(0, 1, 9)]), SEA * views[0][2]), views[0])
+    crossed = [[((ink[:, 0] > b[0]) & (ink[:, 0] < b[2]) & (ink[:, 1] > b[1]) & (ink[:, 1] < b[3])).any() for b in rect[side][0]] for side in range(4)]
+    chosen = {}
+    for part in (range(len(views)), range(1)):
+        for i in np.argsort(D["snd"][:, 2], kind="stable"):
+            if i in chosen:
+                continue
+            for side in range(4):
+                free = not crossed[side][i]
+                for q in part:
+                    b, t = rect[side][q][i], np.array(taken[q])
+                    d = dots[q]
+                    on = (d[:, 0] > b[0] - 2) & (d[:, 0] < b[2] + 2) & (d[:, 1] > b[1] - 2) & (d[:, 1] < b[3] + 2)
+                    on[i] = False
+                    if on.any() or ((t[:, 0] < b[2]) & (t[:, 2] > b[0]) & (t[:, 1] < b[3]) & (t[:, 3] > b[1])).any():
+                        free = False
+                        break
+                if free:
+                    chosen[i] = (sides[side][i], len(part) > 1)
+                    for q in range(len(views)):
+                        if q in part:
+                            taken[q].append(rect[side][q][i])
+                    break
+    return lines, chosen
+
+
+CHAINS = chains()
+NAMES, NUMBERS = lettering()
+# the line leaves room for its depth
+ROOM = np.zeros(len(CHARTED), bool)
+for lv, x, y, _ in NAMES:
+    ROOM |= (LEVEL == lv) & (np.hypot(*(CHARTED[:, :, :2].mean(1) - [x, y]).T) < 200)
+print("CHARTED soundings", len(D["snd"]), "numbers scene 1", len(NUMBERS), "scene 2", sum(k for _, k in NUMBERS.values()), "isobath levels", len(D["contours"]), "lines", len(CHAINS), "depths on lines", len(NAMES), flush=True)
+DISK = np.array([[math.cos(a), math.sin(a)] for a in np.arange(12) * math.pi / 6])[[[0, 1, 2, 3], [0, 3, 4, 11], [4, 5, 10, 11], [5, 6, 9, 10], [6, 7, 8, 9]]]
 
 
 def frame(t):
@@ -477,22 +595,26 @@ def frame(t):
 
     keep = lambda seg, a, b: seg[(along(seg.mean(1)) > a) & (along(seg.mean(1)) < b)]
     flat = 1 - s["rise"]
-    draw(FLAT_ISO, 1.3 + .9 * s["rise"], (.04, .13, .25), .95 * s["chart"])
-    draw(SHORE, 1.4 + flat, np.array((.75, .72, .60)) * (1 - flat) + np.array((.03, .04, .05)) * flat, .75 + .25 * flat, .002)
+    thin = s["rise"]
+    here = CHARTED[:, 0, 0] < s["lines"] * X_END
+    names = max(0, 1 - 2 * thin)
+    draw(CHARTED[here & ~ROOM], 3. - 1. * thin, ISOBATH, 1., .005)
+    draw(CHARTED[here & ROOM], 3. - 1. * thin, ISOBATH, 1 - names, .005)
+    draw(SHORE, 1.4 + flat, np.array((.75, .72, .60)) * (1 - flat) + np.array((.16, .17, .16)) * flat, .75 - .15 * flat, .002)
     draw(keep(EDGE["naive"], s["rebuilt"], 1e9), .9, (.80, .92, .95), .30 * s["edges"], .003)
     draw(keep(EDGE["on"], -1e9, s["rebuilt"]), .8, (.80, .92, .95), .22 * s["edges"], .003)
     for lv, seg in ISO:
         big = lv % 50 == 0
-        draw(seg, 2.0 if big else 1.1, (.80, .93, .95) if big else (.42, .68, .74), s["iso"] * (.95 if big else .75))
+        draw(seg, 1.3 if big else .9, (.62, .78, .82), s["iso"] * (.75 if big else .5))
     if s["channel"] > .01:
         line = COURSE[0]
-        draw(line[: int(len(line) * s["course"])], 5., (.01, .10, .45), s["channel"], .006)
+        draw(line[: int(len(line) * s["course"])], 5., (.40, .80, 1.), s["channel"], .006)
         line = COURSE[1]
         gap = np.arange(len(line)) % 10 < 6  # dashes of 72 m
-        draw(line[gap], 2.4, (.01, .10, .45), s["channel"] * s["course"], .006)
+        draw(line[gap], 2.4, (.40, .80, 1.), s["channel"] * s["course"], .006)
     labels = []
     for i, (x, y, z, pit, weak) in enumerate(F["spots"]):
-        on, rgb = (s["pit"], (.28, .01, .42)) if pit else (s["bank"], (.80, .13, .0))
+        on, rgb = (s["pit"], (.10, .90, .70)) if pit else (s["bank"], (.80, .13, .0))
         if on < .01:
             continue
         ring = F["ring"][F["owner"] == i]
@@ -518,13 +640,33 @@ def frame(t):
         x, y, z = line[len(line) // 4, 0]
         uv = world_to_camera_view(scene, cam_ob, Vector((x - CX, y - CY, z * SEA * rise)))
         labels.append([uv.x, 1 - uv.y, "Channel", False, float(s["channel"])])
-    if s["digits"] > 0:
-        for x, y, d in D["snd"]:
-            g = GLYPH[f"{d:g}"] * 118 + [x - CX, y - CY, 25 - d * SEA * rise]
-            g = g + (eye - g) * .012 * rise  # over the slope, not in it
-            g = np.concatenate([g, g[:, 2:]], 1)
-            quads.append(g)
-            paints.append(np.column_stack([np.tile((.02, .05, .10), (len(g), 1)), np.full(len(g), s["digits"])]))
+    pts = place(D["snd"] * [1, 1, -1], SEA * rise)
+    pts = pts[D["snd"][:, 0] < s["points"] * X_END]
+    if len(pts):
+        far = np.linalg.norm(eye - pts, axis=1)[:, None, None, None]
+        axes = np.array(rot)[:, :2]
+        q = (pts + (eye - pts) * .008)[:, None, None] + (DISK @ axes.T)[None] * far * PIXEL * (4.6 - 1.7 * thin)
+        quads.append(q.reshape(-1, 4, 3))
+        paints.append(np.tile((*SOUNDING, 1.), (len(quads[-1]), 1)))
+
+    def write(text, at, shift, turn, rgb, alpha):
+        g = GLYPH[text][..., :2]
+        g = np.stack([g[..., 0] * math.cos(turn) - g[..., 1] * math.sin(turn), g[..., 0] * math.sin(turn) + g[..., 1] * math.cos(turn)], -1)
+        w = place(np.array(at), SEA * rise)
+        w = np.concatenate([w[:2] + (g + shift) * PX_TEXT * PIXEL * np.linalg.norm(eye - w), np.full((*g.shape[:2], 1), w[2])], -1)
+        w = w + (eye - w) * .012
+        quads.append(np.concatenate([w, w[:, 2:]], 1))
+        paints.append(np.tile((*rgb, alpha), (len(g), 1)))
+
+    for i, (shift, stays) in NUMBERS.items():
+        x, y, d = D["snd"][i]
+        on = s["digits"] * (1 if stays else max(0, 1 - 4 * thin))
+        if on > .01 and x < s["points"] * X_END:
+            write(f"{d:g}", (x, y, -d), shift, 0, (1., .74, .20), on)
+    if names > .01:
+        for lv, x, y, turn in NAMES:
+            if x < s["lines"] * X_END:
+                write(f"{lv:g}", (x, y, -lv), 0, turn, (1., .16, .36), names)
     quads, paints = np.concatenate(quads), np.concatenate(paints)
     old = inks.data
     inks.data = mesh(bpy.data.meshes.new("inks"), quads.reshape(-1, 3), np.arange(4 * len(quads)).reshape(-1, 4), Col=paints)
@@ -539,7 +681,7 @@ if ":" in times:
     todo = np.linspace(float(a), float(b), int(n))
 else:
     todo = np.array(times.split(","), float)
-labels = {}
+labels = dict(counts=dict(soundings=len(D["snd"]), levels=len(D["contours"]), lines=len(CHAINS)))
 for i, t in enumerate(todo):
     r.filepath = os.path.join(outdir, f"{i:04d}.png")
     if os.path.exists(r.filepath):
