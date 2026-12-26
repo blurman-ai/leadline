@@ -6,6 +6,7 @@
 #include "cdt_input.h"
 #include "chart_reader.h"
 #include "dcel.h"
+#include "densify.h"
 #include "geomorph/channel_axes_chart.h"
 #include "geomorph/chart_forms.h"
 #include "test_harness.h"
@@ -36,5 +37,40 @@ LL_TEST(chart_forms_are_those_of_the_detectors)
   CHECK(!own.objects.empty());
   CHECK(forms.landforms.objects.size() == own.objects.size());
   CHECK(forms.landforms.banks == own.banks && forms.landforms.pits == own.pits);
-  CHECK(forms.lifts.size() == detectBankLifts(base, buildDcel(base.ct), chart).size());
+}
+
+// A flat triangle on the 5 m isobath with deeper water beside it and a sounding of 3 m on it: one bank to lift.
+LL_TEST(chart_forms_carry_the_lifts)
+{
+  Triangulation t;
+  t.vertices = {{0, 0}, {1000, 0}, {500, 1000}, {500, -1000}};
+  t.triangles = {{0, 1, 2}, {1, 0, 3}};
+  const TinField base = buildTinField(ConstrainedTriangulation{std::move(t), {}}, {5.0, 5.0, 5.0, 7.0});
+  SparseChart chart;
+  chart.contours = {Contour{5.0, {}}};
+  chart.soundings = {Sounding{Point{500, 300}, 3.0}};
+  const std::vector<BankLift> own = detectBankLifts(base, buildDcel(base.ct), chart);
+  const std::vector<BankLift> lifts = classifyChart(base, chart).lifts;
+  REQUIRE(own.size() == 1);
+  REQUIRE(lifts.size() == 1);
+  CHECK(lifts[0].face == own[0].face && lifts[0].isBank == own[0].isBank);
+  CHECK(lifts[0].level == 5.0 && own[0].level == 5.0);
+  CHECK(lifts[0].target == 3.0 && own[0].target == 3.0);
+}
+
+LL_TEST(chart_forms_stay_with_every_surface_that_used_them)
+{
+  const SparseChart chart = readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");
+  const auto formsOf = [&chart](surface::SurfaceMethod method)
+  { return buildSurface(chart, method, SurfaceParams{}).forms; };
+  const ChartForms product = formsOf(surface::SurfaceMethod::Tension);
+  CHECK(!product.axes.empty() && !product.landforms.objects.empty());
+  for (const surface::SurfaceMethod method : {surface::SurfaceMethod::Canonical, surface::SurfaceMethod::CloughTocher})
+  {
+    const ChartForms forms = formsOf(method);
+    CHECK(forms.axes.size() == product.axes.size());
+    CHECK(forms.channels.size() == product.channels.size());
+    CHECK(forms.landforms.objects.size() == product.landforms.objects.size());
+    CHECK(forms.lifts.size() == product.lifts.size());
+  }
 }
