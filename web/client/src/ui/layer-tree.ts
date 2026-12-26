@@ -66,12 +66,12 @@ export function confidenceLegend(available: boolean): HTMLElement {
     `linear-gradient(90deg, ${rgb01ToHex(confidenceColor01(from))}, ${rgb01ToHex(confidenceColor01(to))})`;
   const box = el('div', 'confidence-legend');
   box.append(
-    legendRow(band(greenFrom, 1), 'Green: a sounding or an isobath close by holds the depth'),
-    legendRow(band(amberFrom, greenFrom - 1e-6), 'Amber: the depth may be off by about the ruler (1 m + 2 %)'),
-    legendRow(band(0, amberFrom - 1e-6), 'Red, hatched: an assumption, or a slope far from any depth'),
+    legendRow(band(greenFrom, 1), 'Green: charted data right here'),
+    legendRow(band(amberFrom, greenFrom - 1e-6), 'Amber: limited from both sides by charted data'),
+    legendRow(band(0, amberFrom - 1e-6), 'Red, hatched: assumed'),
     legendRow(tokens.color.light.land ?? '', 'Land'),
     legendRow('repeating-linear-gradient(90deg, #16778e 0 6px, transparent 6px 11px)', 'Dashed isobath: its course is assumed'),
-    el('p', 'legend-note', 'How well the chart supports the depth, not how safe the place is.'),
+    el('p', 'legend-note', 'Within a colour, lighter is closer to charted data. The colours tell what the depth rests on. They promise no accuracy: green and amber did not differ in error relative to the contour interval.'),
   );
   return box;
 }

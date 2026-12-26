@@ -127,6 +127,9 @@ CLAUDE.md §1). Expands as new concepts emerge.
   depth evidence is weak or absent. It may reach toward confirmed-depth evidence but is NOT a measured deepest
   line and must keep distinct provenance/confidence. *McAllister & Snoeyink 1997/2000; Lewandowicz & Flisek
   2020 centerline/BPSplit; Prasad CAT; see docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md.*
+- **Flat water, bridge, head** (#118) — triangles of the chart TIN with all corners on one charted line are flat only because nothing is known between the banks. A side of such a triangle that crosses
+  the water is a bridge; a triangle with two sides on the line is a head. *Favalli & Pareschi 2004 (DEST), DOI 10.1029/2004JF000150.* The words bridge and head are ours.
+- **Next deep place** (#118, own definition) — charted depth on the way down after which depths are shallower by more than they are uncertain (S-57 CATZOC A1, 0.5 m + 1 %). A thalweg line ends there.
 - **Water compartment / embayment** — bounded water area (coastline/land/contour/DEPARE-derived boundary,
   mouth/open closure and head/base points, possibly holes/islands) whose shape can carry an expected axis.
   Detection is a geometry problem separate from assigning depth. In code: `WaterCompartment` (#119). *Swirad & Rees 2015; ICEDAP 2023; BPSplit 2020.*
@@ -267,20 +270,12 @@ CLAUDE.md §1). Expands as new concepts emerge.
   LAYERS and naive↔feature toggle: visible how surface and isobaths change from feature introduction. Naive (`z_naive`)
   immutable; each change separate layer. Static image for planar geometry only (dev-aid). No gate means stage not closed.
   *BRIEF §6; DECISIONS 2026-06-23.*
-- **Confidence field** — how well the chart supports the depth at a place, evaluated on the product TIN, not on a raster. It
-  says nothing about how safe the place is. Since #257: `C = min(h / (1 + (m/r)^2), L / (L + d))`.
-  `m = g·sqrt(d^2 + p^2) + |z - z1|` is how far the depth can be off in metres: `g` the slope of the chart's own triangle,
-  `d` the distance to the nearest charted sounding or isobath of the same water (a coast is not a depth), `p` = 20 m the
-  error in its position, `z1` the chart's own linear depth. `r = 1 m + 2 %` of the depth is the depth accuracy of zone of
-  confidence B, used as a ruler. `L`, 3 depths or 25 m, is the widest spacing of depths in a survey (IHO S-44): half of it
-  away from the data ends green, two of it amber. `h = exp(-(s/w')^2)` is how far the data hold: between two isobaths `s` is
-  `d` and `w'` the lesser of the strip width and the median width; elsewhere `s` is the distance to the nearest sounding in
-  sight and `w' = w·wRef/(w+wRef)` of the local and the median width. A vertex has the least value of the water faces around
-  it, a face the value at its centroid, an isobath segment the mean and minimum of five samples. Columns and names in
-  the outputs: `docs/CONFIDENCE_FORMATS.md`. *BRIEF §0.5, §4; Amante & Eakins 2016; IHO S-57 CATZOC; IHO S-44;
-  composition ours, DECISIONS 2026-12-26 (#257).*
-- **Evidence class** — kept beside the confidence number (#257). *Measured*: on a charted isobath or within 20 m of a
-  sounding. *Bounded*: between two charted isobaths of different level, or at the bend of one. *Assumed*: only the limits
-  are known (flat pocket, bay without soundings, strip between a shore and an isobath, between soundings, ground moved by the
-  limiter of #267). *Land*: no depth. Assumed ground is always below 2/3, the limit of green. Found on a
-  triangulation of the charted lines alone.
+- **Confidence field** — a number in `(0, 1]` beside the evidence class, evaluated on the product TIN, not on a raster (#257). Each class has a third of the scale and the number never leaves it: assumed below
+  1/3, bounded from 1/3, measured from 2/3. It ranks places inside a class and promises no accuracy. *Measured*: `C = min(h / (1 + (m/r)^2), L / (L + d))`, `m = g·sqrt(d^2 + p^2) + |z - z1|`, with `d` the distance to
+  the nearest charted sounding or isobath of the same water, `p` = 20 m the error in its position, `g` the slope of the chart's own triangle, `z1` its depth, `r` = 1 m + 2 % of the depth, `L` = 3 depths or 25 m, `h` a Gaussian of the
+  distance on the scale of the strip. Where `C` is below 2/3 the place is not measured. *Bounded and assumed*: the number falls evenly from the top of the class at the data to its bottom at half the **local gap**, which is twice the distance from the
+  middle of a free side of the chart's own triangle to the nearest sounding or line, the widest side counting. A vertex has the least value of the water faces around it, a face the value at its centroid, an isobath
+  segment the mean and minimum of five samples. Names in the outputs: `docs/CONFIDENCE_FORMATS.md`. *BRIEF §0.5, §4; Amante & Eakins 2016; IHO S-57 CATZOC; IHO S-44; composition ours, DECISIONS 2026-12-26 (#257).*
+- **Evidence class** — what the depth at a place rests on (#257). *Measured*: charted data right here. *Bounded*: limited from both sides by charted data, between isobaths of different level or in a triangle of charted depths, one at least a
+  sounding, that agree within one contour interval. *Assumed*: at most one limit is known: flat pocket, bay without soundings, closed isobath without a sounding, strip along a shore, channel between its soundings, ground moved by the limiter of
+  #267. *Land*: no depth. *IHO S-4 B-410; Kastrisios et al. 2019; DECISIONS 2026-12-26 (#257).*

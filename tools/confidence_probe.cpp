@@ -23,6 +23,7 @@
 #include "geomorph/confidence.h"
 #include "geomorph/depth_evidence.h"
 #include "interpolate/sample.h"
+#include "interpolate/strip_common.h"
 #include "land_mask.h"
 #include "tin_build.h"
 
@@ -55,6 +56,15 @@ double slopeOf(const TinField &tin, int f, const Quantizer &q)
   return std::hypot((zu * vy - zv * uy) / det, (zv * ux - zu * vx) / det);
 }
 
+// The contour interval around a depth, the nearest one past the ladder, 0 without two levels.
+double intervalOf(const std::vector<double> &levels, double z)
+{
+  if (levels.size() < 2)
+    return 0.0;
+  const auto up = std::upper_bound(levels.begin() + 1, levels.end() - 1, z);
+  return *up - *(up - 1);
+}
+
 void writeFaces(const SparseChart &chart)
 {
   const SurfaceBuild s = buildSurface(chart, surface::kDefaultSurfaceMethod, {});
@@ -62,25 +72,27 @@ void writeFaces(const SparseChart &chart)
   const DepthEvidenceMap map(chart);
   const Quantizer q = quantizerFromChart(chart);
   int hint = 0;
-  std::puts("FACE x0 y0 x1 y1 x2 y2 z0 z1 z2 class width sounding isobath confidence");
+  const ConfidenceLayer layer = field.layer(s.tin, chart.land);
+  const std::vector<char> &limited = s.tin.limited;
+  std::puts("FACE x0 y0 x1 y1 x2 y2 z0 z1 z2 class width sounding isobath limited evidence confidence");
   for (std::size_t f = 0; f < s.tin.ct.mesh.triangles.size(); ++f)
   {
     if (pointInLand(chart.land, faceCentroid(s.tin, static_cast<int>(f))))
       continue;
     const Triangle &t = s.tin.ct.mesh.triangles[f];
     std::array<double, 2> c{};
-    double z = 0.0;
     std::printf("FACE");
     for (const int v : {t.a, t.b, t.c})
     {
       const Point p = s.tin.ct.mesh.vertices[v];
-      c[0] += static_cast<double>(p.x) / 3.0, c[1] += static_cast<double>(p.y) / 3.0, z += s.tin.depth[v] / 3.0;
+      c[0] += static_cast<double>(p.x) / 3.0, c[1] += static_cast<double>(p.y) / 3.0;
       std::printf(" %.1f %.1f", q.toWorldX(p.x), q.toWorldY(p.y));
     }
     const DepthEvidence e = map.at(c, c, hint);
-    std::printf(" %.2f %.2f %.2f %d %.1f %.1f %.1f %.4f\n", s.tin.depth[t.a], s.tin.depth[t.b], s.tin.depth[t.c],
+    std::printf(" %.2f %.2f %.2f %d %.1f %.1f %.1f %d %d %.4f\n", s.tin.depth[t.a], s.tin.depth[t.b], s.tin.depth[t.c],
                 static_cast<int>(e.ground), e.widthM, e.soundingM, e.isobathM,
-                field.atGrid(s.tin, static_cast<int>(f), c, z));
+                !limited.empty() && (limited[t.a] || limited[t.b] || limited[t.c]) ? 1 : 0,
+                static_cast<int>(layer.faces[f].evidence), layer.faces[f].value);
   }
 }
 
@@ -125,8 +137,8 @@ void writePockets(const SparseChart &chart)
   }
 }
 
-// #267 takes hollows and humps without a charted depth out of the surface. One MOVED row per water face whose corners it
-// moves by more than 5 cm: the largest move, the depth, confidence, class and distances at the centroid.
+// #267 takes hollows and humps without a charted depth out of the surface. One MOVED row per water face whose corners
+// it moves by more than 5 cm: the largest move, the depth, confidence, class and distances at the centroid.
 void writeMoved(const SparseChart &chart)
 {
   SurfaceParams plain{};
@@ -183,6 +195,8 @@ void hideSoundings(SparseChart chart, std::size_t every, std::size_t fold)
   const TinField base = buildTinField(delaunayConstrained(baseIn.nodes, baseIn.constraints), baseIn.depth);
   const Dcel baseDcel = buildDcel(base.ct);
   const Quantizer q = quantizerFromChart(chart);
+  std::vector<double> levels = strip_detail::ladderLevels(chart);
+  std::sort(levels.begin(), levels.end());
   int hint = 0;
   for (const auto &[key, z] : hidden)
   {
@@ -197,8 +211,9 @@ void hideSoundings(SparseChart chart, std::size_t every, std::size_t fold)
     const double p1 = bf < 0 ? built : baryDepth(base, bf, p);
     std::printf("HIDDEN %.1f %.1f %.2f %.2f %d %.1f %.1f %.1f %.4f", q.toWorldX(p.x), q.toWorldY(p.y), z, built,
                 static_cast<int>(e.ground), e.widthM, e.soundingM, e.isobathM, field.atGrid(s.tin, f, g, built));
-    std::printf(" %.2f %.5f %.5f %.2f %.2f %.1f\n", p1, slopeOf(base, bf, q), slopeOf(s.tin, f, q), rangeOf(base, bf),
-                e.stepM, field.referenceWidthM());
+    std::printf(" %.2f %.5f %.5f %.2f %.2f %.1f %d %.2f\n", p1, slopeOf(base, bf, q), slopeOf(s.tin, f, q),
+                rangeOf(base, bf), e.stepM, field.referenceWidthM(),
+                static_cast<int>(field.at(s.tin, f, g, built).evidence), intervalOf(levels, built));
   }
 }
 
@@ -223,6 +238,9 @@ int main(int argc, char **argv)
   if (!path)
     return std::fprintf(stderr, "usage: %s --chart C [--hide K --fold F] [--rows pockets|moved]\n", argv[0]), 2;
   const SparseChart chart = readChart(path);
-  every ? hideSoundings(chart, every, fold) : pockets ? writePockets(chart) : moved ? writeMoved(chart) : writeFaces(chart);
+  every     ? hideSoundings(chart, every, fold)
+  : pockets ? writePockets(chart)
+  : moved   ? writeMoved(chart)
+            : writeFaces(chart);
   return 0;
 }

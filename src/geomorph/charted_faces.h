@@ -21,7 +21,9 @@ struct SparseChart;
 class ChartedFaces
 {
 public:
-  ChartedFaces(const TinField &base, const SparseChart &chart);
+  // The lines of `chart` have their own depth. `water` says per triangle whether it carries water; parts and ways keep
+  // to it. Empty: the lines alone divide.
+  ChartedFaces(const TinField &base, const SparseChart &chart, std::vector<char> water = {});
 
   [[nodiscard]] double depthAt(Point p); // NaN outside
 
@@ -65,7 +67,13 @@ public:
   [[nodiscard]] std::set<int> waterOf(const std::vector<Point> &ring, double level);
   [[nodiscard]] bool inParts(Point p, const std::set<int> &parts, double level);
 
+  // Shortest way from a to b through the middles of triangle sides, without the ends, in these parts of the water.
+  // Empty if there is none.
+  [[nodiscard]] std::vector<Point> wayAround(Point a, Point b, const std::set<int> &parts, double level);
+
 private:
+  struct Walk;
+
   void collectLines(const SparseChart &chart);
   void collectLevels();
   void collectShots();
@@ -79,6 +87,9 @@ private:
   [[nodiscard]] const std::vector<int> &watersAt(double level);
   void spreadParts(std::vector<int> &part, double level) const;
   void spreadPart(std::vector<int> &part, int from, double level) const;
+  [[nodiscard]] Point middleOf(int side) const;
+  void enter(Walk &walk, int face, int from);
+  [[nodiscard]] std::vector<Point> wayTo(const Walk &walk, int side) const;
   [[nodiscard]] std::vector<int> nextTo(int face, double level) const;
   [[nodiscard]] std::array<Point, 3> cornersOf(int face) const;
   [[nodiscard]] bool joined(Point sounding, const std::vector<Point> &places, double level, const Within &within);
@@ -87,6 +98,7 @@ private:
 
   const TinField &base_;
   Dcel dcel_;
+  std::vector<char> water_;              // per triangle, or empty
   std::vector<std::vector<int>> around_; // per vertex: its triangles
   std::vector<int> edgeOf_;              // per triangle: one of its half-edges
   std::vector<char> drawn_;              // per vertex: on a charted line

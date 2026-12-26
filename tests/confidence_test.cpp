@@ -107,7 +107,8 @@ LL_TEST(product_confidence_originals_one_and_strip_monotone)
   {
     const bool pocket = tin.depth[v] == 10.0;
     // 10 m in 700 m: an error of 20 m in the position of the line is 0.29 m of depth, against a ruler of 1.4 m.
-    CHECK(std::abs(layer.vertices[v].value - (pocket ? ConfidenceField::kLeast : 0.96)) < 0.01);
+    CHECK(pocket ? layer.vertices[v].value < leadline::kBoundedConfidence
+                 : std::abs(layer.vertices[v].value - 0.96) < 0.01);
     CHECK(layer.vertices[v].evidence == (pocket ? EvidenceClass::Assumed : EvidenceClass::Measured));
   }
 

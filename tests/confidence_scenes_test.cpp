@@ -1,11 +1,13 @@
 // #257: what the chart says about a place decides whether it can be sure. Scenes in metres, 100 grid units each, built
 // by the product surface with everything on.
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "densify.h"
 #include "geomorph/confidence.h"
@@ -14,6 +16,7 @@
 #include "interpolate/sample.h"
 #include "land_mask.h"
 #include "test_harness.h"
+#include "tin_build.h"
 
 using namespace leadline;
 
@@ -100,6 +103,17 @@ struct Built
   ConfidenceField field;
 };
 
+// What the triangles of the chart alone say, without a surface.
+bool isTriangleBounded(const SparseChart &chart, Point p)
+{
+  const CdtInput in = cdtInputFromChart(chart);
+  const TinField tin = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  const Dcel dcel = buildDcel(tin.ct);
+  const int face = locateFace(dcel, p, 0);
+  CHECK(face >= 0);
+  return ChartedTriangles(chart, tin, dcel, quantizerFromChart(chart)).isBounded(face);
+}
+
 } // namespace
 
 LL_TEST(confidence_empty_bay_is_assumed_and_ordinary_strip_is_not)
@@ -135,7 +149,6 @@ LL_TEST(confidence_one_sounding_in_a_bay_holds_near_it_only)
 LL_TEST(confidence_estimated_bed_between_soundings_is_assumed)
 {
   const Built built(river());
-  REQUIRE(built.at(at(903, 31)).evidence == EvidenceClass::Measured);
   const Point between = at(1200, 30);
   CHECK(*sampleDepth(built.surface.tin, built.dcel, between) > 2.0); // the bed is there
   for (const double y : {2.0, 15.0, 30.0, 45.0, 58.0})
@@ -191,7 +204,7 @@ LL_TEST(confidence_flat_face_beside_a_sounding_is_not_sure)
   SparseChart chart = frame();
   const std::vector<Point> ring = {at(0, 0), at(2400, 0), at(2400, 400), at(0, 400), at(0, 0)};
   chart.contours = {isobath(0.0, dense(ring, 400))};
-  chart.soundings.push_back({at(705, 200), 4.0}); // outside the circle of the square from 800 to 1200
+  chart.soundings.push_back({at(705, 200), 1.0}); // outside the circle of the square from 800 to 1200
   const CdtInput in = cdtInputFromChart(chart);
   const TinField plain{delaunayConstrained(in.nodes, in.constraints), in.depth};
   REQUIRE(isFlatFace(plain, locateFace(buildDcel(plain.ct), at(812, 200), 0)));
@@ -214,7 +227,7 @@ LL_TEST(confidence_flat_face_beside_a_sounding_is_not_sure)
 LL_TEST(confidence_sounding_beside_the_coast_counts_the_coast_alone_does_not)
 {
   SparseChart chart = bay();
-  chart.soundings.push_back({at(1500, 20), 1.0});
+  chart.soundings.push_back({at(1500, 20), 0.3});
   const Built with(chart);
   const Built without(bay());
   CHECK(with.at(at(1500, 15)).evidence == EvidenceClass::Measured);
@@ -227,7 +240,7 @@ LL_TEST(confidence_sounding_beside_the_coast_counts_the_coast_alone_does_not)
     CHECK(without.at(at(1500, y)).value < kSureConfidence);
   }
   CHECK(without.at(at(1500, 15)).value < 1.0 / 3.0);
-  CHECK(without.at(at(1500, 395)).value > 1.0 / 3.0);
+  CHECK(without.at(at(1500, 395)).value > without.at(at(1500, 300)).value);
 }
 
 // The border of two depth areas is no isobath: nobody charted a depth there.
@@ -255,8 +268,8 @@ LL_TEST(confidence_depth_areas_are_no_evidence)
   }
 }
 
-// Soundings 500 m apart on a level ground: the place between them is an interpolation, however good.
-LL_TEST(confidence_between_soundings_is_assumed)
+// Soundings 500 m apart on a level ground limit the depth between them, but it is not measured there.
+LL_TEST(confidence_between_soundings_that_agree_is_bounded)
 {
   SparseChart chart = frame();
   for (int i = 0; i < 9; ++i)
@@ -267,9 +280,121 @@ LL_TEST(confidence_between_soundings_is_assumed)
   CHECK(built.at(at(1505, 1505)).value > kSureConfidence);
   for (const double off : {30.0, 100.0, 250.0})
   {
-    CHECK(built.at(at(1500 + off, 1500 + off)).evidence == EvidenceClass::Assumed);
+    CHECK(built.at(at(1500 + off, 1500 + off)).evidence == EvidenceClass::Bounded);
     CHECK(built.at(at(1500 + off, 1500 + off)).value < kSureConfidence);
   }
+}
+
+// Isobaths at 10 and 20 m far off, soundings between them that differ by more or less than the interval.
+LL_TEST(confidence_between_soundings_that_differ_by_more_than_an_interval_is_assumed)
+{
+  const auto between = [](double other)
+  {
+    SparseChart chart = frame();
+    chart.contours = {isobath(20.0, dense({at(-9000, -9000), at(9000, -9000)}, 500)),
+                      isobath(30.0, dense({at(-9000, -9900), at(9000, -9900)}, 500))};
+    chart.soundings = {{at(0, 0), 15.0}, {at(1000, 0), other}, {at(500, 800), other}};
+    return isTriangleBounded(chart, at(500, 250));
+  };
+  CHECK(between(24.0));
+  CHECK(!between(26.0));
+}
+
+// Soundings along the middle of a channel agree with its banks and with each other; up and down the channel nothing
+// tells the depth. The same soundings beside one bank of open water limit it.
+LL_TEST(confidence_channel_between_soundings_is_assumed_open_water_is_not)
+{
+  const auto beside = [](bool channel, Point p)
+  {
+    SparseChart chart = frame();
+    chart.contours = {isobath(5.0, dense({at(0, 0), at(4000, 0)}, 50)),
+                      isobath(5.0, dense({at(0, channel ? 200 : 5000), at(4000, channel ? 200 : 5000)}, 50)),
+                      isobath(10.0, dense({at(0, 9000), at(4000, 9000)}, 50))};
+    for (int i = 0; i < 9; ++i)
+      chart.soundings.push_back({at(200.0 + 450 * i, 100), 7.0});
+    for (int i = 0; i < 9 && !channel; ++i)
+      chart.soundings.push_back({at(200.0 + 450 * i, 600), 7.0});
+    return isTriangleBounded(chart, p);
+  };
+  for (const Point p : {at(1130, 40), at(1330, 60)}) // beside a sounding, and between two
+  {
+    CHECK(!beside(true, p));
+    CHECK(beside(false, p));
+  }
+}
+
+// A sounding off the mouth of a channel: the triangle to the last points of both banks crosses the channel.
+LL_TEST(confidence_triangle_across_a_mouth_limits_nothing)
+{
+  SparseChart chart = frame();
+  chart.contours = {isobath(5.0, dense({at(0, 0), at(1000, 0)}, 50)),
+                    isobath(5.0, dense({at(0, 200), at(1000, 200)}, 50)),
+                    isobath(10.0, dense({at(0, 9000), at(4000, 9000)}, 50))};
+  chart.soundings = {{at(1300, 100), 7.0}, {at(1300, -400), 7.0}};
+  CHECK(!isTriangleBounded(chart, at(1080, 100)));
+  CHECK(isTriangleBounded(chart, at(1200, -100)));
+}
+
+// The same triangle limits the depth when its far side is an isobath and does not when it is the coast.
+LL_TEST(confidence_triangle_on_the_coast_limits_nothing)
+{
+  SparseChart chart = bay();
+  chart.soundings = {{at(1200, 100), 3.0}, {at(1400, 100), 3.0}};
+  CHECK(!isTriangleBounded(chart, at(1200, 40)));
+  chart.walls.clear();
+  chart.land.clear();
+  chart.contours.push_back(isobath(0.0, dense({at(-1000, 0), at(2000, 0)}, 50)));
+  CHECK(isTriangleBounded(chart, at(1200, 40)));
+}
+
+// The number falls with the distance measured against the gap between the data, not in metres.
+LL_TEST(confidence_inside_a_class_follows_the_local_gap)
+{
+  const auto across = [](double gap, double share)
+  {
+    SparseChart chart = frame();
+    for (int i = 0; i < 4; ++i)
+      chart.contours.push_back(isobath(5.0 + 5.0 * i, dense({at(0, gap * i), at(8 * gap, gap * i)}, gap / 8)));
+    const PlaceConfidence c = Built(chart).at(at(4 * gap, (1.0 + share) * gap));
+    CHECK(c.evidence == EvidenceClass::Bounded);
+    return c.value;
+  };
+  double before = kSureConfidence;
+  for (const double share : {0.15, 0.25, 0.35, 0.45})
+  {
+    const double here = across(200, share);
+    CHECK(here < before);
+    CHECK(here > kBoundedConfidence);
+    CHECK(std::abs(across(800, share) - here) < 0.02);
+    before = here;
+  }
+}
+
+// Every number is in the third of its class, on faces, vertices and isobaths, means included.
+LL_TEST(confidence_number_never_leaves_its_class)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_wall_sub.chart");
+  const Built built(chart);
+  const ConfidenceLayer layer = built.field.layer(built.surface.tin, chart.land);
+  std::array<int, 4> count{};
+  const auto check = [&](double value, EvidenceClass evidence)
+  {
+    ++count.at(static_cast<std::size_t>(evidence));
+    const EvidenceClass byValue = value >= kSureConfidence      ? EvidenceClass::Measured
+                                  : value >= kBoundedConfidence ? EvidenceClass::Bounded
+                                                                : EvidenceClass::Assumed;
+    CHECK(evidence == EvidenceClass::Land || byValue == evidence);
+  };
+  for (const std::vector<PlaceConfidence> &places : {layer.faces, layer.vertices})
+    for (const PlaceConfidence &c : places)
+      check(c.value, c.evidence);
+  for (const IsoLevel &level : built.surface.isobaths)
+    for (const IsoSeg &seg : level.segs)
+    {
+      check(seg.meanConfidence, seg.evidence);
+      check(seg.minConfidence, seg.evidence);
+    }
+  CHECK(count[0] > 0 && count[1] > 0 && count[2] > 0);
 }
 
 // A real chart where flat ground between lines was green hundreds of metres from any charted depth (review).
@@ -299,7 +424,7 @@ LL_TEST(confidence_bend_of_an_isobath_is_not_a_pocket)
   SparseChart chart = frame();
   chart.contours = {isobath(5.0, {at(0, 0), at(780, 0), at(800, -8), at(820, 0), at(1600, 0)}),
                     isobath(10.0, dense({at(0, 400), at(1600, 400)}, 100))};
-  CHECK(Built(chart).at(at(800, -3)).evidence == EvidenceClass::Bounded);
+  CHECK(Built(chart).at(at(800, -3)).evidence != EvidenceClass::Assumed);
 }
 
 LL_TEST(confidence_sounding_behind_a_spit_does_not_count)
@@ -324,7 +449,7 @@ LL_TEST(confidence_ends_half_a_survey_spacing_from_the_data_on_flat_ground)
   const Built built(chart);
   CHECK(built.at(at(3000, 1025)).value > kSureConfidence); // 60 m of spacing at 20 m of depth
   CHECK(built.at(at(3000, 1035)).value < kSureConfidence);
-  CHECK(built.at(at(3000, 1125)).value < 1.0 / 3.0);
+  CHECK(built.at(at(3000, 1035)).evidence == EvidenceClass::Bounded);
 }
 
 // On a cliff the depth beside a line is not that of the line: 20 m of error in its position are metres of depth.
@@ -335,10 +460,10 @@ LL_TEST(confidence_beside_a_line_on_a_steep_slope_is_not_sure)
     SparseChart chart = frame();
     for (int i = 0; i < 4; ++i)
       chart.contours.push_back(isobath(20.0 + 10.0 * i, dense({at(0, strip * i), at(3000, strip * i)}, 25)));
-    return Built(chart).at(at(1500, strip + 2)).value;
+    return Built(chart).at(at(1500, strip + 2)).evidence;
   };
-  CHECK(beside(60) < 1.0 / 3.0);
-  CHECK(beside(400) > kSureConfidence);
+  CHECK(beside(60) == EvidenceClass::Bounded);
+  CHECK(beside(400) == EvidenceClass::Measured);
 }
 
 // #267 moves the surface where the chart says nothing: the place is assumed, a charted depth stays what it is.

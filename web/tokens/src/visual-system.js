@@ -87,11 +87,11 @@ export function confidenceHatchOpacity(confidence) {
   return tokens.confidence.hatchOpacity * x;
 }
 
-// Colour of the confidence map; `greenFrom` itself is green, everything below it is not.
+// Colour of the confidence map; `amberFrom` itself is amber, `greenFrom` itself is green.
 export function confidenceColor01(confidence) {
   const x = clamp01(confidence);
-  const { ramp, greenFrom } = tokens.confidence;
-  const from = x >= greenFrom ? 3 : x >= ramp[1][0] ? 1 : 0;
+  const { ramp, amberFrom, greenFrom } = tokens.confidence;
+  const from = x >= greenFrom ? 4 : x >= amberFrom ? 2 : 0;
   const a = ramp[from];
   const b = ramp[from + 1];
   const k = (x - a[0]) / (b[0] - a[0]);
@@ -103,7 +103,7 @@ export function mockConfidence01(nx, ny) {
   const y = clamp01(ny) * 2 - 1;
   const broadGap = Math.max(0, Math.sin(2.2 * x - 1.1 * y + 0.35)) ** 3;
   const patch = Math.max(0, Math.sin(5.1 * x + 2.7 * y) * Math.cos(3.3 * x - 4.4 * y)) ** 2;
-  return clamp01(0.88 - 0.36 * broadGap - 0.18 * patch);
+  return clamp01(0.88 - 0.6 * broadGap - 0.18 * patch);
 }
 
 export function withMockConfidence(scene) {

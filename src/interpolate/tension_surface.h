@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -13,6 +14,7 @@
 namespace leadline
 {
 
+struct IsobathPair;
 class Quantizer;
 namespace channels
 {
@@ -129,6 +131,7 @@ struct TensionSurfaceResult
   CdtInput input; // original nodes/constraints untouched + appended free vertices/depths
   TensionSurfaceStats stats;
   std::vector<std::uint8_t> heightEvidence;
+  std::shared_ptr<const std::vector<IsobathPair>> channels; // as in TensionOdtCache
   std::vector<char> bedNode; // 1 for a vertex that came with the bed of a channel (#258); empty without beds
 };
 
@@ -146,6 +149,7 @@ struct TensionOdtCache
   // #258: soft depth of a free node on the bed of a channel, by node index; NaN or missing where there is none. Pulls
   // the solve like the closed-contour targets, never fixes a depth.
   std::vector<double> bedTarget;
+  std::shared_ptr<const std::vector<IsobathPair>> channels; // #255: those with beds; null without `channelBeds`
   std::vector<double> bedMost; // #262: deepest the soundings near that node allow; as long as bedTarget
   int chartedConstraints = -1; // #258: input.constraints of the chart, before those of beds; -1 without beds
   int originalNodes = 0;

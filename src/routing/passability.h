@@ -44,8 +44,7 @@ struct PassabilityField
 // - RawChart: the raw base CDT; a face centroid inside DEPARE takes the shallowest enclosing zmin;
 // - Naive: the naive surface, face depth = minimum corner depth, confidence 1;
 // - Advisory: the promoted default surface, face depth = minimum corner depth, confidence = the
-//   minimum over the three corners and the centroid of both fields, DistanceConfidence (#173) and
-//   ConfidenceField (#257). A face that is not green on the confidence map is never Go.
+//   minimum DistanceConfidence value over the three corners and the centroid.
 [[nodiscard]] PassabilityField appraiseChart(const SparseChart &chart, AppraisalMode mode,
                                              const PassabilityParams &params = {},
                                              const SurfaceParams &surfaceParams = {});

@@ -4240,6 +4240,37 @@ position of the deepest point in a bend, read and not used. One width of reach, 
 **Rollback condition.** A chart where the bed puts water on land or deeper than the soundings on either side of it, or a hold-out cell above the guard on charts not seen so far: set `channelBeds` to
 false and reopen #258.
 
+## 2026-12-25 — Thalweg lines of bays and side valleys, one line per channel (#118)
+
+**Decision.** The product surface (`tension`) writes `<out>.iso.thalwegs`: the middle of every channel (#255, the same line as the bed of #258) and a line from the head of every bay and side valley.
+In flat water, triangles with all corners on one charted line, the line follows the middles of the sides that bridge the water, as far as the first triangle with a depth, then goes on over charted
+depths. It ends on a channel, on another line, at a deeper isobath, in open water, or at the next deep place. Every stretch says what tells it: channel, charted depths, or shape only. No depth is
+assigned and the isobaths do not change.
+
+A line never climbs, so that #252 can hang depths on it: every isobath it meets is deeper than the one before, it ends on a deeper isobath instead of running along it, and the edge of the chart is neither a bank
+nor a way. A head takes the shorter of the way to a line that is there and the way out. A way between two banks counts only if one of them has no line beside it: one way around a shoal, not two. An end of a
+channel is led on over a longer gap only where the isobaths tell that it goes down into a deeper channel; otherwise the gap stays.
+
+No line touches land, not even at a vertex, and an island that stands in the water, and is not wider than the water beside it, is passed around. The chart as triangulated along a way is not shallower, by more than 0.5 m + 1 %, than the
+deepest place reached, where a sounding or an
+isobath tells so. A side of a triangle between two banks tells that the bottom is not above them, not that it is as high (a false dam). One exception of 0.13 m on 27 charts is in the ledger. A bridge has one place for all lines.
+
+**Why.** The older branches of this ticket built an axis per compartment of #119 and repaired it with special cases: zigzag in wide water, comb teeth, isobaths crossed in any direction. The flat
+region is where the chart is silent, so its skeleton is what is missing, and one rule gives it.
+
+**Public source.** Favalli & Pareschi (2004), JGR 109 F04004, DOI 10.1029/2004JF000150: flat triangles, head and crossed triangles, the place on a bridge farthest from the banks, the end at the first
+triangle that is not flat. Prasad (1997), chordal axis, for channels as in #258. S-57 CATZOC A1, 0.5 m + 1 % of the depth: a shallower sounding ends the line only if the difference is more than that.
+Our own: the way with the deepest pass first and then the shortest (a priority flood), farthest head first, a bay counts if it is longer than wide and longer than 4 details of #119, coast and 0 m isobath
+are different lines, a gap between channels is closed up to four widths of the narrower one.
+
+**Rejected.** Porting the older branches. A line from every corner. Joining ends over a rise of the ground, as at the river mouth of RU5NTL01. Ground between a mainland coast and an isobath as a valley: lines ran along the shore on JP54NC8J. An island of any size as a bank: lines ran along the shores of NO3B1208. A vote of all depths in a water on which side of the isobath it lies: open isobaths join both sides, and bays of JP54NC8J and GR3CFQQK were lost. A bay told only by sides between two places of one bank: it lost harbours whose coast is
+drawn in pieces. A fixed tolerance for smoothing: a vertex goes only when the straight way keeps farther from the banks. Depth areas as depths: they say only
+where the chart is surveyed.
+
+**Cost.** In `densify` 28 s of 133 on AU439145 and 16 s of 152 on NO3B1208, no more memory that can be told from the scatter between runs. The channel search is shared with the bed.
+
+**Rollback condition.** A line over land, or two lines in one channel, on a chart not seen so far: stop writing the file and reopen #118. Nothing else reads it.
+
 ## 2026-12-25 — Isobaths up to the shore: three land masks (#261)
 
 **Decision.** An isobath is drawn on every face of water, also one that touches the shore. Old default: a face that touches the shore at one corner had no isobath. New default, no flag: a face is closed if land
@@ -4349,34 +4380,54 @@ The windows the client offers answer in 0.5 s or less, before in 1.1 s or less. 
 
 **Rollback condition.** A new product default (#161 rule) moves all entry points together; the tests of #268 fail when one stays behind.
 
-## 2026-12-26 — Confidence says what the chart knows: evidence class, then possible miss in metres (#257)
+## 2026-12-26 — The confidence layer tells what a depth rests on: measured, bounded, assumed (#257)
 
-**Decision.** (1) Every place gets a class: measured, bounded, assumed or land. It comes from a triangulation of the charted lines alone. Between two isobaths of different level the ground is bounded, a flat
-triangle is assumed unless it is a mere bend of a line (over 135 degrees). A shore is no level, borders of depth areas and support points of the neatline are no evidence. Between soundings the ground is
-assumed; "at a sounding" ends at 20 m. (2) The number is `C = min(h / (1 + (m/r)^2), L / (L + d))` with `m = g·sqrt(d^2 + p^2) + |z - z1|`: `d` the distance to the nearest charted sounding or isobath,
-`p` = 20 m its error in position, `g` the slope of the chart, `z1` its linear depth, `r` = 1 m + 2 % of the depth, `L` = 3 depths or 25 m, whichever is greater, the widest spacing of depths a
-survey may have (GLOSSARY for `h`). (3) Green from 2/3, amber from 1/3; assumed ground stays below 2/3. So nothing is green more than half a survey spacing from the data, however flat it looks. (4) Where the limiter of #267
-moved the surface, the place is assumed. (5) A vertex takes the least value of the faces around it. (6) The layer is on by default in all exports, the service worker and the web client; no depth depends on it.
-(7) The advisory router keeps its field of #173 and takes the lesser of the two; Go also needs green on the map.
+**Decision (author).** Three classes by evidence. (1) **Measured**, green: charted data right here, at a sounding or isobath, no farther than half of 3 depths or 25 m, and not on a slope where 20 m of error in the position of
+the data make metres of depth. (2) **Bounded**, amber: charted data limit the depth from both sides. Either the place lies between isobaths of different level, or in a triangle of charted depths, one of them at least a sounding, that agree within
+one contour interval. A triangle beside a sounding that has two shores or two branches of one isobath on opposite sides does not count, so the channel between soundings stays assumed. (3) **Assumed**, red: everything else, among it empty
+bays, flat pockets, closed isobaths without a sounding, strips along a shore, and all places that the limiter of #267 moved. (4) The number `C` has a third of the scale for each class and never leaves it; inside
+bounded and assumed it falls evenly with the distance to charted data over half the local gap between them (GLOSSARY). (5) On by default in every export with the class beside the number, and a layer to switch on in the web client. No depth depends on it.
+(6) The advisory router keeps the field of #173 and its results; whether Go should ask for this layer is ticket #275.
 
-**Why.** The old field was 1 on every charted line, coast included: in assumed areas of US5BALAF its mean was 0.83. On hidden soundings its rank correlation with the error was between 0 and 0.1. The distance limit: ground between close
-levels was green up to 658 m from any charted depth (JP44MONC). The error in position: the worst green error of the previous blind run was 7.14 m (US5CA1FJ), a sounding of 43.8 m one metre from the 36.6 m
-line on a slope of 0.26, where 20 m in the plane are 5 m of depth. That is a class and not one odd chart: the next five worst places (AU5HAS01, JP54MONC, JP54MOND, RU5NTL01) also lay beside a line, three of them on slopes over 0.1.
+**What it does not say.** It promises no accuracy. On hidden soundings green and amber did not differ in error relative to the contour interval; only red stands apart. The legend says so.
 
-**Evidence.** Blind, one run with the model frozen at 7b2fb1e0: 80 NOAA cells drawn at random from those that no file of the project names, folds 0 and 4 of 8, 75 of them with soundings to hide, 8749 points. Error in green / amber / red: median 0.20 / 0.13 / 0.72 m,
-90 % 1.49 / 0.77 / 8.64 m, 41 / 779 / 7929 points. Red stands clearly apart (in every one of 1000 bootstrap draws of the charts); **green and amber do not differ** (green is below amber in 37 % of the draws), and green is so rare that hidden soundings can
-hardly test it. On 13309 points of the working charts the medians were 0.20 / 0.32 / 0.78 m. Isobaths, vertices and depths do not change. No green face where #267 moved the surface (309698 faces of 85 charts), no face goes from Caution to Go. Details: `backlog/claude/257/LEDGER.md`.
+**Why.** The old field was 1 on every charted line, coast included, and hardly ranked the error of hidden soundings (rank correlation 0 to 0.1). A first version of this layer graded all places by possible error and survey spacing;
+75 to 99 % of the water came out red and the map told the reader nothing. The spacing of IHO S-44 is a demand on surveys and no scale for how well a chart supports a depth; it is kept for "right here" only.
 
-**Open, for the author.** Three colours claim more than the soundings show. Proposal: two colours, sure from 1/3 on where the ground is measured or bounded, not sure elsewhere. On the working charts that gives 0.31 against 0.77 m (90 %: 0.92 against 4.95). It has to be checked once on cells not seen yet.
+**Evidence.** @@BLIND@@
 
-**Rejected.** Distance to data alone: rank correlation with the error near 0. The sum of slope terms `d + p` instead of the root of squares: no better order, a third fewer green places. A multiplied distance factor: the
-order green to red gets worse (rank correlation 0.33 against 0.37). Other limits between the bands: 0.50 to 0.70 and 0.20 to 0.33 tried on the working charts, none better than 2/3 and 1/3 in the order of the charts and the 90 % error together.
-Estimated beds of #258 as evidence: they are computed.
+**Rejected.** Two colours: first see whether the classes separate. Triangles of soundings only (the strict variant): amber by triangles with an isobath corner has the same error (0.48 m median, 3.98 m 90 % with them, 3.99 m without), and the strict one leaves red bands along isobaths.
+Triangles with an isobath corner without the exception for channels: parts of the rivers of AU5HIN01 and US5BALAF turn amber. Estimated beds of #258 as evidence: they are computed.
 
-**Public source.** IHO S-57 Ed. 3.1, CATZOC: 1 m + 2 % of depth (zones A2 and B) and 20 m of position (A2). IHO S-44 Ed. 6.1.0, 3.5.2, and Ed. 5, Table 1: 3 depths or 25 m. Amante & Eakins (2016), DOI 10.2112/SI76-011: the error grows with
-distance to the nearest sounding and with rougher ground. GEBCO Type Identifier grid: a source class beside the value. MacEachren et al. (2012), IEEE TVCG 18(12):2496-2505. Ours: the composition, the form `L/(L+d)`, the limits 1/3 and 2/3,
-135 degrees (#119), the hold of one local width, applying survey spacing to charted depths.
+**Public source.** IHO S-4 Ed. 4.8.0, B-410 a: soundings are selected so that none inside a triangle of charted ones, nor between two adjacent ones, is less than the least of them. That limits the shoal side only, and between soundings only.
+Kastrisios et al. (2019), DOI 10.1080/10095020.2019.1618636: the same test with all charted bathymetry, isobaths included; they also show that real charts break it. IHO S-57 Ed. 3.1, CATZOC: 1 m + 2 % of depth, 20 m of position (A2). IHO S-44
+Ed. 6.1.0, 3.5.2: 3 depths or 25 m. GEBCO Type Identifier grid: a source class beside the value. MacEachren et al. (2012), IEEE TVCG 18(12):2496-2505. Ours: the deep side of the limit and the contour interval as its measure, the exception for channels
+(facing banks as in #119), the thirds, the fall inside a class.
 
-**Side effect.** Few places stay green, so 98.6 % of the faces that the advisory router called Go are now Caution (85 charts); it never says Go where it said Caution.
+**Rollback condition.** Hidden soundings of new charts where assumed ground is no worse than bounded ground relative to the contour interval, or an empty bay or a channel between soundings that is not red: reopen #257.
 
-**Rollback condition.** Hidden soundings of new charts whose pooled error does not grow from green to red, or an empty bay found green: reopen #257 and revert to the field of #208.
+## 2026-12-26 — Deferred: the bed on the side the chart tells (#265)
+
+**Decision.** Deferred: not taken into the product, the bed stays in the middle of the channel (#258, #262). Bends hardly gain (mean error 1.454 -> 1.430 m on H13685, level on the others), and there the share of water
+deeper than the survey by more than 1 m rises on H14216 and H13685. The held-out surveys were not opened and are kept for a stronger method. The code stays on the branch `t/265-bed-side`.
+
+**What was tried.** Four signs of the chart vote on the side of the bed: the deepest sounding within two widths, the wall that is 1.5 times steeper, the outer bank
+where R/W < 10, the dredged area. With two votes more on one side the bed goes 0.2 of the width that way, else it stays in the middle. The move fades along the channel over two
+widths; it goes back to the middle where the line would fold, touch a bank or leave the water, and where it would give up an edge from wall to wall that the middle cuts. It lays no bed where the middle needs none. Where the bed is moved, a node half way
+to each bank takes the depth of the beta section; elsewhere the section stays a wedge. Soundings, isobaths and depth areas stay as charted; no computed depth is fixed.
+
+**What it gave.** A bed in the middle of a bend is too deep by the inner bank, which is the dangerous side, and too shallow by the outer one. Against five surveys the water deeper than the survey by more than 1 m falls
+in the channel on four (-0.08 to -0.40 points; the interval leaves out zero on H14216 only) and is level on F00880 (+0.01). The gain is small: mean error -0.001 to -0.019 m, level on F00880. What is left is the greatest depth, which the chart does not give.
+
+**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/265/holdout/`. Against the plain TIN: **MET** (shape 0.921, interval 0.833 to 0.991, worst depth cell 1.003). Against the product the axis is level (0.9998, interval 0.9994 to
+1.0001, worst depth cell 1.0007), so the strict rule is not met there, as with #262. The first run stopped the change: 1.025 on AU439145 / AU5HAS01, over the 2 % of the guard. The moved line had laid a bed in a
+mouth where the middle needs none, and lifted it from 13 to 10.7 m. The last rule of the decision came from that fault; it has no number in it. So on this pair the gate is no longer blind.
+
+**Rejected.** Measured before the last two rules: the wedge at the moved place, on H13780 it raises the dangerous share by 0.11 points, the beta section lowers it by 0.40, elsewhere they are level. The line through the deepest sounding:
+H14216 +0.21 points. A move only where a depth sign votes: no gain. The bend alone: right on 52 % of the sections, wrong on 22 %.
+
+**Why not taken.** In the bends alone of H14216 the dangerous share rises by 0.21 points (+0.06 to +0.46), of H13685 by 0.47 (-0.74 to +2.05, not certain). On US5SC1LO the isobaths are 0.3 m farther from the survey, on US5PDXOM 0.2 m.
+
+**Public source.** Merwade & Maidment (2004) for the beta section and the shift; Deutsch & Wang (1996) for a channel section with its deepest place off the middle. The votes, 0.2 of the width, the fade and the return to the middle are our own.
+
+**Reopen when** a method tells the greatest depth of a channel or its side on more sections, and the dangerous share does not rise in the bends of any working survey. Then the held-out surveys, once.

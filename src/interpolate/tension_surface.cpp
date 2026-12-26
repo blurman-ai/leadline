@@ -2258,7 +2258,8 @@ void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const Ten
     IsobathPairParams channels;
     channels.channelsOnly = true;
     const std::size_t seedEnd = cache.input.nodes.size();
-    insertChannelBeds(findChannelBeds(chart, baseTin, findIsobathPairs(chart, channels)), cache);
+    cache.channels = std::make_shared<const std::vector<IsobathPair>>(findIsobathPairs(chart, channels));
+    insertChannelBeds(findChannelBeds(chart, baseTin, *cache.channels), cache);
     referToBeds(seedEnd, cache);
   }
 }
@@ -2325,6 +2326,7 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
   TensionSurfaceResult out;
   out.input = cache.input;
   out.tin = cache.initTin;
+  out.channels = cache.channels;
   out.stats.originalNodes = cache.originalNodes;
   out.stats.freeNodes = cache.freeNodes;
   out.stats.wallNodes = cache.wallNodes;

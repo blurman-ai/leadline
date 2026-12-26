@@ -187,7 +187,7 @@ own cross-chart invariant test.
   method of selection**: the **triangle test** (no source sounding inside a triangle of selected
   soundings is shallower than the least of its edge soundings) + the **edge test** (no source sounding
   between two adjacent selected soundings is shallower than the lesser of the two).
-  **[agent-reported via Kastrisios 2019 / Skopeliti 2020 — verify the S-4 clause before citing]**
+  Checked in the text of Ed. 4.8.0 (October 2018), clause B-410 a: both tests are stated there for charted soundings. **[verified from document]**
 - **Kastrisios, C., Calder, B., Masetti, G., Holmberg, P. (2019).** "Towards automated validation of
   charted soundings: Existing tests and limitations." *Geo-spatial Information Science* 22(4),
   290–303. DOI:10.1080/10095020.2019.1618636. Open access. First automated **edge test**; improved

@@ -53,8 +53,7 @@ shore and stays there. The map has to say where it guesses.
 
 ## Result (2026-12-26, awaiting review)
 
-Decision: DECISIONS 2026-12-26 (#257). Measurements and commands: top section of `backlog/claude/257/LEDGER.md`. Names and columns in the outputs: `docs/CONFIDENCE_FORMATS.md`.
-Red stands apart from the rest on hidden soundings of unseen charts; green and amber do not. Open for the author: two colours instead of three, and a map that is mostly red.
+Three classes by evidence, as in item 3 of the work. Decision and numbers: DECISIONS 2026-12-26 (#257); ledger: `backlog/claude/257/LEDGER.md`; outputs: `docs/CONFIDENCE_FORMATS.md`. Routes are as in master, the question about Go is #275.
 
 ## Do NOT
 

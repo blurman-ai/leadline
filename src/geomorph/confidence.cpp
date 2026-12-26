@@ -8,7 +8,6 @@
 #include <future>
 #include <limits>
 #include <map>
-#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -154,8 +153,16 @@ double confidenceAt(const TinField &tin, int face, Point q, double dRef)
 namespace
 {
 
-// Under the sure class, for what the chart does not say.
-constexpr double kMostAssumed = 0.99 * kSureConfidence;
+// A hundredth inside the limits, so that no rounding in an output moves a number out of its class.
+constexpr double kMostBounded = 0.99 * kSureConfidence;
+constexpr double kLeastBounded = 1.01 * kBoundedConfidence;
+constexpr double kMostAssumed = 0.99 * kBoundedConfidence;
+
+double mostOf(EvidenceClass evidence)
+{
+  constexpr std::array<double, 4> kMost = {kMostAssumed, kMostBounded, 1.0, 1.0};
+  return kMost.at(static_cast<std::size_t>(evidence));
+}
 
 bool touchesLimited(const TinField &tin, int face)
 {
@@ -220,38 +227,32 @@ ConfidenceField::ConfidenceField(const SparseChart &chart) : quant_(quantizerFro
   referenceWidthM_ = chartReferenceWidthM(chart, base, quant_);
   originalTin_ = buildTinField(delaunayConstrained(base.nodes, base.constraints), base.depth);
   originalDcel_ = buildDcel(originalTin_.ct);
-  std::set<std::pair<std::int64_t, std::int64_t>> sounded;
-  for (const Sounding &s : seen.soundings)
-  {
-    sounded.emplace(s.pos.x, s.pos.y);
-  }
-  for (const Point p : originalTin_.ct.mesh.vertices)
-  {
-    onSounding_.push_back(sounded.contains({p.x, p.y}) ? 1 : 0);
-  }
+  triangles_ = ChartedTriangles(seen, originalTin_, originalDcel_, quant_);
 }
 
-// How far the data hold there, and the class that follows.
-PlaceConfidence ConfidenceField::hold(const DepthEvidence &e, double nearestM, std::array<double, 2> inside,
-                                      Cursor &cursor) const
+// How far the data hold there; under kSureConfidence where no charted depth is right there.
+double ConfidenceField::hold(const DepthEvidence &e, double nearestM, std::array<double, 2> inside,
+                             Cursor &cursor) const
 {
   const double width = e.widthM > 0.0 ? e.widthM * referenceWidthM_ / (e.widthM + referenceWidthM_) : referenceWidthM_;
   const double sounding = gaussian(e.soundingM, width);
-  // Where the chart's own triangle is flat between lines, the depth ignores the sounding next to it: never sure.
+  // Where the chart's own triangle is flat between lines, the depth ignores the sounding next to it.
+  const bool bounded = e.ground == EvidenceClass::Bounded;
   const bool atSounding = e.soundingM >= 0.0 && e.soundingM <= kSoundingSpotM && sounding >= kSureConfidence &&
-                          (e.ground == EvidenceClass::Bounded || !isUnsoundedFlat(inside, cursor));
-  if (e.ground == EvidenceClass::Bounded)
-  {
-    const double lines = gaussian(nearestM, e.widthM > 0.0 ? std::min(e.widthM, referenceWidthM_) : referenceWidthM_);
-    const bool measured = atSounding || e.isobathM == 0.0;
-    return {measured ? std::max(lines, sounding) : lines, measured ? EvidenceClass::Measured : EvidenceClass::Bounded};
-  }
-  if (atSounding)
-  {
-    return {sounding, EvidenceClass::Measured};
-  }
-  const double isobath = e.shoreStrip ? gaussian(e.isobathM, width) : 0.0;
-  return {kMostAssumed * std::max(sounding, isobath), EvidenceClass::Assumed};
+                          (bounded || !isUnsoundedFlat(inside, cursor));
+  const double lines =
+      bounded ? gaussian(nearestM, e.widthM > 0.0 ? std::min(e.widthM, referenceWidthM_) : referenceWidthM_) : 0.0;
+  return std::max(lines, atSounding ? sounding : 0.0);
+}
+
+PlaceConfidence ConfidenceField::between(EvidenceClass evidence, double nearestM, int chartFace) const
+{
+  const double gap = chartFace < 0 ? 0.0 : triangles_.gapM(chartFace);
+  const double closeness = gap > 0.0 ? 1.0 - std::min(2.0 * nearestM / gap, 1.0) : 0.0;
+  const bool bounded = evidence == EvidenceClass::Bounded;
+  const double bottom = bounded ? kLeastBounded : kLeast;
+  const double top = bounded ? kMostBounded : kMostAssumed;
+  return {bottom + closeness * (top - bottom), evidence};
 }
 
 PlaceConfidence ConfidenceField::at(const TinField &tin, int face, std::array<double, 2> qGrid, double depth,
@@ -264,20 +265,24 @@ PlaceConfidence ConfidenceField::at(const TinField &tin, int face, std::array<do
   const DepthEvidence e = evidence_.at(qGrid, inside, cursor.evidence);
   const double nearest = std::min(e.soundingM >= 0.0 ? e.soundingM : std::numeric_limits<double>::infinity(),
                                   e.isobathM >= 0.0 ? e.isobathM : std::numeric_limits<double>::infinity());
-  if (!std::isfinite(nearest))
-  {
-    return {kLeast, EvidenceClass::Assumed};
-  }
-  PlaceConfidence out = hold(e, nearest, inside, cursor);
-  out.value /=
-      1.0 + std::pow(possibleMissM({qGrid, inside, depth}, e, nearest, cursor) / zoneOfConfidenceB(depth), 2.0);
+  const int onChart = chartFace(gridPoint(inside), cursor);
   if (nearest > 0.0 && touchesLimited(tin, face))
   {
-    out = least(out, {kMostAssumed, EvidenceClass::Assumed});
+    return between(EvidenceClass::Assumed, nearest, onChart);
   }
+  const double miss = possibleMissM({qGrid, inside, depth}, e, nearest, cursor) / zoneOfConfidenceB(depth);
   const double spacing = surveySpacingM(depth);
-  out.value = std::max(std::min(out.value, spacing / (spacing + nearest)), kLeast);
-  return out;
+  const double here = std::min(hold(e, nearest, inside, cursor) / (1.0 + miss * miss), spacing / (spacing + nearest));
+  if (here >= kSureConfidence)
+  {
+    return {here, EvidenceClass::Measured};
+  }
+  // A surface more than a whole step off the chart's own depth is outside the two isobaths (#208).
+  const bool betweenLines =
+      e.ground == EvidenceClass::Bounded &&
+      (onChart < 0 || std::abs(depth - baryDepth(originalTin_, onChart, gridPoint(qGrid))) <= e.stepM);
+  const bool bounded = betweenLines || (onChart >= 0 && triangles_.isBounded(onChart));
+  return between(bounded ? EvidenceClass::Bounded : EvidenceClass::Assumed, nearest, onChart);
 }
 
 int ConfidenceField::chartFace(Point p, Cursor &cursor) const
@@ -299,7 +304,7 @@ bool ConfidenceField::isUnsoundedFlat(std::array<double, 2> qGrid, Cursor &curso
   const auto b = static_cast<std::size_t>(t.b);
   const auto c = static_cast<std::size_t>(t.c);
   return originalTin_.depth[a] == originalTin_.depth[b] && originalTin_.depth[b] == originalTin_.depth[c] &&
-         onSounding_[a] + onSounding_[b] + onSounding_[c] == 0;
+         !triangles_.isSounding(t.a) && !triangles_.isSounding(t.b) && !triangles_.isSounding(t.c);
 }
 
 // Metres of depth per metre in the plane of one of the chart's own triangles.
@@ -433,7 +438,8 @@ IsoConfidence ConfidenceField::segment(const TinField &tin, double level, const 
     out.min = std::min(out.min, c.value);
     out.evidence = std::min(out.evidence, c.evidence);
   }
-  out.mean = std::max(out.mean / 5.0, out.min); // five equal values may round below themselves
+  // Not above the class of the weakest sample; five equal values may round below themselves.
+  out.mean = std::max(std::min(out.mean / 5.0, mostOf(out.evidence)), out.min);
   return out;
 }
 

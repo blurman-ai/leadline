@@ -10,14 +10,16 @@ namespace leadline
 // and grow with the evidence.
 enum class EvidenceClass : std::uint8_t
 {
-  Assumed = 0, // only limits are known: flat pocket, bay, river between two lines of one level, beyond the last isobath
-  Bounded = 1, // between two charted lines of different level
-  Measured = 2, // at a charted sounding or isobath
+  Assumed = 0, // at most one limit is known: flat pocket, bay, channel between its soundings, strip along a shore
+  Bounded = 1, // charted data limit the depth from both sides: two isobaths, or a triangle of charted depths that agree
+  Measured = 2, // charted data right here
   Land = 3,     // no water, no depth
 };
 
-// Lower bound of the sure class of the confidence number, two thirds of the scale. No assumed place reaches it.
+// Each class has a third of the scale of the confidence number: measured from here on, bounded down to a third, assumed
+// below. A number is always in the third of its class.
 constexpr double kSureConfidence = 2.0 / 3.0;
+constexpr double kBoundedConfidence = 1.0 / 3.0;
 
 // "assumed", "bounded", "measured", "land".
 [[nodiscard]] const char *evidenceName(EvidenceClass evidence);

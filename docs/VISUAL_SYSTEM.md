@@ -68,14 +68,15 @@ The contract attribute is uppercase `_CONFIDENCE`, one scalar per surface vertex
 
 ## Confidence map (green to red)
 
-`confidenceColor01(confidence)` colours a face by confidence instead of depth (#257). Green starts exactly at `tokens.confidence.greenFrom` (2/3, `kSureConfidence` in the engine), amber at
-`amberFrom` (1/3). The ramp jumps at the green limit, so no value below it can look green, and its luminance grows with confidence, so the map also reads without hue. Faces below `lowThreshold` keep
-the hatch. Land is drawn in the land colour and is never on the scale.
+`confidenceColor01(confidence)` colours a face by confidence instead of depth (#257). Each evidence class has a third of the scale: red below `tokens.confidence.amberFrom` (1/3), amber below `greenFrom` (2/3), green from there.
+The ramp jumps at both limits, so no colour looks like that of another class, and its luminance grows with confidence, so the map also reads without hue. Faces below `lowThreshold`, the assumed ones, are
+hatched. Land is drawn in the land colour and is never on the scale.
 
 - Colour a face by `_FACE_CONFIDENCE`, never by the mean of its corners: a corner can sit on a sounding while the face is a guess.
 - `_EVIDENCE` / `_FACE_EVIDENCE` give the class: 0 assumed, 1 bounded, 2 measured, 3 land.
 - `synthetic/assumed` holds the isobaths whose course is assumed; they are drawn dashed.
-- The legend says what the colour means: how well the chart supports the depth, not how safe the place is.
+- The legend says what the colour means: green "charted data right here", amber "limited from both sides by charted data", red "assumed". No metres and no promise of accuracy: green and amber did not differ in
+  error relative to the contour interval.
 
 ## S-52-like advisory mode
 

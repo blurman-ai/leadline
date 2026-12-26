@@ -16,6 +16,7 @@ namespace leadline
 
 struct CdtInput;
 struct SparseChart;
+struct TinField;
 
 // Distances in world metres; negative where there is nothing of the kind in the same water.
 struct DepthEvidence
@@ -75,6 +76,48 @@ private:
   std::vector<DepthEvidence> ground_; // per face, without the distances
   HardLines lines_;                   // all charted lines, grid
   SegmentIndex linesWorld_;
+};
+
+// What the triangles of the chart itself (soundings, isobaths and coast, no computed vertex) say about the depth inside
+// them (#257). By the triangle test of sounding selection no depth inside a triangle of charted depths is shoaler than
+// its shoalest corner (Kastrisios et al. 2019, DOI 10.1080/10095020.2019.1618636, who apply it to soundings and
+// isobaths together). Here a triangle limits the depth from both sides when every corner is a charted depth, one at
+// least a sounding, and the corners agree within one contour interval of the place.
+//
+// Not so in a channel: where a sounding has two shores or two branches of one isobath on opposite sides, the triangles
+// between it and them say nothing about the ground up and down the channel.
+class ChartedTriangles
+{
+public:
+  ChartedTriangles() = default;
+  // `tin` is the triangulation of `chart`.
+  ChartedTriangles(const SparseChart &chart, const TinField &tin, const Dcel &dcel, const Quantizer &q);
+
+  [[nodiscard]] bool isSounding(int vertex) const { return kind_[static_cast<std::size_t>(vertex)] == Kind::Sounding; }
+  [[nodiscard]] bool isBounded(int face) const { return bounded_[static_cast<std::size_t>(face)] != 0; }
+  // Width of the gap between charted data around a face, metres: twice the distance from the middle of a side that is
+  // no charted line to the nearest sounding or line, the widest side counts.
+  [[nodiscard]] double gapM(int face) const { return gapM_[static_cast<std::size_t>(face)]; }
+
+private:
+  enum class Kind : char
+  {
+    Shore, // coast or quay: no depth
+    Isobath,
+    Sounding
+  };
+
+  void setKinds(const SparseChart &chart, const TinField &tin);
+  [[nodiscard]] std::vector<char> soundingsInChannels(const TinField &tin, const Dcel &dcel, const Quantizer &q) const;
+  void judge(const SparseChart &chart, const TinField &tin, const Dcel &dcel, const std::vector<char> &inChannel);
+  // Lines, and soundings as pieces without length, world metres.
+  [[nodiscard]] std::vector<std::pair<std::array<double, 2>, std::array<double, 2>>>
+  chartedPieces(const Dcel &dcel, const Quantizer &q) const;
+  void measureGaps(const Dcel &dcel, const Quantizer &q);
+
+  std::vector<Kind> kind_;    // per vertex
+  std::vector<char> bounded_; // per face
+  std::vector<double> gapM_;  // per face
 };
 
 } // namespace leadline

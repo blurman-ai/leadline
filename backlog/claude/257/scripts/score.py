@@ -1,27 +1,16 @@
+# args: DIR of probe outputs with --hide. Error of hidden soundings by evidence class, in metres and in contour intervals.
 import sys,glob,os,numpy as np
-from collections import defaultdict
-R=defaultdict(list)
+A=[];N=[]
 for p in glob.glob(sys.argv[1]+'/*.txt'):
-    c=os.path.basename(p).split('.')[0]
     for l in open(p):
-        if l.startswith('HIDDEN'):
-            v=list(map(float,l.split()[1:]));R[c].append((abs(v[2]-v[3]),v[8],v[4],v[2],v[0],v[1],v[3],v[6],v[7]))
-def band(c):return 2 if c>=2/3 else 1 if c>=1/3 else 0
-def row(n,a):
-    a=np.array(a);o=[]
-    for b in (2,1,0):
-        e=a[[band(x)==b for x in a[:,1]],0]
-        o.append(f"{len(e):6d} {np.median(e):5.2f} {np.percentile(e,90):5.2f} {np.mean(e<=1+.02*abs(a[[band(x)==b for x in a[:,1]],3])):4.0%}" if len(e) else "     0     -     -    -")
-    print(f"{n:9s}",' | '.join(o))
-print("chart      green n med p90 within-ruler | amber | red")
-al=[]
-for c in sorted(R):row(c,R[c]);al+=R[c]
-row('ALL',al)
-bad=0;n=0
-for c,a in R.items():
-    m=[np.median([x[0] for x in a if band(x[1])==b]) if sum(band(x[1])==b for x in a)>=20 else None for b in(2,1,0)]
-    m=[x for x in m if x is not None]
-    if len(m)>1:n+=1;bad+=any(m[i]>m[i+1] for i in range(len(m)-1))
-print('charts with >=20 in two bands',n,'order broken',bad)
-g=sorted([x+(c,) for c,a in R.items() for x in a if x[1]>=2/3],reverse=True)[:8]
-for x in g:print('worst green',x[9],f"err {x[0]:.2f} C {x[1]:.2f} ground {int(x[2])} depth {x[3]:.1f} built {x[6]:.1f} at {x[4]:.1f} {x[5]:.1f} sounding {x[7]:.0f} isobath {x[8]:.0f}")
+        v=l.split()
+        if v[0]=='HIDDEN':A.append([float(x) for x in v[1:]]);N.append(os.path.basename(p).split('.')[0])
+A=np.array(A);N=np.array(N);e=abs(A[:,2]-A[:,3]);c=A[:,15].astype(int);iv=A[:,16];print(len(e),'points',len(set(N)),'charts')
+R=e/np.where(iv>0,iv,np.nan)
+for q,n in((2,'measured'),(1,'bounded'),(0,'assumed')):
+    m=c==q;j=np.where(m)[0];j=j[np.argmax(e[j])];r=R[m]
+    print('%-9s n %5d %.1f%% | m: median %.2f p90 %.2f p99 %.2f | intervals: median %.2f p90 %.2f over one %.1f%% | worst %.1f m %s at %.0f %.0f depth %.1f built %.1f'%(n,m.sum(),100*m.mean(),np.median(e[m]),np.percentile(e[m],90),np.percentile(e[m],99),np.nanmedian(r),np.nanpercentile(r,90),100*np.nanmean(r>1),e[j],N[j],*A[j,:4]))
+g=np.random.default_rng(1);ch=sorted(set(N));ix={k:np.where(N==k)[0] for k in ch};D=[]
+for _ in range(1000):
+    i=np.concatenate([ix[ch[k]] for k in g.integers(0,len(ch),len(ch))]);D.append([np.nanmedian(R[i][c[i]==q]) if (c[i]==q).any() else np.nan for q in(2,1,0)])
+D=np.array(D);print('share of draws of charts, median in intervals: measured<bounded %.2f, bounded<assumed %.2f'%(np.nanmean(D[:,0]<D[:,1]),np.nanmean(D[:,1]<D[:,2])))

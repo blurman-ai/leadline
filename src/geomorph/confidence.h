@@ -59,30 +59,26 @@ struct ConfidenceLayer
   std::vector<PlaceConfidence> faces;
 };
 
-// Product confidence model (#171, #208, #257), evaluated at points of the product TIN rather than on a raster.
+// Product confidence (#171, #208, #257), evaluated at points of the product TIN rather than on a raster. The class
+// comes first and tells what the depth rests on; the number ranks places inside the class and never leaves its third.
+//
+// Measured, from 2/3 on: charted data right here, C >= 2/3 for
 //
 //   C = min(h / (1 + (m / r)^2), L / (L + d)),   m = g sqrt(d^2 + p^2) + |z - z1|,   r = 1 m + 2 % of the depth
 //
-// m is how far the depth can be off, in metres: a slope g times the distance d to the nearest charted sounding or
-// isobath of the same water, with the error p = 20 m in the position of that sounding or isobath, plus the departure of
-// the surface from the chart's own linear depth z1. g is the slope of the chart's own triangle; between two isobaths it
-// is at least their difference over the width of the strip, so a flat triangle there does not pass for certain. r is
-// the depth accuracy of zones of confidence A2 and B in S-57 (CATZOC), used as a ruler and not as a claim.
+// d is the distance to the nearest charted sounding or isobath of the same water, p = 20 m the error in its position, g
+// the slope of the chart's own triangle and z1 its depth; between two isobaths g is at least their difference over the
+// width of the strip. r is the depth accuracy of zones of confidence A2 and B in S-57 (CATZOC), used as a ruler. L is
+// the greatest spacing of depths in a survey, 3 depths or 25 m (IHO S-44): the class ends half of it from the data. h
+// is how far the data hold, a Gaussian of the distance on the scale of the strip or of the water there.
 //
-// L is the greatest spacing of registered depths that a survey may have: 3 depths or 25 m, whichever is greater (IHO
-// S-44). So C is below 2/3 more than half a spacing from the data and below 1/3 beyond two spacings, however flat the
-// ground looks and however close the levels are.
+// Bounded, from 1/3 on: two isobaths of different level around the place (DepthEvidenceMap), or a triangle of charted
+// depths that agree (ChartedTriangles). Assumed: everything else, and where the surface was taken out of a hollow or
+// hump that the chart does not have (#267). In both the number falls evenly with d over half the gap between the
+// charted data around the place.
 //
-// h is how far the data hold, a Gaussian of the distance. Between two isobaths the distance is d and the scale the
-// narrower of the strip and the chart-wide median strip width wRef. Elsewhere the depth rests on soundings: s to the
-// nearest one in sight, on the scale w' = w wRef / (w + wRef) of the water there; between a shore and an isobath the
-// isobath holds in the same way. That ground is assumed and h stays below the sure class, but for the spot of a
-// sounding (kSoundingSpotM). Without a sounding or such an isobath C is the least value.
-//
-// Where the surface was taken out of a hollow or hump that the chart does not have (#267), only the charted depths
-// themselves are more than assumed.
-//
-// Slope times distance ranks the error of hidden soundings, distance alone does not; see DECISIONS 2026-12-25.
+// On hidden soundings measured and bounded did not differ in error relative to the contour interval; see DECISIONS
+// 2026-12-26 (#257). None of the classes promises an accuracy.
 class ConfidenceField
 {
 public:
@@ -126,8 +122,10 @@ private:
   // The corners of a face and its centroid.
   [[nodiscard]] std::array<PlaceConfidence, 4> faceConfidence(const TinField &tin, int face, Cursor &cursor) const;
   [[nodiscard]] IsoConfidence segment(const TinField &tin, double level, const IsoSeg &seg, Cursor &cursor) const;
-  [[nodiscard]] PlaceConfidence hold(const DepthEvidence &e, double nearestM, std::array<double, 2> inside,
-                                     Cursor &cursor) const;
+  // The number of a place with no charted data right there; `chartFace` is the face of the chart around it or -1.
+  [[nodiscard]] PlaceConfidence between(EvidenceClass evidence, double nearestM, int chartFace) const;
+  [[nodiscard]] double hold(const DepthEvidence &e, double nearestM, std::array<double, 2> inside,
+                            Cursor &cursor) const;
   // A place on the surface and the point beside it that tells which side of a line or an edge is meant.
   struct Place
   {
@@ -146,13 +144,12 @@ private:
   // The chart's own triangles, the height-evidence reference (#195).
   TinField originalTin_;
   Dcel originalDcel_;
-  std::vector<char> onSounding_; // per vertex of originalTin_
+  ChartedTriangles triangles_;
   mutable Cursor cursor_;
 };
 
 // The confidence of #171 and #208, kept for one reader: the advisory router (#173), whose cut at 0.55 was set on it.
-// Maps and exports use ConfidenceField (#257), which has another scale. Until a cut on that scale is found on hidden
-// soundings, a face has to pass both fields to be Go, so the new one can only make a route more careful.
+// Maps and exports use ConfidenceField (#257), which has another scale; whether Go should ask for it is ticket #275.
 //
 // Inputs are the chart's own constraint geometry, the local inter-contour strip width, a
 // morphology-bracket ambiguity term, and the interpolated surface's departure from the chart's own
