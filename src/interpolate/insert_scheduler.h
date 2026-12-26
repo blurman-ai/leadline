@@ -101,7 +101,7 @@ struct SchedulerParams
   bool localRelaxQp = false;
   // #228 (opt-in): after the insertion loop solve one order-independent global tensioned-biharmonic QP
   // height field over the final scheduler mesh (same chart context, brackets, pins and slope targets as
-  // the local QP relaxer). Separate from the placement law so modes 0 and 7/9 compare on equal height.
+  // the local QP relaxer).
   bool postLoopHeightSolve = false;
   // #227 (opt-in, active only with localRelaxQp): cap the QP slope-target projection toward each free
   // neighbour at 3x the fed strip's secant (Fritsch & Carlson 1980 sufficient monotone region). The
@@ -114,25 +114,6 @@ struct SchedulerParams
   // collapses onto P1) had benefit 0 and therefore ranked behind every positive-benefit ear on the whole
   // chart, so the budget was spent before a coarse shelf face was ever popped.
   double needGain = 0.0;
-  // #228 EXPERIMENTAL (opt-in) placement law between source data, 0 = the frozen centroid scheduler.
-  // 1 = graded angle-bounded near-isotropic refinement (Ruppert-type: metric aspect 1);
-  // 2 = anisotropic refinement elongated along the nearest isobath (metric aspect > 1);
-  // 3 = Bowyer-Watson cavity overlap (#232) with shape ranking; 4/5 = same point choice as 1/3 but
-  // keeping the #161/#204 height-evidence face ordering; 6 = same height ordering with the interior
-  // point chosen from chart contour-skeleton (medial-axis) midpoints, fallback centroid; 7 = mode-5
-  // point guarded against the centroid's child shape (no new slivers, no worse worst angles, law angle
-  // bounds); 8 = mode-7 point only when the mode-0 centroid itself passes the scheduler admission gate;
-  // 9 = mode-8 point also guarded by the local strip-profile height-sampling error of the split;
-  // 10 = mode-0 centroid plus #232 forced vertex at exact-level sounding plateau corners;
-  // 11 = mode-9 point only within chart-derived distance of a contour or sounding, centroid mid-strip;
-  // 12 = mode-0 centroid plus #232 poll placement on the chart-derived band angle bisector of the
-  // above-side face at sharp exact-level plateau corners;
-  // 13 = mode-11 near-source shape placement combined with the mode-12 forced plateau poll.
-  // Modes 1-3 rank faces by shape/size violation; all law points use exact interior checks.
-  int placementLaw = 0;
-  double placementAngleDeg = 140.0; // max triangle angle bound in the law metric, degrees
-  double placementAspect = 4.0;     // law-2 target elongation along isobath / across strip
-  double placementGrade = 0.5;      // size growth per metre away from nearest contour or sounding
   // #232 lab sensitivity controls (defaults keep the frozen #216 relaxer target):
   double slopeWeight = 2.0; // w_slope of the Fritsch-Carlson contour-normal penalty
   int slopeTargetMode = 0;  // 0 steeper side, 1 harmonic, 2 shallow, 3 arithmetic, 4 geometric

@@ -16,8 +16,7 @@ declare -A OWN=(
   [detectWaterCompartments]="geomorph/embayment"
   [detectLandformObjects]="geomorph/landform_objects"
   [detectBankLifts]="geomorph/bank_pit"
-  # Placement law 6 of #228: research, off by default. It takes points for insertion and names no form.
-  [contourSkeleton]="geomorph/skeleton interpolate/insert_generators"
+  [contourSkeleton]="geomorph/skeleton"
   # Laboratory layer of the static viewer. It triangulates the chart without soundings, so it is no answer about the
   # base triangulation, and on one chart it never returned (tools/dredged_axis_gate.cpp): not for every build. #253.
   [thalwegFromChart]="geomorph/skeleton export/viewer_data"
