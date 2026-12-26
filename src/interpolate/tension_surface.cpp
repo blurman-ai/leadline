@@ -2590,8 +2590,8 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   const ObjectSpacingField objSp = buildObjectSpacingField(baseTin, baseLand, labelChartObjects(baseIn), q);
   addGradedVertices({&baseIn, &baseTin, &baseLand, &objSp, &q, params.cellsPerGap, params.maxFreeNodes}, cache);
   odtRelocateFreeVertices(cache.input, cache.originalNodes, q, params.odtIters);
-  layChannelBeds(chart, baseTin, forms, params, cache);
   enforceRuleM3(chart, baseIn, q, cache);
+  layChannelBeds(chart, baseTin, forms, params, cache);
   cache.nodeSpacingM = spacingAtNodes(baseTin, objSp, cache.input);
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
   forgetBedEdges(cache);

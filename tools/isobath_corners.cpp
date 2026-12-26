@@ -15,7 +15,6 @@
 #include <string>
 #include <vector>
 
-#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "densify.h"
 #include "params/param_schema.h"
@@ -230,7 +229,7 @@ int main(int argc, char **argv)
     return std::fprintf(stderr, "usage: %s CHART [--step M] [--max M] [--list] [--limit N] [--dump FILE]\n", argv[0]),
            2;
   const SparseChart chart = readChart(a.chart);
-  const Quantizer q = quantizerFromChart(chart);
+  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   const SurfaceBuild s =
       buildSurface(chart, a.naive ? surface::SurfaceMethod::Naive : surface::SurfaceMethod::Tension, a.params);
   std::vector<double> levels;
