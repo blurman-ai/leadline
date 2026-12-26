@@ -275,3 +275,29 @@ https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/Copper_Ri
 Spare: 1/3 arc second (10 m), `USGS_13_n59w138_20220103.tif`, 209.8 MB. Lidar of 2019 exists as point clouds only, 245 files. Terms: public domain, credit asked for
 (https://www.usgs.gov/faqs/are-there-any-costs-or-restrictions-usage-data-downloaded-national-map, read through a search summary, the site refuses automatic reading: open it by hand before publishing).
 Heights are not on the datum of the chart (MLLW): the shore will need care.
+
+## Lituya Bay after #280 and #281 (2026-12-26, b16d36e1 merged)
+
+Export and lines in `sites/lituya/run281/`, frames in `still/out281/`; same cameras, light and colours as before. The old export stays in `run/`.
+`render_still.py` now takes the thickness of a line from `joins`: a channel line (rank 0) that ends on no other is main, all the rest are branches.
+
+| US5AK1NB | plain | before (73e99559) | now |
+|---|---:|---:|---:|
+| edges from bank to bank | 92 | 0 | 0 |
+| pits on soundings, over 5 m | 18, 0 | 52, 19 | 16, 0 |
+| sharp corners of isobaths per km | 1.15 | 0.76 | 0.58 |
+| H14228, 10 m grid: median error, m | 1.95 | 1.93 | 1.95 |
+| the same, 90 % of errors under, m | 8.9 | 9.0 | 9.2 |
+| where #280 moved the bottom by > 0.5 m: median error, m | 5.22 | 4.42 | 5.06 |
+| the same, bias (surface minus survey), m | -0.52 | -2.60 | +0.11 |
+| the same, 90 % of errors under, m | 16.5 | 20.4 | 15.9 |
+
+The plain surface is the same as before. The error table of the older entry had another grid, so 1.93 there is 1.95 here. Two more pits "without a sounding", (5725, 7666) and (6375, 6020), are flat
+places at the depth of a sounding 65 and 96 m away, not new holes.
+
+What still looks wrong (x, y of the chart):
+- Main line ends at (8023, 6588), 761 m from the deep edge of the chart: seen in the frame as a line that stops in open water.
+- East edge, x 8500..8680, y 6970..8310: a bright saw-toothed strip and isobaths bent back. One charted edge between the soundings 102.4 m and 140.8 m on the rim, the floor beside it is deeper. In the plain surface too.
+- (6666, 5285): a flat terrace of about 21 m at the south shore with facets on its slope, and facets along the south and north shores, e.g. (6938, 5604): the charted triangles. In the plain surface too.
+- (6148, 5202): a closed 50 m isobath, new. Soundings 49.3, 51.2 and 47.5 m within 150 m: an honest shallow hollow, but it draws the eye.
+- (7000..7200, 6200): the dark patch with a toothed edge in the wide frame is the shadow of the island: it goes when shadows are off. My light, not the bottom.

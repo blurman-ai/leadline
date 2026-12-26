@@ -207,9 +207,10 @@ if C.get("lines"):  # expected bottom lines of #118, laid on the surface shown: 
         return a[k, 2] + s[k] * (b[k, 2] - a[k, 2]) + t[k] * (c[k, 2] - a[k, 2])
 
     rows = [w.split() for w in open(C["lines"]) if not w.startswith("#")]
-    segs, i, off = {0: [], 1: [], 2: []}, 0, 0
+    segs, i, off = {"main": [], "branch": []}, 0, 0
     while i < len(rows):
-        n_pts, rank = int(rows[i][1]), int(rows[i][2])
+        n_pts, rank, joins = map(int, rows[i][1:4])
+        kind = "main" if rank == 0 and joins < 0 else "branch"  # a channel line that ends on another one is an arm
         p = np.array(rows[i + 1:i + 1 + n_pts], float)
         i += 1 + n_pts
         q = []
@@ -219,13 +220,13 @@ if C.get("lines"):  # expected bottom lines of #118, laid on the surface shown: 
         q = [(*x, drape(x)) for x in q + [p[-1, :2]]]
         off += sum(x[2] is None for x in q)
         d = [x[2] for x in q if x[2] is not None]
-        print("LINE", rank, "source", sorted(set(p[:, 3].astype(int))), "from", p[0, :2].round(), "to", p[-1, :2].round(),
+        print("LINE", kind, rank, joins, "source", sorted(set(p[:, 3].astype(int))), "from", p[0, :2].round(), "to", p[-1, :2].round(),
               "depth %.0f to %.0f, climbs %.1f m" % (d[0], d[-1], sum(max(0, y - z) for y, z in zip(d, d[1:]))))
-        segs[rank] += [(x, y) for x, y in zip(q, q[1:]) if x[2] is not None and y[2] is not None]
+        segs[kind] += [(x, y) for x, y in zip(q, q[1:]) if x[2] is not None and y[2] is not None]
     print("points off the water", off)
-    for rank, px, rgb in ((0, 5.0, (1., .55, .08)), (1, 3.2, (1., .74, .30)), (2, 2.4, (1., .86, .60))):
-        if segs[rank]:
-            draw(f"way{rank}", np.array(segs[rank], float), px, rgb, 2.0)
+    for kind, px, rgb in (("main", 5.0, (1., .55, .08)), ("branch", 2.8, (1., .74, .30))):
+        if segs[kind]:
+            draw(kind, np.array(segs[kind], float), px, rgb, 2.0)
 
 sun = bpy.data.lights.new("sun", "SUN")
 sun.energy, sun.angle, sun.color = C.get("sun", 4.2), math.radians(1.5), (1.0, .93, .82)
