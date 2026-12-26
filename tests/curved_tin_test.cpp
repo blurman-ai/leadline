@@ -17,6 +17,7 @@
 #include "interpolate/clough_tocher.h"
 #include "interpolate/curved_tin.h"
 #include "interpolate/sample.h"
+#include "predicates.h"
 #include "test_harness.h"
 #include "tin_build.h"
 
@@ -356,4 +357,43 @@ LL_TEST(curved_tin_draws_the_depths_that_it_answers)
     refused = true;
   }
   CHECK(refused);
+}
+
+// The middle of an edge is rounded to the grid: in a needle a few steps wide a piece could lose its area or turn over.
+LL_TEST(curved_tin_draws_no_flat_or_turned_piece_in_needles)
+{
+  int cut = 0;
+  int bad = 0;
+  for (int seed = 0; seed < 200; ++seed)
+  {
+    Scene s;
+    std::vector<Point> nodes;
+    std::vector<double> depth;
+    for (int i = 0; i < 60; ++i)
+    {
+      const Point at = {std::llround(300.0 * (1.0 + std::sin(12.9 * i + seed))),
+                        std::llround(12.0 * (1.0 + std::sin(78.2 * i + 3.0 * seed)))};
+      if (std::find(nodes.begin(), nodes.end(), at) == nodes.end())
+      {
+        nodes.push_back(at);
+        depth.push_back(30.0 + 9.0 * std::sin(5.1 * i + seed));
+      }
+    }
+    s.tin = buildTinField(delaunayConstrained(nodes, {}), depth);
+    s.land.assign(s.tin.ct.mesh.triangles.size(), false);
+    s.levels = {10.0, 60.0};
+    const DrawnTin drawn = drawTin(curvedOf(s));
+    const std::vector<Point> &p = drawn.tin.ct.mesh.vertices;
+    cut += static_cast<int>(drawn.fromFace.size() - s.land.size());
+    for (const Triangle &t : drawn.tin.ct.mesh.triangles)
+    {
+      bad += orient2d(p[static_cast<std::size_t>(t.a)], p[static_cast<std::size_t>(t.b)],
+                      p[static_cast<std::size_t>(t.c)]) > 0
+                 ? 0
+                 : 1;
+    }
+  }
+  std::printf("    pieces made: %d, without area or turned over: %d\n", cut, bad);
+  CHECK(cut > 1000);
+  CHECK(bad == 0);
 }

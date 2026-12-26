@@ -513,7 +513,7 @@ private:
     std::vector<int> from;
     for (std::size_t f = 0; f < faces().size(); ++f)
     {
-      const std::vector<Triangle> pieces = piecesOf(faces()[f], middle);
+      const std::vector<Triangle> pieces = piecesOf(faces()[f], middlesOf(cornersOf(faces()[f]), middle));
       next.insert(next.end(), pieces.begin(), pieces.end());
       from.insert(from.end(), pieces.size(), out_.fromFace[f]);
     }
@@ -550,22 +550,22 @@ private:
     }
   }
 
+  // Whether a piece of the face, as it would be cut, has no area or lies the wrong way round.
   [[nodiscard]] bool flips(const Triangle &t, const Middles &middle) const
   {
     const Corners v = cornersOf(t);
     std::array<Point, 6> p{};
-    bool any = false;
+    Corners m{};
     for (std::size_t k = 0; k < 3; ++k)
     {
       const EdgeKey e = keyOf(v[k], v[(k + 1) % 3]);
-      const bool cut = middle.count(e) > 0;
-      any = any || cut;
+      m[k] = middle.count(e) > 0 ? static_cast<int>(3 + k) : -1;
       p[k] = pts()[at(v[k])];
       p[3 + k] = middleOf(e);
     }
-    const auto left = [&](std::size_t a, std::size_t b, std::size_t c) { return orient2d(p[a], p[b], p[c]) > 0; };
-    return any && !(left(0, 3, 5) && left(3, 1, 4) && left(5, 4, 2) && left(3, 4, 5) && left(3, 1, 2) &&
-                    left(0, 3, 2) && left(0, 1, 4) && left(0, 4, 2) && left(0, 1, 5) && left(5, 1, 2));
+    const std::vector<Triangle> pieces = piecesOf({0, 1, 2}, m);
+    return pieces.size() > 1 && std::any_of(pieces.begin(), pieces.end(), [&p](const Triangle &q)
+                                            { return orient2d(p[at(q.a)], p[at(q.b)], p[at(q.c)]) <= 0; });
   }
 
   void placeMiddles(Middles &middle)
@@ -611,10 +611,9 @@ private:
   }
 
   // One, two or three cut edges give two, three or four pieces.
-  static std::vector<Triangle> piecesOf(const Triangle &t, const Middles &middle)
+  static std::vector<Triangle> piecesOf(const Triangle &t, const Corners &m)
   {
     const Corners v = cornersOf(t);
-    const Corners m = middlesOf(v, middle);
     const auto cuts = std::count_if(m.begin(), m.end(), [](int i) { return i >= 0; });
     if (cuts == 0)
     {
