@@ -492,7 +492,7 @@ void judgeSample(const SiteContext &ctx, const ControlPopulation &population, co
   }
   const double verticalScale = std::max({std::fabs(sample.depth), sample.slope * sample.spacingM, ctx.depthRange});
   const double numericFloor = 64.0 * std::numeric_limits<double>::epsilon() * verticalScale;
-  const LimitResult limit = population.limitFor(sample.slope, numericFloor);
+  const LimitResult limit = population.limitFor(sample.slope, std::max(numericFloor, kChartedDepthFloorM));
   record.controlCount = limit.count;
   if (!limit.available)
   {

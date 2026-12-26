@@ -395,22 +395,24 @@ LL_TEST(sounding_spikes_controls_stay_more_than_two_spacings_from_chart_features
   CHECK(base.controlNodes - withSounding.controlNodes == 13);
 }
 
-LL_TEST(sounding_spikes_limit_has_no_depth_step_floor)
+LL_TEST(sounding_spikes_limit_floor_is_fixed_and_bounds_small_bumps)
 {
-  const Scene scene = gridScene(21, 10, [](double, double) { return 20.0; },
-                                {Point{100, 100}, Point{120, 140}, Point{80, 160}, Point{140, 80}});
-  SparseChart chart = scene.chart;
-  const double depths[4] = {20.0, 20.5, 20.0, 20.5};
-  for (std::size_t i = 0; i < chart.soundings.size(); ++i)
-    chart.soundings[i].depth = depths[i];
-  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, chart);
-  REQUIRE(result.records.size() == 4);
-  for (const SoundingSpikeRecord &r : result.records)
-  {
-    CHECK(r.judged);
-    CHECK(!r.standingOut);
-    CHECK(r.limit < 1e-6);
-  }
+  const Scene flat = radialConeScene(20.0, 0.0, false, 5000, 5000, 1000, 24, 8);
+  const SoundingSpikeResult flatResult = measureSoundingSpikes(flat.tin, flat.chart);
+  REQUIRE(flatResult.records.size() == 1);
+  CHECK(flatResult.records[0].judged);
+  CHECK(!flatResult.records[0].standingOut);
+  CHECK(std::fabs(flatResult.records[0].limit - 0.05) < 1e-12);
+  const Scene small = radialConeScene(20.0, 0.04, false, 5000, 5000, 1000, 24, 8);
+  const SoundingSpikeResult smallResult = measureSoundingSpikes(small.tin, small.chart);
+  REQUIRE(smallResult.records.size() == 1);
+  CHECK(smallResult.records[0].judged);
+  CHECK(!smallResult.records[0].standingOut);
+  const Scene big = radialConeScene(20.0, 0.08, false, 5000, 5000, 1000, 24, 8);
+  const SoundingSpikeResult bigResult = measureSoundingSpikes(big.tin, big.chart);
+  REQUIRE(bigResult.records.size() == 1);
+  CHECK(bigResult.records[0].judged);
+  CHECK(bigResult.records[0].standingOut);
 }
 
 LL_TEST(sounding_spikes_plane_crease_at_any_direction_is_not_a_spike)
