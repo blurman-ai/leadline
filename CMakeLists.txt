@@ -587,6 +587,7 @@ add_executable(leadline_tests
   tests/nielson_test.cpp
   tests/bank_pit_test.cpp
   tests/landform_objects_test.cpp
+  tests/landform_scenes_test.cpp
   tests/channel_axes_test.cpp
   tests/chart_forms_test.cpp
   tests/feature_label_test.cpp
