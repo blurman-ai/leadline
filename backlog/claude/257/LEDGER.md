@@ -1,3 +1,25 @@
+# State 2026-12-26, evening: three classes by evidence, ready for review, on this branch only
+
+On origin/master `fb59bcdb`. **This section is the current one; all sections below describe earlier models.** Decision and sources: DECISIONS 2026-12-26 (#257). Outputs: `docs/CONFIDENCE_FORMATS.md`. Code: classes and number in
+`src/geomorph/confidence.cpp`, isobaths in `depth_evidence.cpp`, triangles of charted depths and the local gap in `charted_triangles.cpp`.
+
+1. **Share of water**, green / amber / red, %: JP44MONC 0 / 83 / 17, US5CA1FJ 2 / 81 / 18, GR4APP12 0 / 80 / 20, AU5HIN01 1 / 35 / 64, US5BALAE 0 / 73 / 27, US5BALAF 1 / 48 / 51. The rivers of AU5HIN01 and US5BALAF are red between
+   their soundings, but for a piece of AU5HIN01 near (-600, 2300) where three soundings across the channel agree.
+2. **Prototype**, working charts (147, 18292 points), strict variant against triangles that may have an isobath corner: amber 0.48 / 3.99 m and 0.48 / 3.98 m (median / 90 %), red 0.66 / 4.87 and 0.73 / 5.11.
+3. **Blind** (`scripts/blind_cells_20261226b.txt`, frozen at `a0efe14c`, `scripts/hide.sh` and `scripts/score.py`):
+
+| class | points | median, intervals | 90 %, intervals | over one interval | median, m | 90 %, m | worst, m |
+|---|---|---|---|---|---|---|---|
+| measured | 30 | 0.10 | 0.64 | 10 % | 0.40 | 1.91 | 10.7, US4WA1IA |
+| bounded | 2979 | 0.10 | 0.44 | 1.7 % | 0.64 | 7.34 | 481, US3NC1AE, 3030 m deep |
+| assumed | 3469 | 0.22 | 0.94 | 8.7 % | 1.46 | 13.83 | 699, US4VI1DE, 3877 m deep |
+
+4. **Corpus**, master `fb59bcdb` against the branch (`scripts/same_geometry_and_routes.sh`): @@CORPUS@@
+5. **Tests**: 897 pass. 8 mutations of the engine caught: channel, agreement within an interval, shore corner, side across a mouth, local gap, mean of an isobath segment, surface off the chart by a step, limiter of #267.
+6. **scripts/check.sh**: @@CHECK@@
+
+Known: a sounding on a steep slope is not green, by the slope rule; in a narrow channel it is even red. Among the 30 green points one missed by 10.7 m. Green is 0 to 2 % of the water.
+
 # State 2026-12-26: ready for review, on this branch only
 
 On #262/#267 (`4c625654`). **This section is the current one; the older ones below describe earlier models.** Decision and sources: DECISIONS 2026-12-26 (#257). Formats: `docs/CONFIDENCE_FORMATS.md`.
