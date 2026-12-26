@@ -1,0 +1,12 @@
+# leadline sparse chart v1 (channel floor soundings 14, 14.6, 14.2 without any ring: no pit)
+META 1 1 0 0
+CONTOUR 5 2
+0 0 1600 0
+0 1000 1600 1000
+CONTOUR 10 2
+0 200 1600 200
+0 800 1600 800
+SOUNDING 3
+400 500 14
+800 500 14.6
+1200 500 14.2

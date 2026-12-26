@@ -1,4 +1,4 @@
-# leadline sparse chart v1 (10 m horseshoe around 7 m sounding, open side cut by edge)
+# leadline sparse chart v1 (10 m horseshoe covering 328.7 deg around 7 m sounding, arms run to edge)
 META 1 1 0 0
 CONTOUR 10 8
 640 0 640 360

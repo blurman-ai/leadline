@@ -1,12 +1,14 @@
-# leadline sparse chart v1 (10 m horseshoe around 7 m sounding, open side shallower: spur)
+# leadline sparse chart v1 (continuous 10 m isobath tongue around 7 m sounding, open side shallower: spur)
 META 1 1 0 0
-CONTOUR 10 6
-640 360 700 500
-700 500 640 640
-640 640 500 700
-500 700 360 640
-360 640 300 500
-300 500 360 360
+CONTOUR 10 8
+0 360 360 360
+360 360 300 500
+300 500 360 640
+360 640 500 700
+500 700 640 640
+640 640 700 500
+700 500 640 360
+640 360 1000 360
 CONTOUR 5 1
 0 200 1000 200
 CONTOUR 3 1
