@@ -380,6 +380,92 @@ LL_TEST(tension_surface_p9_river_bend_opposite_sign_to_p3)
   CHECK(sumRiver > sumCoast);
 }
 
+// #230: a sloping plane is no bend, whatever the angles of the mesh. Weights that lose that see a false bend and dent
+// single vertices.
+LL_TEST(tension_surface_keeps_a_sloping_plane)
+{
+  constexpr double kSlope = 0.1;
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 100.0;
+  for (int k = 0; k <= 4; ++k) // straight isobaths at 10, 20 .. 50 m with uneven vertices
+  {
+    const int x = 10000 * (k + 1);
+    Contour c{kSlope * 100.0 * (k + 1), {}};
+    for (int y = 0, i = 0; y < 60000; ++i)
+    {
+      const int next = std::min(60000, y + 1500 + 1700 * ((i * 7 + k * 3) % 5));
+      c.segments.push_back({{x, y}, {x, next}});
+      y = next;
+    }
+    chart.contours.push_back(c);
+  }
+  for (int i = 0; i < 60; ++i)
+  {
+    const Point p{11000 + (i * 7919) % 38000, 1000 + (i * 15485) % 58000};
+    if (p.x % 10000 > 300)
+    {
+      chart.soundings.push_back(Sounding{p, kSlope * p.x / 100.0});
+    }
+  }
+  const CdtInput in = cdtInputFromChart(chart);
+  const TinField baseTin = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  TensionSurfaceParams p;
+  REQUIRE(p.anisoGain > 0.0);
+  p.fcNormalWeight = 0.0; // the slope springs are another matter
+  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
+  double worst = 0.0;
+  int inside = 0;
+  for (std::size_t i = static_cast<std::size_t>(r.stats.originalNodes); i < r.input.nodes.size(); ++i)
+  {
+    const Point n = r.input.nodes[i];
+    if (n.y > 10000 && n.y < 50000) // away from the edge of the data (#294)
+    {
+      ++inside;
+      worst = std::max(worst, std::abs(r.input.depth[i] - kSlope * n.x / 100.0));
+    }
+  }
+  REQUIRE(inside > 100);
+  CHECK(worst < 0.05); // 0.70 m with the old weights; what is left comes from the edge of the data
+}
+
+// #230: no moat round an islet. A ring of deeper water would have a deepest vertex of its own.
+LL_TEST(tension_surface_digs_no_moat_round_an_islet)
+{
+  const auto ring = [](const std::vector<Point> &p)
+  {
+    std::vector<Segment> out;
+    for (std::size_t i = 0; i < p.size(); ++i)
+    {
+      out.push_back({p[i], p[(i + 1) % p.size()]});
+    }
+    return out;
+  };
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 100.0;
+  const std::vector<Point> shore = {{-1500, -400}, {-300, -1100}, {1400, -900}, {1700, 300}, {500, 700}, {-900, 1200}};
+  chart.land = {LandArea{ring(shore)}};
+  chart.contours.push_back(Contour{0.0, ring(shore)});
+  chart.contours.push_back(
+      Contour{5.0, ring({{-5000, -3500}, {1000, -3800}, {6000, -4200}, {7000, 2500}, {1500, 5200}, {-5500, 4000}})});
+  chart.contours.push_back(Contour{10.0, ring({{-15000, -15000}, {15000, -15000}, {15000, 15000}, {-15000, 15000}})});
+  const SurfaceBuild s = buildSurface(chart, surface::kDefaultSurfaceMethod, SurfaceParams{});
+  std::vector<double> deepestBeside(s.tin.depth.size(), -1.0);
+  for (std::size_t f = 0; f < s.tin.ct.mesh.triangles.size(); ++f)
+  {
+    const Triangle &t = s.tin.ct.mesh.triangles[f];
+    for (const auto &[one, other] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
+    {
+      deepestBeside[one] = std::max(deepestBeside[one], s.tin.depth[other]);
+      deepestBeside[other] = std::max(deepestBeside[other], s.tin.depth[one]);
+    }
+  }
+  REQUIRE(static_cast<int>(s.tin.depth.size()) > s.originalNodeCount + 50);
+  for (std::size_t i = static_cast<std::size_t>(s.originalNodeCount); i < s.tin.depth.size(); ++i)
+  {
+    CHECK(s.tin.depth[i] <= deepestBeside[i] + 1e-6);
+  }
+}
+
 LL_TEST(tension_surface_flat_face_at_contour_level_does_not_spike)
 {
   // Regression: a free vertex seeded inside a flat 20 m bay face (zP1 == 20.0) surrounded by deeper water

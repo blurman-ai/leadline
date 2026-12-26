@@ -151,18 +151,25 @@ struct CotanGraph
     int u = 0;
     int v = 0;
     double w = 0.0;
+    double bendAtU = 0.0; // the weight of v where the bend is measured at u, and the other way round (#230)
+    double bendAtV = 0.0;
   };
   std::vector<Edge> edges;
   std::vector<double> rowSum;
+  std::vector<double> bendSum;
   std::vector<double> invMass;
   double medianEdgeM = 100.0;
 };
 
-double positiveHalfCot(double ux, double uy, double vx, double vy)
+// For what must not push away: springs, averages, the limiter.
+double conductance(const CotanGraph::Edge &e) { return std::max(e.w, 1e-5); }
+
+// Signed: the weights of a star add up to a plane only with the negative ones of obtuse angles in it (#230).
+double halfCot(double ux, double uy, double vx, double vy)
 {
   const double dot = ux * vx + uy * vy;
   const double cross = std::abs(ux * vy - uy * vx);
-  return std::clamp(0.5 * dot / std::max(cross, 1e-9), 1e-5, 1e3);
+  return std::clamp(0.5 * dot / std::max(cross, 1e-9), -1e3, 1e3);
 }
 
 void accumulateFaceCotan(const Triangle &t, const WorldTri &w, std::vector<double> &mass,
@@ -173,9 +180,9 @@ void accumulateFaceCotan(const Triangle &t, const WorldTri &w, std::vector<doubl
   mass[t.b] += thirdArea;
   mass[t.c] += thirdArea;
   const std::array<std::tuple<int, int, double>, 3> eList = {{
-      {t.b, t.c, positiveHalfCot(w.bx - w.ax, w.by - w.ay, w.cx - w.ax, w.cy - w.ay)},
-      {t.c, t.a, positiveHalfCot(w.ax - w.bx, w.ay - w.by, w.cx - w.bx, w.cy - w.by)},
-      {t.a, t.b, positiveHalfCot(w.ax - w.cx, w.ay - w.cy, w.bx - w.cx, w.by - w.cy)},
+      {t.b, t.c, halfCot(w.bx - w.ax, w.by - w.ay, w.cx - w.ax, w.cy - w.ay)},
+      {t.c, t.a, halfCot(w.ax - w.bx, w.ay - w.by, w.cx - w.bx, w.cy - w.by)},
+      {t.a, t.b, halfCot(w.ax - w.cx, w.ay - w.cy, w.bx - w.cx, w.by - w.cy)},
   }};
   for (const auto &[u0, v0, wt] : eList)
   {
@@ -191,7 +198,7 @@ void finalizeCotanGraph(const std::map<std::pair<int, int>, double> &edgeW, cons
   edgeLens.reserve(edgeW.size());
   for (const auto &[kv, w] : edgeW)
   {
-    g.edges.push_back(CotanGraph::Edge{kv.first, kv.second, w});
+    g.edges.push_back(CotanGraph::Edge{kv.first, kv.second, w, w, w});
     g.rowSum[kv.first] += w;
     g.rowSum[kv.second] += w;
     edgeLens.push_back(
@@ -226,25 +233,32 @@ CotanGraph buildCotanGraph(const TinField &tin, const std::vector<bool> &land, c
     }
   }
   finalizeCotanGraph(edgeW, mass, tin.ct.mesh.vertices, q, g);
+  g.bendSum = g.rowSum;
   return g;
 }
 
 void harmonicWarmStart(const CotanGraph &g, int origN, int iters, std::vector<double> &z)
 {
   std::vector<double> num(z.size(), 0.0);
+  std::vector<double> sum(z.size(), 0.0);
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    sum[e.u] += conductance(e);
+    sum[e.v] += conductance(e);
+  }
   for (int it = 0; it < iters; ++it)
   {
     std::fill(num.begin(), num.end(), 0.0);
     for (const CotanGraph::Edge &e : g.edges)
     {
-      num[e.u] += e.w * z[e.v];
-      num[e.v] += e.w * z[e.u];
+      num[e.u] += conductance(e) * z[e.v];
+      num[e.v] += conductance(e) * z[e.u];
     }
     for (std::size_t i = static_cast<std::size_t>(origN); i < z.size(); ++i)
     {
-      if (g.rowSum[i] > 1e-12)
+      if (sum[i] > 1e-12)
       {
-        z[i] = num[i] / g.rowSum[i];
+        z[i] = num[i] / sum[i];
       }
     }
   }
@@ -255,7 +269,8 @@ struct TensionRows
 {
   std::vector<std::size_t> from;
   std::vector<int> at;
-  std::vector<double> w;
+  std::vector<double> w;     // where the bend is measured at the vertex of the row
+  std::vector<double> wBack; // where it is measured at the neighbour
   std::vector<double> wTension;
 
   void build(const CotanGraph &g, const CotanGraph *gTension)
@@ -269,17 +284,19 @@ struct TensionRows
     std::partial_sum(from.begin(), from.end(), from.begin());
     at.resize(from.back());
     w.resize(from.back());
+    wBack.resize(from.back());
     wTension.resize(from.back());
     std::vector<std::size_t> next(from.begin(), from.end() - 1);
     for (std::size_t k = 0; k < g.edges.size(); ++k)
     {
       const CotanGraph::Edge &e = g.edges[k];
       const double tension = gTension != nullptr ? gTension->edges[k].w : e.w;
-      for (const auto &[one, other] : {std::pair{e.u, e.v}, std::pair{e.v, e.u}})
+      for (const bool first : {true, false})
       {
-        const std::size_t to = next[static_cast<std::size_t>(one)]++;
-        at[to] = other;
-        w[to] = e.w;
+        const std::size_t to = next[static_cast<std::size_t>(first ? e.u : e.v)]++;
+        at[to] = first ? e.v : e.u;
+        w[to] = first ? e.bendAtU : e.bendAtV;
+        wBack[to] = first ? e.bendAtV : e.bendAtU;
         wTension[to] = tension;
       }
     }
@@ -307,7 +324,7 @@ void bothLaplacians(PcgWork &wk, const std::vector<double> &v, std::size_t begin
   const bool anyMask = wk.zeroCurv != nullptr && !wk.zeroCurv->empty();
   for (std::size_t i = begin; i < end; ++i)
   {
-    double plain = wk.g->rowSum[i] * v[i];
+    double plain = wk.g->bendSum[i] * v[i];
     double tension = rowTension[i] * v[i];
     for (std::size_t k = rows.from[i]; k < rows.from[i + 1]; ++k)
     {
@@ -332,10 +349,10 @@ void bendAndStretch(const PcgWork &wk, const std::vector<double> &v, std::size_t
       out[i] = 0.0;
       continue;
     }
-    double sum = wk.g->rowSum[i] * wk.scaled[i];
+    double sum = wk.g->bendSum[i] * wk.scaled[i];
     for (std::size_t k = rows.from[i]; k < rows.from[i + 1]; ++k)
     {
-      sum -= rows.w[k] * wk.scaled[static_cast<std::size_t>(rows.at[k])];
+      sum -= rows.wBack[k] * wk.scaled[static_cast<std::size_t>(rows.at[k])];
     }
     out[i] = sum + (wk.epsHarm * wk.lvTension[i] + (hasPen ? (*wk.diagPen)[i] * v[i] : 0.0));
   }
@@ -355,19 +372,31 @@ void applyTensionH(PcgWork &wk, const std::vector<double> &v, std::vector<double
   wk.team.each(n, [&](std::size_t begin, std::size_t end) { bendAndStretch(wk, v, begin, end, out); });
 }
 
-std::vector<double> buildDiagPrecond(const CotanGraph &g, const CotanGraph *gTension,
-                                     const std::vector<double> *diagPen, int origN, double epsHarm)
+// The diagonal of the operator over the free vertices; zero where nothing holds a vertex to the water.
+std::vector<double> diagonalOf(const PcgWork &wk)
 {
-  std::vector<double> invP(g.rowSum.size(), 0.0);
-  const bool hasPen = diagPen != nullptr && !diagPen->empty();
-  const std::vector<double> &harmonicRow = gTension != nullptr ? gTension->rowSum : g.rowSum;
-  for (std::size_t i = static_cast<std::size_t>(origN); i < invP.size(); ++i)
+  const CotanGraph &g = *wk.g;
+  const std::vector<double> &tension = wk.gTension != nullptr ? wk.gTension->rowSum : g.rowSum;
+  const auto bend = [&wk, &g](int at, double w)
   {
-    const double d =
-        g.rowSum[i] * g.rowSum[i] * g.invMass[i] + epsHarm * harmonicRow[i] + (hasPen ? (*diagPen)[i] : 0.0);
-    invP[i] = d > 1e-12 ? 1.0 / d : 0.0;
+    const auto i = static_cast<std::size_t>(at);
+    const bool hinged = wk.zeroCurv != nullptr && !wk.zeroCurv->empty() && (*wk.zeroCurv)[i];
+    return hinged ? 0.0 : g.invMass[i] * w * w;
+  };
+  std::vector<double> out(g.rowSum.size(), 0.0);
+  for (std::size_t i = 0; i < out.size(); ++i)
+  {
+    const double pen = wk.diagPen != nullptr && !wk.diagPen->empty() ? (*wk.diagPen)[i] : 0.0;
+    out[i] = bend(static_cast<int>(i), g.bendSum[i]) + wk.epsHarm * tension[i] + pen;
   }
-  return invP;
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    out[static_cast<std::size_t>(e.u)] += bend(e.v, e.bendAtV);
+    out[static_cast<std::size_t>(e.v)] += bend(e.u, e.bendAtU);
+  }
+  std::fill(out.begin(), out.begin() + wk.origN, 0.0);
+  std::replace_if(out.begin(), out.end(), [](double d) { return d <= 1e-12; }, 0.0);
+  return out;
 }
 
 struct SsorPrecond
@@ -1028,7 +1057,7 @@ void addFcEdgePenalty(FcPenalty &out, const FcPenaltyInput &x, FcSlopes &s, cons
     ++s.capped;
   }
   const double cosTheta = sl > 0.0 ? (sl / sp) : (sl / sm);
-  const double wt = x.params->fcNormalWeight * e.w / (d * d);
+  const double wt = x.params->fcNormalWeight * conductance(e) / (d * d);
   out.diag[v] += wt;
   out.rhs[v] += wt * ((*x.zWork)[u] + d * cosTheta * sFc);
 }
@@ -1135,24 +1164,29 @@ OrientationField initContourOrientation(const CdtInput &in, const Quantizer &q)
 void diffuseOrientation(const CotanGraph &g, int iters, OrientationField &f)
 {
   const std::size_t n = f.c2.size();
-  std::vector<double> nc(n), ns(n);
+  std::vector<double> nc(n), ns(n), sum(n);
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    sum[e.u] += conductance(e);
+    sum[e.v] += conductance(e);
+  }
   for (int it = 0; it < iters; ++it)
   {
     std::fill(nc.begin(), nc.end(), 0.0);
     std::fill(ns.begin(), ns.end(), 0.0);
     for (const CotanGraph::Edge &e : g.edges)
     {
-      nc[e.u] += e.w * f.c2[e.v];
-      ns[e.u] += e.w * f.s2[e.v];
-      nc[e.v] += e.w * f.c2[e.u];
-      ns[e.v] += e.w * f.s2[e.u];
+      nc[e.u] += conductance(e) * f.c2[e.v];
+      ns[e.u] += conductance(e) * f.s2[e.v];
+      nc[e.v] += conductance(e) * f.c2[e.u];
+      ns[e.v] += conductance(e) * f.s2[e.u];
     }
     for (std::size_t i = 0; i < n; ++i)
     {
-      if (!f.pinned[i] && g.rowSum[i] > 1e-12)
+      if (!f.pinned[i] && sum[i] > 1e-12)
       {
-        f.c2[i] = nc[i] / g.rowSum[i];
-        f.s2[i] = ns[i] / g.rowSum[i];
+        f.c2[i] = nc[i] / sum[i];
+        f.s2[i] = ns[i] / sum[i];
       }
     }
   }
@@ -1176,6 +1210,75 @@ void scaleGraphByOrientation(const CdtInput &in, const Quantizer &q, const Orien
     }
     g.rowSum[e.u] += e.w;
     g.rowSum[e.v] += e.w;
+  }
+}
+
+// What the neighbours of a vertex pull on a plane: the sum of weight times offset, and of weight times offset squared.
+struct StarMoments
+{
+  double x = 0.0;
+  double y = 0.0;
+  double xx = 0.0;
+  double xy = 0.0;
+  double yy = 0.0;
+
+  void add(double w, const std::array<double, 2> &d)
+  {
+    x += w * d[0];
+    y += w * d[1];
+    xx += w * d[0] * d[0];
+    xy += w * d[0] * d[1];
+    yy += w * d[1] * d[1];
+  }
+};
+
+// The tilt (a, b) that brings the pull of the boosted star back to that of the plain one.
+std::array<double, 2> tiltOf(const StarMoments &boosted, const StarMoments &plain)
+{
+  const double det = boosted.xx * boosted.yy - boosted.xy * boosted.xy;
+  const double trace = boosted.xx + boosted.yy;
+  if (det <= 1e-6 * trace * trace)
+  {
+    return {0.0, 0.0};
+  }
+  const double dx = plain.x - boosted.x;
+  const double dy = plain.y - boosted.y;
+  return {(boosted.yy * dx - boosted.xy * dy) / det, (boosted.xx * dy - boosted.xy * dx) / det};
+}
+
+std::array<double, 2> offsetOf(const CotanGraph::Edge &e, const CdtInput &in, const Quantizer &q)
+{
+  return {q.toWorldX(in.nodes[e.v].x) - q.toWorldX(in.nodes[e.u].x),
+          q.toWorldY(in.nodes[e.v].y) - q.toWorldY(in.nodes[e.u].y)};
+}
+
+// #230: boosted weights take a plane for a bend and dent single vertices. Every star is tilted until it feels a plane
+// as the plain weights do; the boost stays in what is truly bent.
+void keepPlanes(const CdtInput &in, const Quantizer &q, const CotanGraph &plain, CotanGraph &g)
+{
+  const std::size_t n = g.rowSum.size();
+  std::vector<StarMoments> now(n);
+  std::vector<StarMoments> should(n);
+  for (std::size_t k = 0; k < g.edges.size(); ++k)
+  {
+    const CotanGraph::Edge &e = g.edges[k];
+    const std::array<double, 2> d = offsetOf(e, in, q);
+    const std::array<double, 2> back = {-d[0], -d[1]};
+    now[e.u].add(e.w, d);
+    now[e.v].add(e.w, back);
+    should[e.u].add(plain.edges[k].w, d);
+    should[e.v].add(plain.edges[k].w, back);
+  }
+  std::vector<std::array<double, 2>> tilt(n);
+  std::transform(now.begin(), now.end(), should.begin(), tilt.begin(), tiltOf);
+  std::fill(g.bendSum.begin(), g.bendSum.end(), 0.0);
+  for (CotanGraph::Edge &e : g.edges)
+  {
+    const std::array<double, 2> d = offsetOf(e, in, q);
+    e.bendAtU = e.w * (1.0 + tilt[e.u][0] * d[0] + tilt[e.u][1] * d[1]);
+    e.bendAtV = e.w * (1.0 - tilt[e.v][0] * d[0] - tilt[e.v][1] * d[1]);
+    g.bendSum[e.u] += e.bendAtU;
+    g.bendSum[e.v] += e.bendAtV;
   }
 }
 
@@ -2414,7 +2517,7 @@ LimiterMesh limiterMesh(const GeomorphCtx &gctx, const CotanGraph &g, const Tens
   std::transform(out.input.nodes.begin(), out.input.nodes.end(), std::back_inserter(mesh.worldAt),
                  [&](Point p) { return std::array<double, 2>{gctx.q->toWorldX(p.x), gctx.q->toWorldY(p.y)}; });
   std::transform(g.edges.begin(), g.edges.end(), std::back_inserter(mesh.edges),
-                 [](const CotanGraph::Edge &e) { return LimiterEdge{e.u, e.v, e.w}; });
+                 [](const CotanGraph::Edge &e) { return LimiterEdge{e.u, e.v, conductance(e)}; });
   return mesh;
 }
 
@@ -2430,11 +2533,7 @@ public:
         spline_(raised(out.input.depth))
   {
     q_.apply = [this](const std::vector<double> &v, std::vector<double> &hv) { applyTensionH(work_, v, hv); };
-    q_.diagonal = buildDiagPrecond(g, work_.gTension, work_.diagPen, work_.origN, work_.epsHarm);
-    for (double &d : q_.diagonal)
-    {
-      d = d > 0.0 ? 1.0 / d : 0.0; // nothing holds such a vertex to the water
-    }
+    q_.diagonal = diagonalOf(work_);
   }
 
   // False without a sound answer, and then `depth` is as it was.
@@ -2531,10 +2630,12 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   const TensionSurfaceParams &p = *gctx.params;
   const std::vector<double> &zRef = p.referenceFromOriginals ? trueP1 : zP1;
   CotanGraph g = buildCotanGraph(out.tin, unsolvedFaceMask(out.tin, *gctx.chart), *gctx.q);
+  const CotanGraph plain = g;
   if (p.anisoGain > 1e-6)
     applyStrikeAnisotropy(out.input, *gctx.q, p.anisoGain, g);
   if (p.thalwegWeight > 1e-6)
     applyChannelAxisBoost(gctx, out.input, p.thalwegWeight, g);
+  keepPlanes(out.input, *gctx.q, plain, g);
   out.stats.medianEdgeM = g.medianEdgeM;
   const std::vector<double> levels = strip_detail::ladderLevels(*gctx.chart);
   const bool useAdaptive = p.adaptiveDepthPower && std::abs(p.depthPower - 1.0) <= 1e-6;

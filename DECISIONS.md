@@ -3,6 +3,32 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-27 — The bend is measured with weights that keep a plane (#230)
+
+**Decision.** The smoothing term of the tension solve took a sloping plane for a bend in two ways: negative cotangent weights
+were replaced by `1e-5`, and the along-isobath boost (P8, `anisoGain`) changed the weights of a star without keeping its first
+moment. Now the cotangent weights keep their sign, and every boosted star is tilted (`keepPlanes`) until it feels a plane as the
+plain weights do. `anisoGain` stays 1.0. Springs, the warm start, the orientation field and the limiter still use positive
+weights. The bounded solve is scaled by the true diagonal of the operator.
+
+**Why.** A computed vertex on US5AK1NB stood 0.5 m below the plane through its neighbours while the solver saw no bend there.
+A plane of 10 % came out up to 0.70 m off, now 0.01 m. Free vertices that stand more than 0.5 m out of their free neighbours,
+before -> after: US5AK1NB 687 -> 399, US5VDZGF 5967 -> 2372, NO5D1211 1433 -> 927, AU5HIN01 56 -> 49, JP44MONC 208 -> 165.
+Turns of 1 m isobaths over 30 degrees (10 m chords): 685 -> 691, 1806 -> 1662, 1291 -> 1248, 876 -> 873, 1979 -> 1955. No hollow
+deeper than 0.1 m near a shore on any of the five, before or after.
+
+**Tried and not taken.** Boost switched off: the two channel tests fail (depth along the axis is lost) and turns grow by 3 to 6 %
+on four charts.
+
+**Not done.** The blind hold-out of #161 was not run; no default changed.
+
+**Go back if** a chart shows new hollows at the shore, or the bounded solve runs out of `boundedProducts`.
+
+**Public source.** Pinkall & Polthier (1993), cotangent weights; linear precision of discrete Laplacians: Wardetzky et al. (2007),
+"Discrete Laplace operators: no free lunch". Boost: Merwade et al. (2006), as before.
+
+---
+
 ## 2026-12-26 — Experimental placement laws 1–13 removed (#290)
 
 **Decision.** Removed `placementLaw` modes 1–13 together with `placementAngleDeg`, `placementAspect`,
