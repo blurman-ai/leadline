@@ -150,6 +150,7 @@ LL_TEST(sounding_spikes_plane_reports_nothing_and_classes_apart)
     CHECK(recordAt(result, i).judged);
     CHECK(!recordAt(result, i).standingOut);
     CHECK(std::fabs(recordAt(result, i).value) < 1e-9);
+    CHECK(recordAt(result, i).limit >= kChartedDepthFloorM - 1e-12);
   }
   for (int c = 0; c < kSoundingSpikeClassCount; ++c)
   {
@@ -231,6 +232,11 @@ LL_TEST(sounding_spikes_bank_cone_found_with_sign_and_height)
   CHECK(r.value > 0.5 * height);
   CHECK(std::fabs(r.value - 0.75 * height) < 0.05 * height);
   CHECK(result.totals[static_cast<std::size_t>(SoundingSpikeClass::Bank)].standingOut == 1);
+  const SoundingSpikeClassTotal &bank = result.totals[static_cast<std::size_t>(SoundingSpikeClass::Bank)];
+  CHECK(bank.excessMax > 0.5 * height);
+  CHECK(std::fabs(bank.excessMedian - bank.excessMax) < 1e-9);
+  CHECK(std::fabs(bank.excessSum - bank.excessMax) < 1e-9);
+  CHECK(r.limit >= kChartedDepthFloorM - 1e-12);
 }
 
 LL_TEST(sounding_spikes_pit_cone_found_with_negative_sign_and_height)
@@ -246,6 +252,7 @@ LL_TEST(sounding_spikes_pit_cone_found_with_negative_sign_and_height)
   CHECK(std::fabs(r.value) > 0.5 * height);
   CHECK(std::fabs(r.value + 0.75 * height) < 0.05 * height);
   CHECK(result.totals[static_cast<std::size_t>(SoundingSpikeClass::Pit)].standingOut == 1);
+  CHECK(result.totals[static_cast<std::size_t>(SoundingSpikeClass::Pit)].excessMax > 0.5 * height);
 }
 
 LL_TEST(sounding_spikes_result_is_unchanged_when_scene_scales_by_ten)
@@ -320,6 +327,24 @@ LL_TEST(sounding_spikes_few_control_nodes_are_not_judged)
   CHECK(!middle.judged);
   CHECK(!middle.standingOut);
   CHECK(middle.reason == SoundingSpikeReason::InsufficientControls);
+}
+
+LL_TEST(sounding_spikes_limit_floor_follows_coarser_charted_depth_step)
+{
+  const Scene scene = gridScene(21, 10, [](double, double) { return 20.0; },
+                                {Point{100, 100}, Point{120, 140}, Point{80, 160}, Point{140, 80}});
+  SparseChart chart = scene.chart;
+  const double depths[4] = {20.0, 20.5, 20.0, 20.5};
+  for (std::size_t i = 0; i < chart.soundings.size(); ++i)
+    chart.soundings[i].depth = depths[i];
+  const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, chart);
+  REQUIRE(result.records.size() == 4);
+  for (const SoundingSpikeRecord &r : result.records)
+  {
+    CHECK(r.judged);
+    CHECK(!r.standingOut);
+    CHECK(std::fabs(r.limit - 0.25) < 1e-9);
+  }
 }
 
 LL_TEST(sounding_spikes_output_is_deterministic)

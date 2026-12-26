@@ -4,43 +4,33 @@
 #include <cstdint>
 #include <vector>
 
-#include "chart.h"
 #include "point.h"
-#include "tin_field.h"
 
 namespace leadline
 {
 
-// #289 — the test of spikes at soundings (rules S1, S2, M1, J1, J2).
+struct SparseChart;
+struct TinField;
+
+// #289 — test of spikes at soundings (S1, S2, M1, J1, J2).
 //
-// Question: at which soundings does a finished surface (TinField) stand out as a narrow point in
-// ALL directions?
+// What: at a sounding p with depth z0, sample the P1 surface at +-r and +-2r in 12 world-plane
+// directions: h(d, s) = (z(p + s*d) + z(p - s*d)) / 2 - z0 and n(d) = h(d, r) - h(d, 2r) / 4.
+// The sounding stands out only when n(d) has one strict sign in all 12 directions; value is the
+// smallest |n(d)|, positive when the sounding is shallower than its surroundings, negative when
+// deeper. r is the median world length of the TIN edges incident to the site (M1: no fixed metres).
 //
-// Method. At a site p with depth z0 and chart-derived radius r, sample the P1 surface at +r, -r,
-// +2r and -2r along each of 12 directions evenly spaced in the chart's world plane. In direction d:
-//   h(d, s) = (z(p + s*d) + z(p - s*d)) / 2 - z(p)
-//   n(d)     = h(d, r) - h(d, 2r) / 4
-// A plane, slope, channel, ridge or foot of a slope has a direction with h = 0; a smooth bowl has
-// h ~ s^2 so n ~ 0; a cone has h ~ s so n is non-zero in every direction. The site stands out only
-// when n(d) has one strict sign in all 12 directions; its value is the smallest |n(d)| with the
-// sign of the sounding: positive when the sounding is shallower than its surroundings, negative
-// when deeper.
+// Limit: the 99th percentile of the same |value| at free mesh nodes farther than their local
+// spacing from charted soundings and lines, at comparable local slope. Its floor is half the
+// charted depth recording step (S-57 SOMF=10 gives 0.1 m, hence 0.05 m; a coarser chart depth
+// step is derived from the chart's depths). With fewer than 8 control nodes no limit exists.
 //
-// M1. r is the median world length of the TIN edges incident to the site, so it follows the local
-// mesh and charted neighbours; no length is a fixed number of metres. The limit is derived from
-// the same chart: the same n-measure is evaluated at free mesh nodes (TIN vertices that are not
-// chart nodes) farther than their local spacing from every charted sounding and line. The limit
-// for a sounding is the 99th percentile of |value| among those control nodes whose local slope is
-// comparable (within half to 1.5 times the sounding slope, widened to a quarter of the control
-// population's median slope near zero). If that band holds fewer than 8 controls, its half-width is
-// doubled until it does; if the chart has fewer than 8 control nodes in all, no limit can be
-// derived and every sounding is "not judged" — never silently good.
-//
-// Near the shore, walls and the chart edge a ray may leave the water (outside the TIN hull, inside
-// or across land or a wall). Such a sounding is "not judged", never good.
-//
-// Classes are an INPUT: the measure never calls a detector. Each sounding's supplied class is
-// reported with it and totals are kept per class.
+// Not judged: any ray leaves the water (outside the TIN hull, inside or across land or a wall), the
+// sounding is not on the surface, or there are too few control nodes. Classes (ordinary, bank, pit,
+// unknown) are an input and are reported apart; no detector is called.
+
+inline constexpr double kChartedDepthStepM = 0.1; // S-57 SOMF=10; same 0.1 m as #267
+inline constexpr double kChartedDepthFloorM = 0.5 * kChartedDepthStepM;
 
 enum class SoundingSpikeClass : std::uint8_t
 {
@@ -71,8 +61,9 @@ struct SoundingSpikeRecord
   bool judged = false;
   bool standingOut = false;
   bool hasLimit = false;
-  double value = 0.0; // signed narrow part n; positive = sounding shallower than surroundings
-  double limit = 0.0; // chart-derived limit, valid when hasLimit
+  double value = 0.0;  // signed narrow part n; positive = sounding shallower than surroundings
+  double limit = 0.0;  // chart-derived limit, valid when hasLimit
+  double excess = 0.0; // |value| - limit over standing-out soundings, else 0
   double localSpacingM = 0.0;
   double localSlope = 0.0;
   int controlCount = 0; // control nodes entering this sounding's slope band
@@ -86,6 +77,11 @@ struct SoundingSpikeClassTotal
   int judged = 0;
   int standingOut = 0;
   int notJudged = 0;
+  // Size of |value| - limit over the standing-out soundings of this class.
+  double excessMedian = 0.0;
+  double excessP90 = 0.0;
+  double excessMax = 0.0;
+  double excessSum = 0.0;
 };
 
 struct SoundingSpikeResult

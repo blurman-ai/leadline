@@ -49,8 +49,10 @@ void printTotals(const SoundingSpikeResult &result)
 {
   for (const SoundingSpikeClassTotal &t : result.totals)
   {
-    std::printf("TOTAL class=%s soundings=%d judged=%d standing_out=%d not_judged=%d\n",
-                soundingSpikeClassName(t.soundingClass), t.soundings, t.judged, t.standingOut, t.notJudged);
+    std::printf("TOTAL class=%s soundings=%d judged=%d standing_out=%d not_judged=%d excess_median=%.6f "
+                "excess_p90=%.6f excess_max=%.6f excess_sum=%.6f\n",
+                soundingSpikeClassName(t.soundingClass), t.soundings, t.judged, t.standingOut, t.notJudged,
+                t.excessMedian, t.excessP90, t.excessMax, t.excessSum);
   }
   std::printf("SUMMARY soundings=%zu judged=%d standing_out=%d not_judged=%zu control_nodes=%d\n",
               result.records.size(), result.judged, result.standingOut,
