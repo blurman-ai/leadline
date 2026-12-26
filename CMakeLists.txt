@@ -143,6 +143,7 @@ add_library(leadline_product
   src/geomorph/skeleton.cpp
   src/geomorph/channel_axes.cpp
   src/geomorph/channel_axes_chart.cpp
+  src/geomorph/chart_forms.cpp
   src/geomorph/coast_headlands.cpp
   src/geomorph/embayment.cpp
   src/geomorph/hard_lines.cpp
@@ -584,6 +585,7 @@ add_executable(leadline_tests
   tests/bank_pit_test.cpp
   tests/landform_objects_test.cpp
   tests/channel_axes_test.cpp
+  tests/chart_forms_test.cpp
   tests/feature_label_test.cpp
   tests/feature_coherence_test.cpp
   tests/merge_tree_test.cpp
