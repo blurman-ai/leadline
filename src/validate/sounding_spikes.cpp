@@ -33,7 +33,6 @@ constexpr int kMinControls = 8;
 constexpr double kLimitQuantile = 0.99;
 constexpr double kRefineStep = kPi / 180.0;
 constexpr int kRefineHalfSteps = 30;
-constexpr double kMaxNarrownessRatio = 2.0;
 [[nodiscard]] WorldPoint worldOf(const Quantizer &q, const Point &p)
 {
   return WorldPoint{q.toWorldX(p.x), q.toWorldY(p.y)};
@@ -239,22 +238,15 @@ struct SiteSample
   bool positive = true;
   bool negative = true;
   double best = 0.0;
-  double largest = 0.0;
   for (const AngledPart &sample : samples)
   {
     const double part = sample.second;
     positive = positive && part > zeroTol;
     negative = negative && part < -zeroTol;
-    const double mag = std::fabs(part);
-    if (mag > 0.0 && (best == 0.0 || mag < std::fabs(best)))
+    if (std::fabs(part) > 0.0 && (best == 0.0 || std::fabs(part) < std::fabs(best)))
       best = part;
-    largest = std::max(largest, mag);
   }
-  if (!(positive || negative))
-    return 0.0;
-  if (largest > kMaxNarrownessRatio * std::fabs(best))
-    return 0.0;
-  return best;
+  return positive || negative ? best : 0.0;
 }
 struct SiteContext
 {

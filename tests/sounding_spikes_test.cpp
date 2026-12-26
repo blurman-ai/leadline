@@ -2,6 +2,8 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <set>
+#include <utility>
 #include <vector>
 
 #include "cdt.h"
@@ -213,6 +215,153 @@ Scene creaseGridScene(double angleDeg, double slope, bool jitter)
   ct.mesh.triangles = std::move(triangles);
   scene.tin = buildTinField(std::move(ct), std::move(depth));
   scene.chart.soundings.push_back(Sounding{Point{100, 100}, fn(100.0, 100.0)});
+  return scene;
+}
+
+Scene jitteredCreaseAlongEdgesScene(double angleDeg, int half, std::int64_t q, double risePerRow)
+{
+  const double angle = angleDeg * kPi / 180.0;
+  const std::int64_t p = std::llround(static_cast<double>(q) * std::tan(angle));
+  const std::int64_t side = 2 * half + 1;
+  const std::int64_t offset = static_cast<std::int64_t>(half) * (q + std::llabs(p)) + q;
+  const double length = std::hypot(static_cast<double>(q), static_cast<double>(p));
+  const double nx = -static_cast<double>(p) / length;
+  const double ny = static_cast<double>(q) / length;
+  const std::int64_t jitter = std::max<std::int64_t>(1, static_cast<std::int64_t>(length) / 20);
+  std::vector<Point> vertices;
+  std::vector<double> depth;
+  for (int j = -half; j <= half; ++j)
+  {
+    for (int i = -half; i <= half; ++i)
+    {
+      Point point{offset + static_cast<std::int64_t>(i) * q - static_cast<std::int64_t>(j) * p,
+                  offset + static_cast<std::int64_t>(i) * p + static_cast<std::int64_t>(j) * q};
+      if (j != 0)
+      {
+        point.x += (((i * 37 + j * 17) % 3) - 1) * jitter;
+        point.y += (((i * 13 + j * 29) % 3) - 1) * jitter;
+      }
+      const double u = (static_cast<double>(point.x - offset)) * nx + (static_cast<double>(point.y - offset)) * ny;
+      vertices.push_back(point);
+      depth.push_back(100.0 + risePerRow * std::max(0.0, u / length));
+    }
+  }
+  const auto id = [half, side](int i, int j) { return static_cast<int>((j + half) * side + (i + half)); };
+  std::vector<Triangle> triangles;
+  for (int j = -half; j < half; ++j)
+  {
+    for (int i = -half; i < half; ++i)
+    {
+      const int a = id(i, j);
+      const int b = id(i + 1, j);
+      const int c = id(i + 1, j + 1);
+      const int d = id(i, j + 1);
+      triangles.push_back(Triangle{a, b, c});
+      triangles.push_back(Triangle{a, c, d});
+    }
+  }
+  Scene scene;
+  ConstrainedTriangulation ct;
+  ct.mesh.vertices = std::move(vertices);
+  ct.mesh.triangles = std::move(triangles);
+  scene.tin = buildTinField(std::move(ct), std::move(depth));
+  scene.chart.soundings.push_back(Sounding{Point{offset, offset}, 100.0});
+  for (int i = -half; i <= half; ++i)
+  {
+    if (i == 0)
+      continue;
+    scene.chart.soundings.push_back(
+        Sounding{Point{offset + static_cast<std::int64_t>(i) * q, offset + static_cast<std::int64_t>(i) * p}, 100.0});
+  }
+  return scene;
+}
+
+double creaseSawToothWithinRadius(const Scene &scene, double angleDeg, double slope, double radius)
+{
+  const double angle = angleDeg * kPi / 180.0;
+  const double nx = -std::sin(angle);
+  const double ny = std::cos(angle);
+  const Point centre = scene.chart.soundings.front().pos;
+  const std::vector<Point> &vertices = scene.tin.ct.mesh.vertices;
+  std::set<std::pair<int, int>> seen;
+  double sawTooth = 0.0;
+  for (const Triangle &t : scene.tin.ct.mesh.triangles)
+  {
+    const int ids[3] = {t.a, t.b, t.c};
+    for (int k = 0; k < 3; ++k)
+    {
+      int i = ids[k];
+      int j = ids[(k + 1) % 3];
+      if (i > j)
+        std::swap(i, j);
+      if (!seen.emplace(i, j).second)
+        continue;
+      const Point &a = vertices[static_cast<std::size_t>(i)];
+      const Point &b = vertices[static_cast<std::size_t>(j)];
+      const double ua = (static_cast<double>(a.x - centre.x)) * nx + (static_cast<double>(a.y - centre.y)) * ny;
+      const double ub = (static_cast<double>(b.x - centre.x)) * nx + (static_cast<double>(b.y - centre.y)) * ny;
+      if (!((ua < 0.0 && ub > 0.0) || (ua > 0.0 && ub < 0.0)))
+        continue;
+      const double na = std::fabs(ua);
+      const double nb = std::fabs(ub);
+      const double t = na / (na + nb);
+      const double cx = static_cast<double>(a.x) + t * static_cast<double>(b.x - a.x);
+      const double cy = static_cast<double>(a.y) + t * static_cast<double>(b.y - a.y);
+      if (std::hypot(cx - static_cast<double>(centre.x), cy - static_cast<double>(centre.y)) > radius)
+        continue;
+      // Vertical gap of the P1 triangle chord over the true piecewise-linear crease.
+      sawTooth = std::max(sawTooth, slope * na * nb / (na + nb));
+    }
+  }
+  return sawTooth;
+}
+
+Scene sliverFanTentScene(double stretch)
+{
+  const double cx = 500.0;
+  const double cy = 500.0;
+  const int rings = 6;
+  const int spokes = 16;
+  const auto depthAt = [](double dx, double dy) { return 20.0 - std::max(0.0, 1.0 - std::hypot(dx, dy) / 20.0); };
+  std::vector<Point> vertices;
+  std::vector<double> depth;
+  vertices.push_back(Point{static_cast<std::int64_t>(cx), static_cast<std::int64_t>(cy)});
+  depth.push_back(depthAt(0.0, 0.0));
+  for (int ring = 1; ring <= rings; ++ring)
+  {
+    for (int k = 0; k < spokes; ++k)
+    {
+      const double theta = 2.0 * kPi * static_cast<double>(k) / static_cast<double>(spokes);
+      const double radialScale = (k == 0 || k == spokes / 2) ? stretch : 1.0;
+      const double r = static_cast<double>(ring) * 10.0 * radialScale;
+      const double dx = r * std::cos(theta);
+      const double dy = r * std::sin(theta);
+      vertices.push_back(
+          Point{static_cast<std::int64_t>(std::llround(cx + dx)), static_cast<std::int64_t>(std::llround(cy + dy))});
+      depth.push_back(depthAt(dx, dy));
+    }
+  }
+  std::vector<Triangle> triangles;
+  for (int k = 0; k < spokes; ++k)
+    triangles.push_back(Triangle{0, 1 + k, 1 + (k + 1) % spokes});
+  for (int ring = 1; ring < rings; ++ring)
+  {
+    const int inner = 1 + (ring - 1) * spokes;
+    const int outer = 1 + ring * spokes;
+    for (int k = 0; k < spokes; ++k)
+    {
+      const int next = (k + 1) % spokes;
+      triangles.push_back(Triangle{inner + k, outer + k, outer + next});
+      triangles.push_back(Triangle{inner + k, outer + next, inner + next});
+    }
+  }
+  Scene scene;
+  ConstrainedTriangulation ct;
+  ct.mesh.vertices = std::move(vertices);
+  ct.mesh.triangles = std::move(triangles);
+  scene.tin = buildTinField(std::move(ct), std::move(depth));
+  scene.chart.soundings.push_back(
+      Sounding{Point{static_cast<std::int64_t>(cx), static_cast<std::int64_t>(cy)}, depthAt(0.0, 0.0)});
   return scene;
 }
 
@@ -531,7 +680,23 @@ LL_TEST(sounding_spikes_ray_through_concave_water_corner_leaves_water)
   CHECK(result.records[0].reason == SoundingSpikeReason::LeavesWater);
 }
 
-LL_TEST(sounding_spikes_plane_crease_on_unaligned_and_jittered_meshes_is_not_a_spike)
+LL_TEST(sounding_spikes_jittered_mesh_crease_along_mesh_edges_is_not_a_spike)
+{
+  for (const double risePerRow : {10.0, 100.0})
+  {
+    for (const double angleDeg : {7.0, 15.0, 22.0, 30.0})
+    {
+      const Scene scene = jitteredCreaseAlongEdgesScene(angleDeg, 8, 10000, risePerRow);
+      const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+      REQUIRE(result.records.size() == scene.chart.soundings.size());
+      CHECK(result.records[0].judged);
+      for (const SoundingSpikeRecord &r : result.records)
+        CHECK(!r.standingOut);
+    }
+  }
+}
+
+LL_TEST(sounding_spikes_plane_crease_not_followed_by_mesh_is_bounded_by_its_saw_tooth)
 {
   for (const bool jitter : {false, true})
   {
@@ -542,10 +707,79 @@ LL_TEST(sounding_spikes_plane_crease_on_unaligned_and_jittered_meshes_is_not_a_s
         const Scene scene = creaseGridScene(angleDeg, slope, jitter);
         const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
         REQUIRE(result.records.size() == 1);
-        CHECK(result.records[0].judged);
-        CHECK(!result.records[0].standingOut);
+        const SoundingSpikeRecord &r = result.records[0];
+        CHECK(r.judged);
+        if (r.standingOut)
+        {
+          const double sawTooth = creaseSawToothWithinRadius(scene, angleDeg, slope, 2.0 * r.localSpacingM);
+          CHECK(sawTooth > 0.0);
+          CHECK(std::fabs(r.value) <= sawTooth);
+        }
       }
     }
+  }
+}
+
+LL_TEST(sounding_spikes_elongated_cones_stand_out)
+{
+  for (const double aspect : {2.0, 3.0, 4.0})
+  {
+    for (const double height : {1.0, 3.0})
+    {
+      const auto fn = [aspect, height](double x, double y)
+      {
+        const double d = std::hypot((x - 120.0) / (20.0 * aspect), (y - 120.0) / 20.0);
+        return 20.0 - std::max(0.0, 1.0 - d) * height;
+      };
+      Scene scene = gridScene(25, 10, fn, {Point{120, 120}});
+      scaleScene(scene, 1000);
+      const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+      REQUIRE(result.records.size() == 1);
+      CHECK(result.records[0].judged);
+      CHECK(result.records[0].standingOut);
+      CHECK(result.records[0].value > 0.0);
+    }
+  }
+}
+
+LL_TEST(sounding_spikes_tent_on_crest_and_at_slope_foot_stands_out)
+{
+  for (const bool crest : {false, true})
+  {
+    for (const double baseSlope : {0.05, 0.1, 0.3})
+    {
+      for (const double height : {0.5, 1.0, 2.0})
+      {
+        const auto fn = [crest, baseSlope, height](double x, double y)
+        {
+          const double d = std::hypot(x - 120.0, y - 120.0);
+          const double background =
+              crest ? baseSlope * std::fabs(x - 120.0) : (x < 120.0 ? -baseSlope * (x - 120.0) : 0.0);
+          return 20.0 + background - std::max(0.0, 1.0 - d / 20.0) * height;
+        };
+        Scene scene = gridScene(25, 10, fn, {Point{120, 120}});
+        scaleScene(scene, 1000);
+        const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+        REQUIRE(result.records.size() == 1);
+        CHECK(result.records[0].judged);
+        CHECK(result.records[0].standingOut);
+        CHECK(result.records[0].value > 0.0);
+      }
+    }
+  }
+}
+
+LL_TEST(sounding_spikes_tent_on_fan_of_long_triangles_stands_out)
+{
+  for (const double stretch : {2.0, 4.0, 8.0})
+  {
+    Scene scene = sliverFanTentScene(stretch);
+    scaleScene(scene, 1000);
+    const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+    REQUIRE(result.records.size() == 1);
+    CHECK(result.records[0].judged);
+    CHECK(result.records[0].standingOut);
+    CHECK(result.records[0].value > 0.0);
   }
 }
 
