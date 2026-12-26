@@ -19,32 +19,26 @@
 #include "interpolate/strip_common.h"
 #include "land_mask.h"
 #include "tin_field.h"
-
 namespace leadline
 {
 namespace
 {
-
 using WorldPoint = std::array<double, 2>;
 using SegWorld = std::pair<WorldPoint, WorldPoint>;
 using PointKey = strip_detail::GridKey;
-
 constexpr double kPi = 3.14159265358979323846;
 constexpr int kMinControls = 8;
 constexpr double kLimitQuantile = 0.99;
-
 [[nodiscard]] WorldPoint worldOf(const Quantizer &q, const Point &p)
 {
   return WorldPoint{q.toWorldX(p.x), q.toWorldY(p.y)};
 }
-
 [[nodiscard]] double dist2(const WorldPoint &a, const WorldPoint &b)
 {
   const double dx = a[0] - b[0];
   const double dy = a[1] - b[1];
   return dx * dx + dy * dy;
 }
-
 [[nodiscard]] double quantile(std::vector<double> values, double q)
 {
   if (values.empty())
@@ -56,7 +50,6 @@ constexpr double kLimitQuantile = 0.99;
   const double frac = idx - static_cast<double>(lo);
   return values[lo] * (1.0 - frac) + values[hi] * frac;
 }
-
 class WaterGuard
 {
 public:
@@ -84,15 +77,12 @@ public:
     lineIndex_.build(lines_);
     barrierIndex_.build(barriers_);
   }
-
   [[nodiscard]] bool isChartNode(const Point &p) const { return nodes_.count({p.x, p.y}) != 0; }
-
   [[nodiscard]] double lineDistance(const WorldPoint &p) const
   {
     double d2 = 0.0;
     return nearest2(lineIndex_, p, d2) ? std::sqrt(d2) : std::numeric_limits<double>::infinity();
   }
-
   [[nodiscard]] bool siteInWater(const Point &gridPoint, const WorldPoint &world, double radius) const
   {
     double d2 = 0.0;
@@ -100,7 +90,6 @@ public:
       return false;
     return !(nearest2(barrierIndex_, world, d2) && d2 <= (1e-6 * radius) * (1e-6 * radius));
   }
-
   [[nodiscard]] bool segmentInWater(const WorldPoint &p, const WorldPoint &q) const
   {
     const double gx = (q[0] - quant_.originX()) * quant_.scaleX();
@@ -126,7 +115,6 @@ private:
         barriers_.push_back(lines_.back());
     }
   }
-
   [[nodiscard]] static bool nearest2(const SegmentIndex &index, const WorldPoint &p, double &d2)
   {
     WorldPoint hit{};
@@ -135,7 +123,6 @@ private:
     d2 = (hit[0] - p[0]) * (hit[0] - p[0]) + (hit[1] - p[1]) * (hit[1] - p[1]);
     return true;
   }
-
   Quantizer quant_;
   LandQuery land_;
   SegmentIndex lineIndex_;
@@ -144,7 +131,6 @@ private:
   std::vector<SegWorld> barriers_;
   std::set<PointKey> nodes_;
 };
-
 [[nodiscard]] std::vector<double> computeSpacings(const TinField &tin, const Quantizer &q)
 {
   const std::vector<Point> &vertices = tin.ct.mesh.vertices;
@@ -168,7 +154,6 @@ private:
     out[i] = quantile(incident[i], 0.5);
   return out;
 }
-
 [[nodiscard]] double chartedDepthStepM(const SparseChart &chart)
 {
   std::vector<double> depths;
@@ -193,7 +178,6 @@ private:
   }
   return std::min(std::max(static_cast<double>(g) * 0.1, kChartedDepthStepM), 1.0);
 }
-
 struct SiteSample
 {
   bool inWater = false;
@@ -202,14 +186,12 @@ struct SiteSample
   double slope = 0.0;
   double spacingM = 0.0;
 };
-
 [[nodiscard]] double narrowPart(double z0, const std::array<double, 4> &z)
 {
   const double h1 = 0.5 * (z[0] + z[1]) - z0;
   const double h2 = 0.5 * (z[2] + z[3]) - z0;
   return h1 - 0.25 * h2;
 }
-
 [[nodiscard]] double signedNarrowness(const std::array<double, kSoundingSpikeDirections> &parts, double zeroTol)
 {
   bool positive = true;
@@ -224,7 +206,6 @@ struct SiteSample
   }
   return positive || negative ? best : 0.0;
 }
-
 struct SiteContext
 {
   SiteContext(const TinField &tinIn, const SparseChart &chartIn, const Quantizer &quantIn)
@@ -245,7 +226,6 @@ struct SiteContext
           faceAt[static_cast<std::size_t>(v)] = f;
     }
   }
-
   [[nodiscard]] static double depthRangeOf(const TinField &tin)
   {
     if (tin.depth.empty())
@@ -253,7 +233,6 @@ struct SiteContext
     const auto mm = std::minmax_element(tin.depth.begin(), tin.depth.end());
     return *mm.second - *mm.first;
   }
-
   const TinField *tin;
   const SparseChart *chart;
   Quantizer quant;
@@ -265,7 +244,6 @@ struct SiteContext
   double depthRange = 0.0;
   double limitFloor = kChartedDepthFloorM;
 };
-
 struct Ray
 {
   const SiteContext *ctx = nullptr;
@@ -273,7 +251,6 @@ struct Ray
   WorldPoint origin{};
   bool checkWater = false;
 };
-
 [[nodiscard]] bool rayDepth(const Ray &ray, const WorldPoint &target, double &depth)
 {
   if (ray.checkWater && !ray.ctx->guard.segmentInWater(ray.origin, target))
@@ -287,7 +264,6 @@ struct Ray
   depth = *z;
   return true;
 }
-
 [[nodiscard]] bool rayFour(const Ray &ray, double angle, double r, std::array<double, 4> &z)
 {
   const double dx = r * std::cos(angle);
@@ -297,7 +273,6 @@ struct Ray
          rayDepth(ray, WorldPoint{ray.origin[0] + 2.0 * dx, ray.origin[1] + 2.0 * dy}, z[2]) &&
          rayDepth(ray, WorldPoint{ray.origin[0] - 2.0 * dx, ray.origin[1] - 2.0 * dy}, z[3]);
 }
-
 [[nodiscard]] bool measureDirections(const Ray &ray, double z0, double r, SiteSample &out)
 {
   std::array<double, kSoundingSpikeDirections> parts{};
@@ -318,7 +293,6 @@ struct Ray
   out.inWater = true;
   return true;
 }
-
 [[nodiscard]] SiteSample measureSite(const SiteContext &ctx, int vertex)
 {
   SiteSample out;
@@ -336,13 +310,11 @@ struct Ray
     out.inWater = false;
   return out;
 }
-
 struct ControlSample
 {
   double slope = 0.0;
   double value = 0.0;
 };
-
 [[nodiscard]] std::vector<ControlSample> collectControls(const SiteContext &ctx)
 {
   std::vector<ControlSample> controls;
@@ -361,14 +333,12 @@ struct ControlSample
   }
   return controls;
 }
-
 struct LimitResult
 {
   bool available = false;
   int count = 0;
   double limit = 0.0;
 };
-
 class ControlPopulation
 {
 public:
@@ -384,9 +354,7 @@ public:
     }
     medianSlope_ = quantile(slopes, 0.5);
   }
-
   [[nodiscard]] int size() const { return static_cast<int>(samples_.size()); }
-
   [[nodiscard]] std::vector<double> valuesInBand(double slope, double halfWidth) const
   {
     std::vector<double> values;
@@ -395,7 +363,6 @@ public:
         values.push_back(s.value);
     return values;
   }
-
   [[nodiscard]] LimitResult limitFor(double slope, double numericFloor) const
   {
     LimitResult out;
@@ -423,15 +390,14 @@ private:
   double minSlope_ = std::numeric_limits<double>::infinity();
   double maxSlope_ = 0.0;
 };
-
-void fillClassExcess(SoundingSpikeClassTotal &total, const std::vector<double> &excess)
+void fillExcess(SoundingSpikeClassTotal &out, const std::vector<double> &e)
 {
-  if (excess.empty())
+  if (e.empty())
     return;
-  total.excessMedian = quantile(excess, 0.5);
-  total.excessP90 = quantile(excess, 0.9);
-  total.excessMax = *std::max_element(excess.begin(), excess.end());
-  total.excessSum = std::accumulate(excess.begin(), excess.end(), 0.0);
+  out.excessMedian = quantile(e, 0.5);
+  out.excessP90 = quantile(e, 0.9);
+  out.excessMax = *std::max_element(e.begin(), e.end());
+  out.excessSum = std::accumulate(e.begin(), e.end(), 0.0);
 }
 
 void fillTotals(SoundingSpikeResult &result)
@@ -457,18 +423,8 @@ void fillTotals(SoundingSpikeResult &result)
     const SoundingSpikeClassTotal &t = result.totals[static_cast<std::size_t>(c)];
     result.judged += t.judged;
     result.standingOut += t.standingOut;
-    fillClassExcess(result.totals[static_cast<std::size_t>(c)], excess[static_cast<std::size_t>(c)]);
+    fillExcess(result.totals[static_cast<std::size_t>(c)], excess[static_cast<std::size_t>(c)]);
   }
-}
-
-[[nodiscard]] SoundingSpikeRecord makeRecord(const Sounding &sounding, int index, SoundingSpikeClass cls)
-{
-  SoundingSpikeRecord record;
-  record.soundingIndex = index;
-  record.pos = sounding.pos;
-  record.chartDepth = sounding.depth;
-  record.soundingClass = cls;
-  return record;
 }
 
 void judgeSample(const SiteContext &ctx, const ControlPopulation &population, const SiteSample &sample,
@@ -502,7 +458,12 @@ void judgeSample(const SiteContext &ctx, const ControlPopulation &population, co
 [[nodiscard]] SoundingSpikeRecord measureSounding(const SiteContext &ctx, const ControlPopulation &population,
                                                   int index, SoundingSpikeClass cls)
 {
-  SoundingSpikeRecord record = makeRecord(ctx.chart->soundings[static_cast<std::size_t>(index)], index, cls);
+  const Sounding &sounding = ctx.chart->soundings[static_cast<std::size_t>(index)];
+  SoundingSpikeRecord record;
+  record.soundingIndex = index;
+  record.pos = sounding.pos;
+  record.chartDepth = sounding.depth;
+  record.soundingClass = cls;
   const auto it = ctx.vertexAt.find(PointKey{record.pos.x, record.pos.y});
   if (it == ctx.vertexAt.end())
   {
@@ -512,23 +473,19 @@ void judgeSample(const SiteContext &ctx, const ControlPopulation &population, co
   judgeSample(ctx, population, measureSite(ctx, it->second), record);
   return record;
 }
-
 } // namespace
-
 const char *soundingSpikeClassName(SoundingSpikeClass soundingClass)
 {
   static const char *const names[] = {"ordinary", "bank", "pit", "unknown"};
   const std::size_t i = static_cast<std::size_t>(soundingClass);
   return i < kSoundingSpikeClassCount ? names[i] : "unknown";
 }
-
 const char *soundingSpikeReasonName(SoundingSpikeReason reason)
 {
   static const char *const names[] = {"none", "not_on_surface", "leaves_water", "insufficient_controls"};
   const std::size_t i = static_cast<std::size_t>(reason);
   return i < 4 ? names[i] : "none";
 }
-
 SoundingSpikeResult measureSoundingSpikes(const TinField &tin, const SparseChart &chart,
                                           const std::vector<SoundingSpikeClass> &classes)
 {
@@ -549,5 +506,4 @@ SoundingSpikeResult measureSoundingSpikes(const TinField &tin, const SparseChart
   fillTotals(result);
   return result;
 }
-
 } // namespace leadline
