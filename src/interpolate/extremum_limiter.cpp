@@ -637,7 +637,11 @@ private:
       {
         if (told_[i] == kSettled && before[i] != kSettled)
         {
-          bounds_.least[i] = bounds_.most[i] = depth_[i];
+          const double lo = bounds_.least[i];
+          const double hi = std::max(lo, bounds_.most[i]);
+          const double clamped = std::clamp(depth_[i], lo, hi);
+          depth_[i] = clamped;
+          bounds_.least[i] = bounds_.most[i] = clamped;
         }
       }
     }
