@@ -6,9 +6,9 @@ The hold-out bench is a property of the COARSE chart: one charted rung is remove
 
 | coarse chart | hidden rung | naive | new |
 |---|---:|---:|---:|
-| NO3B1208 | 100 | 59.167 | 59.650 |
+| NO3B1208 | 100 | 59.167 | 59.649 |
 | JP44MONC | 5 | 113.424 | 118.780 |
-| JP34NC8G | 20 | 339.579 | 351.612 |
+| JP34NC8G | 20 | 339.579 | 351.248 |
 | GR3CFQQK | 10 | 127.913 | 127.756 |
 | GR4APP12 | 100 | 104.742 | 99.438 |
 | AU439145 | 5 | 149.447 | 149.083 |
@@ -20,7 +20,7 @@ Backwards direction (`ref`, hidden rung → reconstruction):
 |---|---:|---:|
 | NO3B1208 | 144.265 | 144.184 |
 | JP44MONC | 93.773 | 92.944 |
-| JP34NC8G | 394.670 | 401.113 |
+| JP34NC8G | 394.670 | 401.119 |
 | GR3CFQQK | 63.783 | 62.985 |
 | GR4APP12 | 115.466 | 111.289 |
 | AU439145 | 104.789 | 102.430 |
@@ -30,9 +30,9 @@ Ratio to naive (1.0000 = unchanged, below 1 = closer to the hidden rung):
 
 | coarse chart | naive | new |
 |---|---:|---:|
-| NO3B1208 | 1.0000 | 1.0082 |
+| NO3B1208 | 1.0000 | 1.0081 |
 | JP44MONC | 1.0000 | 1.0472 |
-| JP34NC8G | 1.0000 | 1.0354 |
+| JP34NC8G | 1.0000 | 1.0344 |
 | GR3CFQQK | 1.0000 | 0.9988 |
 | GR4APP12 | 1.0000 | 0.9494 |
 | AU439145 | 1.0000 | 0.9976 |
@@ -104,13 +104,13 @@ Absent-level isobath: components reconstruction/truth (fragmentation; more = con
 
 | coarse chart | naive | new |
 |---|---:|---:|
-| NO3B1208 | 120528/422937 | 119036/422937 |
+| NO3B1208 | 120528/422937 | 119080/422937 |
 | JP44MONC | 10407/111051 | 10337/111051 |
-| JP34NC8G | 49507/166880 | 46661/166880 |
+| JP34NC8G | 49507/166880 | 46667/166880 |
 | GR3CFQQK | 37366/204576 | 37285/204576 |
-| GR4APP12 | 23628/162809 | 23624/162809 |
+| GR4APP12 | 23628/162809 | 23631/162809 |
 | AU439145 | 259883/642842 | 259331/642842 |
-| US3EC08M | 296607/425742 | 296298/425742 |
+| US3EC08M | 296607/425742 | 296304/425742 |
 
 ## Axis 2 — depth guard: Band-5 SOUNDG RMSE (m), catastrophe tripwire only
 
@@ -170,6 +170,6 @@ Samples within 150 m of one of the variant's inserted vertices are `affected`; t
 Promotion requires the objective axis to clear the noise floor on the frozen hold-out: the upper end of `shape_ci95` must be below 1.0 and no chart may be worse by more than 5%. The guard tripwire must also be clean (no measured cell above +2%). RMSE is not scored: it is the sanity check on the way in, and a discriminating instrument only in phase B. `shape_ci95` is a deterministic percentile bootstrap over coarse charts; `guard_ci95` resamples whole coarse-chart clusters because several truth cells share one coarse surface. Both use 10000 replicas and fixed seed 16720261208. Small chart counts make these intervals wide; that width is the promotion signal, not a reporting defect.
 
 ```
-VERDICT variant=new shape_geomean=1.0033 shape_ci95=[0.9808,1.0254] shape_signs better=4 worse=3 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=1.0024 guard_ci95=[0.9972,1.0076] guard_worst=1.0179 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=4 rule=NOT MET
+VERDICT variant=new shape_geomean=1.0031 shape_ci95=[0.9807,1.0249] shape_signs better=4 worse=3 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=1.0024 guard_ci95=[0.9972,1.0076] guard_worst=1.0179 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=4 rule=NOT MET
 CELLS present=24 of 24 failed=0
 ```

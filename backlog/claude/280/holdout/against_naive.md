@@ -6,9 +6,9 @@ The hold-out bench is a property of the COARSE chart: one charted rung is remove
 
 | coarse chart | hidden rung | naive | old | new |
 |---|---:|---:|---:|---:|
-| NO3B1208 | 100 | 57.753 | 59.167 | 59.650 |
+| NO3B1208 | 100 | 57.753 | 59.167 | 59.649 |
 | JP44MONC | 5 | 132.931 | 113.424 | 118.780 |
-| JP34NC8G | 20 | 384.644 | 339.579 | 351.612 |
+| JP34NC8G | 20 | 384.644 | 339.579 | 351.248 |
 | GR3CFQQK | 10 | 130.088 | 127.913 | 127.756 |
 | GR4APP12 | 100 | 138.882 | 104.742 | 99.438 |
 | AU439145 | 5 | 152.963 | 149.447 | 149.083 |
@@ -20,7 +20,7 @@ Backwards direction (`ref`, hidden rung → reconstruction):
 |---|---:|---:|---:|
 | NO3B1208 | 144.572 | 144.265 | 144.184 |
 | JP44MONC | 95.743 | 93.773 | 92.944 |
-| JP34NC8G | 385.132 | 394.670 | 401.113 |
+| JP34NC8G | 385.132 | 394.670 | 401.119 |
 | GR3CFQQK | 70.831 | 63.783 | 62.985 |
 | GR4APP12 | 130.918 | 115.466 | 111.289 |
 | AU439145 | 121.541 | 104.789 | 102.430 |
@@ -32,7 +32,7 @@ Ratio to naive (1.0000 = unchanged, below 1 = closer to the hidden rung):
 |---|---:|---:|---:|
 | NO3B1208 | 1.0000 | 1.0245 | 1.0328 |
 | JP44MONC | 1.0000 | 0.8533 | 0.8935 |
-| JP34NC8G | 1.0000 | 0.8828 | 0.9141 |
+| JP34NC8G | 1.0000 | 0.8828 | 0.9132 |
 | GR3CFQQK | 1.0000 | 0.9833 | 0.9821 |
 | GR4APP12 | 1.0000 | 0.7542 | 0.7160 |
 | AU439145 | 1.0000 | 0.9770 | 0.9746 |
@@ -104,13 +104,13 @@ Absent-level isobath: components reconstruction/truth (fragmentation; more = con
 
 | coarse chart | naive | old | new |
 |---|---:|---:|---:|
-| NO3B1208 | 144439/355777 | 120528/422937 | 119036/422937 |
+| NO3B1208 | 144439/355777 | 120528/422937 | 119080/422937 |
 | JP44MONC | 14782/35348 | 10407/111051 | 10337/111051 |
-| JP34NC8G | 52910/96917 | 49507/166880 | 46661/166880 |
+| JP34NC8G | 52910/96917 | 49507/166880 | 46667/166880 |
 | GR3CFQQK | 50851/140204 | 37366/204576 | 37285/204576 |
-| GR4APP12 | 30794/92890 | 23628/162809 | 23624/162809 |
+| GR4APP12 | 30794/92890 | 23628/162809 | 23631/162809 |
 | AU439145 | 314850/559123 | 259883/642842 | 259331/642842 |
-| US3EC08M | 313025/359314 | 296607/425742 | 296298/425742 |
+| US3EC08M | 313025/359314 | 296607/425742 | 296304/425742 |
 
 ## Axis 2 — depth guard: Band-5 SOUNDG RMSE (m), catastrophe tripwire only
 
@@ -181,6 +181,6 @@ Promotion requires the objective axis to clear the noise floor on the frozen hol
 
 ```
 VERDICT variant=old shape_geomean=0.9151 shape_ci95=[0.8455,0.9779] shape_signs better=6 worse=1 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=0.9675 guard_ci95=[0.9406,0.9848] guard_worst=1.0029 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=0 rule=MET
-VERDICT variant=new shape_geomean=0.9181 shape_ci95=[0.8367,0.9819] shape_signs better=6 worse=1 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=0.9698 guard_ci95=[0.9428,0.9891] guard_worst=1.0115 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=0 rule=MET
+VERDICT variant=new shape_geomean=0.9179 shape_ci95=[0.8365,0.9818] shape_signs better=6 worse=1 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=0.9698 guard_ci95=[0.9428,0.9891] guard_worst=1.0115 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=0 rule=MET
 CELLS present=36 of 36 failed=0
 ```

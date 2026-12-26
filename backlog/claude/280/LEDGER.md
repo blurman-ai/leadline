@@ -64,3 +64,5 @@ It still ends everywhere, in 19 rounds or fewer on these charts, and no extremum
 
 Most of what is left is the mesh: with beds NO5E1209 has 3572 free vertices and without them 977, and where there is none the surface is a flat triangle on an isobath. The depth power of the whole chart also changes with the beds
 (1.163 and 1.144 on US5AK1NB), but held the same it gives the same far change. #282 stays open for the mesh.
+
+**Gate after the review.** The nine cells of the five coarse charts that changed or were touched by #281 were run again: the same verdicts, 0.918 against the plain TIN and 1.003 against `fb59bcdb` (without #281). Hidden soundings of NO5D1211 and RU5NTL01, the two charts of that set that changed: no error moved.
