@@ -164,6 +164,70 @@ Scene rotatedCreaseScene(double angleDeg, int half, std::int64_t q, double riseP
   return scene;
 }
 
+Scene creaseGridScene(double angleDeg, double slope, bool jitter)
+{
+  const double angle = angleDeg * kPi / 180.0;
+  const double nx = -std::sin(angle);
+  const double ny = std::cos(angle);
+  const auto fn = [nx, ny, slope](double x, double y)
+  {
+    const double u = (x - 100.0) * nx + (y - 100.0) * ny;
+    return 100.0 + slope * std::max(0.0, u);
+  };
+  const int n = 21;
+  std::vector<Point> vertices;
+  std::vector<double> depth;
+  vertices.reserve(static_cast<std::size_t>(n * n));
+  depth.reserve(static_cast<std::size_t>(n * n));
+  for (int j = 0; j < n; ++j)
+  {
+    for (int i = 0; i < n; ++i)
+    {
+      std::int64_t x = static_cast<std::int64_t>(i) * 10;
+      std::int64_t y = static_cast<std::int64_t>(j) * 10;
+      if (jitter && !(i == 10 && j == 10))
+      {
+        x += ((i * 37 + j * 17) % 3) - 1;
+        y += ((i * 13 + j * 29) % 3) - 1;
+      }
+      vertices.push_back(Point{x, y});
+      depth.push_back(fn(static_cast<double>(x), static_cast<double>(y)));
+    }
+  }
+  std::vector<Triangle> triangles;
+  for (int j = 0; j + 1 < n; ++j)
+  {
+    for (int i = 0; i + 1 < n; ++i)
+    {
+      const int a = j * n + i;
+      const int b = a + 1;
+      const int d = (j + 1) * n + i;
+      const int c = d + 1;
+      triangles.push_back(Triangle{a, b, c});
+      triangles.push_back(Triangle{a, c, d});
+    }
+  }
+  Scene scene;
+  ConstrainedTriangulation ct;
+  ct.mesh.vertices = std::move(vertices);
+  ct.mesh.triangles = std::move(triangles);
+  scene.tin = buildTinField(std::move(ct), std::move(depth));
+  scene.chart.soundings.push_back(Sounding{Point{100, 100}, fn(100.0, 100.0)});
+  return scene;
+}
+
+void addPlaneSlope(Scene &scene, double slope)
+{
+  const Point center = scene.chart.soundings[0].pos;
+  for (std::size_t i = 0; i < scene.tin.ct.mesh.vertices.size(); ++i)
+  {
+    const Point &p = scene.tin.ct.mesh.vertices[i];
+    scene.tin.depth[i] += slope * static_cast<double>(p.x - center.x);
+  }
+  for (Sounding &s : scene.chart.soundings)
+    s.depth += slope * static_cast<double>(s.pos.x - center.x);
+}
+
 void scaleScene(Scene &scene, std::int64_t factor)
 {
   for (Point &p : scene.tin.ct.mesh.vertices)
@@ -465,6 +529,43 @@ LL_TEST(sounding_spikes_ray_through_concave_water_corner_leaves_water)
   REQUIRE(result.records.size() == 1);
   CHECK(!result.records[0].judged);
   CHECK(result.records[0].reason == SoundingSpikeReason::LeavesWater);
+}
+
+LL_TEST(sounding_spikes_plane_crease_on_unaligned_and_jittered_meshes_is_not_a_spike)
+{
+  for (const bool jitter : {false, true})
+  {
+    for (const double slope : {0.1, 0.5})
+    {
+      for (const double angleDeg : {5.0, 10.0, 20.0, 40.0})
+      {
+        const Scene scene = creaseGridScene(angleDeg, slope, jitter);
+        const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+        REQUIRE(result.records.size() == 1);
+        CHECK(result.records[0].judged);
+        CHECK(!result.records[0].standingOut);
+      }
+    }
+  }
+}
+
+LL_TEST(sounding_spikes_small_cones_and_pits_on_slopes_stay_spikes)
+{
+  for (const double slope : {0.0, 0.02, 0.1})
+  {
+    for (const double height : {0.1, 0.3, 1.0, 3.0})
+    {
+      for (const bool pit : {false, true})
+      {
+        Scene scene = radialConeScene(200.0, height, pit, 5000, 5000, 1000, 24, 8);
+        addPlaneSlope(scene, slope);
+        const SoundingSpikeResult result = measureSoundingSpikes(scene.tin, scene.chart);
+        REQUIRE(result.records.size() == 1);
+        CHECK(result.records[0].judged);
+        CHECK(result.records[0].standingOut);
+      }
+    }
+  }
 }
 
 LL_TEST(sounding_spikes_output_is_deterministic)

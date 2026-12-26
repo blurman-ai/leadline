@@ -17,9 +17,11 @@ struct TinField;
 // What: at a sounding p with depth z0, sample the P1 surface at +-r and +-2r in 12 world-plane
 // directions and in the directions of the mesh edges at p:
 // h(d, s) = (z(p + s*d) + z(p - s*d)) / 2 - z0 and n(d) = h(d, r) - h(d, 2r) / 4.
-// The sounding stands out only when n(d) has one strict sign in all 12 directions; value is the
-// smallest |n(d)|, positive when the sounding is shallower than its surroundings, negative when
-// deeper. r is the median world length of the TIN edges incident to the site (M1: no fixed metres).
+// Refine the angle around the direction with the smallest |n| at about 1 degree and take the
+// minimum. The sounding stands out only when n(d) has one strict sign in all sampled directions;
+// value is the smallest |n(d)|, positive when the sounding is shallower than its surroundings,
+// negative when deeper, and zero when the largest |n| exceeds twice the smallest (a crease, not a
+// cone). r is the median world length of the TIN edges incident to the site (M1: no fixed metres).
 //
 // Limit: the 99th percentile of the same |value| at free mesh nodes farther than twice their
 // local spacing from charted soundings and lines, at comparable local slope. Its floor is always

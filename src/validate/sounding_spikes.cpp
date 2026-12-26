@@ -27,9 +27,13 @@ namespace
 using WorldPoint = std::array<double, 2>;
 using SegWorld = std::pair<WorldPoint, WorldPoint>;
 using PointKey = strip_detail::GridKey;
+using AngledPart = std::pair<double, double>;
 constexpr double kPi = 3.14159265358979323846;
 constexpr int kMinControls = 8;
 constexpr double kLimitQuantile = 0.99;
+constexpr double kRefineStep = kPi / 180.0;
+constexpr int kRefineHalfSteps = 30;
+constexpr double kMaxNarrownessRatio = 2.0;
 [[nodiscard]] WorldPoint worldOf(const Quantizer &q, const Point &p)
 {
   return WorldPoint{q.toWorldX(p.x), q.toWorldY(p.y)};
@@ -230,19 +234,27 @@ struct SiteSample
   const double h2 = 0.5 * (z[2] + z[3]) - z0;
   return h1 - 0.25 * h2;
 }
-[[nodiscard]] double signedNarrowness(const std::vector<double> &parts, double zeroTol)
+[[nodiscard]] double signedNarrowness(const std::vector<AngledPart> &samples, double zeroTol)
 {
   bool positive = true;
   bool negative = true;
   double best = 0.0;
-  for (const double part : parts)
+  double largest = 0.0;
+  for (const AngledPart &sample : samples)
   {
+    const double part = sample.second;
     positive = positive && part > zeroTol;
     negative = negative && part < -zeroTol;
-    if (std::fabs(part) > 0.0 && (best == 0.0 || std::fabs(part) < std::fabs(best)))
+    const double mag = std::fabs(part);
+    if (mag > 0.0 && (best == 0.0 || mag < std::fabs(best)))
       best = part;
+    largest = std::max(largest, mag);
   }
-  return positive || negative ? best : 0.0;
+  if (!(positive || negative))
+    return 0.0;
+  if (largest > kMaxNarrownessRatio * std::fabs(best))
+    return 0.0;
+  return best;
 }
 struct SiteContext
 {
@@ -312,34 +324,72 @@ struct Ray
          rayDepth(ray, WorldPoint{ray.origin[0] + 2.0 * dx, ray.origin[1] + 2.0 * dy}, z[2]) &&
          rayDepth(ray, WorldPoint{ray.origin[0] - 2.0 * dx, ray.origin[1] - 2.0 * dy}, z[3]);
 }
-[[nodiscard]] bool measureDirections(const Ray &ray, double z0, double r, SiteSample &out)
+[[nodiscard]] std::optional<double> rayNarrowPart(const Ray &ray, double angle, double z0, double r)
+{
+  std::array<double, 4> z{};
+  if (!rayFour(ray, angle, r, z))
+    return std::nullopt;
+  return narrowPart(z0, z);
+}
+[[nodiscard]] bool baseParts(const Ray &ray, double z0, double r, std::vector<AngledPart> &samples)
 {
   const std::vector<double> &edges = ray.ctx->edgeAngles[static_cast<std::size_t>(ray.vertex)];
-  std::vector<double> parts;
-  parts.reserve(kSoundingSpikeDirections + edges.size());
+  for (int k = 0; k < kSoundingSpikeDirections; ++k)
+  {
+    const double angle = k * 2.0 * kPi / kSoundingSpikeDirections;
+    const std::optional<double> part = rayNarrowPart(ray, angle, z0, r);
+    if (!part)
+      return false;
+    samples.emplace_back(angle, *part);
+  }
+  for (const double angle : edges)
+  {
+    const std::optional<double> part = rayNarrowPart(ray, angle, z0, r);
+    if (!part)
+      return false;
+    samples.emplace_back(angle, *part);
+  }
+  return true;
+}
+[[nodiscard]] bool refineAroundBest(const Ray &ray, double z0, double r, std::vector<AngledPart> &samples)
+{
+  std::size_t best = 0;
+  for (std::size_t i = 1; i < samples.size(); ++i)
+    if (std::fabs(samples[i].second) < std::fabs(samples[best].second))
+      best = i;
+  const double centre = samples[best].first;
+  // A P1 mesh bends only along mesh edges, so a crease between the fixed rays has its minimum
+  // narrowness at an intermediate angle: refine around the smallest deviation to about 1 degree.
+  for (int k = -kRefineHalfSteps; k <= kRefineHalfSteps; ++k)
+  {
+    const double angle = centre + static_cast<double>(k) * kRefineStep;
+    const std::optional<double> part = rayNarrowPart(ray, angle, z0, r);
+    if (!part)
+      return false;
+    samples.emplace_back(angle, *part);
+  }
+  return true;
+}
+[[nodiscard]] bool measureDirections(const Ray &ray, double z0, double r, SiteSample &out)
+{
+  std::vector<AngledPart> samples;
+  const auto &edges = ray.ctx->edgeAngles[static_cast<std::size_t>(ray.vertex)];
+  samples.reserve(static_cast<std::size_t>(kSoundingSpikeDirections + edges.size() + 2 * kRefineHalfSteps + 1));
+  if (!baseParts(ray, z0, r, samples) || !refineAroundBest(ray, z0, r, samples))
+    return false;
   double slopeSum = 0.0;
   for (int k = 0; k < kSoundingSpikeDirections; ++k)
   {
     std::array<double, 4> z{};
     if (!rayFour(ray, k * 2.0 * kPi / kSoundingSpikeDirections, r, z))
       return false;
-    parts.push_back(narrowPart(z0, z));
     const double grad = (z[0] - z[1]) / (2.0 * r);
     slopeSum += grad * grad;
-  }
-  // A P1 surface bends only along mesh edges, so a crease between two fixed rays is found along
-  // the edge direction at the site; add those edge directions to the rays.
-  for (const double angle : edges)
-  {
-    std::array<double, 4> z{};
-    if (!rayFour(ray, angle, r, z))
-      return false;
-    parts.push_back(narrowPart(z0, z));
   }
   out.slope = std::sqrt(slopeSum / kSoundingSpikeDirections);
   const double verticalScale = std::max({std::fabs(z0), out.slope * r, ray.ctx->depthRange});
   const double zeroTol = 64.0 * std::numeric_limits<double>::epsilon() * verticalScale;
-  out.value = signedNarrowness(parts, zeroTol);
+  out.value = signedNarrowness(samples, zeroTol);
   out.inWater = true;
   return true;
 }
