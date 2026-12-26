@@ -22,3 +22,5 @@ On US5AK1NB the surface with the beds and the one without them differ far from e
 Not known: why a small change at one end moves the answer at the other by 8 m. Between the two depths there the chart tells little; the solution may have two states that lie close.
 
 **Done when** the cause is found, and a change of input at one place changes the surface only as far as the chart leaves it free there, or the reach is explained and bounded by a test.
+
+**After #280 (2026-12-26).** The 8 m on US5AK1NB are 1.73 m, with or without `referToBeds`. On two more charts, farther from every bed than the widest channel: NO5E1209 6.97 m, US3EC08M 8.70 m. Nearly all of it is where the mesh itself is another one with beds: free vertices come or go kilometres away. Where the vertex is the same it is 1.1, 0.6 and 3.6 m. The common depth power is not the cause. What is left to do: why the mesh changes far from a bed. Numbers in `backlog/claude/280/LEDGER.md`.
