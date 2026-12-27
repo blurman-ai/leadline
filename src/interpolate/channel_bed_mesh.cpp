@@ -76,7 +76,7 @@ private:
     if (known != nodeAt_.end())
     {
       const auto i = static_cast<std::size_t>(known->second);
-      if (known->second >= cache_.originalNodes && std::isfinite(target))
+      if (known->second >= cache_.fixedNodes && std::isfinite(target))
       {
         cache_.bedTarget[i] = target; // a free node of the density field; a charted one keeps its depth
         cache_.bedMost[i] = bed.most[at];
@@ -194,7 +194,7 @@ void clearLinks(const std::vector<ChannelBed> &beds, TensionOdtCache &cache)
         { return p != links[i].first && p != links[i].second && onSegment(links[i].first, links[i].second, p); });
   };
   CdtInput &in = cache.input;
-  auto kept = static_cast<std::size_t>(cache.originalNodes);
+  auto kept = static_cast<std::size_t>(cache.fixedNodes);
   for (std::size_t i = kept; i < in.nodes.size(); ++i)
   {
     if (!splits(in.nodes[i]))

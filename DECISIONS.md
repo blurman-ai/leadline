@@ -3,6 +3,17 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-27 — A long side of an isobath gets vertices beside fine cells (#301)
+
+**Decision.** The mesh may put a vertex in the middle of a side of a charted isobath, if the side is longer than two of the cells that
+grow from the thin triangle beside it. The vertex has the depth of the line and is held with it; the line stays where it is, to one step
+of the integer grid. It is not counted as a point of the chart.
+
+**Source.** J. Ruppert (1995), *J. Algorithms* 18(3):548-585; J. R. Shewchuk (2002), *Computational Geometry* 22(1-3):21-74: a segment
+that keeps a circumcentre away is split in its middle.
+
+**Why.** Long thin triangles on such sides gave rows of teeth in computed isobaths. Numbers and cost: `backlog/completed/301_*`.
+
 ## 2026-12-27 — The slope at an isobath fades across the strip beside it (#298)
 
 **Decision.** The spring between a charted isobath and a mesh vertex beside it aims at the cubic of Fritsch and Carlson: it leaves

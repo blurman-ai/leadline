@@ -99,7 +99,8 @@ struct TensionSurfaceParams
 
 struct TensionSurfaceStats
 {
-  int originalNodes = 0;
+  int originalNodes = 0; // of the chart, numbered first
+  int fixedNodes = 0;    // those and the vertices put on charted lines after them (#301)
   int freeNodes = 0;
   double curvedExtremaWorstM = 0.0; // #288 how far the worst of the next line stands out
   int curvedExtremaLeft = 0;        // #288 faces with a hollow or a hill of the patches that no round took out
@@ -157,7 +158,8 @@ struct TensionOdtCache
   std::vector<double> bedMost;      // #262: deepest the soundings near that node allow; as long as bedTarget
   std::vector<double> nodeSpacingM; // #288 M1/M2/Step 4: local chart-object spacing D(x) per node (world m)
   int chartedConstraints = -1;      // #258: input.constraints of the chart, before those of beds; -1 without beds
-  int originalNodes = 0;
+  int originalNodes = 0;            // of the chart, numbered first
+  int fixedNodes = 0;               // those and the vertices put on charted lines after them (#301)
   int freeNodes = 0;
   int wallNodes = 0;
 };

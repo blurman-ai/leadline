@@ -67,6 +67,25 @@ SparseChart bankChart()
   return chart;
 }
 
+// Two isobaths 15 m apart: one of a single side 1 km long, the other with a vertex every 5 m.
+SparseChart longSideBesideFineIsobath()
+{
+  SparseChart chart = planeChart();
+  const Quantizer q = quantizerFromChart(chart);
+  chart.soundings.erase(std::remove_if(chart.soundings.begin(), chart.soundings.end(), [&q](const Sounding &s)
+                                       { return std::abs(q.toWorldY(s.pos.y) - kMiddleM) < 0.5 * kSpacingM; }),
+                        chart.soundings.end());
+  const double from = kMiddleM - 500.0;
+  chart.contours.push_back(Contour{40.0, {{q.toGrid(from, kMiddleM), q.toGrid(from + 1000.0, kMiddleM)}}});
+  std::vector<Segment> fine;
+  for (int k = 0; k < 200; ++k)
+  {
+    fine.push_back({q.toGrid(from + 5.0 * k, kMiddleM + 15.0), q.toGrid(from + 5.0 * (k + 1), kMiddleM + 15.0)});
+  }
+  chart.contours.push_back(Contour{41.0, fine});
+  return chart;
+}
+
 struct MeshOnChart
 {
   std::vector<std::array<double, 2>> nodes;
@@ -184,4 +203,26 @@ LL_TEST(mesh_has_no_long_edges_on_the_rim)
   const double usual = inside[inside.size() / 2];
   std::printf("    longest edge on the rim %.0f m, the usual one inside %.0f m\n", longest, usual);
   CHECK(longest <= 1.5 * kSpacingM); // it was 1.1 km: the rim of a triangulation is not quite convex
+}
+
+// #301: a side that is long beside fine cells holds thin triangles, so it gets vertices of its own.
+LL_TEST(mesh_puts_vertices_on_a_long_side_of_an_isobath_and_leaves_it_in_place)
+{
+  const SparseChart chart = longSideBesideFineIsobath();
+  const Quantizer q = quantizerFromChart(chart);
+  const CdtInput in = cdtInputFromChart(chart);
+  const TinField base = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  const TensionOdtCache mesh = prepareTensionMesh(base, in, chart, classifyChart(base, chart));
+  CHECK(mesh.originalNodes == static_cast<int>(in.nodes.size())); // a vertex of ours is no point of the chart
+  const int added = mesh.fixedNodes - mesh.originalNodes;
+  std::printf("    vertices on the long side: %d\n", added);
+  REQUIRE(added >= 8);
+  CHECK(mesh.input.constraints.size() == in.constraints.size() + static_cast<std::size_t>(added));
+  for (std::size_t i = in.nodes.size(); i < static_cast<std::size_t>(mesh.fixedNodes); ++i)
+  {
+    const Point p = mesh.input.nodes[i];
+    CHECK(p.y == q.toGrid(kMiddleM, kMiddleM).y);
+    CHECK(std::abs(q.toWorldX(p.x) - kMiddleM) < 500.0);
+    CHECK(mesh.input.depth[i] == 40.0);
+  }
 }

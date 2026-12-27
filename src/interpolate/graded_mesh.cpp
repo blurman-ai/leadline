@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <optional>
 #include <set>
 #include <utility>
@@ -28,6 +29,7 @@ constexpr double kGrading = 0.25;            // growth of the cell per metre of 
 constexpr double kMaxRadius = 0.75;          // circumradius by cell size; 0.577 is equilateral
 constexpr double kMaxRadiusEdge = 1.4142136; // circumradius by shortest edge: no angle under 20.7 degrees
 constexpr double kSegmentClearance = 0.35;   // of the cell or the segment, whichever is shorter
+constexpr double kLongSegment = 2.0;         // by the cell that grows from the thin triangle to it
 constexpr int kMaxRounds = 24;
 constexpr std::size_t kWorthwhile = 100; // a round that adds less than one vertex in so many is the last
 
@@ -120,7 +122,8 @@ class GradedMesher
 public:
   explicit GradedMesher(const GradedMeshInput &in)
       : in_(in), q_(*in.quant), baseDcel_(buildDcel(in.baseTin->ct)), nodes_(in.base->nodes),
-        baseFace_(in.base->nodes.size(), -1), taken_(strip_detail::nodeKeySet(in.base->nodes))
+        baseFace_(in.base->nodes.size(), -1), constraints_(in.base->constraints), charted_(in.base->nodes.size(), -1),
+        taken_(strip_detail::nodeKeySet(in.base->nodes))
   {
     for (std::size_t f = 0; f < in.baseTin->ct.mesh.triangles.size(); ++f)
     {
@@ -141,7 +144,7 @@ public:
     }
   }
 
-  std::vector<GradedVertex> run()
+  GradedMesh run()
   {
     splitRim();
     int rounds = 0;
@@ -149,13 +152,16 @@ public:
     {
       ++rounds;
     }
-    std::vector<GradedVertex> out;
+    GradedMesh out;
     for (std::size_t i = in_.base->nodes.size(); i < nodes_.size(); ++i)
     {
-      out.push_back({nodes_[i], baseFace_[i]});
+      (charted_[i] < 0 ? out.free : out.onLines).push_back({nodes_[i], baseFace_[i], charted_[i]});
     }
-    sortByPlace(out);
-    LL_LOG("MESH", "fine_places=%zu vertices=%zu rounds=%d", fine_.size(), out.size(), rounds);
+    sortByPlace(out.free);
+    sortByPlace(out.onLines);
+    out.constraints = renumbered(out.onLines);
+    LL_LOG("MESH", "fine_places=%zu vertices=%zu on_lines=%zu rounds=%d", fine_.size(), out.free.size(),
+           out.onLines.size(), rounds);
     return out;
   }
 
@@ -165,6 +171,28 @@ private:
   bool full() const
   {
     return in_.maxVertices > 0 && nodes_.size() >= in_.base->nodes.size() + static_cast<std::size_t>(in_.maxVertices);
+  }
+
+  // The constraints, with the vertices on lines numbered in the order of `onLines` after the charted nodes.
+  std::vector<ConstraintSegment> renumbered(const std::vector<GradedVertex> &onLines) const
+  {
+    std::map<std::pair<std::int64_t, std::int64_t>, int> number;
+    for (const GradedVertex &v : onLines)
+    {
+      number.emplace(placeOf(v.pos), static_cast<int>(in_.base->nodes.size() + number.size()));
+    }
+    const auto of = [&](int node)
+    {
+      const auto i = static_cast<std::size_t>(node);
+      return charted_[i] < 0 ? node : number.at(placeOf(nodes_[i]));
+    };
+    std::vector<ConstraintSegment> out = constraints_;
+    for (ConstraintSegment &c : out)
+    {
+      c.u = of(c.u);
+      c.v = of(c.v);
+    }
+    return out;
   }
 
   // The cell that the fine places allow; `best` is the size without them.
@@ -254,6 +282,7 @@ private:
     nodes_.push_back(p);
     baseFace_.push_back(face);
     cellM_.push_back(cellAt(p, face));
+    charted_.push_back(-1);
     return true;
   }
 
@@ -262,7 +291,15 @@ private:
     ConstrainedTriangulation ct;
     Dcel dcel;
     std::vector<char> claimed;
-    std::vector<int> stamp; // the face was looked at for this wish
+    std::vector<int> stamp;                                           // the face was looked at for this wish
+    std::map<std::pair<int, int>, std::vector<std::size_t>> segments; // constraints by their ends
+  };
+
+  // Where a vertex may go: the faces it would replace, or else the half-edge that is in its way, if one is.
+  struct Site
+  {
+    std::vector<int> cavity;
+    int barrier = -1;
   };
 
   Vec2 cornerOf(const Round &r, int he) const { return worldOf(r.dcel.halfEdges[static_cast<std::size_t>(he)].origin); }
@@ -293,7 +330,7 @@ private:
   }
 
   // Walk from the wishing triangle to its circumcentre; -1 where a charted line or the rim is in the way.
-  int walkTo(const Round &r, int face, const Point &p) const
+  int walkTo(const Round &r, int face, const Point &p, int &barrier) const
   {
     for (std::size_t step = 0; step < 200; ++step)
     {
@@ -314,6 +351,7 @@ private:
       const HalfEdge &e = r.dcel.halfEdges[static_cast<std::size_t>(cross)];
       if (isBarrier(e))
       {
+        barrier = cross;
         return -1;
       }
       face = r.dcel.halfEdges[static_cast<std::size_t>(e.twin)].face;
@@ -338,7 +376,7 @@ private:
 
   // The faces a vertex at `p` would replace. Empty when one of them is spoken for in this round, or when the vertex
   // would come too near a charted line.
-  std::vector<int> cavityOf(Round &r, int face, const Vec2 &p, const Wish &w) const
+  std::vector<int> cavityOf(Round &r, int face, const Vec2 &p, const Wish &w, int &barrier) const
   {
     std::vector<int> cavity{face};
     r.stamp[static_cast<std::size_t>(face)] = w.face;
@@ -348,8 +386,13 @@ private:
       for (int he = 3 * f; he < 3 * f + 3; ++he)
       {
         const HalfEdge &e = r.dcel.halfEdges[static_cast<std::size_t>(he)];
-        if (r.claimed[static_cast<std::size_t>(f)] != 0 || (isBarrier(e) && crowds(r, he, p, w.cellM)))
+        if (r.claimed[static_cast<std::size_t>(f)] != 0)
         {
+          return {};
+        }
+        if (isBarrier(e) && crowds(r, he, p, w.cellM))
+        {
+          barrier = he;
           return {};
         }
         const int next = isBarrier(e) ? f : r.dcel.halfEdges[static_cast<std::size_t>(e.twin)].face;
@@ -363,6 +406,120 @@ private:
     return cavity;
   }
 
+  Site siteOf(Round &r, const Wish &w, const Point &p, const Vec2 &centre) const
+  {
+    Site out;
+    const int face = walkTo(r, w.face, p, out.barrier);
+    if (face >= 0)
+    {
+      out.cavity = cavityOf(r, face, centre, w, out.barrier);
+    }
+    return out;
+  }
+
+  // A segment of an isobath in open water. The shore is not one: the land beside it has the charted edge.
+  bool isIsobath(const Round &r, const HalfEdge &e, int to) const
+  {
+    const auto dry = [&](int face)
+    {
+      const Triangle &t = r.ct.mesh.triangles[static_cast<std::size_t>(face)];
+      const Point &a = nodes_[static_cast<std::size_t>(t.a)];
+      const Point &b = nodes_[static_cast<std::size_t>(t.b)];
+      const Point &c = nodes_[static_cast<std::size_t>(t.c)];
+      const int at = locateFace(baseDcel_, {(a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3},
+                                baseFace_[static_cast<std::size_t>(std::max({t.a, t.b, t.c}))]);
+      return at < 0 || (*in_.land)[static_cast<std::size_t>(at)];
+    };
+    return e.constrained && !e.wall && e.twin >= 0 && depthOf(e.origin) == depthOf(to) && !dry(e.face) &&
+           !dry(r.dcel.halfEdges[static_cast<std::size_t>(e.twin)].face);
+  }
+
+  int chartedOf(int node) const
+  {
+    const int c = charted_[static_cast<std::size_t>(node)];
+    return c < 0 ? node : c;
+  }
+  double depthOf(int node) const { return in_.base->depth[static_cast<std::size_t>(chartedOf(node))]; }
+
+  // Rounded to the grid the middle may lie beside the segment: the corners across must stay on their sides of both
+  // halves.
+  bool keepsSides(const Round &r, int he, const Point &mid) const
+  {
+    const auto across = [&](int h)
+    {
+      const HalfEdge &e = r.dcel.halfEdges[static_cast<std::size_t>(h)];
+      const Point &a = nodes_[static_cast<std::size_t>(e.origin)];
+      const Point &b = nodes_[static_cast<std::size_t>(halfEdgeDest(r.dcel, h))];
+      const Point &c = nodes_[static_cast<std::size_t>(halfEdgeDest(r.dcel, e.next))];
+      return orient2d(a, mid, c) > 0 && orient2d(mid, b, c) > 0;
+    };
+    return across(he) && across(r.dcel.halfEdges[static_cast<std::size_t>(he)].twin);
+  }
+
+  bool onChart(int node) const
+  {
+    return static_cast<std::size_t>(node) < in_.base->nodes.size() || charted_[static_cast<std::size_t>(node)] >= 0;
+  }
+
+  // The size to which the cells grow from the shortest side of the wishing triangle on the way to the segment. No size
+  // where that side only leads from one charted object to another, as two lines side by side have no cells between
+  // them, nor where the cells are about as large as the place asks for.
+  double cellAtSegment(const Round &r, int he, const Wish &w) const
+  {
+    int from = -1;
+    int to = -1;
+    double shortest = std::numeric_limits<double>::infinity();
+    for (int side = 3 * w.face; side < 3 * w.face + 3; ++side)
+    {
+      const double length = distance(cornerOf(r, side), worldOf(halfEdgeDest(r.dcel, side)));
+      if (length < shortest)
+      {
+        shortest = length;
+        from = r.dcel.halfEdges[static_cast<std::size_t>(side)].origin;
+        to = halfEdgeDest(r.dcel, side);
+      }
+    }
+    if (from < 0 || (onChart(from) && onChart(to) && r.segments.count(std::minmax(from, to)) == 0))
+    {
+      return std::numeric_limits<double>::infinity();
+    }
+    const Vec2 a = worldOf(from);
+    const Vec2 b = worldOf(to);
+    const double cell = shortest + kGrading * distanceToSegment({0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])},
+                                                                cornerOf(r, he), worldOf(halfEdgeDest(r.dcel, he)));
+    return kLongSegment * cell < w.cellM ? cell : std::numeric_limits<double>::infinity();
+  }
+
+  bool splitSegment(Round &r, int he, const Wish &w)
+  {
+    const HalfEdge &e = r.dcel.halfEdges[static_cast<std::size_t>(he)];
+    const int to = halfEdgeDest(r.dcel, he);
+    const auto known = r.segments.find(std::minmax(e.origin, to));
+    if (known == r.segments.end() ||
+        distance(worldOf(e.origin), worldOf(to)) <= kLongSegment * cellAtSegment(r, he, w) || !isIsobath(r, e, to))
+    {
+      return false;
+    }
+    const int across = r.dcel.halfEdges[static_cast<std::size_t>(e.twin)].face;
+    const Point &a = nodes_[static_cast<std::size_t>(e.origin)];
+    const Point &b = nodes_[static_cast<std::size_t>(to)];
+    const Point mid{a.x + (b.x - a.x) / 2, a.y + (b.y - a.y) / 2};
+    if (r.claimed[static_cast<std::size_t>(e.face)] != 0 || r.claimed[static_cast<std::size_t>(across)] != 0 ||
+        !keepsSides(r, he, mid) || !add(mid, baseFace_[static_cast<std::size_t>(e.origin)]))
+    {
+      return false;
+    }
+    const int added = static_cast<int>(nodes_.size()) - 1;
+    charted_.back() = chartedOf(e.origin);
+    for (const std::size_t i : known->second)
+    {
+      constraints_.push_back({added, constraints_[i].v, constraints_[i].wall});
+      constraints_[i].v = added;
+    }
+    r.claimed[static_cast<std::size_t>(e.face)] = r.claimed[static_cast<std::size_t>(across)] = 1;
+    return true;
+  }
+
   bool grant(Round &r, const Wish &w)
   {
     const Circle c = circumcircle(cornerOf(r, 3 * w.face), cornerOf(r, 3 * w.face + 1), cornerOf(r, 3 * w.face + 2));
@@ -371,14 +528,17 @@ private:
       return false;
     }
     const Point p = q_.toGrid(c.centre[0], c.centre[1]);
-    const int face = walkTo(r, w.face, p);
-    const std::vector<int> cavity = face < 0 ? std::vector<int>{} : cavityOf(r, face, c.centre, w);
+    const Site site = siteOf(r, w, p, c.centre);
+    if (site.barrier >= 0)
+    {
+      return splitSegment(r, site.barrier, w);
+    }
     const Triangle &t = r.ct.mesh.triangles[static_cast<std::size_t>(w.face)];
-    if (cavity.empty() || !add(p, baseFace_[static_cast<std::size_t>(std::max({t.a, t.b, t.c}))]))
+    if (site.cavity.empty() || !add(p, baseFace_[static_cast<std::size_t>(std::max({t.a, t.b, t.c}))]))
     {
       return false;
     }
-    for (const int f : cavity)
+    for (const int f : site.cavity)
     {
       r.claimed[static_cast<std::size_t>(f)] = 1;
     }
@@ -388,7 +548,11 @@ private:
   bool refineOnce()
   {
     Round r;
-    r.ct = delaunayConstrained(nodes_, in_.base->constraints);
+    r.ct = delaunayConstrained(nodes_, constraints_);
+    for (std::size_t i = 0; i < constraints_.size(); ++i)
+    {
+      r.segments[std::minmax(constraints_[i].u, constraints_[i].v)].push_back(i);
+    }
     r.dcel = buildDcel(r.ct);
     const std::size_t faces = r.ct.mesh.triangles.size();
     r.claimed.assign(faces, 0);
@@ -418,15 +582,17 @@ private:
   std::vector<Point> nodes_;
   std::vector<int> baseFace_;
   std::vector<double> cellM_; // the cell wanted at each node
+  std::vector<ConstraintSegment> constraints_;
+  std::vector<int> charted_; // for a vertex on a charted line a charted node of the line, else -1
   std::set<std::pair<std::int64_t, std::int64_t>> taken_;
   std::vector<FineSpot> fine_;
 };
 
 } // namespace
 
-std::vector<GradedVertex> gradedMeshVertices(const GradedMeshInput &in)
+GradedMesh gradedMesh(const GradedMeshInput &in)
 {
-  return in.baseTin->ct.mesh.triangles.empty() ? std::vector<GradedVertex>{} : GradedMesher(in).run();
+  return in.baseTin->ct.mesh.triangles.empty() ? GradedMesh{{}, {}, in.base->constraints} : GradedMesher(in).run();
 }
 
 } // namespace leadline

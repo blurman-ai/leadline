@@ -426,7 +426,7 @@ LL_TEST(channel_bed_is_no_deeper_than_the_soundings_next_to_it)
   const TensionSurfaceResult solved = solveTensionSurface(cache, base, chart, classifyChart(base, chart), params);
   CHECK(cache.input.wallNode.size() == cache.input.nodes.size());
   int onBed = 0;
-  for (auto i = static_cast<std::size_t>(cache.originalNodes); i < cache.bedMost.size(); ++i)
+  for (auto i = static_cast<std::size_t>(cache.fixedNodes); i < cache.bedMost.size(); ++i)
   {
     if (std::isfinite(cache.bedMost[i]))
     {
@@ -817,6 +817,7 @@ TensionOdtCache squareWithLine(Point free)
   cache.input.depth = {5.0, 5.0, 1.0, 1.0, 2.0};
   cache.input.constraints = {{0, 1, false}};
   cache.originalNodes = 4;
+  cache.fixedNodes = 4;
   cache.freeNodes = 1;
   return cache;
 }

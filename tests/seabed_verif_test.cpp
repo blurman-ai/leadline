@@ -344,7 +344,8 @@ LL_TEST(verif_blind_pit_tension_continues_slope_downward)
   CHECK(surface.tensionStats.nonP1FreeNodes > 0);
   REQUIRE(surface.heightEvidence.size() == surface.input.nodes.size());
   int derivativeEvidence = 0;
-  for (std::size_t i = static_cast<std::size_t>(surface.originalNodeCount); i < surface.heightEvidence.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(surface.tensionStats.fixedNodes); i < surface.heightEvidence.size();
+       ++i)
   {
     CHECK((surface.heightEvidence[i] & height_evidence::kTensionSpline) != 0);
     derivativeEvidence += (surface.heightEvidence[i] & height_evidence::kClosedContourDerivative) != 0 ? 1 : 0;

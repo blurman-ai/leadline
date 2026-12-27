@@ -295,7 +295,7 @@ LL_TEST(tension_surface_p4_harbour_quay_wall_berth)
   // Berth free nodes inside [0..400] x [10..70] must hold deep berth depth (>= 10 m) right up to quay wall.
   int berthNodes = 0;
   double minBerthZ = 1e9;
-  for (std::size_t i = static_cast<std::size_t>(r.stats.originalNodes); i < r.input.nodes.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(r.stats.fixedNodes); i < r.input.nodes.size(); ++i)
   {
     const Point pt = r.input.nodes[i];
     if (pt.x > 50 && pt.x < 350 && pt.y > 10 && pt.y < 70)
@@ -366,7 +366,7 @@ LL_TEST(tension_surface_p9_river_bend_opposite_sign_to_p3)
   // Near the concave bend apex (x in [140..260], y in [-50..80]), river cut-bank must be deeper than open-coast bay.
   double sumCoast = 0.0, sumRiver = 0.0;
   int nApex = 0;
-  for (std::size_t i = static_cast<std::size_t>(rCoast.stats.originalNodes); i < rCoast.input.nodes.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(rCoast.stats.fixedNodes); i < rCoast.input.nodes.size(); ++i)
   {
     const Point pt = rCoast.input.nodes[i];
     if (pt.x >= 140 && pt.x <= 260 && pt.y >= -50 && pt.y <= 80)
@@ -415,7 +415,7 @@ LL_TEST(tension_surface_keeps_a_sloping_plane)
   const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
   double worst = 0.0;
   int inside = 0;
-  for (std::size_t i = static_cast<std::size_t>(r.stats.originalNodes); i < r.input.nodes.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(r.stats.fixedNodes); i < r.input.nodes.size(); ++i)
   {
     const Point n = r.input.nodes[i];
     if (n.y > 10000 && n.y < 50000) // away from the edge of the data (#294)
@@ -457,7 +457,7 @@ LL_TEST(tension_surface_slope_at_a_line_does_not_press_down_the_strip_beside_it)
   REQUIRE(sprung.input.nodes == spline.input.nodes);
   double pressed = -1e9;
   int inside = 0;
-  for (std::size_t i = static_cast<std::size_t>(sprung.stats.originalNodes); i < sprung.input.nodes.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(sprung.stats.fixedNodes); i < sprung.input.nodes.size(); ++i)
   {
     const Point n = sprung.input.nodes[i];
     if (n.x > 0 && n.x < 3000 && n.y > 10000 && n.y < 50000) // away from the edge of the data (#294)
@@ -561,7 +561,7 @@ LL_TEST(tension_surface_flat_face_at_contour_level_does_not_spike)
   // Free vertices inside the flat 20 m bay mouth (x in [110..190], y in [-35..0]) must deepen > 20.5 m.
   int bayNodes = 0;
   double maxBayZ = 0.0;
-  for (std::size_t i = static_cast<std::size_t>(r.stats.originalNodes); i < r.input.nodes.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(r.stats.fixedNodes); i < r.input.nodes.size(); ++i)
   {
     const Point pt = r.input.nodes[i];
     if (pt.x >= 110 && pt.x <= 190 && pt.y >= -35 && pt.y <= 0)
@@ -780,7 +780,7 @@ namespace
 double maxDeviationNear(const TensionSurfaceResult &r, const std::vector<Point> &pins, double level, double radiusM)
 {
   double worst = 0.0;
-  for (std::size_t i = static_cast<std::size_t>(r.stats.originalNodes); i < r.input.nodes.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(r.stats.fixedNodes); i < r.input.nodes.size(); ++i)
   {
     for (const Point &pin : pins)
     {
@@ -896,7 +896,7 @@ LL_TEST(tension_surface_scale_field_is_opt_in_deterministic_and_answer_free)
   // field w(x). The field is computed from baseTin P1 at the node, so its min/median/max stay identical.
   p.tensionFieldC = 0.07;
   TensionOdtCache mutated = cache;
-  for (std::size_t i = static_cast<std::size_t>(cache.originalNodes); i < mutated.input.depth.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(cache.fixedNodes); i < mutated.input.depth.size(); ++i)
   {
     mutated.input.depth[i] += 2.0;
   }
@@ -938,7 +938,7 @@ LL_TEST(tension_surface_bracket_deviation_is_opt_in_and_bounds_departure)
   const Dcel dcel = buildDcel(baseTin.ct);
   int hint = 0;
   int checked = 0;
-  for (std::size_t i = static_cast<std::size_t>(on.stats.originalNodes); i < on.input.depth.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(on.stats.fixedNodes); i < on.input.depth.size(); ++i)
   {
     const int f = locateFace(dcel, on.input.nodes[i], hint);
     if (f < 0)
@@ -1143,7 +1143,7 @@ LL_TEST(tension_surface_empty_pocket_flat_is_opt_in_no_invented_crest)
   {
     double sum = 0.0;
     int cnt = 0;
-    for (std::size_t i = static_cast<std::size_t>(r.stats.originalNodes); i < r.input.nodes.size(); ++i)
+    for (std::size_t i = static_cast<std::size_t>(r.stats.fixedNodes); i < r.input.nodes.size(); ++i)
     {
       const double dx = static_cast<double>(r.input.nodes[i].x) - 300.0;
       const double dy = static_cast<double>(r.input.nodes[i].y) - 400.0;

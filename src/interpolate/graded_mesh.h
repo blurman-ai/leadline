@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "cdt.h"
 #include "point.h"
 
 namespace leadline
@@ -36,10 +37,19 @@ struct GradedVertex
 {
   Point pos;
   int baseFace = -1; // face of baseTin that holds it
+  int charted = -1;  // for a vertex on a charted line: a charted node of that line, which tells its depth
 };
 
-// Circumcentres of triangles that are too large for their place or too thin (Ruppert
-// 1995; Shewchuk 2002), until none is left that a vertex can mend. Charted segments are never split. Deterministic.
-[[nodiscard]] std::vector<GradedVertex> gradedMeshVertices(const GradedMeshInput &in);
+struct GradedMesh
+{
+  std::vector<GradedVertex> onLines;          // numbered after the charted nodes
+  std::vector<GradedVertex> free;             // numbered after those
+  std::vector<ConstraintSegment> constraints; // of the chart, a segment with vertices on it in pieces
+};
+
+// Circumcentres of triangles that are too large for their place or too thin, until none is left that a vertex can
+// mend. A segment of a charted isobath that keeps such a vertex away, and is longer than two of the cells that ask for
+// it, gets a vertex in its middle instead (Ruppert 1995; Shewchuk 2002): the line stays where it is. Deterministic.
+[[nodiscard]] GradedMesh gradedMesh(const GradedMeshInput &in);
 
 } // namespace leadline

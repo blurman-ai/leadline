@@ -1025,7 +1025,7 @@ FcSlopes fcSlopesOf(const FcPenaltyInput &x)
 {
   FcSlopes s;
   s.cs = computeContourSlopes(*x.g, *x.in, *x.q, *x.zWork);
-  s.object = chartObjectsOf(*x.in, x.stats->originalNodes);
+  s.object = chartObjectsOf(*x.in, x.stats->fixedNodes);
   s.near = nearObjectsOf(x, s.object);
   if (std::abs(x.params->planCurvGain) > 1e-9)
   {
@@ -1463,7 +1463,7 @@ void applyOneBankLift(const GeomorphCtx &gctx, const CotanGraph &g, const BankLi
   const std::int64_t y0 = std::min({bv[t.a].y, bv[t.b].y, bv[t.c].y});
   const std::int64_t y1 = std::max({bv[t.a].y, bv[t.b].y, bv[t.c].y});
   const double invL2 = 1.0 / std::max(1.0, g.medianEdgeM * g.medianEdgeM);
-  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.nodes.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(out.stats.fixedNodes); i < out.input.nodes.size(); ++i)
   {
     const Point &pt = out.input.nodes[i];
     if (pt.x < x0 || pt.x > x1 || pt.y < y0 || pt.y > y1 || !strictlyInsideTriangle(bv[t.a], bv[t.b], bv[t.c], pt))
@@ -1668,7 +1668,7 @@ void addClosedContourGuidance(const GeomorphCtx &gctx, const CotanGraph &g, Tens
   // #227 emptyPocketFlat replaces the derivative-continuation dome wholesale: every closed ring with
   // no interior chart evidence is read as a plateau at its level, regardless of exterior slope votes.
   const ClosedContourGuidance guide = detectClosedContourGuidance(
-      ClosedContourScan{gctx.baseTin, gctx.chart, gctx.q, &out.input, out.stats.originalNodes, p.emptyPocketFlat});
+      ClosedContourScan{gctx.baseTin, gctx.chart, gctx.q, &out.input, out.stats.fixedNodes, p.emptyPocketFlat});
   out.stats.closedContourPockets = guide.pockets;
   out.stats.closedContourNodes = guide.nodes;
   if (guide.nodes == 0)
@@ -1718,7 +1718,7 @@ std::vector<bool> hingeMaskOf(const GeomorphCtx &gctx, TensionSurfaceResult &out
   }
   const ContourHingeParams hinge{p.contourKinkHinges, p.contourHingeKinkRatio};
   std::vector<bool> mask = contourHingeMask(out.input, *gctx.baseTin, *gctx.q, hinge);
-  out.stats.hingeReleasedVertices = countReleasedHinges(mask, out.input, out.stats.originalNodes);
+  out.stats.hingeReleasedVertices = countReleasedHinges(mask, out.input, out.stats.fixedNodes);
   // #258: a bed with a depth is a breakline: the slope may change across it (Hutchinson 1989, stream lines). Without
   // the hinge the spline overshoots between the bed and the walls.
   for (std::size_t i = 0; gctx.bedTarget != nullptr && i < gctx.bedTarget->size(); ++i)
@@ -1965,10 +1965,10 @@ void buildFlatSoundingBoost(const GeomorphCtx &gctx, const FlatBoostRun &run)
   ctx.nodes = &run.in->nodes;
   ctx.ll = run.ll;
   ctx.nodeAt = &nodeAt;
-  ctx.firstFree = static_cast<std::size_t>(run.stats->originalNodes);
+  ctx.firstFree = static_cast<std::size_t>(run.stats->fixedNodes);
   ctx.gain = gctx.params->flatSoundingTension;
   boostFlatSoundings(gctx, ctx, base.mesh.vertices, *run.boost, *run.stats);
-  for (std::size_t j = static_cast<std::size_t>(run.stats->originalNodes); j < run.boost->size(); ++j)
+  for (std::size_t j = static_cast<std::size_t>(run.stats->fixedNodes); j < run.boost->size(); ++j)
   {
     run.stats->flatSoundingNodes += (*run.boost)[j] > 1.0 ? 1 : 0;
   }
@@ -2033,11 +2033,11 @@ void measureTensionField(const TensionFieldCtx &ctx, std::vector<double> &length
   const double fallback = std::max(1.0, ctx.params->tensionScale * ctx.medianEdgeM);
   lengths.assign(ctx.nodes->size(), fallback);
   std::vector<double> freeLens;
-  freeLens.reserve(ctx.nodes->size() - static_cast<std::size_t>(stats.originalNodes));
+  freeLens.reserve(ctx.nodes->size() - static_cast<std::size_t>(stats.fixedNodes));
   for (std::size_t i = 0; i < ctx.nodes->size(); ++i)
   {
     const double lt = localTensionLengthM(ctx, (*ctx.nodes)[i], (*ctx.zChart)[i]);
-    const bool freeNode = i >= static_cast<std::size_t>(stats.originalNodes);
+    const bool freeNode = i >= static_cast<std::size_t>(stats.fixedNodes);
     if (lt > 0.0)
     {
       lengths[i] = lt;
@@ -2132,7 +2132,7 @@ CotanGraph objectSpacingTensionGraph(const CotanGraph &g, const std::vector<doub
     const double d = i < nodeSpacingM.size() ? nodeSpacingM[i] : g.medianEdgeM;
     const double lt = std::max(1.0, tensionScale * d);
     coeff[i] = 1.0 / (lt * lt);
-    if (i >= static_cast<std::size_t>(stats.originalNodes))
+    if (i >= static_cast<std::size_t>(stats.fixedNodes))
     {
       lens.push_back(lt);
     }
@@ -2169,8 +2169,8 @@ SolvedSpline solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g,
   const double reportLt = out.stats.tensionFieldNodes > 0 ? out.stats.tensionFieldMedianM : scalarLt;
   reportTensionLength(p, g, reportLt);
   reportTensionField(p, out.stats);
-  const TensionSolveCfg cfg{terms.zeroCurv,          terms.diag, terms.rhs,  field ? &*field : nullptr,
-                            out.stats.originalNodes, epsHarm,    p.pcgIters, &out.stats.pcgHitCap};
+  const TensionSolveCfg cfg{terms.zeroCurv,       terms.diag, terms.rhs,  field ? &*field : nullptr,
+                            out.stats.fixedNodes, epsHarm,    p.pcgIters, &out.stats.pcgHitCap};
   out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
   return {{}, {}, std::move(field), epsHarm, h.effPower};
 }
@@ -2215,7 +2215,7 @@ SolvedSpline solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, con
   const std::vector<double> zReal = *h.zP1;
   const std::vector<double> &zP1 = *h.zP1;
   const double effPower = h.effPower;
-  const int origN = out.stats.originalNodes;
+  const int origN = out.stats.fixedNodes;
   const TensionSurfaceParams &p = *gctx.params;
   out.stats.usedDepthPower = effPower;
   transformPowerSpace(out.input.depth, zP1, origN, effPower, false);
@@ -2353,7 +2353,7 @@ std::vector<double> originalTinP1(const GeomorphCtx &gctx, const TensionSurfaceR
   const TinField water = waterReference(*gctx.baseTin, *gctx.chart);
   const Dcel dcel = buildDcel(gctx.baseTin->ct);
   int hint = 0;
-  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < z.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(out.stats.fixedNodes); i < z.size(); ++i)
   {
     const int inside = locateFace(dcel, out.input.nodes[i], hint);
     const int f = inside < 0 ? rimFaceBeside(dcel, out.input.nodes[i]) : inside;
@@ -2381,7 +2381,7 @@ void clampFreeDepths(const TensionSurfaceResult &out, const ClampPass &pass, Ten
                      std::vector<double> &depth)
 {
   const ClampCtx ctx{pass.levels, pass.depare, &stats, pass.boundDeviation};
-  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < depth.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(out.stats.fixedNodes); i < depth.size(); ++i)
   {
     const FreeClampTarget t{out.input.nodes[i], (*pass.zRef)[i], (*pass.trueP1)[i]};
     clampOneFreeVertex(t, ctx, depth[i]);
@@ -2397,7 +2397,7 @@ void clampFreeDepths(const TensionSurfaceResult &out, const ClampPass &pass, Ten
 // comparing against it misreports shape coverage).
 void auditFreeDepths(const std::vector<double> &trueP1, TensionSurfaceResult &out)
 {
-  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.depth.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(out.stats.fixedNodes); i < out.input.depth.size(); ++i)
   {
     if (std::abs(out.input.depth[i] - trueP1[i]) <= height_evidence::kCoplanarEpsM)
     {
@@ -2461,14 +2461,14 @@ LimiterBounds clampBounds(const TensionSurfaceResult &out, const ClampPass &pass
 std::vector<LimiterRole> limiterRoles(const GeomorphCtx &gctx, const TensionSurfaceResult &out)
 {
   std::vector<LimiterRole> role(out.input.nodes.size(), LimiterRole::Free);
-  std::fill(role.begin(), role.begin() + out.stats.originalNodes, LimiterRole::Sounding);
+  std::fill(role.begin(), role.begin() + out.stats.fixedNodes, LimiterRole::Sounding);
   for (const ConstraintSegment &c : out.input.constraints)
   {
     role[static_cast<std::size_t>(c.u)] = role[static_cast<std::size_t>(c.v)] = LimiterRole::Line;
   }
   for (std::size_t i = 0; gctx.bedTarget != nullptr && i < gctx.bedTarget->size(); ++i)
   {
-    if (static_cast<int>(i) >= out.stats.originalNodes && std::isfinite((*gctx.bedTarget)[i]))
+    if (static_cast<int>(i) >= out.stats.fixedNodes && std::isfinite((*gctx.bedTarget)[i]))
     {
       role[i] = LimiterRole::Bed;
     }
@@ -2621,9 +2621,8 @@ class BoundedSpline
 public:
   BoundedSpline(const CotanGraph &g, const SolvedSpline &s, const TensionSurfaceResult &out)
       : power_(std::abs(s.effPower - 1.0) > 1e-6 ? s.effPower : 1.0),
-        work_{
-            &g, s.field ? &*s.field : nullptr, &s.zeroCurv, &s.diagPen, out.stats.originalNodes, s.epsHarm, {}, {}, {},
-            {}},
+        work_{&g, s.field ? &*s.field : nullptr, &s.zeroCurv, &s.diagPen, out.stats.fixedNodes, s.epsHarm, {}, {}, {},
+              {}},
         spline_(raised(out.input.depth))
   {
     q_.apply = [this](const std::vector<double> &v, std::vector<double> &hv) { applyTensionH(work_, v, hv); };
@@ -2718,7 +2717,7 @@ std::vector<char> takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGr
 
 void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)
 {
-  const int origN = out.stats.originalNodes;
+  const int origN = out.stats.fixedNodes;
   const std::vector<double> trueP1 = originalTinP1(gctx, out);
   const std::vector<double> zP1 = out.input.depth;
   const TensionSurfaceParams &p = *gctx.params;
@@ -2780,7 +2779,7 @@ struct BedMesh
 std::vector<char> nodesOfBeds(std::size_t seedEnd, const TensionOdtCache &cache)
 {
   std::vector<char> used(cache.input.nodes.size(), 0);
-  std::fill(used.begin(), used.begin() + cache.originalNodes, 1);
+  std::fill(used.begin(), used.begin() + cache.fixedNodes, 1);
   std::fill(used.begin() + static_cast<std::ptrdiff_t>(seedEnd), used.end(), 1);
   for (const ConstraintSegment &c : cache.input.constraints)
   {
@@ -2825,7 +2824,7 @@ void referToBeds(std::size_t seedEnd, TensionOdtCache &cache)
   const BedMesh mesh = meshOfBeds(seedEnd, cache);
   const Dcel dcel = buildDcel(mesh.tin.ct);
   int hint = 0;
-  for (auto i = static_cast<std::size_t>(cache.originalNodes); i < seedEnd; ++i)
+  for (auto i = static_cast<std::size_t>(cache.fixedNodes); i < seedEnd; ++i)
   {
     const int face = mesh.at[i] < 0 ? locateFace(dcel, cache.input.nodes[i], hint) : -1;
     if (face < 0)
@@ -2834,7 +2833,7 @@ void referToBeds(std::size_t seedEnd, TensionOdtCache &cache)
     }
     hint = face;
     const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-    if (std::max({t.a, t.b, t.c}) >= cache.originalNodes) // the charted nodes come first in both
+    if (std::max({t.a, t.b, t.c}) >= cache.fixedNodes) // the charted nodes come first in both
     {
       // Deeper only: a bed also turns edges in the water beside it, and one from shore to shore is a new dam.
       cache.input.depth[i] = std::max(cache.input.depth[i], baryDepth(mesh.tin, face, cache.input.nodes[i]));
@@ -2852,11 +2851,12 @@ void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const Cha
   }
 }
 
-void enforceRuleM3(const SparseChart &chart, const CdtInput &baseIn, const Quantizer &q, TensionOdtCache &cache)
+void enforceRuleM3(const SparseChart &chart, const Quantizer &q, TensionOdtCache &cache)
 {
-  const std::vector<int> objId = labelChartObjects(baseIn);
+  std::vector<int> objId = labelChartObjects(cache.input);
+  objId.resize(static_cast<std::size_t>(cache.fixedNodes));
   const DirectObjectEdgeStats m3 = splitDirectObjectEdges(chart, q, objId, cache.input);
-  cache.freeNodes = static_cast<int>(cache.input.nodes.size()) - cache.originalNodes;
+  cache.freeNodes = static_cast<int>(cache.input.nodes.size()) - cache.fixedNodes;
   LL_LOG("M3", "split=%d rounds=%d rem_split=%d rem_constr=%d", m3.splitCount, m3.rounds, m3.remainingSplittable,
          m3.remainingConstrained);
 }
@@ -2888,13 +2888,24 @@ std::vector<FinePlace> placesOfForms(const ChartForms &forms, const TinField &ba
 // The vertices of the graded mesh, with the depth of the plain triangulation as a first guess (#288 M1/M2).
 void addGradedVertices(const GradedMeshInput &in, TensionOdtCache &cache)
 {
-  for (const GradedVertex &v : gradedMeshVertices(in))
+  const auto append = [&cache](const Point &p, double depth)
   {
-    cache.input.nodes.push_back(v.pos);
+    cache.input.nodes.push_back(p);
     cache.input.wallNode.push_back(false);
-    cache.input.depth.push_back(baryDepth(*in.baseTin, v.baseFace, v.pos));
+    cache.input.depth.push_back(depth);
+  };
+  GradedMesh mesh = gradedMesh(in);
+  for (const GradedVertex &v : mesh.onLines)
+  {
+    append(v.pos, in.base->depth[static_cast<std::size_t>(v.charted)]);
   }
-  cache.freeNodes = static_cast<int>(cache.input.nodes.size()) - cache.originalNodes;
+  cache.fixedNodes = static_cast<int>(cache.input.nodes.size());
+  cache.input.constraints = std::move(mesh.constraints);
+  for (const GradedVertex &v : mesh.free)
+  {
+    append(v.pos, baryDepth(*in.baseTin, v.baseFace, v.pos));
+  }
+  cache.freeNodes = static_cast<int>(cache.input.nodes.size()) - cache.fixedNodes;
 }
 
 // The spacing of the soundings at every vertex of the mesh, linear on the triangles of the chart.
@@ -2954,6 +2965,7 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &char
   cache.input = baseIn;
   cache.wallNodes = countWallNodes(cache.input);
   cache.originalNodes = static_cast<int>(baseIn.nodes.size());
+  cache.fixedNodes = cache.originalNodes;
   const Quantizer q = quantizerFromChart(chart);
   const std::vector<bool> baseLand = landFaceMask(baseTin, chart);
   const TinField water = waterReference(baseTin, chart);
@@ -2961,8 +2973,8 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &char
   addGradedVertices({&baseIn, &water, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
                      placesOfForms(forms, baseTin, spacing.atNodeM, params)},
                     cache);
-  odtRelocateFreeVertices(cache.input, cache.originalNodes, q, params.odtIters);
-  enforceRuleM3(chart, baseIn, q, cache);
+  odtRelocateFreeVertices(cache.input, cache.fixedNodes, q, params.odtIters);
+  enforceRuleM3(chart, q, cache);
   layChannelBeds(chart, baseTin, forms, params, cache);
   cache.nodeSpacingM = spacingAtNodes(baseTin, spacing, cache.input);
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
@@ -2991,7 +3003,7 @@ GeomorphCtx contextOf(const TensionOdtCache &cache, const TinField &baseTin, con
 std::vector<char> bedNodesOf(const TensionOdtCache &cache)
 {
   std::vector<char> out(cache.bedTarget.size(), 0);
-  for (auto n = static_cast<std::size_t>(cache.originalNodes); n < out.size(); ++n)
+  for (auto n = static_cast<std::size_t>(cache.fixedNodes); n < out.size(); ++n)
   {
     out[n] = std::isfinite(cache.bedTarget[n]) ? 1 : 0;
   }
@@ -3010,18 +3022,26 @@ void curveFacets(const SparseChart &chart, TensionSurfaceResult &out)
          s.extremaRounds, s.extremaLeft, s.extremaWorstM);
 }
 
+// The mesh with its first guess, before any solve.
+TensionSurfaceResult unsolvedSurface(const TensionOdtCache &cache)
+{
+  TensionSurfaceResult out;
+  out.input = cache.input;
+  out.tin = cache.initTin;
+  out.stats.originalNodes = cache.originalNodes;
+  out.stats.fixedNodes = cache.fixedNodes;
+  out.stats.freeNodes = cache.freeNodes;
+  out.stats.wallNodes = cache.wallNodes;
+  return out;
+}
+
 } // namespace
 
 TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const TinField &baseTin,
                                          const SparseChart &chart, const ChartForms &forms,
                                          const TensionSurfaceParams &params)
 {
-  TensionSurfaceResult out;
-  out.input = cache.input;
-  out.tin = cache.initTin;
-  out.stats.originalNodes = cache.originalNodes;
-  out.stats.freeNodes = cache.freeNodes;
-  out.stats.wallNodes = cache.wallNodes;
+  TensionSurfaceResult out = unsolvedSurface(cache);
   if (cache.freeNodes > 0)
   {
     const Quantizer q = quantizerFromChart(chart);
