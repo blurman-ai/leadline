@@ -10,6 +10,7 @@ namespace leadline
 
 struct CdtInput;
 struct TinField;
+struct Triangulation;
 class Quantizer;
 
 // A place where the form of the seabed bends, and the cell it asks for.
@@ -52,11 +53,13 @@ struct GradedMesh
 // it, gets a vertex in its middle instead (Ruppert 1995; Shewchuk 2002): the line stays where it is. Deterministic.
 [[nodiscard]] GradedMesh gradedMesh(const GradedMeshInput &in);
 
-// #302: the seabed bends where a held isobath ends in the water, because its last side has two depths (#300). The
-// computed isobaths turn there, in the gap between the end and the nearest charted line of another depth, so that gap
-// sets the cell. `formCellM` is the cell of a bank or a pit at every charted node, or empty: no places then. The cell
-// at an end is at least a third of it, and an end whose gap has no room for that asks for nothing.
-[[nodiscard]] std::vector<FinePlace> placesOfLineEnds(const CdtInput &chart, const CdtInput &held, const Quantizer &q,
-                                                      const std::vector<double> &formCellM);
+// #302: the seabed bends where a held isobath ends in the water: the chart ends it there, or its last side has two
+// depths
+// (#300). The computed isobaths turn in the gap between the end and the nearest charted line of another depth, so that
+// gap sets the cell. `mesh` is the triangulation of `held`; lines that end on its rim are cut by the chart and count
+// for nothing. `formCellM` is the cell of a bank or a pit at every charted node, or empty: no places then. The cell at
+// an end is at least a third of it, and an end whose gap has no room for that asks for nothing.
+[[nodiscard]] std::vector<FinePlace> placesOfLineEnds(const CdtInput &held, const Triangulation &mesh,
+                                                      const Quantizer &q, const std::vector<double> &formCellM);
 
 } // namespace leadline

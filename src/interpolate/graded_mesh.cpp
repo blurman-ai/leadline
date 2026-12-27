@@ -630,6 +630,29 @@ double gapBeside(const CdtInput &held, const Quantizer &q, std::size_t node)
   return best;
 }
 
+// The nodes on the outline of the triangulation, where lines end because the chart does.
+std::vector<char> rimNodes(const Triangulation &mesh)
+{
+  std::map<std::pair<int, int>, int> faces;
+  for (const Triangle &t : mesh.triangles)
+  {
+    for (const auto &[u, v] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
+    {
+      ++faces[std::minmax(u, v)];
+    }
+  }
+  std::vector<char> out(mesh.vertices.size(), 0);
+  for (const auto &[ends, count] : faces)
+  {
+    if (count == 1)
+    {
+      out[static_cast<std::size_t>(ends.first)] = 1;
+      out[static_cast<std::size_t>(ends.second)] = 1;
+    }
+  }
+  return out;
+}
+
 std::vector<int> sidesAtNodes(const CdtInput &in)
 {
   std::vector<int> out(in.nodes.size(), 0);
@@ -643,15 +666,15 @@ std::vector<int> sidesAtNodes(const CdtInput &in)
 
 } // namespace
 
-std::vector<FinePlace> placesOfLineEnds(const CdtInput &chart, const CdtInput &held, const Quantizer &q,
+std::vector<FinePlace> placesOfLineEnds(const CdtInput &held, const Triangulation &mesh, const Quantizer &q,
                                         const std::vector<double> &formCellM)
 {
   std::vector<FinePlace> out;
-  const std::vector<int> before = sidesAtNodes(chart);
-  const std::vector<int> after = sidesAtNodes(held);
+  const std::vector<int> sides = sidesAtNodes(held);
+  const std::vector<char> rim = rimNodes(mesh);
   for (std::size_t i = 0; i < std::min(held.nodes.size(), formCellM.size()); ++i)
   {
-    if (after[i] != 1 || before[i] == 1 || !(held.depth[i] > 0.0))
+    if (sides[i] != 1 || rim[i] != 0 || !(held.depth[i] > 0.0))
     {
       continue;
     }

@@ -227,31 +227,47 @@ LL_TEST(mesh_puts_vertices_on_a_long_side_of_an_isobath_and_leaves_it_in_place)
   }
 }
 
-// #302: an isobath that ends in the water, 40 m off a deeper one, because its last side leads to a shallower line.
-LL_TEST(mesh_is_finer_where_a_held_isobath_ends)
+namespace
+{
+
+// Three isobaths side by side. The middle one ends in the water, 40 m off a deeper one; `sloped` adds a last side that
+// leads from there to the shallower one.
+SparseChart lineEndChart(bool sloped)
 {
   SparseChart chart = planeChart();
   const Quantizer q = quantizerFromChart(chart);
-  const auto line = [&](double level, double y, double from, double to)
+  const auto line = [&](double level, double y, double from)
   {
     std::vector<Segment> out;
-    for (double x = from; x < to - 1.0; x += 50.0)
+    for (double x = from; x < 1799.0; x += 50.0)
     {
       out.push_back({q.toGrid(x, y), q.toGrid(x + 50.0, y)});
     }
     chart.contours.push_back(Contour{level, out});
   };
-  chart.soundings.erase(std::remove_if(chart.soundings.begin(), chart.soundings.end(), [&q](const Sounding &s)
-                                       { return std::abs(q.toWorldY(s.pos.y) - kMiddleM) < 0.9 * kSpacingM; }),
-                        chart.soundings.end());
-  line(42.0, kMiddleM + 40.0, 200.0, 1800.0);
-  line(38.0, kMiddleM - 150.0, 200.0, 1800.0);
-  line(40.0, kMiddleM, kMiddleM, 1800.0);
-  const Point end = q.toGrid(kMiddleM, kMiddleM);
-  chart.contours.back().segments.push_back({end, q.toGrid(kMiddleM - 100.0, kMiddleM - 150.0)});
-  const MeshOnChart mesh = meshOf(chart);
-  const auto near =
-      std::count_if(mesh.nodes.begin(), mesh.nodes.end(), [](const auto &p) { return fromMiddle(p) < 45.0; });
-  std::printf("    vertices within 45 m of the end: %ld\n", static_cast<long>(near));
-  CHECK(near >= 12);
+  const auto near = [&q](const Sounding &s) { return std::abs(q.toWorldY(s.pos.y) - kMiddleM) < 0.9 * kSpacingM; };
+  chart.soundings.erase(std::remove_if(chart.soundings.begin(), chart.soundings.end(), near), chart.soundings.end());
+  line(42.0, kMiddleM + 40.0, 200.0);
+  line(38.0, kMiddleM - 150.0, 200.0);
+  line(40.0, kMiddleM, kMiddleM);
+  if (sloped)
+  {
+    chart.contours.back().segments.push_back(
+        {q.toGrid(kMiddleM, kMiddleM), q.toGrid(kMiddleM - 100.0, kMiddleM - 150.0)});
+  }
+  return chart;
+}
+
+} // namespace
+
+LL_TEST(mesh_is_finer_where_a_held_isobath_ends)
+{
+  for (const bool sloped : {true, false})
+  {
+    const MeshOnChart mesh = meshOf(lineEndChart(sloped));
+    const auto near =
+        std::count_if(mesh.nodes.begin(), mesh.nodes.end(), [](const auto &p) { return fromMiddle(p) < 45.0; });
+    std::printf("    vertices within 45 m of the end: %ld\n", static_cast<long>(near));
+    CHECK(near >= 12);
+  }
 }

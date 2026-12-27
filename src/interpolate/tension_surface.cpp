@@ -2991,10 +2991,10 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &char
   const TinField water = waterReference(baseTin, chart);
   const SoundingSpacing spacing = measureSoundingSpacing(baseTin, baseLand, labelChartObjects(baseIn), q);
   const std::vector<double> formCells = cellsOfForms(spacing.atNodeM, params);
-  addGradedVertices(
-      {&baseIn, &water, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
-       joined(placesOfForms(forms, baseTin, spacing.atNodeM, params), placesOfLineEnds(chartIn, baseIn, q, formCells))},
-      cache);
+  addGradedVertices({&baseIn, &water, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
+                     joined(placesOfForms(forms, baseTin, spacing.atNodeM, params),
+                            placesOfLineEnds(baseIn, baseTin.ct.mesh, q, formCells))},
+                    cache);
   odtRelocateFreeVertices(cache.input, cache.fixedNodes, q, params.odtIters);
   enforceRuleM3(chart, q, cache);
   layChannelBeds(chart, baseTin, forms, params, cache);
