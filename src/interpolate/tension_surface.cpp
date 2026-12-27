@@ -783,6 +783,32 @@ void applyBracketDeviation(const FreeClampTarget &t, const ClampCtx &ctx, double
   hi = intersects ? std::min(hi, devHi) : devHi;
 }
 
+bool clampToDepare(const std::optional<DepareRange> &area, double lo, double hi, double &z)
+{
+  if (!area.has_value())
+  {
+    return false;
+  }
+  // An area dredged to one depth: that is the least depth in it (S-57 DRVAL1), and nothing tells the greatest.
+  const bool exactFloor = area->zmax == area->zmin;
+  const double deepest = exactFloor ? std::numeric_limits<double>::infinity() : area->zmax;
+  if ((!exactFloor && area->zmin > hi) || deepest < lo)
+  {
+    return false;
+  }
+  // For a ranged area the contour and sounding evidence outranks the depth-area fill, so the two brackets
+  // must overlap. An exact dredged floor is not the deep end of such a range: it may lie past the contour
+  // bracket, which then gives way only as far as that charted least depth.
+  const double dLo = std::max(lo, area->zmin);
+  const double dHi = exactFloor ? std::max(dLo, std::min(hi, deepest)) : std::min(hi, deepest);
+  if (dLo > dHi || (z >= dLo && z <= dHi))
+  {
+    return false;
+  }
+  z = std::clamp(z, dLo, dHi);
+  return true;
+}
+
 void clampOneFreeVertex(const FreeClampTarget &t, const ClampCtx &ctx, double &z)
 {
   auto [lo, hi] = stripBracketOf(t.zRef, *ctx.levels);
@@ -793,18 +819,9 @@ void clampOneFreeVertex(const FreeClampTarget &t, const ClampCtx &ctx, double &z
     ++ctx.stats->bracketClamped;
   }
   const std::optional<DepareRange> area = ctx.depare->has_value() ? (*ctx.depare)->containing(t.pt) : std::nullopt;
-  // An area dredged to one depth: that is the least depth in it (S-57 DRVAL1), and nothing tells the greatest.
-  const double deepest =
-      area.has_value() && area->zmax > area->zmin ? area->zmax : std::numeric_limits<double>::infinity();
-  if (area.has_value() && area->zmin <= hi && deepest >= lo)
+  if (clampToDepare(area, lo, hi, z))
   {
-    const double dLo = std::max(lo, area->zmin);
-    const double dHi = std::min(hi, deepest);
-    if (dLo < dHi && (z < dLo || z > dHi))
-    {
-      z = std::clamp(z, dLo, dHi);
-      ++ctx.stats->depareClamped;
-    }
+    ++ctx.stats->depareClamped;
   }
 }
 

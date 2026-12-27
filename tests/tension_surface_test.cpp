@@ -123,6 +123,68 @@ LL_TEST(filter_redundant_depare_does_not_trust_restored_contour)
   CHECK(filterRedundantDepare(chart).size() == 2);
 }
 
+LL_TEST(tension_surface_exact_dredged_area_can_pass_the_contour_cap)
+{
+  const auto makeChart = [](bool exact)
+  {
+    SparseChart chart;
+    chart.scaleX = chart.scaleY = 1.0;
+    std::vector<Segment> shore;
+    std::vector<Segment> outer;
+    for (std::int64_t x = 0; x < 400; x += 100)
+    {
+      shore.push_back(Segment{Point{x, -100}, Point{x + 100, -100}});
+      outer.push_back(Segment{Point{x, 300}, Point{x + 100, 300}});
+    }
+    chart.contours.push_back(Contour{0.0, shore});
+    chart.contours.push_back(Contour{5.0, outer});
+    chart.soundings.push_back(Sounding{Point{0, 150}, 2.5});
+    chart.soundings.push_back(Sounding{Point{400, 150}, 2.5});
+    DeparePolygon area;
+    area.zmin = 6.0;
+    area.zmax = exact ? 6.0 : 8.0;
+    area.boundary = {Segment{Point{100, 20}, Point{300, 20}}, Segment{Point{300, 20}, Point{300, 80}},
+                     Segment{Point{300, 80}, Point{100, 80}}, Segment{Point{100, 80}, Point{100, 20}}};
+    chart.depare.push_back(area);
+    return chart;
+  };
+  const auto solve = [](const SparseChart &chart)
+  {
+    CdtInput in = cdtInputFromChart(chart);
+    const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+    const TinField baseTin = buildTinField(baseCt, in.depth);
+    TensionSurfaceParams p;
+    p.cellsPerSpacing = 2.0;
+    p.harmonicWarmIters = 40;
+    p.pcgIters = 200;
+    p.limitExtrema = false; // this test measures the clamp, not the uncharted-extremum limiter
+    return buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), p);
+  };
+  const TensionSurfaceResult exact = solve(makeChart(true));
+  const TensionSurfaceResult ranged = solve(makeChart(false));
+  const auto inside = [](const TensionSurfaceResult &r)
+  {
+    int count = 0;
+    double deepest = 0.0;
+    for (std::size_t i = static_cast<std::size_t>(r.stats.fixedNodes); i < r.input.nodes.size(); ++i)
+    {
+      const Point p = r.input.nodes[i];
+      if (p.x > 100 && p.x < 300 && p.y > 20 && p.y < 80)
+      {
+        ++count;
+        deepest = std::max(deepest, r.input.depth[i]);
+      }
+    }
+    return std::pair{count, deepest};
+  };
+  const auto [exactCount, exactDeepest] = inside(exact);
+  const auto [rangedCount, rangedDeepest] = inside(ranged);
+  REQUIRE(exactCount > 0);
+  CHECK(rangedCount == exactCount);
+  CHECK(exactDeepest >= 6.0);
+  CHECK(rangedDeepest < 5.0);
+}
+
 LL_TEST(tension_surface_navier_and_dean_power_preserve_invariants)
 {
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
