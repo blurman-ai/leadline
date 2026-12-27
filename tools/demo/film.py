@@ -31,8 +31,8 @@ CAMERA = np.array([
     [7.8, 3350, 4150, 0, 23000, 0, 87],
     [11.5, 5000, 6400, 30, 11500, 14, 50],
     [15.5, 5000, 6500, 30, 10800, 18, 46],
-    [19.5, 6300, 6700, 40, 9400, 4, 52],
-    [22.5, 6300, 6700, 40, 9100, 1, 52],
+    [19.5, 6300, 6700, 40, 10200, 4, 52],
+    [22.5, 6300, 6700, 40, 9900, 1, 52],
     [26.0, 4950, 6400, 30, 10900, 14, 50],
     [31.0, 5350, 6600, 60, 10300, 31, 32],
     [41.0, 5350, 6600, 60, 9900, 27, 34],
@@ -53,11 +53,11 @@ def state(t):
     wipe = lambda a, b: S0 + (S1 - S0) * np.clip((t - a) / (b - a), 0, 1) if t > a else -1e5
     return dict(
         rise=ease(t, 8, 11.5),  # the flat chart goes down to its depths, the land up to its heights
-        points=ease(t, .8, 3.4) * 1.02,  # what the chart gives comes from left to right: soundings, then its isobaths
-        lines=ease(t, 3.8, 6.4) * 1.02,
+        points=ease(t, .4, 2.8) * 1.02,  # what the chart gives comes from left to right: soundings, then its isobaths
+        lines=ease(t, 3.0, 5.6) * 1.02,
         digits=1 - ease(t, 28, 29.5),
         channel=ease(t, 11, 12.5) * (1 - ease(t, 28, 29.5)) * (1 - .75 * ease(t, 16, 17.5) * (1 - ease(t, 23, 24.5))),
-        course=ease(t, 11.5, 14.5),
+        course=ease(t, 11.2, 13.5),
         bank=ease(t, 17, 18.2) * (1 - ease(t, 28, 29.5)),
         pit=ease(t, 19.5, 20.7) * (1 - ease(t, 28, 29.5)),
         real=ease(t, 28, 30),  # from the coloured sheet of the chart to a lit bottom under water
@@ -85,7 +85,7 @@ def camera(t):
 
 
 RAMP = [(0, (.56, .52, .38)), (.012, (.48, .66, .52)), (.05, (.24, .56, .50)), (.15, (.06, .36, .43)), (.4, (.015, .16, .32)), (1, (.008, .035, .14))]
-CHART = [(-9, (.022, .062, .092))]  # dim water
+CHART = [(-9, (.034, .090, .132))]  # bright, plain chart water
 SOUNDING, ISOBATH = (1.25, .72, -.42), (.95, -.08, .20)  # charted data, the same in every scene; below 0: the film curve of the renderer washes bright colours out
 SKY_LOW, SKY_HIGH, HAZE = (.62, .70, .76), (.10, .22, .42), (.50, .61, .70)
 values = {}
@@ -162,7 +162,7 @@ def body(n, colour, rough=.8, normal=None):
 
 
 PAINT = dict(channel=(.02, .30, .80), bank=(1., .50, .04), pit=(.05, .62, .50))
-SURE = [(0, (.46, .075, .05)), (1 / 3, (.70, .33, .09)), (2 / 3, (.40, .52, .14)), (1, (.04, .40, .16))]
+SURE = [(0, (.16, .22, .32)), (1 / 3, (.50, .48, .38)), (2 / 3, (.76, .62, .26)), (1, (.04, .66, .34))]
 
 
 def seabed(name, before=None, after=None):
@@ -608,13 +608,13 @@ def frame(t):
         draw(seg, 1.3 if big else .9, (.62, .78, .82), s["iso"] * (.75 if big else .5))
     if s["channel"] > .01:
         line = COURSE[0]
-        draw(line[: int(len(line) * s["course"])], 5., (.40, .80, 1.), s["channel"], .006)
+        draw(line[: int(len(line) * s["course"])], 5.5, (.92, .98, 1.), s["channel"], .006)
         line = COURSE[1]
         gap = np.arange(len(line)) % 10 < 6  # dashes of 72 m
-        draw(line[gap], 2.4, (.40, .80, 1.), s["channel"] * s["course"], .006)
+        draw(line[gap], 2.8, (.92, .98, 1.), s["channel"] * s["course"], .006)
     labels = []
     for i, (x, y, z, pit, weak) in enumerate(F["spots"]):
-        on, rgb = (s["pit"], (.10, .90, .70)) if pit else (s["bank"], (.80, .13, .0))
+        on, rgb = (s["pit"], (.10, .90, .70)) if pit else (s["bank"], (1.0, .42, .04))
         if on < .01:
             continue
         ring = F["ring"][F["owner"] == i]
