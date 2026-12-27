@@ -57,8 +57,9 @@ struct GradedMesh
 // depths
 // (#300). The computed isobaths turn in the gap between the end and the nearest charted line of another depth, so that
 // gap sets the cell. `mesh` is the triangulation of `held`; lines that end on its rim are cut by the chart and count
-// for nothing. `formCellM` is the cell of a bank or a pit at every charted node, or empty: no places then. The cell at
-// an end is at least a third of it, and an end whose gap has no room for that asks for nothing.
+// for nothing, nor does the end of a wall. `formCellM` is the cell of a bank or a pit at every charted node, or empty:
+// no places then. The cell at an end is at least a third of it, and an end whose gap has no room for that asks for
+// nothing.
 [[nodiscard]] std::vector<FinePlace> placesOfLineEnds(const CdtInput &held, const Triangulation &mesh,
                                                       const Quantizer &q, const std::vector<double> &formCellM);
 

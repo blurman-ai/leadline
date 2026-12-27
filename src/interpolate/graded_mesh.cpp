@@ -674,7 +674,7 @@ std::vector<FinePlace> placesOfLineEnds(const CdtInput &held, const Triangulatio
   const std::vector<char> rim = rimNodes(mesh);
   for (std::size_t i = 0; i < std::min(held.nodes.size(), formCellM.size()); ++i)
   {
-    if (sides[i] != 1 || rim[i] != 0 || !(held.depth[i] > 0.0))
+    if (sides[i] != 1 || rim[i] != 0 || held.wallNode[i] || !(held.depth[i] > 0.0))
     {
       continue;
     }

@@ -11,6 +11,7 @@
 #include "chart_quantizer.h"
 #include "dcel.h"
 #include "geomorph/chart_forms.h"
+#include "interpolate/graded_mesh.h"
 #include "interpolate/tension_surface.h"
 #include "test_harness.h"
 #include "tin_build.h"
@@ -270,4 +271,20 @@ LL_TEST(mesh_is_finer_where_a_held_isobath_ends)
     std::printf("    vertices within 45 m of the end: %ld\n", static_cast<long>(near));
     CHECK(near >= 12);
   }
+}
+
+LL_TEST(end_of_a_wall_is_no_end_of_an_isobath)
+{
+  CdtInput in;
+  in.nodes = {{0, 0}, {10000, 0}, {10000, 10000}, {0, 10000}, {4000, 5000}, {6000, 5000}, {4000, 8000}, {6000, 8000}};
+  in.depth = {9.0, 9.0, 9.0, 9.0, 5.0, 5.0, 7.0, 7.0};
+  in.constraints = {{4, 5, false}, {6, 7, false}};
+  in.wallNode.assign(in.nodes.size(), false);
+  const Quantizer q(100.0, 100.0, 0.0, 0.0);
+  const Triangulation mesh = delaunayConstrained(in.nodes, in.constraints).mesh;
+  const std::vector<double> cells(in.nodes.size(), 6.0);
+  CHECK(placesOfLineEnds(in, mesh, q, cells).size() == 4);
+  in.constraints[0].wall = true;
+  in.wallNode[4] = in.wallNode[5] = true;
+  CHECK(placesOfLineEnds(in, mesh, q, cells).size() == 2);
 }
