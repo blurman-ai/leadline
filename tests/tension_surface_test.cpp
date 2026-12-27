@@ -428,7 +428,8 @@ LL_TEST(tension_surface_keeps_a_sloping_plane)
   CHECK(worst < 0.05); // 0.70 m with the old weights; what is left comes from the edge of the data
 }
 
-// #230: no moat round an islet. A ring of deeper water would have a deepest vertex of its own.
+// #230, a guard that held before it too: no moat round an islet. A ring of deeper water would have a deepest vertex of
+// its own.
 LL_TEST(tension_surface_digs_no_moat_round_an_islet)
 {
   const auto ring = [](const std::vector<Point> &p)

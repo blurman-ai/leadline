@@ -1232,18 +1232,18 @@ struct StarMoments
   }
 };
 
-// The tilt (a, b) that brings the pull of the boosted star back to that of the plain one.
-std::array<double, 2> tiltOf(const StarMoments &boosted, const StarMoments &plain)
+// The tilt (a, b) that brings the pull of the boosted star back to that of the plain one; none for a star on one line.
+std::optional<std::array<double, 2>> tiltOf(const StarMoments &boosted, const StarMoments &plain)
 {
   const double det = boosted.xx * boosted.yy - boosted.xy * boosted.xy;
   const double trace = boosted.xx + boosted.yy;
   if (det <= 1e-6 * trace * trace)
   {
-    return {0.0, 0.0};
+    return std::nullopt;
   }
   const double dx = plain.x - boosted.x;
   const double dy = plain.y - boosted.y;
-  return {(boosted.yy * dx - boosted.xy * dy) / det, (boosted.xx * dy - boosted.xy * dx) / det};
+  return std::array<double, 2>{(boosted.yy * dx - boosted.xy * dy) / det, (boosted.xx * dy - boosted.xy * dx) / det};
 }
 
 std::array<double, 2> offsetOf(const CotanGraph::Edge &e, const CdtInput &in, const Quantizer &q)
@@ -1252,9 +1252,30 @@ std::array<double, 2> offsetOf(const CotanGraph::Edge &e, const CdtInput &in, co
           q.toWorldY(in.nodes[e.v].y) - q.toWorldY(in.nodes[e.u].y)};
 }
 
-// #230: boosted weights take a plane for a bend and dent single vertices. Every star is tilted until it feels a plane
-// as the plain weights do; the boost stays in what is truly bent.
-void keepPlanes(const CdtInput &in, const Quantizer &q, const CotanGraph &plain, CotanGraph &g)
+double tiltedBy(const std::array<double, 2> &tilt, const std::array<double, 2> &d)
+{
+  return tilt[0] * d[0] + tilt[1] * d[1];
+}
+
+using Tilts = std::vector<std::optional<std::array<double, 2>>>;
+
+// A star that would need to turn a weight over goes back to its plain weights.
+void dropTurnedOver(const CotanGraph &g, const std::vector<std::array<double, 2>> &offset, Tilts &tilts)
+{
+  for (std::size_t k = 0; k < g.edges.size(); ++k)
+  {
+    for (const int at : {g.edges[k].u, g.edges[k].v})
+    {
+      auto &tilt = tilts[static_cast<std::size_t>(at)];
+      if (tilt && std::abs(tiltedBy(*tilt, offset[k])) >= 1.0)
+      {
+        tilt.reset();
+      }
+    }
+  }
+}
+
+Tilts tiltsOf(const CotanGraph &g, const CotanGraph &plain, const std::vector<std::array<double, 2>> &offset)
 {
   const std::size_t n = g.rowSum.size();
   std::vector<StarMoments> now(n);
@@ -1262,21 +1283,33 @@ void keepPlanes(const CdtInput &in, const Quantizer &q, const CotanGraph &plain,
   for (std::size_t k = 0; k < g.edges.size(); ++k)
   {
     const CotanGraph::Edge &e = g.edges[k];
-    const std::array<double, 2> d = offsetOf(e, in, q);
-    const std::array<double, 2> back = {-d[0], -d[1]};
-    now[e.u].add(e.w, d);
+    const std::array<double, 2> back = {-offset[k][0], -offset[k][1]};
+    now[e.u].add(e.w, offset[k]);
     now[e.v].add(e.w, back);
-    should[e.u].add(plain.edges[k].w, d);
+    should[e.u].add(plain.edges[k].w, offset[k]);
     should[e.v].add(plain.edges[k].w, back);
   }
-  std::vector<std::array<double, 2>> tilt(n);
-  std::transform(now.begin(), now.end(), should.begin(), tilt.begin(), tiltOf);
+  Tilts out(n);
+  std::transform(now.begin(), now.end(), should.begin(), out.begin(), tiltOf);
+  dropTurnedOver(g, offset, out);
+  return out;
+}
+
+// #230: boosted weights take a plane for a bend and dent single vertices. Every star is tilted, or left plain, until it
+// feels a plane as the plain weights do; the boost stays in what is truly bent.
+void keepPlanes(const CdtInput &in, const Quantizer &q, const CotanGraph &plain, CotanGraph &g)
+{
+  std::vector<std::array<double, 2>> offset(g.edges.size());
+  std::transform(g.edges.begin(), g.edges.end(), offset.begin(),
+                 [&](const CotanGraph::Edge &e) { return offsetOf(e, in, q); });
+  const Tilts tilt = tiltsOf(g, plain, offset);
   std::fill(g.bendSum.begin(), g.bendSum.end(), 0.0);
-  for (CotanGraph::Edge &e : g.edges)
+  for (std::size_t k = 0; k < g.edges.size(); ++k)
   {
-    const std::array<double, 2> d = offsetOf(e, in, q);
-    e.bendAtU = e.w * (1.0 + tilt[e.u][0] * d[0] + tilt[e.u][1] * d[1]);
-    e.bendAtV = e.w * (1.0 - tilt[e.v][0] * d[0] - tilt[e.v][1] * d[1]);
+    CotanGraph::Edge &e = g.edges[k];
+    const double unboosted = plain.edges[k].w;
+    e.bendAtU = tilt[e.u] ? e.w * (1.0 + tiltedBy(*tilt[e.u], offset[k])) : unboosted;
+    e.bendAtV = tilt[e.v] ? e.w * (1.0 - tiltedBy(*tilt[e.v], offset[k])) : unboosted;
     g.bendSum[e.u] += e.bendAtU;
     g.bendSum[e.v] += e.bendAtV;
   }

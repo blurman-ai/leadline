@@ -470,7 +470,7 @@ scattered-data). Verdict: **PLANNED — research on the v2 synthetic surface onl
   after each insertion, clamped per sweep.
 - #215/#216 QP: 3-ring ball (≤ 128 free nodes), `L_t(v) ≈ 0.35 × strip width`, bracket as inequality
   constraints (PDAS).
-- Spring stiffness = edge weight `½(cot α + cot β)`, signed, within `±1e3`; a spring or an average takes at least `1e-5` (#230).
+- Spring stiffness = edge weight `½(cot α + cot β)`, signed, within `±1e3` per triangle; a spring or an average takes at least `1e-5` (#230).
 
 **Direction (DECISIONS 2026-12-18).** No regular grid: points go between the source data by chart-derived
 laws (#228). C1 patches allowed as an opt-in path with a crease at source isobaths (#229). Overshoot is
