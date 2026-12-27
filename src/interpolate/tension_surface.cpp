@@ -13,9 +13,11 @@
 #include <map>
 #include <numeric>
 #include <optional>
+#include <queue>
 #include <set>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -919,10 +921,19 @@ struct FcPenaltyInput
   TensionSurfaceStats *stats = nullptr;
 };
 
+// The two nearest different chart objects of a node and the way to them along the mesh, in metres (#298).
+struct NearObjects
+{
+  std::array<int, 2> object{-1, -1};
+  std::array<double, 2> distM{kNoCorridor, kNoCorridor};
+};
+
 // Per-vertex evidence the penalty reads: side slopes, plan bend toward deeper water (P3) and the #227
 // corridor caps [shallow side, deep side].
 struct FcSlopes
 {
+  std::vector<int> object; // chart object of every charted node
+  std::vector<NearObjects> near;
   ContourSlopes cs;
   std::vector<double> cDeep;
   std::vector<std::array<double, 2>> cap; // empty = no capping; kNoCorridor where a side has no strip
@@ -968,10 +979,54 @@ std::vector<std::array<double, 2>> contourCorridorCaps(const FcPenaltyInput &x, 
   return cap;
 }
 
+std::vector<int> chartObjectsOf(const CdtInput &mesh, int origN)
+{
+  CdtInput charted;
+  charted.nodes.assign(mesh.nodes.begin(), mesh.nodes.begin() + origN);
+  charted.depth.assign(mesh.depth.begin(), mesh.depth.begin() + origN);
+  charted.wallNode.assign(mesh.wallNode.begin(), mesh.wallNode.begin() + origN);
+  std::copy_if(mesh.constraints.begin(), mesh.constraints.end(), std::back_inserter(charted.constraints),
+               [&](const ConstraintSegment &c) { return c.u < origN && c.v < origN; });
+  return labelChartObjects(charted);
+}
+
+// Dijkstra from all charted nodes at once; a node is passed on once for each of its two nearest objects.
+std::vector<NearObjects> nearObjectsOf(const FcPenaltyInput &x, const std::vector<int> &object)
+{
+  const DistAdj next = buildDistAdj(*x.g, x.in->nodes, *x.q);
+  using Step = std::tuple<double, int, int>; // metres, node, object
+  std::priority_queue<Step, std::vector<Step>, std::greater<>> open;
+  for (std::size_t i = 0; i < object.size(); ++i)
+  {
+    open.push({0.0, static_cast<int>(i), object[i]});
+  }
+  std::vector<NearObjects> out(next.size());
+  while (!open.empty())
+  {
+    const auto [dist, node, from] = open.top();
+    open.pop();
+    NearObjects &n = out[node];
+    if (n.object[0] == from || n.object[1] >= 0)
+    {
+      continue;
+    }
+    const std::size_t k = n.object[0] < 0 ? 0 : 1;
+    n.object[k] = from;
+    n.distM[k] = dist;
+    for (const auto &[other, d] : next[node])
+    {
+      open.push({dist + d, other, from});
+    }
+  }
+  return out;
+}
+
 FcSlopes fcSlopesOf(const FcPenaltyInput &x)
 {
   FcSlopes s;
   s.cs = computeContourSlopes(*x.g, *x.in, *x.q, *x.zWork);
+  s.object = chartObjectsOf(*x.in, x.stats->originalNodes);
+  s.near = nearObjectsOf(x, s.object);
   if (std::abs(x.params->planCurvGain) > 1e-9)
   {
     s.cDeep = computeContourBendToDeep(*x.g, *x.in, *x.q, *x.zWork);
@@ -1014,6 +1069,16 @@ double nodeDistanceM(const FcPenaltyInput &x, std::size_t u, std::size_t v)
                                                static_cast<double>(x.in->nodes[u].y - x.in->nodes[v].y)));
 }
 
+// #298: how much of the slope at the line is left at node v, d metres off: the cubic of Fritsch & Carlson goes
+// over into the slope of the chart as (1 - t)^2, t = the part of the way from the line to the next chart object.
+double lineSlopeShare(const FcSlopes &s, std::size_t line, std::size_t v, double d)
+{
+  const NearObjects &n = s.near[v];
+  const double beyond = n.distM[line < s.object.size() && n.object[0] == s.object[line] ? 1 : 0];
+  const double left = std::isfinite(beyond) ? beyond / (d + beyond) : 1.0;
+  return left * left;
+}
+
 // Edge e joins the contour vertex ci to the non-contour neighbour fj, and ci has slope evidence on
 // both sides (the harmonic mean needs it).
 bool fcEdgeEnds(const FcSlopes &s, const CotanGraph::Edge &e, int &ci, int &fj)
@@ -1029,8 +1094,8 @@ bool fcEdgeEnds(const FcSlopes &s, const CotanGraph::Edge &e, int &ci, int &fj)
   return s.cs.sMinus[u] > 1e-9 && s.cs.sPlus[u] > 1e-9;
 }
 
-// One graph edge from a contour vertex ci to a non-contour neighbour fj: a soft spring to the plane
-// through ci with the normal slope sFc.
+// One graph edge from a contour vertex ci to a non-contour neighbour fj: a soft spring to the curve that
+// leaves ci with the normal slope sFc and meets the chart where the strip ends (#298).
 void addFcEdgePenalty(FcPenalty &out, const FcPenaltyInput &x, FcSlopes &s, const CotanGraph::Edge &e)
 {
   int ci = -1;
@@ -1041,8 +1106,6 @@ void addFcEdgePenalty(FcPenalty &out, const FcPenaltyInput &x, FcSlopes &s, cons
   }
   const auto u = static_cast<std::size_t>(ci);
   const auto v = static_cast<std::size_t>(fj);
-  const double sm = s.cs.sMinus[u];
-  const double sp = s.cs.sPlus[u];
   const double d = nodeDistanceM(x, u, v);
   const double sl = ((*x.zWork)[v] - (*x.zWork)[u]) / d;
   if (std::abs(sl) <= 1e-12)
@@ -1056,10 +1119,11 @@ void addFcEdgePenalty(FcPenalty &out, const FcPenaltyInput &x, FcSlopes &s, cons
     sFc = sCap;
     ++s.capped;
   }
-  const double cosTheta = sl > 0.0 ? (sl / sp) : (sl / sm);
+  const double cosTheta = sl / (sl > 0.0 ? s.cs.sPlus[u] : s.cs.sMinus[u]);
+  const double slope = sl + (cosTheta * sFc - sl) * lineSlopeShare(s, u, v, d);
   const double wt = x.params->fcNormalWeight * conductance(e) / (d * d);
   out.diag[v] += wt;
-  out.rhs[v] += wt * ((*x.zWork)[u] + d * cosTheta * sFc);
+  out.rhs[v] += wt * ((*x.zWork)[u] + d * slope);
 }
 
 // Fritsch & Carlson (1980, SIAM J. Numer. Anal. 17(2):238-246) monotone harmonic-mean normal slope
@@ -1078,10 +1142,7 @@ FcPenalty buildFcPenalty(const FcPenaltyInput &x)
   {
     addFcEdgePenalty(out, x, s, e);
   }
-  if (x.stats != nullptr)
-  {
-    x.stats->normalCorridorCapped = s.capped;
-  }
+  x.stats->normalCorridorCapped = s.capped;
   return out;
 }
 

@@ -430,6 +430,47 @@ LL_TEST(tension_surface_keeps_a_sloping_plane)
 
 // #230, a guard that held before it too: no moat round an islet. A ring of deeper water would have a deepest vertex of
 // its own.
+// #298: a steep strip beside a plain. The spring at the 5 m isobath knows the slope there, which is almost flat;
+// carried across the strip it pressed the slope between the shore and 5 m down to 5 m.
+LL_TEST(tension_surface_slope_at_a_line_does_not_press_down_the_strip_beside_it)
+{
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 100.0;
+  const std::vector<std::pair<int, double>> lines = {{0, 0.0}, {3000, 5.0}, {40000, 6.0}};
+  for (const auto &[x, depth] : lines)
+  {
+    Contour c{depth, {}};
+    for (int y = 0; y < 60000; y += 3000)
+    {
+      c.segments.push_back({{x, y}, {x, y + 3000}});
+    }
+    chart.contours.push_back(c);
+  }
+  const CdtInput in = cdtInputFromChart(chart);
+  const TinField baseTin = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  const ChartForms forms = classifyChart(baseTin, chart);
+  TensionSurfaceParams p;
+  REQUIRE(p.fcNormalWeight > 0.0);
+  const TensionSurfaceResult sprung = buildTensionSurface(baseTin, in, chart, forms, p);
+  p.fcNormalWeight = 0.0;
+  const TensionSurfaceResult spline = buildTensionSurface(baseTin, in, chart, forms, p);
+  REQUIRE(sprung.input.nodes == spline.input.nodes);
+  double pressed = -1e9;
+  int inside = 0;
+  for (std::size_t i = static_cast<std::size_t>(sprung.stats.originalNodes); i < sprung.input.nodes.size(); ++i)
+  {
+    const Point n = sprung.input.nodes[i];
+    if (n.x > 0 && n.x < 3000 && n.y > 10000 && n.y < 50000) // away from the edge of the data (#294)
+    {
+      ++inside;
+      pressed = std::max(pressed, sprung.input.depth[i] - spline.input.depth[i]);
+    }
+  }
+  REQUIRE(inside > 10);
+  CHECK(pressed < 0.05); // 0.62 m with the slope of the line carried across
+}
+
+// #230: no moat round an islet. A ring of deeper water would have a deepest vertex of its own.
 LL_TEST(tension_surface_digs_no_moat_round_an_islet)
 {
   const auto ring = [](const std::vector<Point> &p)
