@@ -2589,6 +2589,26 @@ struct GapBarrier
   double d, halfWidth, shallowLimit;
 };
 
+[[nodiscard]] bool crossesGap(const std::array<double, 4> &sg, const GapBarrier &b)
+{
+  const double vx = sg[2] - sg[0], vy = sg[3] - sg[1];
+  const double den = b.dir[0] * vy - b.dir[1] * vx;
+  if (!(std::abs(den) > 1e-12))
+    return false;
+  const double wx = sg[0] - b.a[0], wy = sg[1] - b.a[1];
+  const double along = (wx * vy - wy * vx) / den;
+  const double frac = (wx * b.dir[1] - wy * b.dir[0]) / den;
+  return along > 0.0 && along < b.d && frac >= 0.0 && frac <= 1.0;
+}
+
+[[nodiscard]] bool contourBarrier(const GapBarrier &b)
+{
+  for (std::size_t e = 0; e < b.S.c->contourSegs.size(); ++e)
+    if (b.S.c->contourLevel[e] < b.shallowLimit && crossesGap(b.S.c->contourSegs[e], b))
+      return true;
+  return false;
+}
+
 [[nodiscard]] bool soundingBarrier(const GapBarrier &b)
 {
   for (const auto &s : b.S.c->soundings)
@@ -2608,7 +2628,7 @@ struct GapBarrier
   if (!fin(limit))
     return true;
   const GapBarrier b{q.S, q.ea.p, gap.dir, gap.d, 0.5 * wmed, limit};
-  return soundingBarrier(b);
+  return contourBarrier(b) || soundingBarrier(b);
 }
 
 [[nodiscard]] bool gapBridgeable(const GapQuery &q, Gap &gap)

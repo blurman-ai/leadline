@@ -206,6 +206,26 @@ LL_TEST(channel_axes_charted_shoal_blocks_gap_bridge)
   }
 }
 
+LL_TEST(channel_axes_shoal_contour_blocks_gap_bridge)
+{
+  ChartSources src;
+  const AnalysisGrid g = makeBrokenGrid(src, false);
+  src.contourSegs.push_back({750.0, 700.0, 750.0, 900.0});
+  src.contourLevel.push_back(6.0);
+  const std::vector<ChannelAxis> axes = detectChannelAxes(g, src);
+  REQUIRE(axes.size() == 2);
+  for (const ChannelAxis &a : axes)
+  {
+    bool left = false, right = false;
+    for (const auto &p : a.points)
+    {
+      left = left || p[0] < 650.0;
+      right = right || p[0] > 850.0;
+    }
+    CHECK(!(left && right));
+  }
+}
+
 LL_TEST(channel_axes_flat_bed_has_none)
 {
   ChartSources src;
