@@ -2503,30 +2503,46 @@ void soundingOnlyFallback(const DetectCtx &C, const ChartSources &csrc, std::vec
 
 struct EndInfo
 {
-  P2 p, out;
-  SectionStatus st;
-  double w;
-  bool ok;
+  P2 p{0, 0}, out{0, 0};
+  SectionStatus st = SectionStatus::Insufficient;
+  double w = 0.0;
+  bool ok = false;
 };
 
-[[nodiscard]] EndInfo endInfo(const ChannelAxis &a, int side)
+[[nodiscard]] bool goodEnd(SectionStatus s) { return s == SectionStatus::Supported || s == SectionStatus::Weak; }
+
+[[nodiscard]] P2 endTangent(const ChannelAxis &a, std::size_t at, int side, double dx)
 {
-  EndInfo e{};
-  const std::size_t m = a.points.size();
-  const P2 p = side == 0 ? a.points[0] : a.points[m - 1];
-  const P2 q = side == 0 ? (m > 1 ? a.points[1] : a.points[0]) : (m > 1 ? a.points[m - 2] : a.points[m - 1]);
-  const double nr = std::hypot(p[0] - q[0], p[1] - q[1]);
-  e.ok = nr > 1e-9;
-  if (!e.ok)
-    return e;
-  e.p = p;
-  e.out = {(p[0] - q[0]) / nr, (p[1] - q[1]) / nr};
-  e.st = side == 0 ? a.evidence.front().status : a.evidence.back().status;
-  e.w = side == 0 ? a.widthM.front() : a.widthM.back();
-  return e;
+  const std::size_t span =
+      std::max<std::size_t>(2, static_cast<std::size_t>(std::ceil(a.widthM[at] / std::max(dx, 1e-6))));
+  std::size_t inward = at;
+  for (std::size_t q = 0; q < span; ++q)
+  {
+    const std::size_t next = side == 0 ? inward + 1 : (inward > 0 ? inward - 1 : inward);
+    if (next >= a.points.size() || next == inward)
+      break;
+    inward = next;
+  }
+  const P2 d{a.points[at][0] - a.points[inward][0], a.points[at][1] - a.points[inward][1]};
+  const double nr = std::hypot(d[0], d[1]);
+  return nr > 1e-9 ? P2{d[0] / nr, d[1] / nr} : P2{0, 0};
 }
 
-[[nodiscard]] bool goodEnd(SectionStatus s) { return s == SectionStatus::Supported || s == SectionStatus::Weak; }
+[[nodiscard]] EndInfo endInfo(const ChannelAxis &a, int side, double dx)
+{
+  EndInfo e{};
+  if (a.points.empty())
+    return e;
+  const std::size_t at = side == 0 ? 0 : a.points.size() - 1;
+  e.out = endTangent(a, at, side, dx);
+  e.ok = std::hypot(e.out[0], e.out[1]) > 1e-9;
+  if (!e.ok)
+    return e;
+  e.p = a.points[at];
+  e.st = a.evidence[at].status;
+  e.w = a.widthM[at];
+  return e;
+}
 
 struct Gap
 {
@@ -2573,10 +2589,10 @@ struct BridgeLink
     for (std::size_t ib = ia + 1; ib < axes.size(); ++ib)
       for (int sa = 0; sa < 2; ++sa)
       {
-        const EndInfo ea = endInfo(axes[ia], sa);
+        const EndInfo ea = endInfo(axes[ia], sa, g.dx);
         for (int sb = 0; sb < 2; ++sb)
         {
-          const EndInfo eb = endInfo(axes[ib], sb);
+          const EndInfo eb = endInfo(axes[ib], sb, g.dx);
           Gap gap;
           if (gapBridgeable(ea, eb, g, z, gap) && gap.d < best.d)
             best = {gap.d, ia, ib, sa, sb, gap.dir};
