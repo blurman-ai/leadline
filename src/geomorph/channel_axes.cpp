@@ -2507,6 +2507,7 @@ struct EndInfo
   P2 p{0, 0}, out{0, 0};
   SectionStatus st = SectionStatus::Insufficient;
   double w = 0.0;
+  double z = 0.0;
   bool ok = false;
 };
 
@@ -2559,12 +2560,11 @@ struct EndInfo
     return e;
   e.out = endTangent(a, at, side, dx);
   e.ok = std::hypot(e.out[0], e.out[1]) > 1e-9;
-  if (!e.ok)
-    return e;
   e.index = at;
   e.p = a.points[at];
   e.st = a.evidence[at].status;
   e.w = a.widthM[at];
+  e.z = a.evidence[at].centerZ;
   return e;
 }
 
@@ -2578,8 +2578,38 @@ struct GapQuery
 {
   const EndInfo &ea, &eb;
   const G &g;
-  const Field &z;
+  const Src &S;
+  double tolZ;
 };
+
+struct GapBarrier
+{
+  const Src &S;
+  P2 a, dir;
+  double d, halfWidth, shallowLimit;
+};
+
+[[nodiscard]] bool soundingBarrier(const GapBarrier &b)
+{
+  for (const auto &s : b.S.c->soundings)
+  {
+    const double qx = s[0] - b.a[0], qy = s[1] - b.a[1];
+    const double along = qx * b.dir[0] + qy * b.dir[1];
+    const double across = std::abs(qx * b.dir[1] - qy * b.dir[0]);
+    if (along > 0.0 && along < b.d && across <= b.halfWidth && s[2] < b.shallowLimit)
+      return true;
+  }
+  return false;
+}
+
+[[nodiscard]] bool chartedBarrier(const GapQuery &q, const Gap &gap, double wmed)
+{
+  const double limit = std::min(q.ea.z, q.eb.z) - q.tolZ;
+  if (!fin(limit))
+    return true;
+  const GapBarrier b{q.S, q.ea.p, gap.dir, gap.d, 0.5 * wmed, limit};
+  return soundingBarrier(b);
+}
 
 [[nodiscard]] bool gapBridgeable(const GapQuery &q, Gap &gap)
 {
@@ -2592,17 +2622,9 @@ struct GapQuery
     return false;
   gap.dir = {gx / gap.d, gy / gap.d};
   if (q.ea.out[0] * gap.dir[0] + q.ea.out[1] * gap.dir[1] < BRIDGE_GAP_COS ||
-      -(q.eb.out[0] * gap.dir[0] + q.eb.out[1] * gap.dir[1]) < BRIDGE_GAP_COS ||
-      -(q.ea.out[0] * q.eb.out[0] + q.ea.out[1] * q.eb.out[1]) < BRIDGE_GAP_COS)
+      -(q.eb.out[0] * gap.dir[0] + q.eb.out[1] * gap.dir[1]) < BRIDGE_GAP_COS)
     return false;
-  const int ns = std::max(3, static_cast<int>(std::ceil(gap.d / std::max(q.g.dx * 0.5, 1e-6))) + 1);
-  for (int qd = 1; qd < ns - 1; ++qd)
-  {
-    const double s = gap.d * qd / (ns - 1);
-    if (!fin(bilinear(q.z, q.g, q.ea.p[0] + gap.dir[0] * s, q.ea.p[1] + gap.dir[1] * s)))
-      return true;
-  }
-  return false;
+  return !chartedBarrier(q, gap, wmed);
 }
 
 struct BridgeLink
@@ -2626,7 +2648,8 @@ struct BridgeLink
         {
           const EndInfo eb = endInfo(axes[ib], sb, C.g.dx);
           Gap gap;
-          if (gapBridgeable({ea, eb, C.g, C.z}, gap) && gap.d < best.d)
+          const GapQuery query{ea, eb, C.g, C.S, C.tolZ};
+          if (gapBridgeable(query, gap) && gap.d < best.d)
             best = {gap.d, ia, ib, ea.index, eb.index, sa, sb, gap.dir};
         }
       }
@@ -2706,11 +2729,10 @@ void mergeAxes(std::vector<ChannelAxis> &axes, const BridgeLink &link, const Mer
   axes.insert(axes.begin() + static_cast<std::ptrdiff_t>(lo), std::move(M));
 }
 
-// Data-gap bridging over missing depth.
+// Bridge aligned source-supported fragments when no charted shallow source crosses the gap.
 void bridgeGapAxes(const DetectCtx &C, std::vector<ChannelAxis> &axesOut)
 {
-  const bool anyNaN = std::any_of(C.z.begin(), C.z.end(), [](double v) { return !fin(v); });
-  if (axesOut.size() < 2 || !anyNaN)
+  if (axesOut.size() < 2)
     return;
   const MergeCtx mc{C.g, C.z, C.S, C.tolZ, C.sSnd};
   BridgeLink link;

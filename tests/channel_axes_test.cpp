@@ -47,6 +47,33 @@ AnalysisGrid makeGrid(bool channel, double xEnd, double xStart, ChartSources &sr
   return g;
 }
 
+// Two collinear open channel pieces, x <= 650 m and x >= 850 m, with flat but finite seabed in
+// between. Soundings constrain both pieces and the banks, but there is no centre sounding in the gap
+// unless `barrier` puts one there.
+AnalysisGrid makeBrokenGrid(ChartSources &src, bool barrier)
+{
+  AnalysisGrid g;
+  g.nx = 200, g.ny = 160, g.dx = 10.0;
+  g.z.resize(static_cast<std::size_t>(g.nx) * g.ny);
+  const auto depthAt = [&](double x, double y)
+  {
+    const bool trough = x <= 650.0 || x >= 850.0;
+    const double d = std::abs(y - 800.0);
+    const double cut = trough ? std::max(0.0, 4.0 - std::max(0.0, d - 30.0) * (4.0 / 30.0)) : 0.0;
+    return 6.0 + cut;
+  };
+  for (int j = 0; j < g.ny; ++j)
+    for (int i = 0; i < g.nx; ++i)
+      g.z[static_cast<std::size_t>(j) * g.nx + i] = depthAt(i * g.dx, j * g.dx);
+  for (double x = 0; x <= 1990; x += 60)
+    for (double y : {800.0, 600.0, 1000.0})
+      if (x <= 650.0 || x >= 850.0 || y != 800.0)
+        src.soundings.push_back({x, y, depthAt(x, y)});
+  if (barrier)
+    src.soundings.push_back({750.0, 800.0, 6.0});
+  return g;
+}
+
 // Adds the 4 m and 8 m isobaths along both banks of the open channel, so the source-bracket path
 // (sectionSource) runs on both sides.
 void addBankContours(ChartSources &src)
@@ -139,6 +166,44 @@ LL_TEST(channel_axes_open_channel_found)
       }
   CHECK(supported >= 60); // >= 600 m of supported axis at 10 m spacing
   CHECK(maxOff <= 20.0);  // the axis sits on the channel centreline (within 2 dx)
+}
+
+LL_TEST(channel_axes_bridges_uncharted_finite_gap)
+{
+  ChartSources src;
+  const AnalysisGrid g = makeBrokenGrid(src, false);
+  const std::vector<ChannelAxis> axes = detectChannelAxes(g, src);
+  REQUIRE(axes.size() == 1);
+  bool left = false, right = false;
+  double maxStep = 0.0;
+  for (std::size_t k = 0; k < axes[0].points.size(); ++k)
+  {
+    left = left || axes[0].points[k][0] < 650.0;
+    right = right || axes[0].points[k][0] > 850.0;
+    if (k > 0)
+      maxStep = std::max(maxStep, std::hypot(axes[0].points[k][0] - axes[0].points[k - 1][0],
+                                             axes[0].points[k][1] - axes[0].points[k - 1][1]));
+  }
+  CHECK(left && right);
+  CHECK(maxStep <= 20.0);
+}
+
+LL_TEST(channel_axes_charted_shoal_blocks_gap_bridge)
+{
+  ChartSources src;
+  const AnalysisGrid g = makeBrokenGrid(src, true);
+  const std::vector<ChannelAxis> axes = detectChannelAxes(g, src);
+  REQUIRE(axes.size() == 2);
+  for (const ChannelAxis &a : axes)
+  {
+    bool left = false, right = false;
+    for (const auto &p : a.points)
+    {
+      left = left || p[0] < 650.0;
+      right = right || p[0] > 850.0;
+    }
+    CHECK(!(left && right));
+  }
 }
 
 LL_TEST(channel_axes_flat_bed_has_none)
