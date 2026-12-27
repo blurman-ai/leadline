@@ -3,6 +3,44 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-27 — The slope at an isobath fades across the strip beside it (#298)
+
+**Decision.** The spring between a charted isobath and a mesh vertex beside it aims at the cubic of Fritsch and Carlson: it leaves
+the line with the slope the line has, and goes over into the slope of the chart as `(1 - d/w)^2`, where `w` is the way along the
+mesh from the line over the vertex to the next chart object. Before, the slope at the line was carried straight along the whole
+mesh edge. Weight (`fcNormalWeight` 4) and the harmonic mean are as they were; no new constant.
+
+**Why.** Half of the springs on US5AK1NB reach over 44 % of their strip or more. Where a steep strip meets a plain the slope at the
+line is almost flat, so a vertex 27 m off beside an islet was asked for nearly the depth of the isobath. It lay at 2.79 m, now at
+2.26 m, and at 2.24 m without springs. Vertices that stand more than 0.5 m out of their free neighbours, and turns of 1 m isobaths
+over 30 / 60 / 90 degrees (10 m chords), before -> after:
+
+| chart | stand out | turns > 30 | > 60 | > 90 | slope break at charted lines (share) | build, s |
+|---|---|---|---|---|---|---|
+| US5AK1NB | 399 -> 327 | 691 -> 666 | 76 -> 75 | 14 -> 18 | 0.294 -> 0.344 | 5.2 -> 5.4 |
+| US5VDZGF | 2372 -> 1660 | 1662 -> 1654 | 74 -> 79 | 11 -> 14 | 0.192 -> 0.220 | 9.1 -> 9.7 |
+| NO5D1211 | 927 -> 618 | 1248 -> 1198 | 141 -> 129 | 26 -> 22 | 0.332 -> 0.372 | 7.4 -> 7.4 |
+| AU5HIN01 | 49 -> 38 | 873 -> 875 | 186 -> 176 | 40 -> 45 | 0.503 -> 0.569 | 6.6 -> 6.6 |
+| JP44MONC | 165 -> 145 | 1955 -> 1927 | 405 -> 399 | 130 -> 131 | 0.492 -> 0.562 | 19.7 -> 19.7 |
+
+Counts of turns move by up to 6 when only the order of rounding changes. Hollows over 0.1 m: none new (JP44MONC 4 -> 2). Mean depth
+of channel-bed vertices: AU5HIN01 3.755 -> 3.755 m, JP44MONC 11.857 -> 11.864 m.
+
+**The price.** The surface breaks more at the charted lines, by 12 to 17 % of the share above. Part of the old smoothness was the
+fault itself: a strip pressed flat has no break at its foot.
+
+**Tried and not taken.** No springs: fewest vertices stand out (289, 1266, 572, 38, 125), but the share of the break at the lines grows
+by 17 to 28 %. The slope of a side fitted over its edges in place of the largest edge slope: no change. A mesh twice as fine moves the
+answer by 0.164 m on average with the old springs and by 0.158 m without, so the size of the cells is not the cause.
+
+**Not done.** The blind hold-out of #161 was not run; no parameter default changed.
+
+**Go back if** a chart shows a new kink in synthetic isobaths along charted lines that the old springs did not have.
+
+**Public source.** Fritsch & Carlson (1980), SIAM J. Numer. Anal. 17(2):238-246: cubic Hermite basis and monotone end slopes.
+
+---
+
 ## 2026-12-27 — The bend is measured with weights that keep a plane (#230)
 
 **Decision.** The smoothing term of the tension solve took a sloping plane for a bend in two ways: negative cotangent weights

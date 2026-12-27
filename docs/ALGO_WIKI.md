@@ -463,7 +463,8 @@ scattered-data). Verdict: **PLANNED — research on the v2 synthetic surface onl
 ## Relaxation, normals and placement — state and literature map (2026-12-18)
 
 **What relaxation is in the code.** Three paths share one energy: bending (cotangent `L M⁻¹ L`) plus
-`1/L_t²` × membrane, plus a Fritsch–Carlson contour-normal penalty.
+`1/L_t²` × membrane, plus a Fritsch–Carlson contour-normal penalty whose slope
+fades across the strip beside the isobath (#298).
 - `tension` (product default): regular seeding + ODT, one global PCG solve (250 iterations), zero-curvature
   hinge at contour vertices, then a post-solve clamp to the strip and DEPARE. `L_t = 2.5 × median edge`.
 - `canonical` + `--sched-local-relax` (#200/#203): 4 Jacobi sweeps of a mean-value membrane in a 250 m ball
