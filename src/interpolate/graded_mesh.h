@@ -52,4 +52,11 @@ struct GradedMesh
 // it, gets a vertex in its middle instead (Ruppert 1995; Shewchuk 2002): the line stays where it is. Deterministic.
 [[nodiscard]] GradedMesh gradedMesh(const GradedMeshInput &in);
 
+// #302: the seabed bends where a held isobath ends in the water, because its last side has two depths (#300). The
+// computed isobaths turn there, in the gap between the end and the nearest charted line of another depth, so that gap
+// sets the cell. `formCellM` is the cell of a bank or a pit at every charted node, or empty: no places then. The cell
+// at an end is at least a third of it, and an end whose gap has no room for that asks for nothing.
+[[nodiscard]] std::vector<FinePlace> placesOfLineEnds(const CdtInput &chart, const CdtInput &held, const Quantizer &q,
+                                                      const std::vector<double> &formCellM);
+
 } // namespace leadline

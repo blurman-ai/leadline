@@ -595,4 +595,74 @@ GradedMesh gradedMesh(const GradedMeshInput &in)
   return in.baseTin->ct.mesh.triangles.empty() ? GradedMesh{{}, {}, in.base->constraints} : GradedMesher(in).run();
 }
 
+namespace
+{
+
+constexpr double kCellsPerGap = 3.0;
+constexpr double kFinestByForm = 3.0; // the cell of a form by the finest cell at an end
+
+double metresToSide(const CdtInput &in, const Quantizer &q, const ConstraintSegment &c, const Point &p)
+{
+  const auto from = [&](int node)
+  {
+    const Point &n = in.nodes[static_cast<std::size_t>(node)];
+    return std::array<double, 2>{q.toWorldX(n.x) - q.toWorldX(p.x), q.toWorldY(n.y) - q.toWorldY(p.y)};
+  };
+  const auto a = from(c.u);
+  const auto b = from(c.v);
+  const double dx = b[0] - a[0];
+  const double dy = b[1] - a[1];
+  const double len2 = dx * dx + dy * dy;
+  const double t = len2 > 0.0 ? std::clamp(-(a[0] * dx + a[1] * dy) / len2, 0.0, 1.0) : 0.0;
+  return std::hypot(a[0] + t * dx, a[1] + t * dy);
+}
+
+double gapBeside(const CdtInput &held, const Quantizer &q, std::size_t node)
+{
+  double best = std::numeric_limits<double>::infinity();
+  for (const ConstraintSegment &c : held.constraints)
+  {
+    if (held.depth[static_cast<std::size_t>(c.u)] != held.depth[node])
+    {
+      best = std::min(best, metresToSide(held, q, c, held.nodes[node]));
+    }
+  }
+  return best;
+}
+
+std::vector<int> sidesAtNodes(const CdtInput &in)
+{
+  std::vector<int> out(in.nodes.size(), 0);
+  for (const ConstraintSegment &c : in.constraints)
+  {
+    ++out[static_cast<std::size_t>(c.u)];
+    ++out[static_cast<std::size_t>(c.v)];
+  }
+  return out;
+}
+
+} // namespace
+
+std::vector<FinePlace> placesOfLineEnds(const CdtInput &chart, const CdtInput &held, const Quantizer &q,
+                                        const std::vector<double> &formCellM)
+{
+  std::vector<FinePlace> out;
+  const std::vector<int> before = sidesAtNodes(chart);
+  const std::vector<int> after = sidesAtNodes(held);
+  for (std::size_t i = 0; i < std::min(held.nodes.size(), formCellM.size()); ++i)
+  {
+    if (after[i] != 1 || before[i] == 1 || !(held.depth[i] > 0.0))
+    {
+      continue;
+    }
+    const double finest = formCellM[i] / kFinestByForm;
+    const double gap = gapBeside(held, q, i);
+    if (std::isfinite(gap) && gap > finest)
+    {
+      out.push_back({held.nodes[i], std::max(gap / kCellsPerGap, finest)});
+    }
+  }
+  return out;
+}
+
 } // namespace leadline

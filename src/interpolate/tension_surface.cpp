@@ -2885,6 +2885,26 @@ std::vector<FinePlace> placesOfForms(const ChartForms &forms, const TinField &ba
   return out;
 }
 
+std::vector<FinePlace> joined(std::vector<FinePlace> a, const std::vector<FinePlace> &b)
+{
+  a.insert(a.end(), b.begin(), b.end());
+  return a;
+}
+
+// The cell of a bank or a pit at every charted node; none where forms ask for no finer cells.
+std::vector<double> cellsOfForms(std::vector<double> spacingM, const TensionSurfaceParams &p)
+{
+  if (!(p.formRefinement > 1.0))
+  {
+    return {};
+  }
+  for (double &m : spacingM)
+  {
+    m /= p.cellsPerSpacing * p.formRefinement;
+  }
+  return spacingM;
+}
+
 // The vertices of the graded mesh, with the depth of the plain triangulation as a first guess (#288 M1/M2).
 void addGradedVertices(const GradedMeshInput &in, TensionOdtCache &cache)
 {
@@ -2970,9 +2990,11 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &char
   const std::vector<bool> baseLand = landFaceMask(baseTin, chart);
   const TinField water = waterReference(baseTin, chart);
   const SoundingSpacing spacing = measureSoundingSpacing(baseTin, baseLand, labelChartObjects(baseIn), q);
-  addGradedVertices({&baseIn, &water, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
-                     placesOfForms(forms, baseTin, spacing.atNodeM, params)},
-                    cache);
+  const std::vector<double> formCells = cellsOfForms(spacing.atNodeM, params);
+  addGradedVertices(
+      {&baseIn, &water, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
+       joined(placesOfForms(forms, baseTin, spacing.atNodeM, params), placesOfLineEnds(chartIn, baseIn, q, formCells))},
+      cache);
   odtRelocateFreeVertices(cache.input, cache.fixedNodes, q, params.odtIters);
   enforceRuleM3(chart, q, cache);
   layChannelBeds(chart, baseTin, forms, params, cache);
