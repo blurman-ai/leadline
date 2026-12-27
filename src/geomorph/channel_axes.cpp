@@ -2503,6 +2503,7 @@ void soundingOnlyFallback(const DetectCtx &C, const ChartSources &csrc, std::vec
 
 struct EndInfo
 {
+  std::size_t index = 0;
   P2 p{0, 0}, out{0, 0};
   SectionStatus st = SectionStatus::Insufficient;
   double w = 0.0;
@@ -2510,6 +2511,26 @@ struct EndInfo
 };
 
 [[nodiscard]] bool goodEnd(SectionStatus s) { return s == SectionStatus::Supported || s == SectionStatus::Weak; }
+
+[[nodiscard]] std::size_t supportedEnd(const ChannelAxis &a, int side)
+{
+  std::size_t at = side == 0 ? 0 : a.points.size() - 1;
+  while (!goodEnd(a.evidence[at].status))
+  {
+    if (side == 0)
+    {
+      if (++at == a.points.size())
+        return at;
+    }
+    else
+    {
+      if (at == 0)
+        return a.points.size();
+      --at;
+    }
+  }
+  return at;
+}
 
 [[nodiscard]] P2 endTangent(const ChannelAxis &a, std::size_t at, int side, double dx)
 {
@@ -2533,11 +2554,14 @@ struct EndInfo
   EndInfo e{};
   if (a.points.empty())
     return e;
-  const std::size_t at = side == 0 ? 0 : a.points.size() - 1;
+  const std::size_t at = supportedEnd(a, side);
+  if (at == a.points.size())
+    return e;
   e.out = endTangent(a, at, side, dx);
   e.ok = std::hypot(e.out[0], e.out[1]) > 1e-9;
   if (!e.ok)
     return e;
+  e.index = at;
   e.p = a.points[at];
   e.st = a.evidence[at].status;
   e.w = a.widthM[at];
@@ -2578,6 +2602,7 @@ struct BridgeLink
 {
   double d = kInf;
   std::size_t ia = 0, ib = 0;
+  std::size_t endA = 0, endB = 0;
   int sa = 0, sb = 0;
   P2 gd{0, 0};
 };
@@ -2595,7 +2620,7 @@ struct BridgeLink
           const EndInfo eb = endInfo(axes[ib], sb, g.dx);
           Gap gap;
           if (gapBridgeable(ea, eb, g, z, gap) && gap.d < best.d)
-            best = {gap.d, ia, ib, sa, sb, gap.dir};
+            best = {gap.d, ia, ib, ea.index, eb.index, sa, sb, gap.dir};
         }
       }
   return fin(best.d);
@@ -2640,13 +2665,29 @@ void appendBridgeSections(ChannelAxis &M, const BridgeGeom &bg, const MergeCtx &
   }
 }
 
+[[nodiscard]] ChannelAxis connectingPiece(const ChannelAxis &a, int side, std::size_t anchor, bool first)
+{
+  const std::size_t last = a.points.size() - 1;
+  const bool suffix = side == 0;
+  const std::size_t lo = suffix ? anchor : 0;
+  const std::size_t hi = suffix ? last : anchor;
+  const bool backwards = first ? side == 0 : side == 1;
+  ChannelAxis out;
+  for (std::size_t i = lo; i <= hi; ++i)
+  {
+    out.points.push_back(a.points[i]);
+    out.widthM.push_back(a.widthM[i]);
+    out.evidence.push_back(a.evidence[i]);
+  }
+  if (backwards)
+    reverseAxisItems(out);
+  return out;
+}
+
 void mergeAxes(std::vector<ChannelAxis> &axes, const BridgeLink &link, const MergeCtx &mc)
 {
-  ChannelAxis A = axes[link.ia], B = axes[link.ib];
-  if (link.sa == 0)
-    reverseAxisItems(A);
-  if (link.sb == 1)
-    reverseAxisItems(B);
+  const ChannelAxis A = connectingPiece(axes[link.ia], link.sa, link.endA, true);
+  const ChannelAxis B = connectingPiece(axes[link.ib], link.sb, link.endB, false);
   ChannelAxis M = A;
   appendBridgeSections(M, {A.points.back(), B.points.front(), link.gd, A.widthM.back(), B.widthM.front(), link.d}, mc);
   M.points.insert(M.points.end(), B.points.begin(), B.points.end());
