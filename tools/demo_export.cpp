@@ -1,7 +1,8 @@
 // #259 demo_export: everything the demo film draws, taken from the product code. Nothing is computed for looks here.
 //
 // Three surfaces of one chart: the plain triangulation (`naive`), the product without channel beds (`off`) and the
-// product (`on`). For each: vertices (chart metres, depth positive down), faces with a flag for land (centroid inside
+// product (`on`), and the last once more with its curved faces cut into flat ones, as the product draws them (`drawn`).
+// For each: vertices (chart metres, depth positive down), faces with a flag for land (centroid inside
 // LNDARE), and the edges that join the two walls of a channel. The outermost channels are the count of channel_bed_lab;
 // the channels inside them (a deeper isobath on both sides) are listed too.
 //
@@ -17,6 +18,7 @@
 #include "geomorph/channel_bed.h"
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
+#include "interpolate/curved_tin.h"
 #include "land_mask.h"
 
 using namespace leadline;
@@ -70,10 +72,10 @@ void addWallEdges(const Triangulation &mesh, const IsobathPair &channel, std::se
   }
 }
 
-void writeSurface(std::FILE *out, const char *name, const SurfaceBuild &s, const SparseChart &chart,
-                  const std::vector<IsobathPair> &channels)
+void writeSurface(std::FILE *out, const char *name, const TinField &tin, const std::vector<bool> &landMask,
+                  const SparseChart &chart, const std::vector<IsobathPair> &channels)
 {
-  const Triangulation &mesh = s.tin.ct.mesh;
+  const Triangulation &mesh = tin.ct.mesh;
   std::vector<WallEdge> edges;
   std::set<EdgeKey> seen;
   for (const bool outermost : {true, false})
@@ -86,7 +88,7 @@ void writeSurface(std::FILE *out, const char *name, const SurfaceBuild &s, const
   std::fprintf(out, "SURFACE %s %zu %zu %zu\n", name, mesh.vertices.size(), mesh.triangles.size(), edges.size());
   for (std::size_t i = 0; i < mesh.vertices.size(); ++i)
     std::fprintf(out, "%.3f %.3f %.4f\n", mesh.vertices[i].x / chart.scaleX, mesh.vertices[i].y / chart.scaleY,
-                 s.tin.depth[i]);
+                 tin.depth[i]);
   const LandQuery land(chart.land);
   std::size_t shut = 0; // water faces that the product mask closes because they touch the shore
   for (std::size_t i = 0; i < mesh.triangles.size(); ++i)
@@ -94,7 +96,7 @@ void writeSurface(std::FILE *out, const char *name, const SurfaceBuild &s, const
     const Triangle &t = mesh.triangles[i];
     const Point a = mesh.vertices[t.a], b = mesh.vertices[t.b], c = mesh.vertices[t.c];
     const bool dry = land.contains((a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0);
-    shut += !dry && i < s.landMask.size() && s.landMask[i];
+    shut += !dry && i < landMask.size() && landMask[i];
     std::fprintf(out, "%d %d %d %d\n", t.a, t.b, t.c, dry ? 1 : 0);
   }
   for (const WallEdge &e : edges)
@@ -118,11 +120,14 @@ int main(int argc, char **argv)
     return std::perror(argv[2]), 1;
   SurfaceParams params;
   const SurfaceBuild naive = buildSurface(chart, surface::SurfaceMethod::Naive, params);
-  writeSurface(out, "naive", naive, chart, channels);
+  writeSurface(out, "naive", naive.tin, naive.landMask, chart, channels);
   params.tension.channelBeds = false;
-  writeSurface(out, "off", buildSurface(chart, surface::SurfaceMethod::Tension, params), chart, channels);
+  const SurfaceBuild off = buildSurface(chart, surface::SurfaceMethod::Tension, params);
+  writeSurface(out, "off", off.tin, off.landMask, chart, channels);
   params.tension.channelBeds = true;
-  writeSurface(out, "on", buildSurface(chart, surface::SurfaceMethod::Tension, params), chart, channels);
+  const SurfaceBuild on = buildSurface(chart, surface::SurfaceMethod::Tension, params);
+  writeSurface(out, "on", on.tin, on.landMask, chart, channels);
+  writeSurface(out, "drawn", drawTin(on.tin, {.undrawn = &on.landMask}).tin, {}, chart, channels);
   for (const ChannelBed &bed : findChannelBeds(chart, naive.tin, channels))
   {
     std::fprintf(out, "BED %zu\n", bed.line.size());

@@ -435,7 +435,7 @@ def course(weak):
 
 COURSE = {w: course(w) for w in (0, 1)}
 PIN = 32.  # metres of depth scale over the water
-EDGE = {k: D["v_" + k][D["e_" + k]] * [1, 1, -1] for k in ("naive", "on")}
+EDGE = {k: D["edge_" + k] * [1, 1, -1] for k in ("naive", "on")}
 SHORE = np.concatenate([D["shore"], np.zeros((len(D["shore"]), 2, 1))], -1)
 CHARTED = np.concatenate([D["iso"], -drape(D["iso"].reshape(-1, 2)).reshape(-1, 2, 1)], -1)
 LEVEL = D["contours"][np.abs(-CHARTED[:, 0, 2:] - D["contours"]).argmin(1)]

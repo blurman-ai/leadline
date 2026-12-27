@@ -35,14 +35,15 @@ def lonlat(x, y):
     return x / geo["mx"] + geo["lon0"] / 1e7, y / geo["my"] + geo["lat0"] / 1e7
 
 
-for name in ("naive", "on"):
-    v, f, dams = surf[name]
+for name, sheet in (("naive", "naive"), ("on", "drawn")):  # the bottom as the product draws it, under the edges of its mesh
+    v, f, dams = surf[sheet]
     data["v_" + name], data["f_" + name] = v, f[f[:, 3] == 0][:, :3]
-    data["e_" + name] = edges_of(data["f_" + name])
+    p, t, _ = surf[name]
+    data["edge_" + name] = p[edges_of(t[t[:, 3] == 0][:, :3])]
 data["dams"] = surf["naive"][2][:, :2].astype(int)
 v, f = data["v_on"], data["f_on"]
 wet = shapely.union_all(shapely.polygons(v[f][:, :, :2]), grid_size=1e-3)
-whole = shapely.union_all(shapely.polygons(v[surf["on"][1][:, :3]][:, :, :2]), grid_size=1e-3)
+whole = shapely.union_all(shapely.polygons(v[surf["drawn"][1][:, :3]][:, :, :2]), grid_size=1e-3)
 shapely.prepare(wet), shapely.prepare(whole)
 data["whole"] = shapely.get_coordinates(whole.convex_hull)
 
@@ -92,7 +93,8 @@ with rasterio.open(relief) as ds:
 box = shapely.box(-30000, -30000, 42000, 42000).difference(whole)
 data["ocean"] = shapely.get_coordinates(shapely.constrained_delaunay_triangles(box)).reshape(-1, 4, 2)[:, :3]
 data["shore"] = np.concatenate(
-    [np.stack([c[:-1], c[1:]], 1) for c in map(shapely.get_coordinates, shapely.get_parts(wet.boundary))])
+    [np.stack([c[:-1], c[1:]], 1) for c in map(shapely.get_coordinates, shapely.get_parts(wet.boundary))
+     if np.hypot(*np.diff(c, axis=0).T).sum() > 100])  # a rock of a few metres shows as land: a line round it would hide it
 
 # survey, 10 m
 with rasterio.open(survey, MODE="RESAMPLED_GRID", RES_STRATEGY="MEAN", RESX="10", RESY="10") as ds:
