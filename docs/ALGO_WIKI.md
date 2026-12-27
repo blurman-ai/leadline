@@ -463,14 +463,15 @@ scattered-data). Verdict: **PLANNED — research on the v2 synthetic surface onl
 ## Relaxation, normals and placement — state and literature map (2026-12-18)
 
 **What relaxation is in the code.** Three paths share one energy: bending (cotangent `L M⁻¹ L`) plus
-`1/L_t²` × membrane, plus a Fritsch–Carlson contour-normal penalty.
+`1/L_t²` × membrane, plus a Fritsch–Carlson contour-normal penalty whose slope
+fades across the strip beside the isobath (#298).
 - `tension` (product default): regular seeding + ODT, one global PCG solve (250 iterations), zero-curvature
   hinge at contour vertices, then a post-solve clamp to the strip and DEPARE. `L_t = 2.5 × median edge`.
 - `canonical` + `--sched-local-relax` (#200/#203): 4 Jacobi sweeps of a mean-value membrane in a 250 m ball
   after each insertion, clamped per sweep.
 - #215/#216 QP: 3-ring ball (≤ 128 free nodes), `L_t(v) ≈ 0.35 × strip width`, bracket as inequality
   constraints (PDAS).
-- Spring stiffness = edge weight `½(cot α + cot β)`, clamped to `[1e-5, 1e3]` (#230).
+- Spring stiffness = edge weight `½(cot α + cot β)`, signed, within `±1e3` per triangle; a spring or an average takes at least `1e-5` (#230).
 
 **Direction (DECISIONS 2026-12-18).** No regular grid: points go between the source data by chart-derived
 laws (#228). C1 patches allowed as an opt-in path with a crease at source isobaths (#229). Overshoot is
@@ -486,7 +487,7 @@ clamp are a safety net.
 | Skeleton points between contours (Thibault & Gold 2000; Dakowicz & Gold 2001) | Known; as placement law → #228 |
 | Lines of steepest descent between contours (Gousie 1998) | Doctrine known; as placement law → #228 |
 | Delaunay refinement / off-centre sliver insertion (Ruppert 1995; Shewchuk) | Measured 2026-06-22; not in the present scheduler → #228 |
-| Intrinsic-Delaunay cotangent Laplacian (Bobenko & Springborn 2007; Sharp & Crane) | Cited, not applied → #230 |
+| Intrinsic-Delaunay cotangent Laplacian (Bobenko & Springborn 2007; Sharp & Crane) | Cited, not applied; #230 keeps the signed weights instead |
 | ANUDEM / Topo to Raster ordering constraints (Hutchinson) | Cited; no ticket |
 | Data-dependent triangulation (Dyn, Levin & Rippa 1990) | Known to breed slivers; no ticket |
 | AMLE / ∞-Laplacian (Almansa et al. 2002) | Rejected as standalone (P12) |

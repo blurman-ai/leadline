@@ -1046,3 +1046,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: an invented hollow is cut at its rim and the spline is solved again under that rim, so the floor stays smooth; the bounds of levels and closed isobaths go into the same solve.
 - Where we got stuck / what was unexpected: our own repair of #267 made the pits. The first form in the product raised a hump of 69 m in a fjord basin, and the second went round in circles for ever, both on one chart of 35.
 - Main takeaway in plain words: a rule can be right about where a fault is and wrong about what to put there. Look at the picture after every repair, not only at the count of faults.
+
+## 2026-12-27 — #298 the slope springs beside the isobaths
+- Time: not measured
+- Iterations: 9 forms of the spring in a scratch copy, 1 in the product
+- What was done: four suspects settled with a number each; the spring now aims at a curve that meets the chart where the strip ends.
+- Where we got stuck / what was unexpected: the first test scene passed with the fault in place, because springs from the other side held against it. A shore has no springs, so only a strip at the shore shows it.
+- Main takeaway in plain words: a slope measured at a line is true at the line. Do not carry it to the other side.

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -497,18 +498,35 @@ std::vector<bool> pastTheData(const TinField &tin, const SparseChart &chart)
 
 } // namespace
 
-std::vector<bool> isobathFaceMask(const TinField &tin, const SparseChart &chart)
+std::vector<bool> quayVertices(const TinField &tin, const SparseChart &chart)
+{
+  const std::set<GridKey> quay = quayCorners(chart);
+  std::vector<bool> out(tin.ct.mesh.vertices.size(), false);
+  for (std::size_t i = 0; !quay.empty() && i < out.size(); ++i)
+  {
+    out[i] = quay.count({tin.ct.mesh.vertices[i].x, tin.ct.mesh.vertices[i].y}) != 0;
+  }
+  return out;
+}
+
+std::vector<bool> unsolvedFaceMask(const TinField &tin, const SparseChart &chart)
 {
   std::vector<bool> mask = landFaceMask(tin, chart);
-  const std::set<GridKey> quay = quayCorners(chart);
-  const std::vector<bool> past = pastTheData(tin, chart);
+  const std::vector<bool> quay = quayVertices(tin, chart);
   for (std::size_t f = 0; f < mask.size(); ++f)
   {
-    const std::array<Point, 3> pts = cornersOf(tin, f);
-    const bool atQuay =
-        std::any_of(pts.begin(), pts.end(), [&quay](const Point &p) { return quay.count({p.x, p.y}) != 0; });
-    mask[f] = mask[f] || past[f] || atQuay;
+    const Triangle &t = tin.ct.mesh.triangles[f];
+    mask[f] = mask[f] || quay[static_cast<std::size_t>(t.a)] || quay[static_cast<std::size_t>(t.b)] ||
+              quay[static_cast<std::size_t>(t.c)];
   }
+  return mask;
+}
+
+std::vector<bool> isobathFaceMask(const TinField &tin, const SparseChart &chart)
+{
+  std::vector<bool> mask = unsolvedFaceMask(tin, chart);
+  const std::vector<bool> past = pastTheData(tin, chart);
+  std::transform(mask.begin(), mask.end(), past.begin(), mask.begin(), std::logical_or<>());
   return mask;
 }
 

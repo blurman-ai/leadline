@@ -12,6 +12,7 @@
 #include "chart_writer.h"
 #include "densify.h"
 #include "export/tension_recompute.h"
+#include "interpolate/curved_tin.h"
 #include "params/param_schema.h"
 #include "service/service_worker.h"
 #include "test_harness.h"
@@ -237,10 +238,13 @@ void checkSolveIsProduct(ServiceWorker &worker, const std::string &paramsJson, c
   REQUIRE(scene != nullptr);
   CHECK(worstDifference(drawnIsobaths(*scene), isobathPoints(product, chart)) < 1e-6);
   const JsonValue *z = member(member(*scene, "surfaces")->array.at(0), "z");
-  REQUIRE(z != nullptr && z->array.size() == product.tin.depth.size());
+  // The triangles that show the curved surface, not the flat ones between its vertices.
+  const std::vector<double> want = drawTin(product.tin, {.undrawn = &product.landMask}).tin.depth;
+  CHECK(want.size() > product.tin.depth.size());
+  REQUIRE(z != nullptr && z->array.size() == want.size());
   double worst = 0.0;
-  for (std::size_t i = 0; i < z->array.size(); ++i)
-    worst = std::max(worst, std::abs(z->array[i].number - product.tin.depth[i]));
+  for (std::size_t i = 0; i < want.size(); ++i)
+    worst = std::max(worst, std::abs(z->array[i].number - want[i]));
   CHECK(worst < 1e-9);
 }
 
@@ -386,7 +390,7 @@ LL_TEST(service_worker_recompute_is_the_product_surface)
   const SurfaceBuild product = buildSurface(chart, surface::kDefaultSurfaceMethod, params);
   CHECK(live.provenance.paramsHash == params::makeOutputProvenance(surface::kDefaultSurfaceMethod, params).paramsHash);
   REQUIRE(!live.scene.surfaces.empty());
-  CHECK(live.scene.surfaces[0].z == product.tin.depth);
+  CHECK(live.scene.surfaces[0].z == drawTin(product.tin, {.undrawn = &product.landMask}).tin.depth);
   WorldPoints drawn;
   for (const Primitive &prim : live.scene.prims)
   {
@@ -466,7 +470,8 @@ LL_TEST(service_worker_recompute_roundtrip)
   CHECK(response.find("\"maxOriginalDiffM\":0") != std::string::npos);
   CHECK(response.find("\"method\":\"tension\"") != std::string::npos);
   CHECK(response.find("\"originalNodes\":12") != std::string::npos);
-  CHECK(response.find("\"freeNodes\":3") != std::string::npos);
+  // #288: the cells are a sixth of the spacing of the soundings; it was three vertices at 50 m or more.
+  CHECK(response.find("\"freeNodes\":21") != std::string::npos);
   CHECK(response.find("\"holdoutLevel\":18") != std::string::npos);
 }
 

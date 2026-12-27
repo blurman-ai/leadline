@@ -12,10 +12,12 @@
 #include "chart_reader.h"
 #include "contour_tin.h"
 #include "densify.h"
+#include "depare_contour.h"
 #include "export/confidence_attributes.h"
 #include "export/probe_json.h"
 #include "geomorph/confidence.h"
 #include "grid.h"
+#include "interpolate/curved_tin.h"
 #include "land_mask.h"
 #include "params/param_schema.h"
 #include "predicates.h"
@@ -228,8 +230,10 @@ void emitProductSurfaces(SceneProbe &probe, const TensionRecomputeSession::Cache
                          const TensionSurfaceResult &res, const ConfidenceField &confidence)
 {
   const Quantizer &q = c.naiveMesh->quant;
-  Surface tensionSurface = tinToProbeSurface("tension/live", res.tin, q, "");
-  setConfidence(tensionSurface, confidence.layer(res.tin, c.workChart.land));
+  const std::vector<bool> land = isobathFaceMask(res.tin, c.workChart);
+  const TinField drawn = drawTin(res.tin, {.undrawn = &land}).tin;
+  Surface tensionSurface = tinToProbeSurface("tension/live", drawn, q, "");
+  setConfidence(tensionSurface, confidence.layer(drawn, c.workChart.land));
   probe.addSurface(std::move(tensionSurface));
   Surface naiveSurface = tinToProbeSurface("naive/base", c.naiveMesh->tin, q, "#94a3b8");
   setConfidence(naiveSurface, confidence.layer(c.naiveMesh->tin, c.workChart.land));
@@ -250,19 +254,33 @@ void emitSegmentsLayer(SceneProbe &probe, const std::vector<Segment> &segs, cons
   probe.addSegments(pts, a);
 }
 
-void emitChartBaseLayers(SceneProbe &probe, const SparseChart &chart, const Quantizer &q)
+void emitContourLayers(SceneProbe &probe, const SparseChart &chart, const Quantizer &q)
 {
   std::vector<Vec3> cPts;
+  std::vector<Vec3> rPts;
   for (const Contour &c : chart.contours)
-  {
     for (const Segment &s : c.segments)
     {
-      cPts.push_back(Vec3{q.toWorldX(s.a.x), q.toWorldY(s.a.y), c.level});
-      cPts.push_back(Vec3{q.toWorldX(s.b.x), q.toWorldY(s.b.y), c.level});
+      std::vector<Vec3> &dst = s.restored ? rPts : cPts;
+      dst.push_back(Vec3{q.toWorldX(s.a.x), q.toWorldY(s.a.y), c.level});
+      dst.push_back(Vec3{q.toWorldX(s.b.x), q.toWorldY(s.b.y), c.level});
     }
-  }
+  const DepareRestoration restoration = restoreDepareIsobaths(chart);
+  for (const Contour &c : restoration.contours)
+    for (const Segment &s : c.segments)
+    {
+      rPts.push_back(Vec3{q.toWorldX(s.a.x), q.toWorldY(s.a.y), c.level});
+      rPts.push_back(Vec3{q.toWorldX(s.b.x), q.toWorldY(s.b.y), c.level});
+    }
   if (!cPts.empty())
     probe.addSegments(cPts, Attr{"map/contours", "#94a3b8", 1.0, {}});
+  if (!rPts.empty())
+    probe.addSegments(rPts, Attr{"map/contours-restored", "#22d3ee", 1.0, {}});
+}
+
+void emitChartBaseLayers(SceneProbe &probe, const SparseChart &chart, const Quantizer &q)
+{
+  emitContourLayers(probe, chart, q);
 
   std::vector<Vec3> wPts;
   for (const Wall &w : chart.walls)
@@ -335,10 +353,12 @@ std::string makeCacheKey(const std::string &chartPath, const std::optional<std::
 }
 
 void populateHoldoutLayerAndMetrics(SceneProbe &probe, const TensionRecomputeSession::CachedScene &c,
-                                    const TinField &tensTin, const ConfidenceField &confidence,
+                                    const TinField &surface, const ConfidenceField &confidence,
                                     TensionRecomputeMetrics &metrics)
 {
   const Quantizer &q = c.naiveMesh->quant;
+  const std::vector<bool> land = isobathFaceMask(surface, c.workChart);
+  const TinField tensTin = drawTin(surface, {.undrawn = &land}).tin;
   std::vector<IsoLevel> synthIso{contourLevel(tensTin, c.holdoutLevel, isobathFaceMask(tensTin, c.workChart))};
   confidence.attach(synthIso, tensTin);
   const std::vector<Segment> synthSegs = isoToSegments(synthIso.front());
@@ -371,6 +391,13 @@ void emitProductIsobaths(SceneProbe &probe, const TensionSurfaceResult &surface,
   addIsobaths(probe, product.isobaths, q, "synthetic/live");
 }
 
+void classifyAndMesh(const TensionSurfaceParams &params, TensionRecomputeSession::CachedScene &entry)
+{
+  const TinField &base = entry.naiveMesh->tin;
+  entry.forms = classifyChart(base, entry.workChart);
+  entry.odtCache = prepareTensionMesh(base, cdtInputFromChart(entry.workChart), entry.workChart, entry.forms, params);
+}
+
 TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, const TensionSurfaceParams &params)
 {
   SparseChart full = readChart(spec.chartPath);
@@ -390,6 +417,7 @@ TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, 
   {
     entry.workChart = std::move(full);
   }
+  entry.workChart = withRestoredIsobaths(entry.workChart);
   entry.naiveMesh.emplace(buildMeshFromChart(entry.workChart));
   entry.landMask = isobathFaceMask(entry.naiveMesh->tin, entry.workChart);
   if (entry.hasHoldout)
@@ -397,8 +425,7 @@ TensionRecomputeSession::CachedScene buildCachedScene(const ResolvedSpec &spec, 
     entry.naiveIsoSegments = isoToSegments(contourLevel(entry.naiveMesh->tin, spec.holdout, entry.landMask));
     pickBracketSegments(entry.workChart, spec.holdout, entry.shallowSegments, entry.deepSegments);
   }
-  entry.odtCache =
-      prepareTensionMesh(entry.naiveMesh->tin, cdtInputFromChart(entry.workChart), entry.workChart, params);
+  classifyAndMesh(params, entry);
   return entry;
 }
 
@@ -499,7 +526,7 @@ RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest
   const auto t0 = std::chrono::steady_clock::now();
   std::string presetId;
   const CachedScene &c = getOrPrepare(req, presetId);
-  const TensionSurfaceResult res = solveTensionSurface(c.odtCache, c.naiveMesh->tin, c.workChart, req.params);
+  const TensionSurfaceResult res = solveTensionSurface(c.odtCache, c.naiveMesh->tin, c.workChart, c.forms, req.params);
   const Quantizer &q = c.naiveMesh->quant;
 
   RecomputeOutput out;

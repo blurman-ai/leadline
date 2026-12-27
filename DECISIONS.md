@@ -3,6 +3,108 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-27 — A long side of an isobath gets vertices beside fine cells (#301)
+
+**Decision.** The mesh may put a vertex in the middle of a side of a charted isobath, if the side is longer than two of the cells that
+grow from the thin triangle beside it. The vertex has the depth of the line and is held with it; the line stays where it is, to one step
+of the integer grid. It is not counted as a point of the chart.
+
+**Source.** J. Ruppert (1995), *J. Algorithms* 18(3):548-585; J. R. Shewchuk (2002), *Computational Geometry* 22(1-3):21-74: a segment
+that keeps a circumcentre away is split in its middle.
+
+**Why.** Long thin triangles on such sides gave rows of teeth in computed isobaths. Numbers and cost: `backlog/completed/301_*`.
+
+## 2026-12-27 — The slope at an isobath fades across the strip beside it (#298)
+
+**Decision.** The spring between a charted isobath and a mesh vertex beside it aims at the cubic of Fritsch and Carlson: it leaves
+the line with the slope the line has, and goes over into the slope of the chart as `(1 - d/w)^2`, where `w` is the way along the
+mesh from the line over the vertex to the next chart object. Before, the slope at the line was carried straight along the whole
+mesh edge. Weight (`fcNormalWeight` 4) and the harmonic mean are as they were; no new constant.
+
+**Why.** Half of the springs on US5AK1NB reach over 44 % of their strip or more. Where a steep strip meets a plain the slope at the
+line is almost flat, so a vertex 27 m off beside an islet was asked for nearly the depth of the isobath. It lay at 2.79 m, now at
+2.26 m, and at 2.24 m without springs. Vertices that stand more than 0.5 m out of their free neighbours, and turns of 1 m isobaths
+over 30 / 60 / 90 degrees (10 m chords), before -> after:
+
+| chart | stand out | turns > 30 | > 60 | > 90 | slope break at charted lines (share) | build, s |
+|---|---|---|---|---|---|---|
+| US5AK1NB | 399 -> 327 | 691 -> 666 | 76 -> 75 | 14 -> 18 | 0.294 -> 0.344 | 5.2 -> 5.4 |
+| US5VDZGF | 2372 -> 1660 | 1662 -> 1654 | 74 -> 79 | 11 -> 14 | 0.192 -> 0.220 | 9.1 -> 9.7 |
+| NO5D1211 | 927 -> 618 | 1248 -> 1198 | 141 -> 129 | 26 -> 22 | 0.332 -> 0.372 | 7.4 -> 7.4 |
+| AU5HIN01 | 49 -> 38 | 873 -> 875 | 186 -> 176 | 40 -> 45 | 0.503 -> 0.569 | 6.6 -> 6.6 |
+| JP44MONC | 165 -> 145 | 1955 -> 1927 | 405 -> 399 | 130 -> 131 | 0.492 -> 0.562 | 19.7 -> 19.7 |
+
+Counts of turns move by up to 6 when only the order of rounding changes. Hollows over 0.1 m: none new (JP44MONC 4 -> 2). Mean depth
+of channel-bed vertices: AU5HIN01 3.755 -> 3.755 m, JP44MONC 11.857 -> 11.864 m.
+
+**The price.** The surface breaks more at the charted lines, by 12 to 17 % of the share above. Part of the old smoothness was the
+fault itself: a strip pressed flat has no break at its foot.
+
+**Tried and not taken.** No springs: fewest vertices stand out (289, 1266, 572, 38, 125), but the share of the break at the lines grows
+by 17 to 28 %. The slope of a side fitted over its edges in place of the largest edge slope: no change. A mesh twice as fine moves the
+answer by 0.164 m on average with the old springs and by 0.158 m without, so the size of the cells is not the cause.
+
+**Not done.** The blind hold-out of #161 was not run; no parameter default changed.
+
+**Go back if** a chart shows a new kink in synthetic isobaths along charted lines that the old springs did not have.
+
+**Public source.** Fritsch & Carlson (1980), SIAM J. Numer. Anal. 17(2):238-246: cubic Hermite basis and monotone end slopes.
+
+---
+
+## 2026-12-27 — The bend is measured with weights that keep a plane (#230)
+
+**Decision.** The smoothing term of the tension solve took a sloping plane for a bend in two ways: negative cotangent weights
+were replaced by `1e-5`, and the along-isobath boost (P8, `anisoGain`) changed the weights of a star without keeping its first
+moment. Now the cotangent weights keep their sign, and every boosted star is tilted (`keepPlanes`) until it feels a plane as the
+plain weights do; a star that cannot be tilted without turning a weight over uses the plain weights. `anisoGain` stays 1.0. Springs, the warm start, the orientation field and the limiter still use positive
+weights. The bounded solve is scaled by the true diagonal of the operator.
+
+**Why.** A computed vertex on US5AK1NB stood 0.5 m below the plane through its neighbours while the solver saw no bend there.
+A plane of 10 % came out up to 0.70 m off, now 0.01 m. Free vertices that stand more than 0.5 m out of their free neighbours,
+before -> after: US5AK1NB 687 -> 399, US5VDZGF 5967 -> 2373, NO5D1211 1433 -> 927, AU5HIN01 56 -> 49, JP44MONC 208 -> 163.
+Turns of 1 m isobaths over 30 degrees (10 m chords): 685 -> 694, 1806 -> 1662, 1291 -> 1250, 876 -> 880, 1979 -> 1952. No hollow
+deeper than 0.1 m near a shore on any of the five, before or after.
+
+**Tried and not taken.** Boost switched off: the two channel tests fail (depth along the axis is lost) and turns grow by 3 to 6 %
+on four charts.
+
+**Known.** The bounded solve takes fewer steps on four charts and more on US5VDZGF (3190 -> 7818 products). Depth along the channel
+axes moves by -0.09 to +0.01 m on average (review, first version of the tilt); the worst single place is 2.4 m shallower in 155 m.
+
+**Not done.** The blind hold-out of #161 was not run; no default changed.
+
+**Go back if** a chart shows new hollows at the shore, or the bounded solve runs out of `boundedProducts`.
+
+**Public source.** Pinkall & Polthier (1993), cotangent weights; linear precision of discrete Laplacians: Wardetzky et al. (2007),
+"Discrete Laplace operators: no free lunch". Boost: Merwade et al. (2006), as before.
+
+---
+
+## 2026-12-26 — Experimental placement laws 1–13 removed (#290)
+
+**Decision.** Removed `placementLaw` modes 1–13 together with `placementAngleDeg`, `placementAspect`,
+`placementGrade`, their branches and helpers in `src/interpolate/insert_scheduler.{h,cpp}` and
+`src/interpolate/insert_generators.cpp`, their tests in `tests/insert_scheduler_test.cpp`, their rows
+in `docs/PARAM_FLAG_AUDIT.md`, and the `interpolate/insert_generators` exception for `contourSkeleton`
+in `scripts/stage_check.sh`. Mode 0 stays and is no longer a mode. The other #228/#232 lab controls
+(`postLoopHeightSolve`, `slopeWeight`, `slopeTargetMode`, `postLoopOdtIters`, correction loops) and
+`EvidenceSource::poll` / `InsertCandidate::forced` stay.
+
+**Where the results live.** All #228/#232 reports and ledgers stay in `backlog/glm/228/`
+(`BLIND_HOLDOUT_MODE12.md`, `FORCED_232_ITER.md`, `LEDGER.md`, etc.). The last commit on `master`
+that still has the placement-law code is `b693bd0c`.
+
+**Idea to remember for #288.** In `backlog/glm/228/FORCED_232_ITER.md`, mode 12 (one forced vertex on
+the angle bisector of the above-side plateau face at chart scale `h_base`) lowered an exact-level
+corner from ~75° to 47.73° (and W9 from 80.43° to 39.78°). Although mode 12 was a null result on the
+aggregate blind hold-out (paired shape geomean `1.0002`, CI `[1.0000, 1.0005]`), that plateau-side
+bisector placement idea is worth revisiting in #288.
+
+**Public source.** No new method; removal of unpromoted experiments.
+
+---
+
 ## 2026-12-14 — Bracket-deviation clamp for tension free nodes is opt-in (#212)
 
 **Decision.**
@@ -4527,3 +4629,72 @@ next, 69 m into a basin of NO3B1208.
 **Public source.** Prasad (1997) for the chordal axis, Favalli & Pareschi (2004) for the deepest pass, Wu, Yin & Li (2019) for strokes through junctions. The length over which passes are compared and the rules for equal passes are our own.
 
 **Rollback condition.** A chart where the line leaves a channel for an arm that a survey shows to be shallower.
+
+## 2026-12-26 — One page of surface rules; the author's rules on soundings, open isobaths and the naive surface (author)
+
+**Decision (author).** `docs/SURFACE_RULES.md` is the one list of what the surface must do and stands above this log where they differ.
+New in it: only banks and pits stand out at soundings, and nothing is a spike; a bank or a pit needs an isobath that goes round it at
+least partly, not a closed one; the landform classifier (#251) is the one place that names them; the naive surface is never a bar;
+mesh sizes follow the chart.
+
+**Why.** The rules were spread over 145 entries here, tickets and `JOURNEY.md`. #267 pulled soundings out into spikes, #280 took most of
+it back, and no test noticed, because the rule was written nowhere. "Partly surrounded" (2026-06-22) had turned into "closed" in the
+classifier tests. The classifier was built and no product code calls it.
+
+**Evidence.** `backlog/new/289_only_banks_and_pits_stand_out_at_soundings.md`. No code changed.
+
+**Rollback.** None needed.
+
+**Added the same day (author).** Classification is a stage before the surface: chart, forms, surface. Channels, banks and pits are found
+once and every later step reads the result (rule S7, #289).
+
+## 2026-12-26 — Even mesh, faces bent when a result is made, water up to the shore (#288)
+
+**Decision.** In the product by default. (1) Free vertices are as dense as the soundings around ask for, six cells to their spacing, twice
+as fine at the top of a bank and the bottom of a pit, nowhere else. (2) The TIN keeps its vertices and gets a slope at every corner; a
+face is a reduced Clough-Tocher patch. `baryDepth` is the one reader of depth. `drawTin` makes flat triangles for one result and throws
+them away; slicing a curved TIN as a flat one is an error. The mesh itself is not split (author). (3) A face is left out of the solve only
+if it is land or has a corner on a quay, whose top is no bottom. A face that touches the shore is water. Beside a quay the reference depth
+is that of the nearest vertex off it (2026-06-20). `shoreFaceMask` is left to routing alone. (4) The rim of the triangulation is no charted
+line and gets cells too. (5) The tension length is twice the spacing of the soundings. (6) An area dredged to one depth bounds the
+bottom from above only: that is its least depth. (7) A free vertex that lies on a link of a channel bed goes. (8) The old `clough-tocher`
+surface method (#229: `c1_surface`, `c1_contour`, `--c1-*`) is gone: one surface, one way to slice it. `SurfaceMethod::CloughTocher` of the
+diagnostic estimator is another thing and stays. (9) A patch that shows a new top or bottom, drawn as the product draws it, gets gentler and
+in the end is the plain triangle. (10) The result does not depend on the order of the objects in the chart: middles are rounded to even,
+ties go by place, and free vertices are numbered along a Morton curve.
+
+**Why.** Every shore face used to count as land, by one corner alone, so between the shore and the first sounding there was no surface but
+long flat triangles. A flat facet breaks an isobath at every edge.
+
+**Folds of #065.** Slopes match across every free edge up to the rounding of the grid. Large breaks came only from needles on the rim, so
+those stay flat. A slope that would carry a patch past a charted level is made gentler; depths are never clipped.
+
+**What it gave.** Turns of 1 m isobaths over 10 m chords in open water, over 30/60/90 degrees, master -> now: US5AK1NB 1779/196/44 ->
+370/37/7, US5VDZGF 4117/314/43 -> 1422/54/6, NO5D1211 1245/130/34 -> 325/29/6, AU5HIN01 779/146/34 -> 586/109/16, JP44MONC 3374/532/112 ->
+1112/163/49. One sounding in eight hidden: tension length of one or two spacings, mean error within 0.5 % on four charts, so
+`verif_v2_dredged_channel_axis_recovers_maintained_depth` decided for two.
+
+**Cost.** Build and slice, master -> now: US5AK1NB 2.7 -> 5.7 s, JP44MONC 9.2 -> 21 s; processor time 5.2 -> 12.8 s and 18 -> 47 s; memory
+175 -> 380 MB on JP44MONC. The largest item is the solve inside bounds: its operator runs by rows on up to eight threads, in chunks of a
+fixed size, so the numbers do not depend on the cores. `.iso` 2.5 to 4 times as large.
+
+**With the restored isobaths of #292.** They are in the chart before the mesh is made, so the density, the water up to the shore and the
+rim take them as isobaths: on five charts the surface is bit for bit that of the same chart with those lines charted. The drawn surface
+keeps their mark and their lower confidence. Same count, master with #292 -> now, turns within 20 m of a restored line apart: US5AK1NB
+1792/204/49 -> 371/36/7 in open water and 50/10/6 -> 30/7/4 at restored lines, JP44MONC 3357/530/115 -> 1101/165/48 and 108/41/14 -> 94/19/4.
+
+**Rejected.** Exact cotangents and a free edge (Stein, Grinspun, Wardetzky & Jacobson 2018) for the solve: exact on a plane, but on real
+charts the surface runs away past the last soundings (JP44MONC 1130 -> 100320 turns over 30 degrees; hidden soundings 0.62 -> 2.85 m). The
+slope of the charted triangles as a condition on the edge: within noise on charts, and US5AK1NB turns more at the rim. Biased random
+insertion order in the triangulation: no faster. Rings of cells round soundings (rule M4). Splitting the mesh for good: the same lines, twice the memory.
+
+**Open (#294, #295).** The solve levels off towards the edge of the data. On a tilted plane with soundings 83 m apart it is up to 0.64 m off near the rim,
+between two soundings 3.4 m apart in depth; bending the faces adds nothing to that. Where a bottom is flat at exactly the level of an isobath, the isobath draws the outline of the flat (NO5D1211 near 250, 1050).
+More saddles than before lie on a level. On JP44MONC the limiter fills hollows inside dredged
+areas, and two vertices end up to 0.74 m shallower than the charted least depth. A chart with soundings on an exact grid has more than one Delaunay
+triangulation, and turned by a right angle it may get another one.
+
+**Public source.** Clough & Tocher (1965); Kosinka & Cashman (2015) and Speleers (2010) for the reduced patch; Max (1999) for the slopes;
+Schumaker & Speleers (2010) for keeping bounds; Ruppert (1995) and Shewchuk (2002) for the mesh; Mücke, Saias & Zhu (1999) and Morton (1966) for its order; IHO S-57 for DRVAL1.
+
+**Rollback condition.** `--tension-no-curved` gives the flat faces back.

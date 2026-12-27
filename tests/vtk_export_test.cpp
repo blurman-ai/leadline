@@ -7,6 +7,7 @@
 
 #include "export/viewer_data.h"
 #include "export/vtk_export.h"
+#include "geomorph/chart_forms.h"
 #include "seabed.h"
 #include "seabed_sampling.h"
 #include "stage4.h"
@@ -31,7 +32,7 @@ ViewerData smallData()
   const GridSpec spec{81, 81, 0.0, 0.0, 10.0, 10.0};
   const TruthField truth = sampleSeabed(leadline::SeabedParams{}, spec);
   const Stage4Mesh mesh = buildStage4Mesh(truth);
-  return buildViewerData(mesh, truth, {2, 2});
+  return buildViewerData(mesh, leadline::classifyChart(mesh.tin, mesh.chart), truth, {2, 2});
 }
 
 std::string readFile(const std::string &path)
@@ -136,6 +137,32 @@ LL_TEST(vtk_counts_and_determinism)
   writeVtkBundle(d, dir);
   CHECK(readFile(dir + "/tin_surface.vtk") == surf1);
   CHECK(readFile(dir + "/sparse.vtk") == sparse1);
+}
+
+LL_TEST(vtk_sparse_marks_restored_contour_separately)
+{
+  ViewerData d;
+  d.soundings.push_back({0.0, 0.0, 7.0});
+  d.contours.push_back({10.0, 0.0, 20.0, 0.0, 5.0, false});
+  d.contours.push_back({10.0, 10.0, 20.0, 10.0, 5.0, true});
+  d.walls.push_back({leadline::ViewerPt{0.0, 10.0}, leadline::ViewerPt{0.0, 20.0}});
+  const std::string dir = lltest::scratchDir("vtk-restored");
+  writeVtkBundle(d, dir);
+  const std::string sparse = readFile(dir + "/sparse.vtk");
+  const std::size_t at = sparse.find("SCALARS feature int 1\nLOOKUP_TABLE default\n");
+  REQUIRE(at != std::string::npos);
+  std::istringstream tail(sparse.substr(at + std::string("SCALARS feature int 1\nLOOKUP_TABLE default\n").size()));
+  std::vector<int> features;
+  int feature = -1;
+  while (tail >> feature)
+  {
+    features.push_back(feature);
+  }
+  REQUIRE(features.size() == 4);
+  CHECK(features[0] == 0);
+  CHECK(features[1] == 1);
+  CHECK(features[2] == 3);
+  CHECK(features[3] == 2);
 }
 
 // Per-face slope/aspect go as CELL_DATA parallel to tris; aspect — compass [0,360) or -1 (flat),

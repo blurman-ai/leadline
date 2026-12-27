@@ -12,6 +12,7 @@
 #include "compartment_checks.h"
 #include "densify.h"
 #include "geomorph/channel_bed.h"
+#include "geomorph/chart_forms.h"
 #include "geomorph/charted_faces.h"
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
@@ -315,7 +316,9 @@ LL_TEST(channel_bed_keeps_edges_from_joining_the_walls_of_the_product_surface)
   }
   const SurfaceBuild without = surfaceOf(chart, false);
   const SurfaceBuild with = surfaceOf(chart, true);
-  CHECK(wallToWall(without) > 20);
+  // The triangles of the chart dam the channel. Rule M3 parts the walls in the product even where no bed is laid.
+  CHECK(wallToWall(buildSurface(chart, surface::SurfaceMethod::Naive, SurfaceParams{})) > 20);
+  CHECK(wallToWall(without) == 0);
   CHECK(wallToWall(with) == 0);
   // Every piece of the bed is an unbroken chain of edges of the mesh, and none of them passes for a line of the chart.
   const Triangulation &mesh = with.tin.ct.mesh;
@@ -418,10 +421,12 @@ LL_TEST(channel_bed_is_no_deeper_than_the_soundings_next_to_it)
   }
   const TinField base = buildMeshFromChart(chart).tin;
   const TensionSurfaceParams params = SurfaceParams{}.tension;
-  const TensionOdtCache cache = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
-  const TensionSurfaceResult solved = solveTensionSurface(cache, base, chart, params);
+  const TensionOdtCache cache =
+      prepareTensionMesh(base, cdtInputFromChart(chart), chart, classifyChart(base, chart), params);
+  const TensionSurfaceResult solved = solveTensionSurface(cache, base, chart, classifyChart(base, chart), params);
+  CHECK(cache.input.wallNode.size() == cache.input.nodes.size());
   int onBed = 0;
-  for (auto i = static_cast<std::size_t>(cache.originalNodes); i < cache.bedMost.size(); ++i)
+  for (auto i = static_cast<std::size_t>(cache.fixedNodes); i < cache.bedMost.size(); ++i)
   {
     if (std::isfinite(cache.bedMost[i]))
     {
@@ -617,9 +622,11 @@ LL_TEST(channel_bed_opens_a_dam_and_builds_none)
   chart.soundings.push_back({{3200, 50}, 10.0});
   const TinField base = buildMeshFromChart(chart).tin;
   TensionSurfaceParams params = SurfaceParams{}.tension;
-  const TensionOdtCache with = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  const TensionOdtCache with =
+      prepareTensionMesh(base, cdtInputFromChart(chart), chart, classifyChart(base, chart), params);
   params.channelBeds = false;
-  const TensionOdtCache without = prepareTensionMesh(base, cdtInputFromChart(chart), chart, params);
+  const TensionOdtCache without =
+      prepareTensionMesh(base, cdtInputFromChart(chart), chart, classifyChart(base, chart), params);
   REQUIRE(with.input.nodes.size() > without.input.nodes.size());
   int opened = 0;
   for (std::size_t i = 0; i < without.input.nodes.size(); ++i)
@@ -810,6 +817,7 @@ TensionOdtCache squareWithLine(Point free)
   cache.input.depth = {5.0, 5.0, 1.0, 1.0, 2.0};
   cache.input.constraints = {{0, 1, false}};
   cache.originalNodes = 4;
+  cache.fixedNodes = 4;
   cache.freeNodes = 1;
   return cache;
 }

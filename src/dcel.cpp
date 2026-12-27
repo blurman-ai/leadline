@@ -1,7 +1,9 @@
 #include <array>
 #include <cstddef>
 #include <map>
+#include <numeric>
 #include <utility>
+#include <vector>
 
 #include "dcel_ops.h"
 
@@ -11,10 +13,15 @@ namespace leadline
 namespace
 {
 
-using DirMap = std::map<std::pair<int, int>, int>;
-
 const HalfEdge &heAt(const Dcel &d, int he) { return d.halfEdges[static_cast<std::size_t>(he)]; }
 HalfEdge &heAt(Dcel &d, int he) { return d.halfEdges[static_cast<std::size_t>(he)]; }
+
+// The half-edges by their origin, in index order: those of vertex v stand in `list` from first[v] to first[v + 1].
+struct OutgoingEdges
+{
+  std::vector<std::size_t> first;
+  std::vector<int> list;
+};
 
 // Three half-edges per triangle: origin, face, next (CCW cycle). twin/flags — later.
 void buildHalfEdges(const ConstrainedTriangulation &ct, Dcel &d)
@@ -34,37 +41,56 @@ void buildHalfEdges(const ConstrainedTriangulation &ct, Dcel &d)
   }
 }
 
-// (origin, dest) -> half-edge index. dest is retrieved via already-set next.
-DirMap buildDirMap(const Dcel &d)
+OutgoingEdges outgoingEdges(const Dcel &d)
 {
-  DirMap dir;
+  OutgoingEdges out;
+  out.first.assign(d.vertices.size() + 1, 0);
+  for (const HalfEdge &he : d.halfEdges)
+  {
+    ++out.first[static_cast<std::size_t>(he.origin) + 1];
+  }
+  std::partial_sum(out.first.begin(), out.first.end(), out.first.begin());
+  std::vector<std::size_t> next(out.first.begin(), out.first.end() - 1);
+  out.list.resize(d.halfEdges.size());
   for (int he = 0; he < static_cast<int>(d.halfEdges.size()); ++he)
   {
-    dir[{heAt(d, he).origin, halfEdgeDest(d, he)}] = he;
+    out.list[next[static_cast<std::size_t>(heAt(d, he).origin)]++] = he;
   }
-  return dir;
+  return out;
 }
 
-void pairTwins(Dcel &d, const DirMap &dir)
+// The half-edge from u to v, the last one where there are several, or -1.
+int halfEdgeFromTo(const Dcel &d, const OutgoingEdges &out, int u, int v)
+{
+  const std::size_t begin = out.first[static_cast<std::size_t>(u)];
+  for (std::size_t i = out.first[static_cast<std::size_t>(u) + 1]; i > begin; --i)
+  {
+    if (halfEdgeDest(d, out.list[i - 1]) == v)
+    {
+      return out.list[i - 1];
+    }
+  }
+  return -1;
+}
+
+void pairTwins(Dcel &d, const OutgoingEdges &out)
 {
   for (int he = 0; he < static_cast<int>(d.halfEdges.size()); ++he)
   {
-    const auto it = dir.find({halfEdgeDest(d, he), heAt(d, he).origin});
-    heAt(d, he).twin = (it != dir.end()) ? it->second : -1;
+    heAt(d, he).twin = halfEdgeFromTo(d, out, halfEdgeDest(d, he), heAt(d, he).origin);
   }
 }
 
-void applyFlags(const ConstrainedTriangulation &ct, Dcel &d, const DirMap &dir)
+void applyFlags(const ConstrainedTriangulation &ct, Dcel &d, const OutgoingEdges &out)
 {
   for (const ConstraintSegment &c : ct.constrained)
   {
-    for (const auto &key : {std::make_pair(c.u, c.v), std::make_pair(c.v, c.u)})
+    for (const int he : {halfEdgeFromTo(d, out, c.u, c.v), halfEdgeFromTo(d, out, c.v, c.u)})
     {
-      const auto it = dir.find(key);
-      if (it != dir.end())
+      if (he >= 0)
       {
-        heAt(d, it->second).constrained = true;
-        heAt(d, it->second).wall = c.wall;
+        heAt(d, he).constrained = true;
+        heAt(d, he).wall = c.wall;
       }
     }
   }
@@ -92,9 +118,9 @@ Dcel buildDcel(const ConstrainedTriangulation &ct)
   d.vertices = ct.mesh.vertices;
   d.halfEdges.resize(3 * ct.mesh.triangles.size());
   buildHalfEdges(ct, d);
-  const DirMap dir = buildDirMap(d);
-  pairTwins(d, dir);
-  applyFlags(ct, d, dir);
+  const OutgoingEdges out = outgoingEdges(d);
+  pairTwins(d, out);
+  applyFlags(ct, d, out);
   return d;
 }
 

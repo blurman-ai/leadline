@@ -70,6 +70,7 @@ add_library(leadline_product
   src/chart.cpp
   src/chart_curve.cpp
   src/interpolate/source_spacing.cpp
+  src/interpolate/graded_mesh.cpp
   src/depare_contour.cpp
   src/cdt.cpp
   src/cdt_input.cpp
@@ -95,8 +96,7 @@ add_library(leadline_product
   src/geomorph/anisotropy.cpp
   src/interpolate/aniso_estimator.cpp
   src/interpolate/clough_tocher.cpp
-  src/interpolate/c1_surface.cpp
-  src/interpolate/c1_contour.cpp
+  src/interpolate/curved_tin.cpp
   src/interpolate/local_quad.cpp
   src/interpolate/refine.cpp
   src/interpolate/depare_index.cpp
@@ -143,6 +143,7 @@ add_library(leadline_product
   src/geomorph/skeleton.cpp
   src/geomorph/channel_axes.cpp
   src/geomorph/channel_axes_chart.cpp
+  src/geomorph/chart_forms.cpp
   src/geomorph/coast_headlands.cpp
   src/geomorph/embayment.cpp
   src/geomorph/hard_lines.cpp
@@ -167,6 +168,7 @@ add_library(leadline_product
   src/geomorph/water_reach.cpp
   src/validate/isobath_invariants.cpp
   src/validate/isobath_land_check.cpp
+  src/validate/sounding_spikes.cpp
   src/validate/strip_bench.cpp
   src/routing/passability.cpp
   src/routing/route.cpp
@@ -201,6 +203,7 @@ add_library(leadline_lab
   src/validate/section_probe.cpp
   src/validate/kink_audit.cpp
   src/validate/iso_quality.cpp
+  src/validate/isobath_corners.cpp
 )
 target_include_directories(leadline_lab PUBLIC src)
 target_link_libraries(leadline_lab PUBLIC leadline_product)
@@ -234,6 +237,10 @@ target_link_libraries(leadline PRIVATE leadline_product)
 # --- #241: whole-chart product timing and peak-RSS gate (product build, no lab) ---
 add_executable(product_perf_gate tools/product_perf_gate.cpp)
 target_link_libraries(product_perf_gate PRIVATE leadline_product)
+
+# --- #289: test of spikes at soundings on the product surface ---
+add_executable(sounding_spikes tools/sounding_spikes.cpp)
+target_link_libraries(sounding_spikes PRIVATE leadline_product)
 
 if(LEADLINE_BUILD_LABS)
 
@@ -471,6 +478,9 @@ add_executable(regions_bench tools/regions_bench.cpp)
 target_link_libraries(regions_bench PRIVATE leadline_lab)
 
 # --- #238: channel-axis detector bench (whole chart, timing, reference grid dump) -----
+add_executable(channel_disagreement tools/channel_disagreement.cpp)
+target_link_libraries(channel_disagreement PRIVATE leadline_product)
+
 add_executable(channel_axes_bench tools/channel_axes_bench.cpp)
 target_link_libraries(channel_axes_bench PRIVATE leadline_lab)
 
@@ -505,6 +515,9 @@ target_link_libraries(isobath_curve_probe PRIVATE leadline_lab)
 # --- #198: order-invariant isobath shape-quality measurer ---------------------------
 add_executable(iso_quality tools/iso_quality.cpp)
 target_link_libraries(iso_quality PRIVATE leadline_lab)
+# --- #288: corners of the isobaths of a built surface ---
+add_executable(isobath_corners tools/isobath_corners.cpp)
+target_link_libraries(isobath_corners PRIVATE leadline_lab)
 # --- #232: wrinkle separating tests (DDT flips and forced cavity vertex on frozen sites) ---
 add_executable(wrinkle_lab tools/wrinkle_lab.cpp)
 target_link_libraries(wrinkle_lab PRIVATE leadline_lab)
@@ -567,6 +580,9 @@ add_executable(leadline_tests
   tests/contour_tin_test.cpp
   tests/chart_curve_test.cpp
   tests/source_spacing_test.cpp
+  tests/graded_mesh_test.cpp
+  tests/shore_strip_test.cpp
+  tests/surface_order_test.cpp
   tests/contour_hinge_test.cpp
   tests/contour_morph_test.cpp
   tests/sounding_constraint_test.cpp
@@ -582,12 +598,14 @@ add_executable(leadline_tests
   tests/anisotropy_test.cpp
   tests/aniso_estimator_test.cpp
   tests/clough_tocher_test.cpp
-  tests/c1_surface_test.cpp
+  tests/curved_tin_test.cpp
   tests/surface_comparison_test.cpp
   tests/nielson_test.cpp
   tests/bank_pit_test.cpp
   tests/landform_objects_test.cpp
+  tests/landform_scenes_test.cpp
   tests/channel_axes_test.cpp
+  tests/chart_forms_test.cpp
   tests/feature_label_test.cpp
   tests/feature_coherence_test.cpp
   tests/merge_tree_test.cpp
@@ -646,6 +664,7 @@ add_executable(leadline_tests
   tests/strip_relax_test.cpp
   tests/strip_pipeline_test.cpp
   tests/isobath_invariant_test.cpp
+  tests/sounding_spikes_test.cpp
   tests/insert_scheduler_test.cpp
   tests/local_relax_test.cpp
   tests/param_schema_test.cpp

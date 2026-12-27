@@ -1,0 +1,13 @@
+# leadline sparse chart v1 (ordinary soundings on a flat floor)
+META 1 1 0 0
+CONTOUR 10 4
+0 0 1000 0
+1000 0 1000 1000
+1000 1000 0 1000
+0 1000 0 0
+SOUNDING 5
+250 250 10
+750 250 10
+500 500 10
+250 750 10
+750 750 10

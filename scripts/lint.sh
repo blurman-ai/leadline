@@ -7,6 +7,11 @@ set -uo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 FAIL=0
+RULES_ARGS=()
+if [ "${1:-}" = "--staged" ]; then
+  RULES_ARGS=(--staged)
+  shift
+fi
 note() { printf '\n=== %s ===\n' "$1"; }
 
 if [ "$#" -gt 0 ]; then
@@ -80,6 +85,17 @@ elif [ "${#SRC_CXX[@]}" -gt 0 ]; then
   fi
 else
   echo "lizard: no src/ files in set"
+fi
+
+note "classification stage (#289)"
+scripts/stage_check.sh || FAIL=1
+scripts/test-stage-check.sh || FAIL=1
+
+note "surface-rules (docs/SURFACE_RULES.md test names)"
+if ./scripts/check_surface_rules.sh "${RULES_ARGS[@]}"; then
+  ./scripts/test-surface-rules-check.sh || FAIL=1
+else
+  FAIL=1
 fi
 
 exit "$FAIL"

@@ -41,7 +41,7 @@ std::string isoBytes(const SurfaceBuild &surface, const leadline::SparseChart &c
 std::string channelBytes(const SurfaceBuild &surface)
 {
   std::ostringstream out;
-  leadline::writeChannelAxes(out, surface.channelAxes);
+  leadline::writeChannelAxes(out, surface.forms.axes);
   return out.str();
 }
 
@@ -72,7 +72,7 @@ void checkIso2Confidence(const SurfaceBuild &surface)
 
 void checkChannelAxes(const SurfaceBuild &surface)
 {
-  for (const leadline::channels::ChannelAxis &axis : surface.channelAxes)
+  for (const leadline::channels::ChannelAxis &axis : surface.forms.axes)
   {
     REQUIRE(axis.points.size() == axis.widthM.size());
     REQUIRE(axis.points.size() == axis.evidence.size());

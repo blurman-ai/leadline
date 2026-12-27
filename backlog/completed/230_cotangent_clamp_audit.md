@@ -1,6 +1,7 @@
 # 230 — Audit the clamped cotangent weights in the tension solve
 
-> **Parked 2026-12-21 (product push): tension-operator R&D paused while shipping v1 product.**
+> **Done 2026-12-27.** The clamp mattered, and so did the along-isobath boost. No flag: see `DECISIONS.md`. Tests:
+> `tension_surface_keeps_a_sloping_plane`, `tension_surface_digs_no_moat_round_an_islet`.
 
 - Stage: 4 product surface (engineering)
 - Module: INTERPOLATE

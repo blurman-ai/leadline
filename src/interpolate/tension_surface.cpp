@@ -13,9 +13,11 @@
 #include <map>
 #include <numeric>
 #include <optional>
+#include <queue>
 #include <set>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -24,17 +26,19 @@
 #include "chart_quantizer.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
-#include "geomorph/channel_axes_chart.h"
 #include "geomorph/channel_bed.h"
-#include "geomorph/isobath_channels.h"
+#include "geomorph/chart_forms.h"
 #include "geomorph/segment_index.h"
 #include "geomorph/skeleton.h"
 #include "interpolate/bounded_quadratic.h"
 #include "interpolate/channel_bed_mesh.h"
+#include "interpolate/chart_object_mesh.h"
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/contour_hinge.h"
+#include "interpolate/curved_tin.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/extremum_limiter.h"
+#include "interpolate/graded_mesh.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
 #include "interpolate/source_spacing.h"
@@ -69,163 +73,6 @@ WorldTri worldTriOf(const Triangle &t, const std::vector<Point> &verts, const Qu
 double worldTriArea(const WorldTri &w)
 {
   return 0.5 * std::abs((w.bx - w.ax) * (w.cy - w.ay) - (w.cx - w.ax) * (w.by - w.ay));
-}
-
-struct DensityField
-{
-  double cellM = 2000.0;
-  std::map<GridKey, int> counts;
-};
-
-DensityField buildDensityField(const std::vector<Point> &origNodes, const Quantizer &q, double linkM)
-{
-  DensityField df;
-  df.cellM = std::max(20.0 * linkM, 2000.0);
-  for (const Point &p : origNodes)
-  {
-    const auto cx = static_cast<std::int64_t>(std::floor(q.toWorldX(p.x) / df.cellM));
-    const auto cy = static_cast<std::int64_t>(std::floor(q.toWorldY(p.y) / df.cellM));
-    ++df.counts[{cx, cy}];
-  }
-  return df;
-}
-
-double faceTargetSpacingM(const DensityField &df, const WorldTri &w, double zMean, const TensionSurfaceParams &p)
-{
-  const double wx = (w.ax + w.bx + w.cx) / 3.0;
-  const double wy = (w.ay + w.by + w.cy) / 3.0;
-  const auto it = df.counts.find(
-      {static_cast<std::int64_t>(std::floor(wx / df.cellM)), static_cast<std::int64_t>(std::floor(wy / df.cellM))});
-  const int cnt = it != df.counts.end() ? std::max(1, it->second) : 1;
-  double h = std::sqrt((df.cellM * df.cellM) / static_cast<double>(cnt)) / std::max(1.0, p.densityFactor);
-  h *= (zMean <= 50.0) ? 0.85 : ((zMean > 200.0) ? 1.25 : 1.0);
-  return std::clamp(h, p.minSpacingM, p.maxSpacingM);
-}
-
-struct FreeSeed
-{
-  Point pos;
-  double zP1 = 0.0;
-};
-
-double faceTargetH(const TinField &tin, std::size_t f, const DensityField &df, const Quantizer &q,
-                   const TensionSurfaceParams &p)
-{
-  const Triangle &t = tin.ct.mesh.triangles[f];
-  const WorldTri wt = worldTriOf(t, tin.ct.mesh.vertices, q);
-  return faceTargetSpacingM(df, wt, (tin.depth[t.a] + tin.depth[t.b] + tin.depth[t.c]) / 3.0, p);
-}
-
-double estimateScaleFactor(const TinField &tin, const std::vector<bool> &land, const DensityField &df,
-                           const Quantizer &q, const TensionSurfaceParams &p)
-{
-  double est = 0.0;
-  for (std::size_t f = 0; f < tin.ct.mesh.triangles.size(); ++f)
-  {
-    if (!land[f])
-    {
-      const double h = faceTargetH(tin, f, df, q, p);
-      const double area = worldTriArea(worldTriOf(tin.ct.mesh.triangles[f], tin.ct.mesh.vertices, q));
-      if (area > 0.6 * h * h)
-      {
-        est += area / (0.8660254 * h * h);
-      }
-    }
-  }
-  return (p.maxFreeNodes > 0 && est > static_cast<double>(p.maxFreeNodes))
-             ? std::sqrt(est / static_cast<double>(p.maxFreeNodes))
-             : 1.0;
-}
-
-bool farFromCorners(const Point &p, const P1Triangle &tri, const Quantizer &q, double minClearM)
-{
-  const double dA = strip_detail::worldLen(q, p.x - tri.a.x, p.y - tri.a.y);
-  const double dB = strip_detail::worldLen(q, p.x - tri.b.x, p.y - tri.b.y);
-  const double dC = strip_detail::worldLen(q, p.x - tri.c.x, p.y - tri.c.y);
-  return std::min({dA, dB, dC}) >= minClearM;
-}
-
-// Horizontal scanline x-interval [xLo, xHi] of world triangle w at y = wy (avoids O(bbox) waste on slivers).
-bool scanlineSpan(const WorldTri &w, double wy, double &xLo, double &xHi)
-{
-  xLo = std::numeric_limits<double>::infinity();
-  xHi = -std::numeric_limits<double>::infinity();
-  const std::array<std::array<double, 4>, 3> edges = {
-      {{w.ax, w.ay, w.bx, w.by}, {w.bx, w.by, w.cx, w.cy}, {w.cx, w.cy, w.ax, w.ay}}};
-  for (const auto &e : edges)
-  {
-    const double y0 = e[1];
-    const double y1 = e[3];
-    if ((wy >= y0 && wy <= y1) || (wy >= y1 && wy <= y0))
-    {
-      const double x = (std::abs(y1 - y0) > 1e-12) ? (e[0] + (wy - y0) * (e[2] - e[0]) / (y1 - y0)) : e[0];
-      xLo = std::min(xLo, x);
-      xHi = std::max(xHi, x);
-    }
-  }
-  return xLo <= xHi;
-}
-
-struct SeedCtx
-{
-  const Quantizer *q = nullptr;
-  std::set<GridKey> *taken = nullptr;
-  std::vector<FreeSeed> *out = nullptr;
-};
-
-void seedFaceHex(const P1Triangle &tri, const WorldTri &wt, double h, SeedCtx &ctx)
-{
-  const double dy = h * 0.8660254037844386;
-  const auto r0 = static_cast<std::int64_t>(std::floor(std::min({wt.ay, wt.by, wt.cy}) / dy));
-  const auto r1 = static_cast<std::int64_t>(std::ceil(std::max({wt.ay, wt.by, wt.cy}) / dy));
-  for (std::int64_t r = r0; r <= r1; ++r)
-  {
-    const double wy = static_cast<double>(r) * dy;
-    double xLo = 0.0;
-    double xHi = 0.0;
-    if (!scanlineSpan(wt, wy, xLo, xHi))
-    {
-      continue;
-    }
-    const double shift = (r & 1) != 0 ? 0.5 * h : 0.0;
-    const auto c0 = static_cast<std::int64_t>(std::floor((xLo - shift) / h));
-    const auto c1 = static_cast<std::int64_t>(std::ceil((xHi - shift) / h));
-    for (std::int64_t c = c0; c <= c1; ++c)
-    {
-      const Point pt = ctx.q->toGrid(static_cast<double>(c) * h + shift, wy);
-      if (strictlyInsideTriangle(tri.a, tri.b, tri.c, pt) && farFromCorners(pt, tri, *ctx.q, 0.38 * h) &&
-          ctx.taken->insert({pt.x, pt.y}).second)
-      {
-        ctx.out->push_back(FreeSeed{pt, baryDepth(tri, pt)});
-      }
-    }
-  }
-}
-
-std::vector<FreeSeed> seedWaterFreeNodes(const TinField &baseTin, const std::vector<bool> &land, const DensityField &df,
-                                         const Quantizer &q, const TensionSurfaceParams &p)
-{
-  const double scaleUp = estimateScaleFactor(baseTin, land, df, q, p);
-  std::set<GridKey> taken = strip_detail::nodeKeySet(baseTin.ct.mesh.vertices);
-  std::vector<FreeSeed> seeds;
-  SeedCtx ctx{&q, &taken, &seeds};
-  const auto &verts = baseTin.ct.mesh.vertices;
-  for (std::size_t f = 0; f < baseTin.ct.mesh.triangles.size(); ++f)
-  {
-    if (land[f])
-    {
-      continue;
-    }
-    const Triangle &t = baseTin.ct.mesh.triangles[f];
-    const double h = faceTargetH(baseTin, f, df, q, p) * scaleUp;
-    if (strip_detail::triMeanEdgeM(verts[t.a], verts[t.b], verts[t.c], q) > 1.15 * h)
-    {
-      const P1Triangle tri{verts[t.a],         verts[t.b],         verts[t.c],
-                           baseTin.depth[t.a], baseTin.depth[t.b], baseTin.depth[t.c]};
-      seedFaceHex(tri, worldTriOf(t, verts, q), h, ctx);
-    }
-  }
-  return seeds;
 }
 
 bool insideStarKernel(const std::vector<Point> &verts, const std::vector<Triangle> &tris,
@@ -306,18 +153,25 @@ struct CotanGraph
     int u = 0;
     int v = 0;
     double w = 0.0;
+    double bendAtU = 0.0; // the weight of v where the bend is measured at u, and the other way round (#230)
+    double bendAtV = 0.0;
   };
   std::vector<Edge> edges;
   std::vector<double> rowSum;
+  std::vector<double> bendSum;
   std::vector<double> invMass;
   double medianEdgeM = 100.0;
 };
 
-double positiveHalfCot(double ux, double uy, double vx, double vy)
+// For what must not push away: springs, averages, the limiter.
+double conductance(const CotanGraph::Edge &e) { return std::max(e.w, 1e-5); }
+
+// Signed: the weights of a star add up to a plane only with the negative ones of obtuse angles in it (#230).
+double halfCot(double ux, double uy, double vx, double vy)
 {
   const double dot = ux * vx + uy * vy;
   const double cross = std::abs(ux * vy - uy * vx);
-  return std::clamp(0.5 * dot / std::max(cross, 1e-9), 1e-5, 1e3);
+  return std::clamp(0.5 * dot / std::max(cross, 1e-9), -1e3, 1e3);
 }
 
 void accumulateFaceCotan(const Triangle &t, const WorldTri &w, std::vector<double> &mass,
@@ -328,9 +182,9 @@ void accumulateFaceCotan(const Triangle &t, const WorldTri &w, std::vector<doubl
   mass[t.b] += thirdArea;
   mass[t.c] += thirdArea;
   const std::array<std::tuple<int, int, double>, 3> eList = {{
-      {t.b, t.c, positiveHalfCot(w.bx - w.ax, w.by - w.ay, w.cx - w.ax, w.cy - w.ay)},
-      {t.c, t.a, positiveHalfCot(w.ax - w.bx, w.ay - w.by, w.cx - w.bx, w.cy - w.by)},
-      {t.a, t.b, positiveHalfCot(w.ax - w.cx, w.ay - w.cy, w.bx - w.cx, w.by - w.cy)},
+      {t.b, t.c, halfCot(w.bx - w.ax, w.by - w.ay, w.cx - w.ax, w.cy - w.ay)},
+      {t.c, t.a, halfCot(w.ax - w.bx, w.ay - w.by, w.cx - w.bx, w.cy - w.by)},
+      {t.a, t.b, halfCot(w.ax - w.cx, w.ay - w.cy, w.bx - w.cx, w.by - w.cy)},
   }};
   for (const auto &[u0, v0, wt] : eList)
   {
@@ -346,7 +200,7 @@ void finalizeCotanGraph(const std::map<std::pair<int, int>, double> &edgeW, cons
   edgeLens.reserve(edgeW.size());
   for (const auto &[kv, w] : edgeW)
   {
-    g.edges.push_back(CotanGraph::Edge{kv.first, kv.second, w});
+    g.edges.push_back(CotanGraph::Edge{kv.first, kv.second, w, w, w});
     g.rowSum[kv.first] += w;
     g.rowSum[kv.second] += w;
     edgeLens.push_back(
@@ -381,43 +235,75 @@ CotanGraph buildCotanGraph(const TinField &tin, const std::vector<bool> &land, c
     }
   }
   finalizeCotanGraph(edgeW, mass, tin.ct.mesh.vertices, q, g);
+  g.bendSum = g.rowSum;
   return g;
-}
-
-void applyLcot(const CotanGraph &g, const std::vector<double> &x, std::vector<double> &out)
-{
-  out.resize(x.size());
-  for (std::size_t i = 0; i < x.size(); ++i)
-  {
-    out[i] = g.rowSum[i] * x[i];
-  }
-  for (const CotanGraph::Edge &e : g.edges)
-  {
-    out[e.u] -= e.w * x[e.v];
-    out[e.v] -= e.w * x[e.u];
-  }
 }
 
 void harmonicWarmStart(const CotanGraph &g, int origN, int iters, std::vector<double> &z)
 {
   std::vector<double> num(z.size(), 0.0);
+  std::vector<double> sum(z.size(), 0.0);
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    sum[e.u] += conductance(e);
+    sum[e.v] += conductance(e);
+  }
   for (int it = 0; it < iters; ++it)
   {
     std::fill(num.begin(), num.end(), 0.0);
     for (const CotanGraph::Edge &e : g.edges)
     {
-      num[e.u] += e.w * z[e.v];
-      num[e.v] += e.w * z[e.u];
+      num[e.u] += conductance(e) * z[e.v];
+      num[e.v] += conductance(e) * z[e.u];
     }
     for (std::size_t i = static_cast<std::size_t>(origN); i < z.size(); ++i)
     {
-      if (g.rowSum[i] > 1e-12)
+      if (sum[i] > 1e-12)
       {
-        z[i] = num[i] / g.rowSum[i];
+        z[i] = num[i] / sum[i];
       }
     }
   }
 }
+
+// Both Laplacians by rows. A row sums its neighbours by their number.
+struct TensionRows
+{
+  std::vector<std::size_t> from;
+  std::vector<int> at;
+  std::vector<double> w;     // where the bend is measured at the vertex of the row
+  std::vector<double> wBack; // where it is measured at the neighbour
+  std::vector<double> wTension;
+
+  void build(const CotanGraph &g, const CotanGraph *gTension)
+  {
+    from.assign(g.rowSum.size() + 1, 0);
+    for (const CotanGraph::Edge &e : g.edges)
+    {
+      ++from[static_cast<std::size_t>(e.u) + 1];
+      ++from[static_cast<std::size_t>(e.v) + 1];
+    }
+    std::partial_sum(from.begin(), from.end(), from.begin());
+    at.resize(from.back());
+    w.resize(from.back());
+    wBack.resize(from.back());
+    wTension.resize(from.back());
+    std::vector<std::size_t> next(from.begin(), from.end() - 1);
+    for (std::size_t k = 0; k < g.edges.size(); ++k)
+    {
+      const CotanGraph::Edge &e = g.edges[k];
+      const double tension = gTension != nullptr ? gTension->edges[k].w : e.w;
+      for (const bool first : {true, false})
+      {
+        const std::size_t to = next[static_cast<std::size_t>(first ? e.u : e.v)]++;
+        at[to] = first ? e.v : e.u;
+        w[to] = first ? e.bendAtU : e.bendAtV;
+        wBack[to] = first ? e.bendAtV : e.bendAtU;
+        wTension[to] = tension;
+      }
+    }
+  }
+};
 
 struct PcgWork
 {
@@ -427,57 +313,214 @@ struct PcgWork
   const std::vector<double> *diagPen = nullptr;
   int origN = 0;
   double epsHarm = 0.0;
-  std::vector<double> lv;
   std::vector<double> lvTension;
   std::vector<double> scaled;
+  TensionRows rows; // built at the first product
+  WorkerTeam team;
 };
+
+void bothLaplacians(PcgWork &wk, const std::vector<double> &v, std::size_t begin, std::size_t end)
+{
+  const TensionRows &rows = wk.rows;
+  const std::vector<double> &rowTension = wk.gTension != nullptr ? wk.gTension->rowSum : wk.g->rowSum;
+  const bool anyMask = wk.zeroCurv != nullptr && !wk.zeroCurv->empty();
+  for (std::size_t i = begin; i < end; ++i)
+  {
+    double plain = wk.g->bendSum[i] * v[i];
+    double tension = rowTension[i] * v[i];
+    for (std::size_t k = rows.from[i]; k < rows.from[i + 1]; ++k)
+    {
+      const double x = v[static_cast<std::size_t>(rows.at[k])];
+      plain -= rows.w[k] * x;
+      tension -= rows.wTension[k] * x;
+    }
+    wk.scaled[i] = anyMask && (*wk.zeroCurv)[i] ? 0.0 : wk.g->invMass[i] * plain;
+    wk.lvTension[i] = tension;
+  }
+}
+
+void bendAndStretch(const PcgWork &wk, const std::vector<double> &v, std::size_t begin, std::size_t end,
+                    std::vector<double> &out)
+{
+  const TensionRows &rows = wk.rows;
+  const bool hasPen = wk.diagPen != nullptr && !wk.diagPen->empty();
+  for (std::size_t i = begin; i < end; ++i)
+  {
+    if (i < static_cast<std::size_t>(wk.origN))
+    {
+      out[i] = 0.0;
+      continue;
+    }
+    double sum = wk.g->bendSum[i] * wk.scaled[i];
+    for (std::size_t k = rows.from[i]; k < rows.from[i + 1]; ++k)
+    {
+      sum -= rows.wBack[k] * wk.scaled[static_cast<std::size_t>(rows.at[k])];
+    }
+    out[i] = sum + (wk.epsHarm * wk.lvTension[i] + (hasPen ? (*wk.diagPen)[i] * v[i] : 0.0));
+  }
+}
 
 void applyTensionH(PcgWork &wk, const std::vector<double> &v, std::vector<double> &out)
 {
-  applyLcot(*wk.g, v, wk.lv);
-  wk.scaled.resize(v.size());
-  for (std::size_t i = 0; i < v.size(); ++i)
+  const std::size_t n = v.size();
+  if (wk.rows.from.empty())
   {
-    const bool masked = (wk.zeroCurv != nullptr && !wk.zeroCurv->empty() && (*wk.zeroCurv)[i]);
-    wk.scaled[i] = masked ? 0.0 : (wk.g->invMass[i] * wk.lv[i]);
+    wk.rows.build(*wk.g, wk.gTension);
   }
-  applyLcot(*wk.g, wk.scaled, out);
-  for (std::size_t i = 0; i < static_cast<std::size_t>(wk.origN); ++i)
-  {
-    out[i] = 0.0;
-  }
-  if (wk.gTension != nullptr)
-  {
-    applyLcot(*wk.gTension, v, wk.lvTension);
-  }
-  const std::vector<double> &harmonic = wk.gTension != nullptr ? wk.lvTension : wk.lv;
-  const bool hasPen = wk.diagPen != nullptr && !wk.diagPen->empty();
-  for (std::size_t i = static_cast<std::size_t>(wk.origN); i < v.size(); ++i)
-  {
-    out[i] += wk.epsHarm * harmonic[i] + (hasPen ? (*wk.diagPen)[i] * v[i] : 0.0);
-  }
+  wk.lvTension.resize(n);
+  wk.scaled.resize(n);
+  wk.team.each(n, [&](std::size_t begin, std::size_t end) { bothLaplacians(wk, v, begin, end); });
+  out.resize(n);
+  wk.team.each(n, [&](std::size_t begin, std::size_t end) { bendAndStretch(wk, v, begin, end, out); });
 }
 
-std::vector<double> buildDiagPrecond(const CotanGraph &g, const CotanGraph *gTension,
-                                     const std::vector<double> *diagPen, int origN, double epsHarm)
+// The diagonal of the operator over the free vertices; zero where nothing holds a vertex to the water.
+std::vector<double> diagonalOf(const PcgWork &wk)
 {
-  std::vector<double> invP(g.rowSum.size(), 0.0);
-  const bool hasPen = diagPen != nullptr && !diagPen->empty();
-  const std::vector<double> &harmonicRow = gTension != nullptr ? gTension->rowSum : g.rowSum;
-  for (std::size_t i = static_cast<std::size_t>(origN); i < invP.size(); ++i)
+  const CotanGraph &g = *wk.g;
+  const std::vector<double> &tension = wk.gTension != nullptr ? wk.gTension->rowSum : g.rowSum;
+  const auto bend = [&wk, &g](int at, double w)
   {
-    const double d =
-        g.rowSum[i] * g.rowSum[i] * g.invMass[i] + epsHarm * harmonicRow[i] + (hasPen ? (*diagPen)[i] : 0.0);
-    invP[i] = d > 1e-12 ? 1.0 / d : 0.0;
+    const auto i = static_cast<std::size_t>(at);
+    const bool hinged = wk.zeroCurv != nullptr && !wk.zeroCurv->empty() && (*wk.zeroCurv)[i];
+    return hinged ? 0.0 : g.invMass[i] * w * w;
+  };
+  std::vector<double> out(g.rowSum.size(), 0.0);
+  for (std::size_t i = 0; i < out.size(); ++i)
+  {
+    const double pen = wk.diagPen != nullptr && !wk.diagPen->empty() ? (*wk.diagPen)[i] : 0.0;
+    out[i] = bend(static_cast<int>(i), g.bendSum[i]) + wk.epsHarm * tension[i] + pen;
   }
-  return invP;
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    out[static_cast<std::size_t>(e.u)] += bend(e.v, e.bendAtV);
+    out[static_cast<std::size_t>(e.v)] += bend(e.u, e.bendAtU);
+  }
+  std::fill(out.begin(), out.begin() + wk.origN, 0.0);
+  std::replace_if(out.begin(), out.end(), [](double d) { return d <= 1e-12; }, 0.0);
+  return out;
 }
+
+struct SsorPrecond
+{
+  // The free neighbours of every vertex on one side of it in the order of the sweep.
+  struct Side
+  {
+    std::vector<int> from;
+    std::vector<int> at;
+    std::vector<double> w;
+
+    [[nodiscard]] double sum(std::size_t i, double start, const std::vector<double> &x) const
+    {
+      double out = start;
+      for (auto p = static_cast<std::size_t>(from[i]); p < static_cast<std::size_t>(from[i + 1]); ++p)
+      {
+        out += w[p] * x[static_cast<std::size_t>(at[p])];
+      }
+      return out;
+    }
+  };
+
+  int origN = 0;
+  Side before;
+  Side after;
+  std::vector<double> diag;
+  std::vector<double> invDiag;
+  std::vector<double> mass;
+  std::vector<double> tmp;
+
+  // Calls with the row, the other vertex and the weight of every edge between free vertices.
+  template <class Call> void eachOnSide(const CotanGraph &g, bool earlier, const Call &call) const
+  {
+    for (const CotanGraph::Edge &e : g.edges)
+    {
+      const auto [low, high] = std::minmax(e.u, e.v);
+      if (low >= origN)
+      {
+        call(static_cast<std::size_t>(earlier ? high : low), earlier ? low : high, e.w);
+      }
+    }
+  }
+
+  [[nodiscard]] Side sideOf(const CotanGraph &g, bool earlier) const
+  {
+    Side out;
+    out.from.assign(g.rowSum.size() + 1, 0);
+    eachOnSide(g, earlier, [&out](std::size_t row, int, double) { ++out.from[row + 1]; });
+    std::partial_sum(out.from.begin(), out.from.end(), out.from.begin());
+    out.at.resize(static_cast<std::size_t>(out.from.back()));
+    out.w.resize(out.at.size());
+    std::vector<int> next(out.from.begin(), out.from.end() - 1);
+    eachOnSide(g, earlier,
+               [&](std::size_t row, int other, double w)
+               {
+                 const auto p = static_cast<std::size_t>(next[row]++);
+                 out.at[p] = other;
+                 out.w[p] = w;
+               });
+    return out;
+  }
+
+  void build(const CotanGraph &g, const CotanGraph *gTension, const std::vector<double> *diagPen, double epsHarm)
+  {
+    const std::size_t n = g.rowSum.size();
+    const bool hasPen = diagPen != nullptr && !diagPen->empty();
+    const std::vector<double> &harmRow = gTension != nullptr ? gTension->rowSum : g.rowSum;
+    diag.assign(n, 0.0);
+    invDiag.assign(n, 0.0);
+    mass.assign(n, 1.0);
+    tmp.assign(n, 0.0);
+    before = sideOf(g, true);
+    after = sideOf(g, false);
+    for (std::size_t i = static_cast<std::size_t>(origN); i < n; ++i)
+    {
+      mass[i] = 1.0 / std::max(g.invMass[i], 1e-12);
+      const double extra = std::max(0.0, epsHarm * harmRow[i] + (hasPen ? (*diagPen)[i] : 0.0));
+      const double d = g.rowSum[i] + std::sqrt(mass[i] * extra);
+      diag[i] = d;
+      invDiag[i] = d > 1e-12 ? 1.0 / d : 0.0;
+    }
+  }
+
+  void forwardSweep(const std::vector<double> &rhs, std::vector<double> &out) const
+  {
+    for (std::size_t i = static_cast<std::size_t>(origN); i < diag.size(); ++i)
+    {
+      out[i] = before.sum(i, rhs[i], out) * invDiag[i];
+    }
+  }
+
+  void backwardSweep(std::vector<double> &out) const
+  {
+    for (std::size_t i = diag.size(); i-- > static_cast<std::size_t>(origN);)
+    {
+      out[i] = after.sum(i, out[i] * diag[i], out) * invDiag[i];
+    }
+  }
+
+  void applySingle(const std::vector<double> &rhs, std::vector<double> &out) const
+  {
+    forwardSweep(rhs, out);
+    backwardSweep(out);
+  }
+
+  void apply(const std::vector<double> &rhs, std::vector<double> &z)
+  {
+    applySingle(rhs, tmp);
+    for (std::size_t i = static_cast<std::size_t>(origN); i < diag.size(); ++i)
+    {
+      tmp[i] *= mass[i];
+    }
+    applySingle(tmp, z);
+  }
+};
 
 struct PcgState
 {
-  const std::vector<double> *invP = nullptr;
+  SsorPrecond *precond = nullptr;
   int origN = 0;
   std::vector<double> r;
+  std::vector<double> zPre;
   std::vector<double> pDir;
   std::vector<double> ap;
 };
@@ -494,17 +537,21 @@ double pcgStep(PcgState &st, double rz, std::vector<double> &z)
     return 0.0;
   }
   const double alpha = rz / pAp;
-  double rzNew = 0.0;
   for (std::size_t i = static_cast<std::size_t>(st.origN); i < z.size(); ++i)
   {
     z[i] += alpha * st.pDir[i];
     st.r[i] -= alpha * st.ap[i];
-    rzNew += st.r[i] * (*st.invP)[i] * st.r[i];
+  }
+  st.precond->apply(st.r, st.zPre);
+  double rzNew = 0.0;
+  for (std::size_t i = static_cast<std::size_t>(st.origN); i < z.size(); ++i)
+  {
+    rzNew += st.r[i] * st.zPre[i];
   }
   const double beta = rzNew / rz;
   for (std::size_t i = static_cast<std::size_t>(st.origN); i < z.size(); ++i)
   {
-    st.pDir[i] = (*st.invP)[i] * st.r[i] + beta * st.pDir[i];
+    st.pDir[i] = st.zPre[i] + beta * st.pDir[i];
   }
   return rzNew;
 }
@@ -518,6 +565,7 @@ struct TensionSolveCfg
   int origN = 0;
   double epsHarm = 0.0;
   int maxIters = 0;
+  bool *hitCap = nullptr;
 };
 
 // Diagnostic (LL_DIAG env): true residual b - Hz on free nodes after the capped PCG, absolute and relative to b.
@@ -549,30 +597,56 @@ void reportPcgResidual(PcgWork &wk, const TensionSolveCfg &cfg, const std::vecto
                z.size() - static_cast<std::size_t>(cfg.origN), std::sqrt(rn));
 }
 
+void notePcgCap(const TensionSolveCfg &cfg, int it, double rz)
+{
+  const bool hitCap = (it == cfg.maxIters && rz > 1e-18);
+  if (cfg.hitCap != nullptr)
+  {
+    *cfg.hitCap = hitCap;
+  }
+  if (hitCap)
+  {
+    std::fprintf(stderr, "WARN pcg hit cap=%d rz=%.6g\n", cfg.maxIters, rz);
+  }
+}
+
+double initPcgResidual(PcgWork &wk, const TensionSolveCfg &cfg, const std::vector<double> &z, PcgState &st)
+{
+  applyTensionH(wk, z, st.r);
+  const bool hasRhs = cfg.rhsPen != nullptr && !cfg.rhsPen->empty();
+  for (std::size_t i = static_cast<std::size_t>(cfg.origN); i < z.size(); ++i)
+  {
+    st.r[i] = (hasRhs ? (*cfg.rhsPen)[i] : 0.0) - st.r[i];
+  }
+  st.precond->apply(st.r, st.zPre);
+  double rz = 0.0;
+  for (std::size_t i = static_cast<std::size_t>(cfg.origN); i < z.size(); ++i)
+  {
+    st.pDir[i] = st.zPre[i];
+    rz += st.r[i] * st.zPre[i];
+  }
+  return rz;
+}
+
 int solveTensionPcg(const CotanGraph &g, const TensionSolveCfg &cfg, std::vector<double> &z)
 {
   if (cfg.maxIters <= 0)
   {
     return 0;
   }
-  const std::vector<double> invP = buildDiagPrecond(g, cfg.gTension, cfg.diagPen, cfg.origN, cfg.epsHarm);
-  PcgWork wk{&g, cfg.gTension, cfg.zeroCurv, cfg.diagPen, cfg.origN, cfg.epsHarm, {}, {}, {}};
-  PcgState st{&invP, cfg.origN, {}, std::vector<double>(z.size(), 0.0), {}};
-  applyTensionH(wk, z, st.r);
-  const bool hasRhs = cfg.rhsPen != nullptr && !cfg.rhsPen->empty();
-  double rz = 0.0;
-  for (std::size_t i = static_cast<std::size_t>(cfg.origN); i < z.size(); ++i)
-  {
-    st.r[i] = (hasRhs ? (*cfg.rhsPen)[i] : 0.0) - st.r[i];
-    st.pDir[i] = invP[i] * st.r[i];
-    rz += st.r[i] * st.pDir[i];
-  }
+  SsorPrecond precond;
+  precond.origN = cfg.origN;
+  precond.build(g, cfg.gTension, cfg.diagPen, cfg.epsHarm);
+  PcgWork wk{&g, cfg.gTension, cfg.zeroCurv, cfg.diagPen, cfg.origN, cfg.epsHarm, {}, {}, {}, {}};
+  PcgState st{&precond, cfg.origN, {}, std::vector<double>(z.size(), 0.0), std::vector<double>(z.size(), 0.0), {}};
+  double rz = initPcgResidual(wk, cfg, z, st);
   int it = 0;
   for (; it < cfg.maxIters && rz > 1e-18; ++it)
   {
     applyTensionH(wk, st.pDir, st.ap);
     rz = pcgStep(st, rz, z);
   }
+  notePcgCap(cfg, it, rz);
   reportPcgResidual(wk, cfg, z, it);
   return it;
 }
@@ -719,10 +793,13 @@ void clampOneFreeVertex(const FreeClampTarget &t, const ClampCtx &ctx, double &z
     ++ctx.stats->bracketClamped;
   }
   const std::optional<DepareRange> area = ctx.depare->has_value() ? (*ctx.depare)->containing(t.pt) : std::nullopt;
-  if (area.has_value() && area->zmin <= hi && area->zmax >= lo)
+  // An area dredged to one depth: that is the least depth in it (S-57 DRVAL1), and nothing tells the greatest.
+  const double deepest =
+      area.has_value() && area->zmax > area->zmin ? area->zmax : std::numeric_limits<double>::infinity();
+  if (area.has_value() && area->zmin <= hi && deepest >= lo)
   {
     const double dLo = std::max(lo, area->zmin);
-    const double dHi = std::min(hi, area->zmax);
+    const double dHi = std::min(hi, deepest);
     if (dLo < dHi && (z < dLo || z > dHi))
     {
       z = std::clamp(z, dLo, dHi);
@@ -844,10 +921,19 @@ struct FcPenaltyInput
   TensionSurfaceStats *stats = nullptr;
 };
 
+// The two nearest different chart objects of a node and the way to them along the mesh, in metres (#298).
+struct NearObjects
+{
+  std::array<int, 2> object{-1, -1};
+  std::array<double, 2> distM{kNoCorridor, kNoCorridor};
+};
+
 // Per-vertex evidence the penalty reads: side slopes, plan bend toward deeper water (P3) and the #227
 // corridor caps [shallow side, deep side].
 struct FcSlopes
 {
+  std::vector<int> object; // chart object of every charted node
+  std::vector<NearObjects> near;
   ContourSlopes cs;
   std::vector<double> cDeep;
   std::vector<std::array<double, 2>> cap; // empty = no capping; kNoCorridor where a side has no strip
@@ -893,10 +979,54 @@ std::vector<std::array<double, 2>> contourCorridorCaps(const FcPenaltyInput &x, 
   return cap;
 }
 
+std::vector<int> chartObjectsOf(const CdtInput &mesh, int origN)
+{
+  CdtInput charted;
+  charted.nodes.assign(mesh.nodes.begin(), mesh.nodes.begin() + origN);
+  charted.depth.assign(mesh.depth.begin(), mesh.depth.begin() + origN);
+  charted.wallNode.assign(mesh.wallNode.begin(), mesh.wallNode.begin() + origN);
+  std::copy_if(mesh.constraints.begin(), mesh.constraints.end(), std::back_inserter(charted.constraints),
+               [&](const ConstraintSegment &c) { return c.u < origN && c.v < origN; });
+  return labelChartObjects(charted);
+}
+
+// Dijkstra from all charted nodes at once; a node is passed on once for each of its two nearest objects.
+std::vector<NearObjects> nearObjectsOf(const FcPenaltyInput &x, const std::vector<int> &object)
+{
+  const DistAdj next = buildDistAdj(*x.g, x.in->nodes, *x.q);
+  using Step = std::tuple<double, int, int>; // metres, node, object
+  std::priority_queue<Step, std::vector<Step>, std::greater<>> open;
+  for (std::size_t i = 0; i < object.size(); ++i)
+  {
+    open.push({0.0, static_cast<int>(i), object[i]});
+  }
+  std::vector<NearObjects> out(next.size());
+  while (!open.empty())
+  {
+    const auto [dist, node, from] = open.top();
+    open.pop();
+    NearObjects &n = out[node];
+    if (n.object[0] == from || n.object[1] >= 0)
+    {
+      continue;
+    }
+    const std::size_t k = n.object[0] < 0 ? 0 : 1;
+    n.object[k] = from;
+    n.distM[k] = dist;
+    for (const auto &[other, d] : next[node])
+    {
+      open.push({dist + d, other, from});
+    }
+  }
+  return out;
+}
+
 FcSlopes fcSlopesOf(const FcPenaltyInput &x)
 {
   FcSlopes s;
   s.cs = computeContourSlopes(*x.g, *x.in, *x.q, *x.zWork);
+  s.object = chartObjectsOf(*x.in, x.stats->fixedNodes);
+  s.near = nearObjectsOf(x, s.object);
   if (std::abs(x.params->planCurvGain) > 1e-9)
   {
     s.cDeep = computeContourBendToDeep(*x.g, *x.in, *x.q, *x.zWork);
@@ -939,6 +1069,16 @@ double nodeDistanceM(const FcPenaltyInput &x, std::size_t u, std::size_t v)
                                                static_cast<double>(x.in->nodes[u].y - x.in->nodes[v].y)));
 }
 
+// #298: how much of the slope at the line is left at node v, d metres off: the cubic of Fritsch & Carlson goes
+// over into the slope of the chart as (1 - t)^2, t = the part of the way from the line to the next chart object.
+double lineSlopeShare(const FcSlopes &s, std::size_t line, std::size_t v, double d)
+{
+  const NearObjects &n = s.near[v];
+  const double beyond = n.distM[line < s.object.size() && n.object[0] == s.object[line] ? 1 : 0];
+  const double left = std::isfinite(beyond) ? beyond / (d + beyond) : 1.0;
+  return left * left;
+}
+
 // Edge e joins the contour vertex ci to the non-contour neighbour fj, and ci has slope evidence on
 // both sides (the harmonic mean needs it).
 bool fcEdgeEnds(const FcSlopes &s, const CotanGraph::Edge &e, int &ci, int &fj)
@@ -954,8 +1094,8 @@ bool fcEdgeEnds(const FcSlopes &s, const CotanGraph::Edge &e, int &ci, int &fj)
   return s.cs.sMinus[u] > 1e-9 && s.cs.sPlus[u] > 1e-9;
 }
 
-// One graph edge from a contour vertex ci to a non-contour neighbour fj: a soft spring to the plane
-// through ci with the normal slope sFc.
+// One graph edge from a contour vertex ci to a non-contour neighbour fj: a soft spring to the curve that
+// leaves ci with the normal slope sFc and meets the chart where the strip ends (#298).
 void addFcEdgePenalty(FcPenalty &out, const FcPenaltyInput &x, FcSlopes &s, const CotanGraph::Edge &e)
 {
   int ci = -1;
@@ -966,8 +1106,6 @@ void addFcEdgePenalty(FcPenalty &out, const FcPenaltyInput &x, FcSlopes &s, cons
   }
   const auto u = static_cast<std::size_t>(ci);
   const auto v = static_cast<std::size_t>(fj);
-  const double sm = s.cs.sMinus[u];
-  const double sp = s.cs.sPlus[u];
   const double d = nodeDistanceM(x, u, v);
   const double sl = ((*x.zWork)[v] - (*x.zWork)[u]) / d;
   if (std::abs(sl) <= 1e-12)
@@ -981,10 +1119,11 @@ void addFcEdgePenalty(FcPenalty &out, const FcPenaltyInput &x, FcSlopes &s, cons
     sFc = sCap;
     ++s.capped;
   }
-  const double cosTheta = sl > 0.0 ? (sl / sp) : (sl / sm);
-  const double wt = x.params->fcNormalWeight * e.w / (d * d);
+  const double cosTheta = sl / (sl > 0.0 ? s.cs.sPlus[u] : s.cs.sMinus[u]);
+  const double slope = sl + (cosTheta * sFc - sl) * lineSlopeShare(s, u, v, d);
+  const double wt = x.params->fcNormalWeight * conductance(e) / (d * d);
   out.diag[v] += wt;
-  out.rhs[v] += wt * ((*x.zWork)[u] + d * cosTheta * sFc);
+  out.rhs[v] += wt * ((*x.zWork)[u] + d * slope);
 }
 
 // Fritsch & Carlson (1980, SIAM J. Numer. Anal. 17(2):238-246) monotone harmonic-mean normal slope
@@ -1003,10 +1142,7 @@ FcPenalty buildFcPenalty(const FcPenaltyInput &x)
   {
     addFcEdgePenalty(out, x, s, e);
   }
-  if (x.stats != nullptr)
-  {
-    x.stats->normalCorridorCapped = s.capped;
-  }
+  x.stats->normalCorridorCapped = s.capped;
   return out;
 }
 
@@ -1089,24 +1225,29 @@ OrientationField initContourOrientation(const CdtInput &in, const Quantizer &q)
 void diffuseOrientation(const CotanGraph &g, int iters, OrientationField &f)
 {
   const std::size_t n = f.c2.size();
-  std::vector<double> nc(n), ns(n);
+  std::vector<double> nc(n), ns(n), sum(n);
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    sum[e.u] += conductance(e);
+    sum[e.v] += conductance(e);
+  }
   for (int it = 0; it < iters; ++it)
   {
     std::fill(nc.begin(), nc.end(), 0.0);
     std::fill(ns.begin(), ns.end(), 0.0);
     for (const CotanGraph::Edge &e : g.edges)
     {
-      nc[e.u] += e.w * f.c2[e.v];
-      ns[e.u] += e.w * f.s2[e.v];
-      nc[e.v] += e.w * f.c2[e.u];
-      ns[e.v] += e.w * f.s2[e.u];
+      nc[e.u] += conductance(e) * f.c2[e.v];
+      ns[e.u] += conductance(e) * f.s2[e.v];
+      nc[e.v] += conductance(e) * f.c2[e.u];
+      ns[e.v] += conductance(e) * f.s2[e.u];
     }
     for (std::size_t i = 0; i < n; ++i)
     {
-      if (!f.pinned[i] && g.rowSum[i] > 1e-12)
+      if (!f.pinned[i] && sum[i] > 1e-12)
       {
-        f.c2[i] = nc[i] / g.rowSum[i];
-        f.s2[i] = ns[i] / g.rowSum[i];
+        f.c2[i] = nc[i] / sum[i];
+        f.s2[i] = ns[i] / sum[i];
       }
     }
   }
@@ -1130,6 +1271,108 @@ void scaleGraphByOrientation(const CdtInput &in, const Quantizer &q, const Orien
     }
     g.rowSum[e.u] += e.w;
     g.rowSum[e.v] += e.w;
+  }
+}
+
+// What the neighbours of a vertex pull on a plane: the sum of weight times offset, and of weight times offset squared.
+struct StarMoments
+{
+  double x = 0.0;
+  double y = 0.0;
+  double xx = 0.0;
+  double xy = 0.0;
+  double yy = 0.0;
+
+  void add(double w, const std::array<double, 2> &d)
+  {
+    x += w * d[0];
+    y += w * d[1];
+    xx += w * d[0] * d[0];
+    xy += w * d[0] * d[1];
+    yy += w * d[1] * d[1];
+  }
+};
+
+// The tilt (a, b) that brings the pull of the boosted star back to that of the plain one; none for a star on one line.
+std::optional<std::array<double, 2>> tiltOf(const StarMoments &boosted, const StarMoments &plain)
+{
+  const double det = boosted.xx * boosted.yy - boosted.xy * boosted.xy;
+  const double trace = boosted.xx + boosted.yy;
+  if (det <= 1e-6 * trace * trace)
+  {
+    return std::nullopt;
+  }
+  const double dx = plain.x - boosted.x;
+  const double dy = plain.y - boosted.y;
+  return std::array<double, 2>{(boosted.yy * dx - boosted.xy * dy) / det, (boosted.xx * dy - boosted.xy * dx) / det};
+}
+
+std::array<double, 2> offsetOf(const CotanGraph::Edge &e, const CdtInput &in, const Quantizer &q)
+{
+  return {q.toWorldX(in.nodes[e.v].x) - q.toWorldX(in.nodes[e.u].x),
+          q.toWorldY(in.nodes[e.v].y) - q.toWorldY(in.nodes[e.u].y)};
+}
+
+double tiltedBy(const std::array<double, 2> &tilt, const std::array<double, 2> &d)
+{
+  return tilt[0] * d[0] + tilt[1] * d[1];
+}
+
+using Tilts = std::vector<std::optional<std::array<double, 2>>>;
+
+// A star that would need to turn a weight over goes back to its plain weights.
+void dropTurnedOver(const CotanGraph &g, const std::vector<std::array<double, 2>> &offset, Tilts &tilts)
+{
+  for (std::size_t k = 0; k < g.edges.size(); ++k)
+  {
+    for (const int at : {g.edges[k].u, g.edges[k].v})
+    {
+      auto &tilt = tilts[static_cast<std::size_t>(at)];
+      if (tilt && std::abs(tiltedBy(*tilt, offset[k])) >= 1.0)
+      {
+        tilt.reset();
+      }
+    }
+  }
+}
+
+Tilts tiltsOf(const CotanGraph &g, const CotanGraph &plain, const std::vector<std::array<double, 2>> &offset)
+{
+  const std::size_t n = g.rowSum.size();
+  std::vector<StarMoments> now(n);
+  std::vector<StarMoments> should(n);
+  for (std::size_t k = 0; k < g.edges.size(); ++k)
+  {
+    const CotanGraph::Edge &e = g.edges[k];
+    const std::array<double, 2> back = {-offset[k][0], -offset[k][1]};
+    now[e.u].add(e.w, offset[k]);
+    now[e.v].add(e.w, back);
+    should[e.u].add(plain.edges[k].w, offset[k]);
+    should[e.v].add(plain.edges[k].w, back);
+  }
+  Tilts out(n);
+  std::transform(now.begin(), now.end(), should.begin(), out.begin(), tiltOf);
+  dropTurnedOver(g, offset, out);
+  return out;
+}
+
+// #230: boosted weights take a plane for a bend and dent single vertices. Every star is tilted, or left plain, until it
+// feels a plane as the plain weights do; the boost stays in what is truly bent.
+void keepPlanes(const CdtInput &in, const Quantizer &q, const CotanGraph &plain, CotanGraph &g)
+{
+  std::vector<std::array<double, 2>> offset(g.edges.size());
+  std::transform(g.edges.begin(), g.edges.end(), offset.begin(),
+                 [&](const CotanGraph::Edge &e) { return offsetOf(e, in, q); });
+  const Tilts tilt = tiltsOf(g, plain, offset);
+  std::fill(g.bendSum.begin(), g.bendSum.end(), 0.0);
+  for (std::size_t k = 0; k < g.edges.size(); ++k)
+  {
+    CotanGraph::Edge &e = g.edges[k];
+    const double unboosted = plain.edges[k].w;
+    e.bendAtU = tilt[e.u] ? e.w * (1.0 + tiltedBy(*tilt[e.u], offset[k])) : unboosted;
+    e.bendAtV = tilt[e.v] ? e.w * (1.0 - tiltedBy(*tilt[e.v], offset[k])) : unboosted;
+    g.bendSum[e.u] += e.bendAtU;
+    g.bendSum[e.v] += e.bendAtV;
   }
 }
 
@@ -1178,23 +1421,20 @@ struct GeomorphCtx
   const TinField *baseTin = nullptr;
   const SparseChart *chart = nullptr;
   const Quantizer *q = nullptr;
+  const ChartForms *forms = nullptr;
   const TensionSurfaceParams *params = nullptr;
   double effPower = 1.0;
-  const std::vector<double> *bedTarget = nullptr; // #258 soft depths of channel-bed nodes
-  const std::vector<double> *bedMost = nullptr;   // #262 the deepest their soundings allow
-  const AxisCorridor *corridor = nullptr;         // #238 channel axes + half-widths (thalwegWeight > 0 only)
+  const std::vector<double> *bedTarget = nullptr;    // #258 soft depths of channel-bed nodes
+  const std::vector<double> *bedMost = nullptr;      // #262 the deepest their soundings allow
+  const std::vector<double> *nodeSpacingM = nullptr; // #288 Step 4: local chart-object spacing D(x)
+  const AxisCorridor *corridor = nullptr;            // #238 channel axes + half-widths (thalwegWeight > 0 only)
 };
 
 // #238: channel-axis corridor from the source-evidence detector (supported axis runs only).
-// `known` (#241 review): axes the caller already detected on the same base TIN and chart; null detects.
-[[nodiscard]] AxisCorridor measureChannelAxisCorridor(const GeomorphCtx &gctx,
-                                                      const std::vector<channels::ChannelAxis> *known)
+[[nodiscard]] AxisCorridor measureChannelAxisCorridor(const std::vector<channels::ChannelAxis> &axes)
 {
   AxisCorridor ac;
-  std::vector<channels::ChannelAxis> detected;
-  if (known == nullptr)
-    detected = detectChartChannelAxes(*gctx.baseTin, *gctx.chart);
-  for (const channels::ChannelAxis &a : known != nullptr ? *known : detected)
+  for (const channels::ChannelAxis &a : axes)
     for (std::size_t k = 1; k < a.points.size(); ++k)
     {
       if (a.evidence[k - 1].status != channels::SectionStatus::Supported ||
@@ -1223,7 +1463,7 @@ void applyOneBankLift(const GeomorphCtx &gctx, const CotanGraph &g, const BankLi
   const std::int64_t y0 = std::min({bv[t.a].y, bv[t.b].y, bv[t.c].y});
   const std::int64_t y1 = std::max({bv[t.a].y, bv[t.b].y, bv[t.c].y});
   const double invL2 = 1.0 / std::max(1.0, g.medianEdgeM * g.medianEdgeM);
-  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.nodes.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(out.stats.fixedNodes); i < out.input.nodes.size(); ++i)
   {
     const Point &pt = out.input.nodes[i];
     if (pt.x < x0 || pt.x > x1 || pt.y < y0 || pt.y > y1 || !strictlyInsideTriangle(bv[t.a], bv[t.b], bv[t.c], pt))
@@ -1265,7 +1505,7 @@ void applyOneBankLift(const GeomorphCtx &gctx, const CotanGraph &g, const BankLi
 // regressed US3EC08M. Bank (shoal-bias) lifts follow `bankWeight` and are never gated.
 void addBankPitGuidance(const GeomorphCtx &gctx, const CotanGraph &g, TensionSurfaceResult &out, FcPenalty &pen)
 {
-  const std::vector<BankLift> lifts = detectBankLifts(*gctx.baseTin, buildDcel(gctx.baseTin->ct), *gctx.chart);
+  const std::vector<BankLift> &lifts = gctx.forms->lifts;
   if (lifts.empty())
     return;
   // #238: with channel axes, a deep-bias pit lift is kept only inside a source-evidence channel corridor;
@@ -1428,7 +1668,7 @@ void addClosedContourGuidance(const GeomorphCtx &gctx, const CotanGraph &g, Tens
   // #227 emptyPocketFlat replaces the derivative-continuation dome wholesale: every closed ring with
   // no interior chart evidence is read as a plateau at its level, regardless of exterior slope votes.
   const ClosedContourGuidance guide = detectClosedContourGuidance(
-      ClosedContourScan{gctx.baseTin, gctx.chart, gctx.q, &out.input, out.stats.originalNodes, p.emptyPocketFlat});
+      ClosedContourScan{gctx.baseTin, gctx.chart, gctx.q, &out.input, out.stats.fixedNodes, p.emptyPocketFlat});
   out.stats.closedContourPockets = guide.pockets;
   out.stats.closedContourNodes = guide.nodes;
   if (guide.nodes == 0)
@@ -1478,7 +1718,7 @@ std::vector<bool> hingeMaskOf(const GeomorphCtx &gctx, TensionSurfaceResult &out
   }
   const ContourHingeParams hinge{p.contourKinkHinges, p.contourHingeKinkRatio};
   std::vector<bool> mask = contourHingeMask(out.input, *gctx.baseTin, *gctx.q, hinge);
-  out.stats.hingeReleasedVertices = countReleasedHinges(mask, out.input, out.stats.originalNodes);
+  out.stats.hingeReleasedVertices = countReleasedHinges(mask, out.input, out.stats.fixedNodes);
   // #258: a bed with a depth is a breakline: the slope may change across it (Hutchinson 1989, stream lines). Without
   // the hinge the spline overshoots between the bed and the walls.
   for (std::size_t i = 0; gctx.bedTarget != nullptr && i < gctx.bedTarget->size(); ++i)
@@ -1725,10 +1965,10 @@ void buildFlatSoundingBoost(const GeomorphCtx &gctx, const FlatBoostRun &run)
   ctx.nodes = &run.in->nodes;
   ctx.ll = run.ll;
   ctx.nodeAt = &nodeAt;
-  ctx.firstFree = static_cast<std::size_t>(run.stats->originalNodes);
+  ctx.firstFree = static_cast<std::size_t>(run.stats->fixedNodes);
   ctx.gain = gctx.params->flatSoundingTension;
   boostFlatSoundings(gctx, ctx, base.mesh.vertices, *run.boost, *run.stats);
-  for (std::size_t j = static_cast<std::size_t>(run.stats->originalNodes); j < run.boost->size(); ++j)
+  for (std::size_t j = static_cast<std::size_t>(run.stats->fixedNodes); j < run.boost->size(); ++j)
   {
     run.stats->flatSoundingNodes += (*run.boost)[j] > 1.0 ? 1 : 0;
   }
@@ -1793,11 +2033,11 @@ void measureTensionField(const TensionFieldCtx &ctx, std::vector<double> &length
   const double fallback = std::max(1.0, ctx.params->tensionScale * ctx.medianEdgeM);
   lengths.assign(ctx.nodes->size(), fallback);
   std::vector<double> freeLens;
-  freeLens.reserve(ctx.nodes->size() - static_cast<std::size_t>(stats.originalNodes));
+  freeLens.reserve(ctx.nodes->size() - static_cast<std::size_t>(stats.fixedNodes));
   for (std::size_t i = 0; i < ctx.nodes->size(); ++i)
   {
     const double lt = localTensionLengthM(ctx, (*ctx.nodes)[i], (*ctx.zChart)[i]);
-    const bool freeNode = i >= static_cast<std::size_t>(stats.originalNodes);
+    const bool freeNode = i >= static_cast<std::size_t>(stats.fixedNodes);
     if (lt > 0.0)
     {
       lengths[i] = lt;
@@ -1881,7 +2121,30 @@ struct PenaltyTerms
   const std::vector<double> *rhs = nullptr;
 };
 
-// Schedules the tensioned-spline solve with the optional flat-sounding (#204) or per-vertex (#213) field.
+CotanGraph objectSpacingTensionGraph(const CotanGraph &g, const std::vector<double> &nodeSpacingM, double tensionScale,
+                                     TensionSurfaceStats &stats)
+{
+  std::vector<double> coeff(g.rowSum.size(), 0.0);
+  std::vector<double> lens;
+  lens.reserve(g.rowSum.size());
+  for (std::size_t i = 0; i < coeff.size(); ++i)
+  {
+    const double d = i < nodeSpacingM.size() ? nodeSpacingM[i] : g.medianEdgeM;
+    const double lt = std::max(1.0, tensionScale * d);
+    coeff[i] = 1.0 / (lt * lt);
+    if (i >= static_cast<std::size_t>(stats.fixedNodes))
+    {
+      lens.push_back(lt);
+    }
+  }
+  summarizeFieldLengths(lens, stats);
+  CotanGraph out = g;
+  scaleGraphForTension(out, coeff);
+  return out;
+}
+
+// Schedules the tensioned-spline solve with the optional flat-sounding (#204), per-vertex (#213), or
+// #288 chart-object-spacing tension field (L_t(x) = tensionScale * D(x), independent of mesh edge h).
 SolvedSpline solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g, const PenaltyTerms &terms,
                                    const SolveHeights &h, TensionSurfaceResult &out)
 {
@@ -1898,12 +2161,16 @@ SolvedSpline solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g,
   {
     field = flatSoundingTensionGraph(gctx, out.input, *h.zP1, g, out.stats);
   }
-  const double reportLt =
-      p.tensionScaleField && out.stats.tensionFieldNodes > 0 ? out.stats.tensionFieldMedianM : scalarLt;
+  else if (gctx.nodeSpacingM != nullptr && !gctx.nodeSpacingM->empty())
+  {
+    field = objectSpacingTensionGraph(g, *gctx.nodeSpacingM, p.tensionScale, out.stats);
+    epsHarm = 1.0;
+  }
+  const double reportLt = out.stats.tensionFieldNodes > 0 ? out.stats.tensionFieldMedianM : scalarLt;
   reportTensionLength(p, g, reportLt);
   reportTensionField(p, out.stats);
-  const TensionSolveCfg cfg{terms.zeroCurv,          terms.diag, terms.rhs, field ? &*field : nullptr,
-                            out.stats.originalNodes, epsHarm,    p.pcgIters};
+  const TensionSolveCfg cfg{terms.zeroCurv,       terms.diag, terms.rhs,  field ? &*field : nullptr,
+                            out.stats.fixedNodes, epsHarm,    p.pcgIters, &out.stats.pcgHitCap};
   out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
   return {{}, {}, std::move(field), epsHarm, h.effPower};
 }
@@ -1948,7 +2215,7 @@ SolvedSpline solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, con
   const std::vector<double> zReal = *h.zP1;
   const std::vector<double> &zP1 = *h.zP1;
   const double effPower = h.effPower;
-  const int origN = out.stats.originalNodes;
+  const int origN = out.stats.fixedNodes;
   const TensionSurfaceParams &p = *gctx.params;
   out.stats.usedDepthPower = effPower;
   transformPowerSpace(out.input.depth, zP1, origN, effPower, false);
@@ -2005,20 +2272,95 @@ std::optional<DepareIndex> buildDepareClampIndex(const SparseChart &chart, const
   return out;
 }
 
+// By vertex of a quay: the depth of the nearest vertex off it, over the water. The others keep theirs.
+std::vector<double> depthOffQuay(const TinField &base, const std::vector<bool> &quay, const std::vector<bool> &land)
+{
+  const std::vector<Point> &p = base.ct.mesh.vertices;
+  std::vector<double> depth = base.depth;
+  std::vector<double> nearest(p.size(), std::numeric_limits<double>::infinity());
+  const auto offer = [&](int at, int other)
+  {
+    const auto u = static_cast<std::size_t>(at);
+    const auto v = static_cast<std::size_t>(other);
+    const double d = std::hypot(static_cast<double>(p[v].x - p[u].x), static_cast<double>(p[v].y - p[u].y));
+    if (quay[u] && !quay[v] && d < nearest[u])
+    {
+      nearest[u] = d;
+      depth[u] = base.depth[v];
+    }
+  };
+  for (std::size_t f = 0; f < land.size(); ++f)
+  {
+    const Triangle &t = base.ct.mesh.triangles[f];
+    for (const auto &[a, b] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
+    {
+      if (!land[f])
+      {
+        offer(a, b);
+        offer(b, a);
+      }
+    }
+  }
+  return depth;
+}
+
+// The chart as it tells the depth of the water: a quay holds its top there. The bottom goes up to the wall at the depth
+// of the nearest vertex off the quay (DECISIONS 2026-06-20: a wall is a vertical fault).
+TinField waterReference(const TinField &base, const SparseChart &chart)
+{
+  TinField out = base;
+  const std::vector<bool> quay = quayVertices(base, chart);
+  if (std::any_of(quay.begin(), quay.end(), [](bool q) { return q; }))
+  {
+    out.depth = depthOffQuay(base, quay, landFaceMask(base, chart));
+  }
+  return out;
+}
+
+// The face at the rim next to a point: the vertices that the mesher puts on the rim stand a little outside of it.
+int rimFaceBeside(const Dcel &dcel, const Point &p)
+{
+  int face = -1;
+  double nearest = std::numeric_limits<double>::infinity();
+  for (const HalfEdge &e : dcel.halfEdges)
+  {
+    if (e.twin >= 0)
+    {
+      continue;
+    }
+    const Point a = dcel.vertices[static_cast<std::size_t>(e.origin)];
+    const Point b = dcel.vertices[static_cast<std::size_t>(dcel.halfEdges[static_cast<std::size_t>(e.next)].origin)];
+    const auto dx = static_cast<double>(b.x - a.x);
+    const auto dy = static_cast<double>(b.y - a.y);
+    const auto px = static_cast<double>(p.x - a.x);
+    const auto py = static_cast<double>(p.y - a.y);
+    const double t = std::clamp((px * dx + py * dy) / (dx * dx + dy * dy), 0.0, 1.0);
+    const double off = std::hypot(px - t * dx, py - t * dy);
+    if (off < nearest)
+    {
+      nearest = off;
+      face = e.face;
+    }
+  }
+  return face;
+}
+
 // Barycentric P1 of every free node on the original chart TIN (originals keep their own depth). A node
-// outside the original hull keeps its proposal height.
+// on the rim takes the face beside it.
 std::vector<double> originalTinP1(const GeomorphCtx &gctx, const TensionSurfaceResult &out)
 {
   std::vector<double> z = out.input.depth;
+  const TinField water = waterReference(*gctx.baseTin, *gctx.chart);
   const Dcel dcel = buildDcel(gctx.baseTin->ct);
   int hint = 0;
-  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < z.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(out.stats.fixedNodes); i < z.size(); ++i)
   {
-    const int f = locateFace(dcel, out.input.nodes[i], hint);
+    const int inside = locateFace(dcel, out.input.nodes[i], hint);
+    const int f = inside < 0 ? rimFaceBeside(dcel, out.input.nodes[i]) : inside;
     if (f >= 0)
     {
       hint = f;
-      z[i] = baryDepth(*gctx.baseTin, f, out.input.nodes[i]);
+      z[i] = baryDepth(water, f, out.input.nodes[i]);
     }
   }
   return z;
@@ -2039,7 +2381,7 @@ void clampFreeDepths(const TensionSurfaceResult &out, const ClampPass &pass, Ten
                      std::vector<double> &depth)
 {
   const ClampCtx ctx{pass.levels, pass.depare, &stats, pass.boundDeviation};
-  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < depth.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(out.stats.fixedNodes); i < depth.size(); ++i)
   {
     const FreeClampTarget t{out.input.nodes[i], (*pass.zRef)[i], (*pass.trueP1)[i]};
     clampOneFreeVertex(t, ctx, depth[i]);
@@ -2055,7 +2397,7 @@ void clampFreeDepths(const TensionSurfaceResult &out, const ClampPass &pass, Ten
 // comparing against it misreports shape coverage).
 void auditFreeDepths(const std::vector<double> &trueP1, TensionSurfaceResult &out)
 {
-  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.depth.size(); ++i)
+  for (std::size_t i = static_cast<std::size_t>(out.stats.fixedNodes); i < out.input.depth.size(); ++i)
   {
     if (std::abs(out.input.depth[i] - trueP1[i]) <= height_evidence::kCoplanarEpsM)
     {
@@ -2119,14 +2461,14 @@ LimiterBounds clampBounds(const TensionSurfaceResult &out, const ClampPass &pass
 std::vector<LimiterRole> limiterRoles(const GeomorphCtx &gctx, const TensionSurfaceResult &out)
 {
   std::vector<LimiterRole> role(out.input.nodes.size(), LimiterRole::Free);
-  std::fill(role.begin(), role.begin() + out.stats.originalNodes, LimiterRole::Sounding);
+  std::fill(role.begin(), role.begin() + out.stats.fixedNodes, LimiterRole::Sounding);
   for (const ConstraintSegment &c : out.input.constraints)
   {
     role[static_cast<std::size_t>(c.u)] = role[static_cast<std::size_t>(c.v)] = LimiterRole::Line;
   }
   for (std::size_t i = 0; gctx.bedTarget != nullptr && i < gctx.bedTarget->size(); ++i)
   {
-    if (static_cast<int>(i) >= out.stats.originalNodes && std::isfinite((*gctx.bedTarget)[i]))
+    if (static_cast<int>(i) >= out.stats.fixedNodes && std::isfinite((*gctx.bedTarget)[i]))
     {
       role[i] = LimiterRole::Bed;
     }
@@ -2236,7 +2578,7 @@ void logExtremaStats(const LimiterStats &s)
 
 void fillClosedRingTopology(const GeomorphCtx &gctx, const TensionSurfaceResult &out, LimiterMesh &mesh)
 {
-  const std::vector<bool> shore = shoreFaceMask(out.tin, *gctx.chart);
+  const std::vector<bool> shore = unsolvedFaceMask(out.tin, *gctx.chart);
   mesh.faces.reserve(out.tin.ct.mesh.triangles.size());
   for (std::size_t f = 0; f < out.tin.ct.mesh.triangles.size(); ++f)
   {
@@ -2269,7 +2611,7 @@ LimiterMesh limiterMesh(const GeomorphCtx &gctx, const CotanGraph &g, const Tens
   std::transform(out.input.nodes.begin(), out.input.nodes.end(), std::back_inserter(mesh.worldAt),
                  [&](Point p) { return std::array<double, 2>{gctx.q->toWorldX(p.x), gctx.q->toWorldY(p.y)}; });
   std::transform(g.edges.begin(), g.edges.end(), std::back_inserter(mesh.edges),
-                 [](const CotanGraph::Edge &e) { return LimiterEdge{e.u, e.v, e.w}; });
+                 [](const CotanGraph::Edge &e) { return LimiterEdge{e.u, e.v, conductance(e)}; });
   return mesh;
 }
 
@@ -2279,16 +2621,12 @@ class BoundedSpline
 public:
   BoundedSpline(const CotanGraph &g, const SolvedSpline &s, const TensionSurfaceResult &out)
       : power_(std::abs(s.effPower - 1.0) > 1e-6 ? s.effPower : 1.0),
-        work_{&g, s.field ? &*s.field : nullptr, &s.zeroCurv, &s.diagPen, out.stats.originalNodes, s.epsHarm, {}, {},
+        work_{&g, s.field ? &*s.field : nullptr, &s.zeroCurv, &s.diagPen, out.stats.fixedNodes, s.epsHarm, {}, {}, {},
               {}},
         spline_(raised(out.input.depth))
   {
     q_.apply = [this](const std::vector<double> &v, std::vector<double> &hv) { applyTensionH(work_, v, hv); };
-    q_.diagonal = buildDiagPrecond(g, work_.gTension, work_.diagPen, work_.origN, work_.epsHarm);
-    for (double &d : q_.diagonal)
-    {
-      d = d > 0.0 ? 1.0 / d : 0.0; // nothing holds such a vertex to the water
-    }
+    q_.diagonal = diagonalOf(work_);
   }
 
   // False without a sound answer, and then `depth` is as it was.
@@ -2379,16 +2717,18 @@ std::vector<char> takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGr
 
 void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)
 {
-  const int origN = out.stats.originalNodes;
+  const int origN = out.stats.fixedNodes;
   const std::vector<double> trueP1 = originalTinP1(gctx, out);
   const std::vector<double> zP1 = out.input.depth;
   const TensionSurfaceParams &p = *gctx.params;
   const std::vector<double> &zRef = p.referenceFromOriginals ? trueP1 : zP1;
-  CotanGraph g = buildCotanGraph(out.tin, shoreFaceMask(out.tin, *gctx.chart), *gctx.q);
+  CotanGraph g = buildCotanGraph(out.tin, unsolvedFaceMask(out.tin, *gctx.chart), *gctx.q);
+  const CotanGraph plain = g;
   if (p.anisoGain > 1e-6)
     applyStrikeAnisotropy(out.input, *gctx.q, p.anisoGain, g);
   if (p.thalwegWeight > 1e-6)
     applyChannelAxisBoost(gctx, out.input, p.thalwegWeight, g);
+  keepPlanes(out.input, *gctx.q, plain, g);
   out.stats.medianEdgeM = g.medianEdgeM;
   const std::vector<double> levels = strip_detail::ladderLevels(*gctx.chart);
   const bool useAdaptive = p.adaptiveDepthPower && std::abs(p.depthPower - 1.0) <= 1e-6;
@@ -2439,7 +2779,7 @@ struct BedMesh
 std::vector<char> nodesOfBeds(std::size_t seedEnd, const TensionOdtCache &cache)
 {
   std::vector<char> used(cache.input.nodes.size(), 0);
-  std::fill(used.begin(), used.begin() + cache.originalNodes, 1);
+  std::fill(used.begin(), used.begin() + cache.fixedNodes, 1);
   std::fill(used.begin() + static_cast<std::ptrdiff_t>(seedEnd), used.end(), 1);
   for (const ConstraintSegment &c : cache.input.constraints)
   {
@@ -2484,7 +2824,7 @@ void referToBeds(std::size_t seedEnd, TensionOdtCache &cache)
   const BedMesh mesh = meshOfBeds(seedEnd, cache);
   const Dcel dcel = buildDcel(mesh.tin.ct);
   int hint = 0;
-  for (auto i = static_cast<std::size_t>(cache.originalNodes); i < seedEnd; ++i)
+  for (auto i = static_cast<std::size_t>(cache.fixedNodes); i < seedEnd; ++i)
   {
     const int face = mesh.at[i] < 0 ? locateFace(dcel, cache.input.nodes[i], hint) : -1;
     if (face < 0)
@@ -2493,7 +2833,7 @@ void referToBeds(std::size_t seedEnd, TensionOdtCache &cache)
     }
     hint = face;
     const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-    if (std::max({t.a, t.b, t.c}) >= cache.originalNodes) // the charted nodes come first in both
+    if (std::max({t.a, t.b, t.c}) >= cache.fixedNodes) // the charted nodes come first in both
     {
       // Deeper only: a bed also turns edges in the water beside it, and one from shore to shore is a new dam.
       cache.input.depth[i] = std::max(cache.input.depth[i], baryDepth(mesh.tin, face, cache.input.nodes[i]));
@@ -2501,55 +2841,142 @@ void referToBeds(std::size_t seedEnd, TensionOdtCache &cache)
   }
 }
 
-void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const TensionSurfaceParams &params,
-                    TensionOdtCache &cache)
+void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const ChartForms &forms,
+                    const TensionSurfaceParams &params, TensionOdtCache &cache)
 {
   if (params.channelBeds)
   {
-    IsobathPairParams channels;
-    channels.channelsOnly = true;
-    const std::size_t seedEnd = cache.input.nodes.size();
-    cache.channels = std::make_shared<const std::vector<IsobathPair>>(findIsobathPairs(chart, channels));
-    insertChannelBeds(findChannelBeds(chart, baseTin, *cache.channels), cache);
+    const std::size_t seedEnd = insertChannelBeds(findChannelBeds(chart, baseTin, forms.channels), cache);
     referToBeds(seedEnd, cache);
   }
 }
 
+void enforceRuleM3(const SparseChart &chart, const Quantizer &q, TensionOdtCache &cache)
+{
+  std::vector<int> objId = labelChartObjects(cache.input);
+  objId.resize(static_cast<std::size_t>(cache.fixedNodes));
+  const DirectObjectEdgeStats m3 = splitDirectObjectEdges(chart, q, objId, cache.input);
+  cache.freeNodes = static_cast<int>(cache.input.nodes.size()) - cache.fixedNodes;
+  LL_LOG("M3", "split=%d rounds=%d rem_split=%d rem_constr=%d", m3.splitCount, m3.rounds, m3.remainingSplittable,
+         m3.remainingConstrained);
+}
+
+// The seabed bends at the top of a bank and at the bottom of a pit. The classification names them; a sounding of the
+// slope, the floor or a channel is none of them.
+std::vector<FinePlace> placesOfForms(const ChartForms &forms, const TinField &baseTin,
+                                     const std::vector<double> &spacingM, const TensionSurfaceParams &p)
+{
+  std::vector<FinePlace> out;
+  if (!(p.formRefinement > 1.0))
+  {
+    return out;
+  }
+  const TinField field{baseTin.ct, spacingM};
+  const Dcel dcel = buildDcel(baseTin.ct);
+  for (const LandformObject &o : forms.landforms.objects)
+  {
+    const bool form = o.kind == LandformKind::Bank || o.kind == LandformKind::Pit;
+    const int face = form && o.hasExtremum ? locateFace(dcel, o.extremum, 0) : -1;
+    if (face >= 0)
+    {
+      out.push_back({o.extremum, baryDepth(field, face, o.extremum) / (p.cellsPerSpacing * p.formRefinement)});
+    }
+  }
+  return out;
+}
+
+// The vertices of the graded mesh, with the depth of the plain triangulation as a first guess (#288 M1/M2).
+void addGradedVertices(const GradedMeshInput &in, TensionOdtCache &cache)
+{
+  const auto append = [&cache](const Point &p, double depth)
+  {
+    cache.input.nodes.push_back(p);
+    cache.input.wallNode.push_back(false);
+    cache.input.depth.push_back(depth);
+  };
+  GradedMesh mesh = gradedMesh(in);
+  for (const GradedVertex &v : mesh.onLines)
+  {
+    append(v.pos, in.base->depth[static_cast<std::size_t>(v.charted)]);
+  }
+  cache.fixedNodes = static_cast<int>(cache.input.nodes.size());
+  cache.input.constraints = std::move(mesh.constraints);
+  for (const GradedVertex &v : mesh.free)
+  {
+    append(v.pos, baryDepth(*in.baseTin, v.baseFace, v.pos));
+  }
+  cache.freeNodes = static_cast<int>(cache.input.nodes.size()) - cache.fixedNodes;
+}
+
+// The spacing of the soundings at every vertex of the mesh, linear on the triangles of the chart.
+std::vector<double> spacingAtNodes(const TinField &baseTin, const SoundingSpacing &spacing, const CdtInput &mesh)
+{
+  std::vector<double> out = spacing.atNodeM;
+  const TinField field{baseTin.ct, spacing.atNodeM};
+  const Dcel dcel = buildDcel(baseTin.ct);
+  int hint = 0;
+  for (std::size_t i = out.size(); i < mesh.nodes.size(); ++i)
+  {
+    const int inside = locateFace(dcel, mesh.nodes[i], hint);
+    const int face = inside < 0 ? rimFaceBeside(dcel, mesh.nodes[i]) : inside;
+    out.push_back(face < 0 ? spacing.typicalM : baryDepth(field, face, mesh.nodes[i]));
+    hint = std::max(face, 0);
+  }
+  return out;
+}
+
+// #300: where an isobath runs into the shore or into another isobath, its last side has a depth of its own at each end.
+// It is no line of one depth, so the floor passes it as any other side: the levels between the two have to cross it.
+// For the classifier it still is the line it was.
+CdtInput withoutSlopedLines(CdtInput in)
+{
+  const auto sloped = [&in](const ConstraintSegment &c) { return !c.wall && in.depth[c.u] != in.depth[c.v]; };
+  in.constraints.erase(std::remove_if(in.constraints.begin(), in.constraints.end(), sloped), in.constraints.end());
+  return in;
+}
+
 } // namespace
+
+std::vector<double> soundingSpacingAt(const TinField &baseTin, const SparseChart &chart, const CdtInput &mesh)
+{
+  if (baseTin.ct.mesh.triangles.empty())
+  {
+    return {};
+  }
+  const SoundingSpacing spacing = measureSoundingSpacing(
+      baseTin, landFaceMask(baseTin, chart), labelChartObjects(cdtInputFromChart(chart)), quantizerFromChart(chart));
+  return spacingAtNodes(baseTin, spacing, mesh);
+}
 
 std::string tensionMeshKey(const TensionSurfaceParams &params)
 {
   std::ostringstream key;
-  key << std::setprecision(17) << params.densityFactor << ',' << params.minSpacingM << ',' << params.maxSpacingM << ','
-      << params.maxFreeNodes << ',' << params.odtIters << ',' << params.channelBeds;
+  key << std::setprecision(17) << params.cellsPerSpacing << ',' << params.formRefinement << ',' << params.densityFactor
+      << ',' << params.minSpacingM << ',' << params.maxSpacingM << ',' << params.maxFreeNodes << ',' << params.odtIters
+      << ',' << params.channelBeds;
   return key.str();
 }
 
-TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
-                                   const TensionSurfaceParams &params)
+TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &chartIn, const SparseChart &chart,
+                                   const ChartForms &forms, const TensionSurfaceParams &params)
 {
+  const CdtInput baseIn = withoutSlopedLines(chartIn);
   TensionOdtCache cache;
   cache.input = baseIn;
   cache.wallNodes = countWallNodes(cache.input);
-  const int origN = static_cast<int>(baseIn.nodes.size());
-  cache.originalNodes = origN;
+  cache.originalNodes = static_cast<int>(baseIn.nodes.size());
+  cache.fixedNodes = cache.originalNodes;
   const Quantizer q = quantizerFromChart(chart);
-  const DensityField df =
-      buildDensityField(scaleInput(chart, baseIn).nodes, q, strip_detail::medianLinkM(scaleInput(chart, baseIn), q));
-  const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, shoreFaceMask(baseTin, chart), df, q, params);
-  cache.input.nodes.reserve(baseIn.nodes.size() + seeds.size());
-  cache.input.depth.reserve(baseIn.depth.size() + seeds.size());
-  for (const FreeSeed &s : seeds)
-  {
-    cache.input.nodes.push_back(s.pos);
-    cache.input.depth.push_back(s.zP1);
-  }
-  cache.freeNodes = static_cast<int>(seeds.size());
-  if (!seeds.empty())
-  {
-    odtRelocateFreeVertices(cache.input, origN, q, params.odtIters);
-  }
-  layChannelBeds(chart, baseTin, params, cache);
+  const std::vector<bool> baseLand = landFaceMask(baseTin, chart);
+  const TinField water = waterReference(baseTin, chart);
+  const SoundingSpacing spacing = measureSoundingSpacing(baseTin, baseLand, labelChartObjects(baseIn), q);
+  addGradedVertices({&baseIn, &water, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
+                     placesOfForms(forms, baseTin, spacing.atNodeM, params)},
+                    cache);
+  odtRelocateFreeVertices(cache.input, cache.fixedNodes, q, params.odtIters);
+  enforceRuleM3(chart, q, cache);
+  layChannelBeds(chart, baseTin, forms, params, cache);
+  cache.nodeSpacingM = spacingAtNodes(baseTin, spacing, cache.input);
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
   forgetBedEdges(cache);
   cache.initTin = buildTinField(cache.ct, cache.input.depth);
@@ -2562,50 +2989,84 @@ namespace
 GeomorphCtx contextOf(const TensionOdtCache &cache, const TinField &baseTin, const SparseChart &chart,
                       const Quantizer &q, const TensionSurfaceParams &params)
 {
-  GeomorphCtx out{&baseTin, &chart, &q, &params};
+  GeomorphCtx out;
+  out.baseTin = &baseTin;
+  out.chart = &chart;
+  out.q = &q;
+  out.params = &params;
   out.bedTarget = cache.bedTarget.empty() ? nullptr : &cache.bedTarget;
   out.bedMost = cache.bedMost.empty() ? nullptr : &cache.bedMost;
+  out.nodeSpacingM = cache.nodeSpacingM.empty() ? nullptr : &cache.nodeSpacingM;
+  return out;
+}
+
+std::vector<char> bedNodesOf(const TensionOdtCache &cache)
+{
+  std::vector<char> out(cache.bedTarget.size(), 0);
+  for (auto n = static_cast<std::size_t>(cache.fixedNodes); n < out.size(); ++n)
+  {
+    out[n] = std::isfinite(cache.bedTarget[n]) ? 1 : 0;
+  }
+  return out;
+}
+
+// #288: patches on the triangles, once the depths of the vertices are final.
+void curveFacets(const SparseChart &chart, TensionSurfaceResult &out)
+{
+  const std::vector<bool> undrawn = isobathFaceMask(out.tin, chart);
+  const CurvingStats s =
+      curveTin(out.tin, unsolvedFaceMask(out.tin, chart), strip_detail::ladderLevels(chart), {.undrawn = &undrawn});
+  out.stats.curvedExtremaLeft = s.extremaLeft;
+  out.stats.curvedExtremaWorstM = s.extremaWorstM;
+  LL_LOG("curved", "gentler=%d unlimited=%d rounds=%d extrema left=%d worst=%.6f m", s.limitedSlopes, s.unlimited,
+         s.extremaRounds, s.extremaLeft, s.extremaWorstM);
+}
+
+// The mesh with its first guess, before any solve.
+TensionSurfaceResult unsolvedSurface(const TensionOdtCache &cache)
+{
+  TensionSurfaceResult out;
+  out.input = cache.input;
+  out.tin = cache.initTin;
+  out.stats.originalNodes = cache.originalNodes;
+  out.stats.fixedNodes = cache.fixedNodes;
+  out.stats.freeNodes = cache.freeNodes;
+  out.stats.wallNodes = cache.wallNodes;
   return out;
 }
 
 } // namespace
 
 TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const TinField &baseTin,
-                                         const SparseChart &chart, const TensionSurfaceParams &params,
-                                         const std::vector<channels::ChannelAxis> *channelAxes)
+                                         const SparseChart &chart, const ChartForms &forms,
+                                         const TensionSurfaceParams &params)
 {
-  TensionSurfaceResult out;
-  out.input = cache.input;
-  out.tin = cache.initTin;
-  out.channels = cache.channels;
-  out.stats.originalNodes = cache.originalNodes;
-  out.stats.freeNodes = cache.freeNodes;
-  out.stats.wallNodes = cache.wallNodes;
+  TensionSurfaceResult out = unsolvedSurface(cache);
   if (cache.freeNodes > 0)
   {
     const Quantizer q = quantizerFromChart(chart);
     GeomorphCtx gctx = contextOf(cache, baseTin, chart, q, params);
+    gctx.forms = &forms;
     AxisCorridor corridor;
     if (params.thalwegWeight > 1e-6)
     {
-      corridor = measureChannelAxisCorridor(gctx, channelAxes);
+      corridor = measureChannelAxisCorridor(forms.axes);
       gctx.corridor = &corridor;
     }
     solveAndClampDepths(gctx, cache.ct, out);
   }
-  out.bedNode.assign(cache.bedTarget.size(), 0);
-  for (auto n = static_cast<std::size_t>(cache.originalNodes); n < cache.bedTarget.size(); ++n)
+  out.bedNode = bedNodesOf(cache);
+  if (params.curvedFacets)
   {
-    out.bedNode[n] = std::isfinite(cache.bedTarget[n]) ? 1 : 0;
+    curveFacets(chart, out);
   }
   return out;
 }
 
 TensionSurfaceResult buildTensionSurface(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
-                                         const TensionSurfaceParams &params,
-                                         const std::vector<channels::ChannelAxis> *channelAxes)
+                                         const ChartForms &forms, const TensionSurfaceParams &params)
 {
-  return solveTensionSurface(prepareTensionMesh(baseTin, baseIn, chart, params), baseTin, chart, params, channelAxes);
+  return solveTensionSurface(prepareTensionMesh(baseTin, baseIn, chart, forms, params), baseTin, chart, forms, params);
 }
 
 } // namespace leadline

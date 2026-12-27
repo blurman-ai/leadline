@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -14,27 +13,25 @@
 namespace leadline
 {
 
-struct IsobathPair;
+struct ChartForms;
 class Quantizer;
-namespace channels
-{
-struct ChannelAxis;
-} // namespace channels
 
 // Parameters for the dense ODT TIN + tensioned continuous-curvature spline surface (Smith & Wessel
 // 1990, Geophysics 55(3):293-305; Bobenko & Springborn 2007 cotangent Laplacian; Chen & Xu 2004 ODT).
 struct TensionSurfaceParams
 {
-  double densityFactor = 2.0;  // target linear density multiplier over local source chart spacing
-  double minSpacingM = 50.0;   // lower floor on free-vertex spacing (world m)
-  double maxSpacingM = 350.0;  // upper cap on free-vertex spacing inside wide strips (world m)
-  int maxFreeNodes = 40000;    // cap on density vertices (scales spacing up); beds of #258 come on top
-  int odtIters = 3;            // ODT/Lloyd vertex-relocation passes on free vertices only
-  int harmonicWarmIters = 150; // harmonic warm-start sweeps before biharmonic PCG
-  int pcgIters = 250;          // preconditioned conjugate gradient iterations for tensioned spline
-  double tensionScale = 2.5;   // dimensionless tension length L_t = tensionScale * medianEdgeM
-  bool depareClamp = true;     // tighten free-vertex brackets by containing DEPARE [DRVAL1, DRVAL2]
-  bool navierContours = true;  // P1: zero curvature (Delta z = 0) at constrained contour vertices
+  double cellsPerSpacing = 6.0; // #288: cells of the even mesh to the local spacing of the soundings
+  double formRefinement = 2.0;  // #288: how many times finer the cells are at the top of a bank and the bottom of a pit
+  double densityFactor = 2.0;   // legacy density multiplier (kept for schema/API compatibility)
+  double minSpacingM = 50.0;    // lower floor on free-vertex spacing (world m)
+  double maxSpacingM = 350.0;   // upper cap on free-vertex spacing inside wide strips (world m)
+  int maxFreeNodes = 0;         // cap on density vertices, 0: as many as the charted objects ask for (#288)
+  int odtIters = 0;             // ODT passes on free vertices; after the refinement they only thin triangles (#288)
+  int harmonicWarmIters = 150;  // harmonic warm-start sweeps before biharmonic PCG
+  int pcgIters = 5000;          // preconditioned conjugate gradient iteration cap (#288: solve to tolerance)
+  double tensionScale = 2.0;    // #288: tension length by the spacing of the soundings: it reaches past the next one
+  bool depareClamp = true;      // tighten free-vertex brackets by containing DEPARE [DRVAL1, DRVAL2]
+  bool navierContours = true;   // P1: zero curvature (Delta z = 0) at constrained contour vertices
   // #195: release contour vertices where the chart's own P1 slope continues across the contour. Off =
   // every constrained vertex is a hinge (Stage-4 behaviour). On = a contour vertex loses the hinge when
   // some incident chart-contour edge has a near-C1 P1 gradient across it (world-unit gradients).
@@ -76,6 +73,8 @@ struct TensionSurfaceParams
   bool channelBeds = true;
   // #267: take out hollows and humps that hold no charted depth (interpolate/extremum_limiter).
   bool limitExtrema = true;
+  // #288: the last stage: a slope at every vertex, so that a face is a cubic patch (interpolate/curved_tin).
+  bool curvedFacets = true;
   int boundedProducts = 20000; // #280: products with the operator in one solve inside bounds, then it has failed
   // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
   // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
@@ -100,11 +99,15 @@ struct TensionSurfaceParams
 
 struct TensionSurfaceStats
 {
-  int originalNodes = 0;
+  int originalNodes = 0; // of the chart, numbered first
+  int fixedNodes = 0;    // those and the vertices put on charted lines after them (#301)
   int freeNodes = 0;
+  double curvedExtremaWorstM = 0.0; // #288 how far the worst of the next line stands out
+  int curvedExtremaLeft = 0;        // #288 faces with a hollow or a hill of the patches that no round took out
   double medianEdgeM = 0.0;
   double usedDepthPower = 1.0;
   int pcgItersRun = 0;
+  bool pcgHitCap = false; // #288: true when PCG stopped at pcgIters before reaching tolerance
   int bracketClamped = 0;
   int normalCorridorCapped = 0;    // #227 FC normal targets capped by the fed strip's secant corridor
   int bracketDeviationClamped = 0; // #212 free nodes clamped by the half-bracket deviation bound
@@ -135,7 +138,6 @@ struct TensionSurfaceResult
   CdtInput input; // original nodes/constraints untouched + appended free vertices/depths
   TensionSurfaceStats stats;
   std::vector<std::uint8_t> heightEvidence;
-  std::shared_ptr<const std::vector<IsobathPair>> channels; // as in TensionOdtCache
   std::vector<char> bedNode; // 1 for a vertex that came with the bed of a channel (#258); empty without beds
 };
 
@@ -153,10 +155,11 @@ struct TensionOdtCache
   // #258: soft depth of a free node on the bed of a channel, by node index; NaN or missing where there is none. Pulls
   // the solve like the closed-contour targets, never fixes a depth.
   std::vector<double> bedTarget;
-  std::shared_ptr<const std::vector<IsobathPair>> channels; // #255: those with beds; null without `channelBeds`
-  std::vector<double> bedMost; // #262: deepest the soundings near that node allow; as long as bedTarget
-  int chartedConstraints = -1; // #258: input.constraints of the chart, before those of beds; -1 without beds
-  int originalNodes = 0;
+  std::vector<double> bedMost;      // #262: deepest the soundings near that node allow; as long as bedTarget
+  std::vector<double> nodeSpacingM; // #288 M1/M2/Step 4: local chart-object spacing D(x) per node (world m)
+  int chartedConstraints = -1;      // #258: input.constraints of the chart, before those of beds; -1 without beds
+  int originalNodes = 0;            // of the chart, numbered first
+  int fixedNodes = 0;               // those and the vertices put on charted lines after them (#301)
   int freeNodes = 0;
   int wallNodes = 0;
 };
@@ -166,33 +169,34 @@ struct TensionOdtCache
 // at an unoccupied grid point. Used by tension seeding and the #232 lab relocation test.
 void odtRelocateFreeVertices(CdtInput &io, int origN, const Quantizer &q, int iters);
 
+// Metres between soundings at every node of a mesh that begins with the nodes of the chart: the tension length is a
+// multiple of it (#288).
+[[nodiscard]] std::vector<double> soundingSpacingAt(const TinField &baseTin, const SparseChart &chart,
+                                                    const CdtInput &mesh);
+
 // The parameters prepareTensionMesh reads, as a cache key: two sets with the same key share a prepared mesh. PDE and
 // geomorphology knobs are absent, so that moving one keeps the mesh.
 [[nodiscard]] std::string tensionMeshKey(const TensionSurfaceParams &params);
 
 // Phase 1 of buildTensionSurface: seed water free vertices, run ODT relaxation, and build the
 // constrained Delaunay triangulation. Independent of PDE/geomorphology knobs so interactive callers
-// can cache it across parameter updates.
+// can cache it across parameter updates. `forms` is the classification of this chart on `baseTin`.
 [[nodiscard]] TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &baseIn,
-                                                 const SparseChart &chart, const TensionSurfaceParams &params = {});
+                                                 const SparseChart &chart, const ChartForms &forms,
+                                                 const TensionSurfaceParams &params = {});
 
 // Phase 2 of buildTensionSurface: solve the tensioned biharmonic spline and clamp free vertices on
 // a pre-built ODT/CDT mesh. Produces identical output to buildTensionSurface for the same params.
-// `channelAxes`: the chart's #238 source-evidence axes when the caller already has them (the product
-// entry detects them for output). Read only with thalwegWeight > 0; null makes the solve detect them.
 [[nodiscard]] TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const TinField &baseTin,
-                                                       const SparseChart &chart,
-                                                       const TensionSurfaceParams &params = {},
-                                                       const std::vector<channels::ChannelAxis> *channelAxes = nullptr);
+                                                       const SparseChart &chart, const ChartForms &forms,
+                                                       const TensionSurfaceParams &params = {});
 
 // Build a dense, regular constrained TIN over water and solve a tensioned biharmonic spline with
 // exact Dirichlet boundary conditions at all original chart vertices (contours + SOUNDG).
 // Deterministic; originals keep exact coordinates and depths; free vertices stay strictly in water
 // and clamped within their strip [l1, l2] and DEPARE brackets.
-// `channelAxes` as in solveTensionSurface.
 [[nodiscard]] TensionSurfaceResult buildTensionSurface(const TinField &baseTin, const CdtInput &baseIn,
-                                                       const SparseChart &chart,
-                                                       const TensionSurfaceParams &params = {},
-                                                       const std::vector<channels::ChannelAxis> *channelAxes = nullptr);
+                                                       const SparseChart &chart, const ChartForms &forms,
+                                                       const TensionSurfaceParams &params = {});
 
 } // namespace leadline

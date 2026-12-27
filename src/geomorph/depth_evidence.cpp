@@ -11,6 +11,7 @@
 #include "cdt_input.h"
 #include "chart.h"
 #include "chart_quantizer.h"
+#include "depare_contour.h"
 #include "interpolate/sample.h"
 #include "predicates.h"
 
@@ -30,7 +31,6 @@ double distanceTo(const SegmentIndex &index, Vec2 p)
   return index.nearest(p, nearest) ? length(p, nearest) : -1.0;
 }
 
-// An empty list of isobaths would make cdtInputFromChart draw the borders of the depth areas instead.
 SparseChart linesOf(const SparseChart &chart)
 {
   SparseChart lines = chart;
@@ -51,6 +51,28 @@ bool liesOn(const Segment &s, Vec2 grid)
   const auto [low, high] = std::minmax(a.y, b.y);
   return static_cast<double>(p.x) == 4.0 * grid[0] && static_cast<double>(p.y) == 4.0 * grid[1] && p.x >= left &&
          p.x <= right && p.y >= low && p.y <= high && orient2d(a, b, p) == 0;
+}
+
+std::vector<Segment> restoredSegmentsOf(const SparseChart &chart)
+{
+  std::vector<Segment> out;
+  for (const Contour &c : chart.contours)
+    for (const Segment &s : c.segments)
+      if (s.restored)
+        out.push_back(s);
+  return out;
+}
+
+bool coversExact(const Segment &s, const Point &p)
+{
+  return orient2d(s.a, s.b, p) == 0 && p.x >= std::min(s.a.x, s.b.x) && p.x <= std::max(s.a.x, s.b.x) &&
+         p.y >= std::min(s.a.y, s.b.y) && p.y <= std::max(s.a.y, s.b.y);
+}
+
+bool onRestoredSegment(const std::vector<Segment> &restored, const Point &a, const Point &b)
+{
+  return std::any_of(restored.begin(), restored.end(),
+                     [&](const Segment &s) { return coversExact(s, a) && coversExact(s, b); });
 }
 
 int find(std::vector<int> &parent, int i)
@@ -74,7 +96,9 @@ const char *evidenceName(EvidenceClass evidence)
 
 DepthEvidenceMap::DepthEvidenceMap(const SparseChart &chart) : quant_(quantizerFromChart(chart))
 {
-  const SparseChart onlyLines = linesOf(chart);
+  const SparseChart model = withRestoredIsobaths(chart);
+  restoredIsobathSegments_ = restoredSegmentsOf(model);
+  const SparseChart onlyLines = linesOf(model);
   const CdtInput lines = cdtInputFromChart(onlyLines);
   if (lines.nodes.size() >= 3)
   {
@@ -94,7 +118,7 @@ DepthEvidenceMap::DepthEvidenceMap(const SparseChart &chart) : quant_(quantizerF
   linesWorld_.build(metres);
   setLevels(onlyLines, lines);
   splitWaters();
-  fillSoundings(chart);
+  fillSoundings(model);
   fillIsobaths();
   judge();
 }
@@ -214,7 +238,8 @@ void DepthEvidenceMap::fillIsobaths()
   {
     const auto a = static_cast<std::size_t>(e.origin);
     const auto b = static_cast<std::size_t>(dcel_.halfEdges[static_cast<std::size_t>(e.next)].origin);
-    if (e.constrained && !e.wall && onIsobath_[a] != 0 && onIsobath_[b] != 0)
+    if (e.constrained && !e.wall && onIsobath_[a] != 0 && onIsobath_[b] != 0 &&
+        !onRestoredSegment(restoredIsobathSegments_, dcel_.vertices[a], dcel_.vertices[b]))
     {
       const int water = waterOf_[static_cast<std::size_t>(e.face)];
       isobaths[static_cast<std::size_t>(water)].emplace_back(world(dcel_.vertices[a]), world(dcel_.vertices[b]));

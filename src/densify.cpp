@@ -1,12 +1,14 @@
 #include "densify.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -16,10 +18,10 @@
 
 #include "chart_curve.h"
 #include "chart_quantizer.h"
-#include "geomorph/channel_axes_chart.h"
+#include "depare_contour.h"
 #include "geomorph/confidence.h"
 #include "geomorph/expected_thalweg.h"
-#include "geomorph/isobath_channels.h"
+#include "interpolate/curved_tin.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/source_spacing.h"
 #include "land_mask.h"
@@ -92,13 +94,9 @@ BaseTin buildBaseTin(const SparseChart &chart)
   return out;
 }
 
-IsoLevel contourOne(const TinField &tin, double level, const std::vector<bool> &skipFace, const C1Surface *c1)
+IsoLevel contourOne(const TinField &tin, double level, const std::vector<bool> &skipFace)
 {
   const bool masked = !skipFace.empty();
-  if (c1 != nullptr)
-  {
-    return masked ? contourLevelC1(tin, *c1, level, skipFace) : contourLevelC1(tin, *c1, level);
-  }
   return masked ? contourLevel(tin, level, skipFace) : contourLevel(tin, level);
 }
 
@@ -163,6 +161,46 @@ int levelStride(const TinField &tin, double scale, const DensifyParams &p, const
 namespace
 {
 
+// #288: the isobaths of the patches, on triangles made for them and thrown away. A segment belongs to the face of the
+// surface that its triangle was cut from.
+std::vector<IsoLevel> contourPatches(const TinField &tin, const std::vector<double> &levels,
+                                     const std::vector<bool> &landMask)
+{
+  const DrawnTin drawn = drawTin(tin, {.undrawn = &landMask});
+  std::vector<bool> drawnLand;
+  if (!landMask.empty())
+  {
+    std::transform(drawn.fromFace.begin(), drawn.fromFace.end(), std::back_inserter(drawnLand),
+                   [&landMask](int f) { return landMask[static_cast<std::size_t>(f)]; });
+  }
+  std::vector<IsoLevel> out;
+  for (const double level : levels)
+  {
+    out.push_back(contourOne(drawn.tin, level, level > 0.0 ? drawnLand : std::vector<bool>{}));
+    for (IsoSeg &s : out.back().segs)
+    {
+      s.face = s.face < 0 ? s.face : drawn.fromFace[static_cast<std::size_t>(s.face)];
+    }
+  }
+  return out;
+}
+
+std::vector<IsoLevel> contourLevelsMaskedImpl(const TinField &tin, const std::vector<double> &levels,
+                                              const std::vector<bool> &landMask)
+{
+  if (!tin.slope.empty())
+  {
+    return contourPatches(tin, levels, landMask);
+  }
+  std::vector<IsoLevel> out;
+  out.reserve(levels.size());
+  for (const double level : levels)
+  {
+    out.push_back(level > 0.0 ? contourOne(tin, level, landMask) : contourOne(tin, level, {}));
+  }
+  return out;
+}
+
 struct AdaptiveSlice
 {
   const TinField &tin;
@@ -170,25 +208,18 @@ struct AdaptiveSlice
   const DensifyParams &p;
   const std::vector<double> &levels;
   const std::vector<bool> &skipFace;
-  const C1Surface *c1;
 };
 
 std::vector<IsoLevel> densifyAdaptiveImpl(const AdaptiveSlice &s)
 {
-  std::vector<IsoLevel> out;
-  out.reserve(s.levels.size());
-  const double base = s.levels.empty() ? 0.0 : s.levels.front();
-  for (const double level : s.levels)
+  std::vector<IsoLevel> out = contourLevelsMaskedImpl(s.tin, s.levels, s.skipFace);
+  for (IsoLevel &level : out)
   {
-    const int idx = latticeIndex(level, base, s.p.interval);
-    const IsoLevel full = level > 0.0 ? contourOne(s.tin, level, s.skipFace, s.c1) : contourOne(s.tin, level, {}, s.c1);
-    if (full.segs.empty())
+    if (!level.segs.empty() &&
+        latticeIndex(level.level, s.levels.front(), s.p.interval) % levelStride(s.tin, s.scale, s.p, level) != 0)
     {
-      out.push_back(IsoLevel{level, {}});
-      continue;
+      level.segs.clear();
     }
-    const int stride = levelStride(s.tin, s.scale, s.p, full);
-    out.push_back(idx % stride == 0 ? full : IsoLevel{level, {}});
   }
   return out;
 }
@@ -198,30 +229,13 @@ std::vector<IsoLevel> densifyAdaptiveImpl(const AdaptiveSlice &s)
 std::vector<IsoLevel> densifyAdaptive(const TinField &tin, double scale, const DensifyParams &p,
                                       const std::vector<double> &levels, const std::vector<bool> &skipFace)
 {
-  return densifyAdaptiveImpl(AdaptiveSlice{tin, scale, p, levels, skipFace, nullptr});
+  return densifyAdaptiveImpl(AdaptiveSlice{tin, scale, p, levels, skipFace});
 }
-
-namespace
-{
-
-std::vector<IsoLevel> contourLevelsMaskedImpl(const TinField &tin, const std::vector<double> &levels,
-                                              const std::vector<bool> &landMask, const C1Surface *c1)
-{
-  std::vector<IsoLevel> out;
-  out.reserve(levels.size());
-  for (const double level : levels)
-  {
-    out.push_back(level > 0.0 ? contourOne(tin, level, landMask, c1) : contourOne(tin, level, {}, c1));
-  }
-  return out;
-}
-
-} // namespace
 
 std::vector<IsoLevel> contourLevelsMasked(const TinField &tin, const std::vector<double> &levels,
                                           const std::vector<bool> &landMask)
 {
-  return contourLevelsMaskedImpl(tin, levels, landMask, nullptr);
+  return contourLevelsMaskedImpl(tin, levels, landMask);
 }
 
 namespace
@@ -384,7 +398,6 @@ struct SliceJob
   const DensifyParams &p;
   bool adaptive;
   std::vector<bool> *maskOut;
-  const C1Surface *c1;
   const std::vector<char> bedNode;
 };
 
@@ -397,8 +410,8 @@ std::vector<IsoLevel> runSlice(const SliceJob &job)
     *job.maskOut = landMask;
   }
   std::vector<IsoLevel> out =
-      job.adaptive ? densifyAdaptiveImpl(AdaptiveSlice{job.tin, job.chart.scaleX, job.p, levels, landMask, job.c1})
-                   : contourLevelsMaskedImpl(job.tin, levels, landMask, job.c1);
+      job.adaptive ? densifyAdaptiveImpl(AdaptiveSlice{job.tin, job.chart.scaleX, job.p, levels, landMask})
+                   : contourLevelsMaskedImpl(job.tin, levels, landMask);
   dropUnchartedHollows(job.tin, job.chart, job.bedNode, out);
   return out;
 }
@@ -408,8 +421,26 @@ std::vector<IsoLevel> runSlice(const SliceJob &job)
 std::vector<IsoLevel> sliceChartSurface(const TinField &tin, const SparseChart &chart, const DensifyParams &p,
                                         bool adaptive, std::vector<bool> *maskOut)
 {
-  return runSlice(SliceJob{tin, chart, p, adaptive, maskOut, nullptr, {}});
+  return runSlice(SliceJob{tin, chart, p, adaptive, maskOut, {}});
 }
+
+namespace
+{
+
+// The numbers of one segment as `out << setprecision(17)` writes them, without the cost of a stream for each.
+template <std::size_t N> void writeNumbers(std::ostream &out, const std::array<double, N> &numbers)
+{
+  std::array<char, 32 * N> text{};
+  char *at = text.data();
+  for (const double v : numbers)
+  {
+    at = std::to_chars(at, text.data() + text.size(), v, std::chars_format::general, 17).ptr;
+    *at++ = ' ';
+  }
+  out.write(text.data(), at - text.data() - 1);
+}
+
+} // namespace
 
 void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart,
               const OutputProvenance *provenance)
@@ -426,7 +457,8 @@ void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const Sparse
     out << "L " << lv.level << ' ' << lv.segs.size() << '\n';
     for (const IsoSeg &s : lv.segs)
     {
-      out << s.ax << ' ' << s.ay << ' ' << s.bx << ' ' << s.by << '\n';
+      writeNumbers(out, std::array{s.ax, s.ay, s.bx, s.by});
+      out << '\n';
     }
   }
 }
@@ -450,8 +482,8 @@ void writeIsoV2(std::ostream &out, const std::vector<IsoLevel> &isos, const Spar
       {
         throw std::logic_error("ISO2 writer received a segment without confidence");
       }
-      out << s.ax << ' ' << s.ay << ' ' << s.bx << ' ' << s.by << ' ' << s.meanConfidence << ' ' << s.minConfidence
-          << ' ' << static_cast<int>(s.evidence) << '\n';
+      writeNumbers(out, std::array{s.ax, s.ay, s.bx, s.by, s.meanConfidence, s.minConfidence});
+      out << ' ' << static_cast<int>(s.evidence) << '\n';
     }
   }
 }
@@ -656,8 +688,8 @@ std::vector<IsoLevel> densifyChartCanonical(const SparseChart &chart, const Dens
 
 void sliceBuiltSurface(SurfaceBuild &out, const SparseChart &chart, const SurfaceParams &params)
 {
-  out.isobaths = runSlice(
-      SliceJob{out.tin, chart, params.densify, params.densify.adaptive, &out.landMask, out.c1.get(), out.bedNode});
+  out.isobaths =
+      runSlice(SliceJob{out.tin, chart, params.densify, params.densify.adaptive, &out.landMask, out.bedNode});
 }
 
 namespace
@@ -692,13 +724,15 @@ SurfaceBuild buildStripEntry(const SparseChart &chart, const SurfaceParams &para
   return out;
 }
 
-TensionOdtCache canonicalHeightCache(const CanonicalSurface &surface)
+TensionOdtCache canonicalHeightCache(const CanonicalSurface &surface, const TinField &baseTin, const SparseChart &chart)
 {
   TensionOdtCache cache;
+  cache.nodeSpacingM = soundingSpacingAt(baseTin, chart, surface.input);
   cache.input = surface.input;
   cache.ct = surface.tin.ct;
   cache.initTin = surface.tin;
   cache.originalNodes = surface.originalNodeCount;
+  cache.fixedNodes = surface.originalNodeCount;
   cache.freeNodes = static_cast<int>(surface.input.nodes.size()) - surface.originalNodeCount;
   for (int i = 0; i < surface.originalNodeCount; ++i)
   {
@@ -756,8 +790,12 @@ SurfaceBuild loopRelaxedEntry(const CanonicalSurface &canonical, const SparseCha
 // What the solves inside bounds did (#280). A failed one left the last sound surface with its extrema cut.
 std::string boundedSolveDetail(const TensionSurfaceStats &ts)
 {
+  const std::string curved = ts.curvedExtremaLeft == 0
+                                 ? ""
+                                 : ", new tops or bottoms " + std::to_string(ts.curvedExtremaLeft) + " faces, worst " +
+                                       std::to_string(ts.curvedExtremaWorstM) + " m";
   return ", extremum-rounds " + std::to_string(ts.extremumRounds) + ", cut-only " + std::to_string(ts.extremaCutOnly) +
-         ", failed-solves " + std::to_string(ts.failedSolves);
+         ", failed-solves " + std::to_string(ts.failedSolves) + curved;
 }
 
 // CLI summary tail of the product canonical surface: topology counts plus what the heights did.
@@ -774,22 +812,31 @@ std::string canonicalTensionDetail(const SchedulerStats &st, const TensionSurfac
          boundedSolveDetail(ts);
 }
 
-SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
+void takeHeights(const TensionSurfaceResult &heights, SurfaceBuild &out)
 {
-  const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
-  if (params.scheduler.localRelax)
-  {
-    return loopRelaxedEntry(canonical, chart, params);
-  }
-  const BaseTin base = buildBaseTin(chart);
-  const TensionSurfaceResult heights = solveCanonicalProductHeights(canonical, base.tin, chart, params.tension);
-  SurfaceBuild out;
-  out.originalNodeCount = canonical.originalNodeCount;
-  out.detail = canonicalTensionDetail(canonical.stats, heights.stats);
   out.input = heights.input;
   out.tin = heights.tin;
   out.tensionStats = heights.stats;
   out.heightEvidence = heights.heightEvidence;
+}
+
+SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
+{
+  const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
+  const BaseTin base = buildBaseTin(chart);
+  ChartForms forms = classifyChart(base.tin, chart);
+  if (params.scheduler.localRelax)
+  {
+    SurfaceBuild relaxed = loopRelaxedEntry(canonical, chart, params);
+    relaxed.forms = std::move(forms);
+    return relaxed;
+  }
+  const TensionSurfaceResult heights = solveCanonicalProductHeights(canonical, base.tin, chart, forms, params.tension);
+  SurfaceBuild out;
+  out.forms = std::move(forms);
+  out.originalNodeCount = canonical.originalNodeCount;
+  out.detail = canonicalTensionDetail(canonical.stats, heights.stats);
+  takeHeights(heights, out);
   const CanonicalHeightEvidenceCounts hc = countCanonicalHeightEvidence(out);
   out.detail += ", height-src dean " + std::to_string(hc.dean) + "/coarse-p1 " + std::to_string(hc.coarseP1) +
                 "/hormann " + std::to_string(hc.hormann) + "/closed-pocket " + std::to_string(hc.closedPocket);
@@ -813,25 +860,14 @@ SurfaceBuild buildCanonicalP1Entry(const SparseChart &chart, const SurfaceParams
   return out;
 }
 
-// The channels are those whose beds the surface has; without beds they are looked for here.
-std::vector<ThalwegLine> thalwegsOf(const SparseChart &chart, const TinField &base, const TensionSurfaceResult &tension)
-{
-  IsobathPairParams params;
-  params.channelsOnly = true;
-  return findThalwegs(chart, base, tension.channels ? *tension.channels : findIsobathPairs(chart, params));
-}
-
 SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &params)
 {
   const BaseTin base = buildBaseTin(chart);
   SurfaceBuild out;
-  // #241: the channel detector is this entry's memory peak and needs only the base TIN, so it runs
-  // before the tension solve; its scratch is released before the surface and confidence fields
-  // reach their own peak. Same input and function, so the axes are unchanged.
-  out.channelAxes = detectChartChannelAxes(base.tin, chart);
+  out.forms = classifyChart(base.tin, chart);
   TensionSurfaceResult tension =
-      buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, params.tension, &out.channelAxes);
-  out.thalwegs = thalwegsOf(chart, base.tin, tension);
+      buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, out.forms, params.tension);
+  out.thalwegs = findThalwegs(chart, base.tin, out.forms.channels);
   out.originalNodeCount = tension.stats.originalNodes;
   const TensionSurfaceStats &ts = tension.stats;
   out.detail = "free " + std::to_string(ts.freeNodes) + ", pcg " + std::to_string(ts.pcgItersRun) +
@@ -852,49 +888,11 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   return out;
 }
 
-std::string c1DetailTail(const C1Surface &c1)
-{
-  return ", contour-edges " + std::to_string(c1.contourEdges) + ", range-ring " +
-         std::to_string(c1.initialRingingFaces) + ", range-iter " + std::to_string(c1.rangeIterations) +
-         ", range-over " + std::to_string(c1.finalWorstOvershootM);
-}
-
-SurfaceBuild buildC1Entry(const SparseChart &chart, const SurfaceParams &params)
-{
-  const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
-  SurfaceBuild out;
-  out.originalNodeCount = canonical.originalNodeCount;
-  if (params.scheduler.localRelax)
-  {
-    out.input = canonical.input;
-    out.tin = canonical.tin;
-    out.heightEvidence = canonical.heightEvidence;
-    out.detail = "c1 local-relax inserted " + std::to_string(canonical.stats.inserted);
-  }
-  else
-  {
-    const BaseTin base = buildBaseTin(chart);
-    const TensionSurfaceResult heights = solveCanonicalProductHeights(canonical, base.tin, chart, params.tension);
-    out.input = heights.input;
-    out.tin = heights.tin;
-    out.tensionStats = heights.stats;
-    out.heightEvidence = heights.heightEvidence;
-    out.detail = "c1 tension inserted " + std::to_string(canonical.stats.inserted);
-  }
-  out.c1 = std::make_shared<C1Surface>(
-      buildC1Surface(out.tin, C1SurfaceOptions{params.c1.variant, params.c1.exactOppositeCubic, params.c1.microPairFix,
-                                               params.c1.bridgeConstrained, params.densify.c1ExactHaloDepth}));
-  out.detail += c1DetailTail(*out.c1);
-  sliceBuiltSurface(out, chart, params);
-  return out;
-}
-
-const std::array<SurfaceMethodInfo, 5> kSurfaceMethods{{
+const std::array<SurfaceMethodInfo, 4> kSurfaceMethods{{
     {surface::SurfaceMethod::Naive, "naive", "", buildNaiveEntry},
     {surface::SurfaceMethod::Canonical, "canonical", "canonical-", buildCanonicalEntry},
     {surface::SurfaceMethod::Strip, "strip", "strip-", buildStripEntry},
     {surface::SurfaceMethod::Tension, "tension", "tension-", buildTensionEntry},
-    {surface::SurfaceMethod::CloughTocher, "clough-tocher", "c1-", buildC1Entry},
 }};
 
 } // namespace
@@ -905,9 +903,11 @@ SurfaceBuild buildCanonicalTopologyControlSurface(const SparseChart &chart, cons
 }
 
 TensionSurfaceResult solveCanonicalProductHeights(const CanonicalSurface &surface, const TinField &baseTin,
-                                                  const SparseChart &chart, const TensionSurfaceParams &params)
+                                                  const SparseChart &chart, const ChartForms &forms,
+                                                  const TensionSurfaceParams &params)
 {
-  TensionSurfaceResult out = solveTensionSurface(canonicalHeightCache(surface), baseTin, chart, params);
+  TensionSurfaceResult out =
+      solveTensionSurface(canonicalHeightCache(surface, baseTin, chart), baseTin, chart, forms, params);
   const std::size_t n = std::min(out.heightEvidence.size(), surface.heightEvidence.size());
   for (std::size_t i = 0; i < n; ++i)
   {
@@ -916,7 +916,7 @@ TensionSurfaceResult solveCanonicalProductHeights(const CanonicalSurface &surfac
   return out;
 }
 
-const std::array<SurfaceMethodInfo, 5> &surfaceMethodRegistry() { return kSurfaceMethods; }
+const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry() { return kSurfaceMethods; }
 
 const SurfaceMethodInfo &surfaceMethodInfo(surface::SurfaceMethod method)
 {
@@ -928,6 +928,19 @@ const SurfaceMethodInfo &surfaceMethodInfo(surface::SurfaceMethod method)
     }
   }
   throw std::invalid_argument("unknown surface method");
+}
+
+void reportRestorationRejections(const SparseChart &chart, const DepareRestoration &restoration)
+{
+  const Quantizer q = quantizerFromChart(chart);
+  for (const RestoredIsobathRejection &r : restoration.rejections)
+  {
+    std::fprintf(
+        stderr,
+        "restored_isobath rejected: level %.3f piece (%.1f,%.1f)-(%.1f,%.1f), sounding (%.1f,%.1f) depth %.3f\n",
+        r.level, q.toWorldX(r.a.x), q.toWorldY(r.a.y), q.toWorldX(r.b.x), q.toWorldY(r.b.y),
+        q.toWorldX(r.sounding.pos.x), q.toWorldY(r.sounding.pos.y), r.sounding.depth);
+  }
 }
 
 const SurfaceMethodInfo *findSurfaceMethod(const std::string &name)
@@ -944,11 +957,12 @@ const SurfaceMethodInfo *findSurfaceMethod(const std::string &name)
 
 SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod method, const SurfaceParams &params)
 {
+  SparseChart source = chart;
   if (params.densify.curvedSourceIsobaths)
   {
     CurveSourceStats st;
-    SparseChart curved = curveSourceIsobaths(chart, &st);
-    curved.sourceSpacing = buildSourceSpacing(chart); // scale of the chart as charted, not of the curves
+    source = curveSourceIsobaths(chart, &st);
+    source.sourceSpacing = buildSourceSpacing(chart); // scale of the chart as charted, not of the curves
     std::fprintf(stderr,
                  "curved_source_isobaths (EXPERIMENTAL #231): source isobath vertices=%d, added=%d (+%.1f%%); "
                  "spans=%d curved=%d density_capped=%d; left straight: end=%d flat=%d quay=%d conflict=%d "
@@ -956,12 +970,12 @@ SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod metho
                  st.sourceVertices, st.pointsAdded,
                  st.sourceVertices > 0 ? 100.0 * st.pointsAdded / st.sourceVertices : 0.0, st.spans, st.curved,
                  st.densityCapped, st.endSpan, st.flat, st.nearQuay, st.conflict, st.sounding);
-    SurfaceBuild out = surfaceMethodInfo(method).build(curved, params);
-    attachIsoConfidence(out, curved);
-    return out;
   }
-  SurfaceBuild out = surfaceMethodInfo(method).build(chart, params);
-  attachIsoConfidence(out, chart);
+  const DepareRestoration restoration = restoreDepareIsobaths(chart);
+  reportRestorationRejections(chart, restoration);
+  const SparseChart model = mergeRestoredIsobaths(source, restoration);
+  SurfaceBuild out = surfaceMethodInfo(method).build(model, params);
+  attachIsoConfidence(out, model);
   return out;
 }
 

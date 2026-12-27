@@ -112,6 +112,9 @@ const std::vector<ParamSpec> kSchema = {
     {"limitExtrema", "--tension-limit-extrema", "--tension-no-limit-extrema", "bool",
      "take out hollows and humps with no charted depth in them", "jacobson-2012", "", ParamType::Bool,
      ParamGroup::Tension, offsetof(TensionSurfaceParams, limitExtrema), 0.0, 1.0, false, 0.0, 0.0, 0.0, 0},
+    {"curvedFacets", "--tension-curved", "--tension-no-curved", "bool",
+     "cubic patches on the triangles after the solve", "kosinka-cashman-2015", "", ParamType::Bool, ParamGroup::Tension,
+     offsetof(TensionSurfaceParams, curvedFacets), 0.0, 1.0, false, 0.0, 0.0, 0.0, 0},
     {"harmonicWarmIters", "--tension-warm", "", "sweeps", "harmonic warm-start sweeps before the biharmonic solve",
      "smith-wessel-1990", "", ParamType::Int, ParamGroup::Tension, offsetof(TensionSurfaceParams, harmonicWarmIters),
      0.0, 1000000.0, false, 0.0, 0.0, 0.0, 0},
@@ -814,21 +817,12 @@ std::string canonicalSurfaceParamsJson(surface::SurfaceMethod method, const Surf
 {
   std::ostringstream out;
   out << "{\"densify\":" << canonicalParamsJson(params.densify);
-  if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::CloughTocher)
+  if (method == surface::SurfaceMethod::Canonical)
     out << ",\"scheduler\":" << canonicalParamsJson(params.scheduler);
   // Canonical heights are solved by the tension surface on the scheduler topology (#191), so its
   // provenance must cover the tension group too; otherwise different height solves share one hash.
-  if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::Tension ||
-      method == surface::SurfaceMethod::CloughTocher)
+  if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::Tension)
     out << ",\"tension\":" << canonicalParamsJson(params.tension);
-  if (method == surface::SurfaceMethod::CloughTocher && params.c1.variant != 0)
-    out << ",\"c1Variant\":" << params.c1.variant;
-  if (method == surface::SurfaceMethod::CloughTocher && params.c1.exactOppositeCubic)
-    out << ",\"c1ExactOppositeCubic\":true";
-  if (method == surface::SurfaceMethod::CloughTocher && params.c1.microPairFix)
-    out << ",\"c1MicroPairFix\":true";
-  if (method == surface::SurfaceMethod::CloughTocher && params.c1.bridgeConstrained)
-    out << ",\"c1BridgeConstrained\":true";
   out << '}';
   return out.str();
 }

@@ -41,22 +41,16 @@ std::string levelTag(double level)
   return buf;
 }
 
-// Constraint set of cdtInputFromChart: isobaths (DEPCNT, or DEPARE-derived when DEPCNT absent) + walls.
+// Constraint set of cdtInputFromChart: charted isobaths, isobaths restored on borders of depth areas, walls.
 std::vector<TaggedSeg> constraintSegs(const SparseChart &chart)
 {
   std::vector<TaggedSeg> out;
-  std::vector<Contour> fromDepare;
-  if (chart.contours.empty())
-  {
-    fromDepare = contoursFromDepare(chart.depare);
-  }
-  const std::vector<Contour> &contours = chart.contours.empty() ? fromDepare : chart.contours;
-  const std::string depareTag = chart.contours.empty() ? "(from DEPARE)" : "";
-  for (const Contour &c : contours)
+  const SparseChart model = withRestoredIsobaths(chart);
+  for (const Contour &c : model.contours)
   {
     for (const Segment &s : c.segments)
     {
-      out.push_back(TaggedSeg{s, levelTag(c.level) + depareTag});
+      out.push_back(TaggedSeg{s, levelTag(c.level) + (s.restored ? "(from DEPARE)" : "")});
     }
   }
   for (const Wall &w : chart.walls)

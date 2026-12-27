@@ -3,13 +3,14 @@
 #include <vector>
 
 #include "chart.h"
-#include "dcel.h"
 #include "geomorph/contour_loop.h"
 #include "point.h"
 #include "tin_field.h"
 
 namespace leadline
 {
+
+struct Dcel;
 
 // Bank/pit candidate by "flat face": 3 vertices of EQUAL level (one contour) → isobath doesn't cross it
 // = false plateau (Ware 1998 + closed loop rule, Wood 1996). Sign by environment:

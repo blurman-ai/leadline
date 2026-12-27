@@ -387,8 +387,9 @@ One image per stage in `gates/`. Stage N may not start before Stage N-1's gate i
   violations (target 0).
 - **Predicate exactness:** unit tests on near-collinear / long-edge cases where
   `double` would flip sign — exact predicate must give the correct sign.
-- **Naive-vs-geomorph delta:** shape improvement of Stage 4 over Stage 3 on blind hold-out, per
-  region, with the depth guard not regressing — the number that proves geomorphology earns its keep.
+- **Never judge by the naive surface** (author, 2026-12-26). Plain triangulation is a starting point to show, not a bar.
+  Judge by the rules of [docs/SURFACE_RULES.md](docs/SURFACE_RULES.md) (breaches: 0), by the version before the change,
+  and by the real bottom on blind hold-out, with the depth guard not regressing.
 - **Visual gates** are themselves acceptance criteria. All metric scripts
   re-runnable on the public dataset by a reader.
 

@@ -89,7 +89,7 @@ struct PhaseMs
   double baseCdt = 0.0;
   double tensionSurface = 0.0;
   double sliceConfidence = 0.0;
-  double channelAxes = 0.0;
+  double classify = 0.0;
   double writeOutputs = 0.0;
   double total = 0.0;
 };
@@ -106,13 +106,11 @@ bool runChart(const std::string &path, PhaseMs &phase)
   const leadline::TinField baseTin = leadline::buildTinField(std::move(baseCt), baseIn.depth);
   const auto t2 = Clock::now();
 
-  // Same order as buildTensionEntry (#241): the detector only needs the base TIN and is the
-  // memory peak, so it runs before the surface solve.
-  const std::vector<leadline::channels::ChannelAxis> axes = leadline::detectChartChannelAxes(baseTin, chart);
+  const leadline::ChartForms forms = leadline::classifyChart(baseTin, chart);
   const auto t3 = Clock::now();
 
   leadline::SurfaceParams params;
-  leadline::TensionSurfaceResult tension = leadline::buildTensionSurface(baseTin, baseIn, chart, params.tension);
+  leadline::TensionSurfaceResult tension = leadline::buildTensionSurface(baseTin, baseIn, chart, forms, params.tension);
   const auto t4 = Clock::now();
 
   leadline::SurfaceBuild surface;
@@ -130,19 +128,19 @@ bool runChart(const std::string &path, PhaseMs &phase)
   std::ofstream iso("/dev/null");
   leadline::writeIsoV2(iso, surface.isobaths, chart, &provenance);
   std::ofstream channels("/dev/null");
-  leadline::writeChannelAxes(channels, axes);
+  leadline::writeChannelAxes(channels, forms.axes);
   const auto t6 = Clock::now();
 
   phase.readChart = std::chrono::duration<double, std::milli>(t1 - t0).count();
   phase.baseCdt = std::chrono::duration<double, std::milli>(t2 - t1).count();
-  phase.channelAxes = std::chrono::duration<double, std::milli>(t3 - t2).count();
+  phase.classify = std::chrono::duration<double, std::milli>(t3 - t2).count();
   phase.tensionSurface = std::chrono::duration<double, std::milli>(t4 - t3).count();
   phase.sliceConfidence = std::chrono::duration<double, std::milli>(t5 - t4).count();
   phase.writeOutputs = std::chrono::duration<double, std::milli>(t6 - t5).count();
   phase.total = msSince(t0);
 
   std::printf("%s\t%.0f\t%.0f\t%.0f\t%.0f\t%.0f\t%.0f\t%.0f\n", path.c_str(), phase.readChart, phase.baseCdt,
-              phase.channelAxes, phase.tensionSurface, phase.sliceConfidence, phase.writeOutputs, phase.total);
+              phase.classify, phase.tensionSurface, phase.sliceConfidence, phase.writeOutputs, phase.total);
   return true;
 }
 
@@ -153,7 +151,7 @@ int main(int argc, char **argv)
   Args args;
   if (!parseArgs(argc, argv, args))
     return 2;
-  std::printf("chart\tread_chart_ms\tbase_cdt_ms\tchannel_axes_ms\ttension_surface_ms\tslice_conf_ms\t"
+  std::printf("chart\tread_chart_ms\tbase_cdt_ms\tclassify_ms\ttension_surface_ms\tslice_conf_ms\t"
               "write_ms\ttotal_ms\n");
   bool pass = true;
   for (const std::string &chart : args.charts)

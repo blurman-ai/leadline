@@ -1658,6 +1658,10 @@ void exportInto(LandformObjectSet &set, const std::vector<Obj> &objs)
 
 LandformObjectSet detectLandformObjects(const TinField &tin, const Dcel &dcel, const SparseChart &chart)
 {
+  if (tin.ct.mesh.triangles.empty())
+  {
+    return {}; // no data, or too few soundings to span a triangle: no forms
+  }
   std::vector<Obj> objs = objectsFromPockets(collectPockets(tin, dcel));
   const std::vector<LoopRec> loops = collectLoops(chart);
   attachLoops(objs, loops, chart);

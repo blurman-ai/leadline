@@ -5,7 +5,8 @@
 namespace leadline::height_evidence
 {
 
-// Auditable height-evidence bits, aligned with augmented input nodes (original chart nodes stay 0).
+// Auditable height-evidence bits, aligned with augmented input nodes (chart nodes and vertices on charted lines stay
+// 0).
 inline constexpr std::uint8_t kTensionSpline = 1u << 0;
 inline constexpr std::uint8_t kClosedContourDerivative = 1u << 1;
 inline constexpr std::uint8_t kBankPitGuidance = 1u << 2;

@@ -12,28 +12,8 @@ namespace leadline
 namespace
 {
 
-double dot(const std::vector<double> &a, const std::vector<double> &b)
-{
-  double sum = 0.0;
-  for (std::size_t i = 0; i < a.size(); ++i)
-  {
-    sum += a[i] * b[i];
-  }
-  return sum;
-}
-
 // Unlike std::max it keeps a NaN on either side.
 double larger(double most, double v) { return std::isnan(v) || v > most ? v : most; }
-
-double largest(const std::vector<double> &v)
-{
-  double most = 0.0;
-  for (const double x : v)
-  {
-    most = larger(most, std::abs(x));
-  }
-  return most;
-}
 
 bool allFinite(const std::vector<double> &v)
 {
@@ -121,17 +101,56 @@ public:
   }
 
 private:
+  template <class One> void each(const One &one)
+  {
+    team_.each(n_,
+               [&](std::size_t begin, std::size_t end)
+               {
+                 for (std::size_t i = begin; i < end; ++i)
+                 {
+                   one(i);
+                 }
+               });
+  }
+
+  template <class Term> double sum(const Term &term) const
+  {
+    return team_.sum(n_,
+                     [&](std::size_t begin, std::size_t end)
+                     {
+                       double out = 0.0;
+                       for (std::size_t i = begin; i < end; ++i)
+                       {
+                         out += term(i);
+                       }
+                       return out;
+                     });
+  }
+
+  template <class Term> double largest(const Term &term) const
+  {
+    return team_.largest(n_,
+                         [&](std::size_t begin, std::size_t end)
+                         {
+                           double out = 0.0;
+                           for (std::size_t i = begin; i < end; ++i)
+                           {
+                             out = larger(out, term(i));
+                           }
+                           return out;
+                         });
+  }
+
+  double dot(const std::vector<double> &a, const std::vector<double> &b) const
+  {
+    return sum([&](std::size_t i) { return a[i] * b[i]; });
+  }
+
   void product(const std::vector<double> &in, std::vector<double> &out)
   {
-    for (std::size_t i = 0; i < n_; ++i)
-    {
-      work_[i] = in[i] * scale_[i];
-    }
+    each([&](std::size_t i) { work_[i] = in[i] * scale_[i]; });
     q_.apply(work_, out);
-    for (std::size_t i = 0; i < n_; ++i)
-    {
-      out[i] *= scale_[i];
-    }
+    each([&](std::size_t i) { out[i] *= scale_[i]; });
     ++stats_.products;
   }
 
@@ -148,24 +167,18 @@ private:
     {
       product(v, ap_);
       value = std::sqrt(dot(ap_, ap_) / std::max(dot(v, v), std::numeric_limits<double>::min()));
-      const double by = 1.0 / std::max(largest(ap_), std::numeric_limits<double>::min());
+      const double by =
+          1.0 / std::max(largest([&](std::size_t i) { return std::abs(ap_[i]); }), std::numeric_limits<double>::min());
       std::transform(ap_.begin(), ap_.end(), v.begin(), [&](double a) { return a * by; });
     }
     return 1.1 * std::max(value, 1.0);
   }
 
-  // How far one unknown alone would go, in its own unit.
-  [[nodiscard]] double farthest(const std::vector<double> &gradient) const
+  // How far one unknown alone would go, in its own unit. An unknown has a free or a chopped gradient, not both.
+  [[nodiscard]] double farthest() const
   {
-    double most = 0.0;
-    for (std::size_t i = 0; i < n_; ++i)
-    {
-      most = larger(most, std::abs(gradient[i]) * scale_[i]);
-    }
-    return most;
+    return largest([&](std::size_t i) { return std::abs(free_[i] + chopped_[i]) * scale_[i]; });
   }
-
-  [[nodiscard]] double farthest() const { return larger(farthest(free_), farthest(chopped_)); }
 
   // Steps below this are noise in x - x0.
   [[nodiscard]] double roundingAtStart() const
@@ -203,49 +216,50 @@ private:
 
   void split()
   {
-    for (std::size_t i = 0; i < n_; ++i)
-    {
-      const bool low = x_[i] <= least_[i];
-      const bool high = x_[i] >= most_[i];
-      free_[i] = low || high ? 0.0 : g_[i];
-      chopped_[i] = low && high ? 0.0 : (low ? std::min(g_[i], 0.0) : (high ? std::max(g_[i], 0.0) : 0.0));
-    }
+    each([&](std::size_t i) { splitOne(i); });
+  }
+
+  void splitOne(std::size_t i)
+  {
+    const bool low = x_[i] <= least_[i];
+    const bool high = x_[i] >= most_[i];
+    free_[i] = low || high ? 0.0 : g_[i];
+    chopped_[i] = low && high ? 0.0 : (low ? std::min(g_[i], 0.0) : (high ? std::max(g_[i], 0.0) : 0.0));
   }
 
   // The part of the free gradient that a projected step can still use.
   [[nodiscard]] double reducedDotFree() const
   {
-    double sum = 0.0;
-    for (std::size_t i = 0; i < n_; ++i)
-    {
-      const double room = free_[i] > 0.0 ? (x_[i] - least_[i]) / step_ : (x_[i] - most_[i]) / step_;
-      const double reduced = free_[i] > 0.0 ? std::min(room, free_[i]) : std::max(room, free_[i]);
-      sum += free_[i] != 0.0 ? reduced * free_[i] : 0.0;
-    }
-    return sum;
+    return sum(
+        [&](std::size_t i)
+        {
+          const double room = free_[i] > 0.0 ? (x_[i] - least_[i]) / step_ : (x_[i] - most_[i]) / step_;
+          const double reduced = free_[i] > 0.0 ? std::min(room, free_[i]) : std::max(room, free_[i]);
+          return free_[i] != 0.0 ? reduced * free_[i] : 0.0;
+        });
   }
 
+  // How far x may go along -p.
   [[nodiscard]] double roomAlong(const std::vector<double> &p) const
   {
-    double room = std::numeric_limits<double>::infinity();
-    for (std::size_t i = 0; i < n_; ++i)
-    {
-      if (p[i] != 0.0)
-      {
-        room = std::min(room, (x_[i] - (p[i] > 0.0 ? least_[i] : most_[i])) / p[i]);
-      }
-    }
-    return room;
+    const double most = largest(
+        [&](std::size_t i)
+        {
+          const double room = p[i] > 0.0 ? x_[i] - least_[i] : x_[i] - most_[i];
+          return p[i] != 0.0 ? p[i] / room : 0.0; // infinite without room
+        });
+    return 1.0 / most;
   }
 
   void move(const std::vector<double> &p, double by)
   {
-    for (std::size_t i = 0; i < n_; ++i)
-    {
-      x_[i] = std::clamp(x_[i] - by * p[i], least_[i], most_[i]);
-      g_[i] -= by * ap_[i];
-    }
-    split();
+    each(
+        [&](std::size_t i)
+        {
+          x_[i] = std::clamp(x_[i] - by * p[i], least_[i], most_[i]);
+          g_[i] -= by * ap_[i];
+          splitOne(i);
+        });
   }
 
   // Both steps are false if H has no positive curvature along the step: it is not what the caller said.
@@ -263,8 +277,7 @@ private:
     {
       move(p, wanted);
       const double turn = dot(free_, ap_) / curvature;
-      std::transform(free_.begin(), free_.end(), p.begin(), p.begin(),
-                     [&](double f, double d) { return f - turn * d; });
+      each([&](std::size_t i) { p[i] = free_[i] - turn * p[i]; });
       return true;
     }
     move(p, room);
@@ -305,6 +318,7 @@ private:
   std::vector<double> chopped_;
   double step_ = 1.0;
   BoundedQuadraticStats stats_;
+  mutable WorkerTeam team_;
 };
 
 } // namespace

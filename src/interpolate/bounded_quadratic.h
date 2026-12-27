@@ -3,6 +3,8 @@
 #include <functional>
 #include <vector>
 
+#include "worker_team.h"
+
 namespace leadline
 {
 

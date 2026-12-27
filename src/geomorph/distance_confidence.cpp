@@ -2,10 +2,12 @@
 #include <cmath>
 #include <cstddef>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <utility>
 
 #include "cdt.h"
+#include "depare_contour.h"
 #include "geomorph/confidence.h"
 #include "interpolate/height_evidence.h"
 #include "interpolate/sample.h"
@@ -67,6 +69,61 @@ std::vector<std::pair<Vec2, Vec2>> worldSegmentPairs(const std::vector<std::pair
   return out;
 }
 
+using PointKey = std::pair<std::int64_t, std::int64_t>;
+using EdgeKey = std::pair<PointKey, PointKey>;
+
+PointKey pointKey(const Point &p) { return {p.x, p.y}; }
+
+EdgeKey edgeKey(const Point &a, const Point &b)
+{
+  const PointKey pa = pointKey(a);
+  const PointKey pb = pointKey(b);
+  return pa < pb ? EdgeKey{pa, pb} : EdgeKey{pb, pa};
+}
+
+struct RestoredGeometry
+{
+  std::set<EdgeKey> edges;
+  std::set<PointKey> nodes;
+};
+
+void noteSourcePoint(std::set<PointKey> &points, const Point &p) { points.insert(pointKey(p)); }
+
+std::set<PointKey> sourcePoints(const SparseChart &chart)
+{
+  std::set<PointKey> out;
+  for (const Sounding &s : chart.soundings)
+    noteSourcePoint(out, s.pos);
+  for (const Contour &c : chart.contours)
+    for (const Segment &s : c.segments)
+      if (!s.restored)
+      {
+        noteSourcePoint(out, s.a);
+        noteSourcePoint(out, s.b);
+      }
+  for (const Wall &w : chart.walls)
+    for (const Point &p : w.line)
+      noteSourcePoint(out, p);
+  return out;
+}
+
+RestoredGeometry restoredGeometry(const SparseChart &chart)
+{
+  RestoredGeometry out;
+  for (const Contour &c : chart.contours)
+    for (const Segment &s : c.segments)
+      if (s.restored)
+        out.edges.insert(edgeKey(s.a, s.b));
+  for (const EdgeKey &e : out.edges)
+  {
+    out.nodes.insert(e.first);
+    out.nodes.insert(e.second);
+  }
+  for (const PointKey &p : sourcePoints(chart))
+    out.nodes.erase(p);
+  return out;
+}
+
 std::map<double, std::vector<std::pair<Point, Point>>> contourSegmentsByLevel(const SparseChart &chart)
 {
   std::map<double, std::vector<std::pair<Point, Point>>> byLevel;
@@ -80,21 +137,30 @@ std::map<double, std::vector<std::pair<Point, Point>>> contourSegmentsByLevel(co
   return byLevel;
 }
 
-void appendDataGeometry(const CdtInput &input, int originalNodeCount, const Quantizer &q,
-                        std::vector<std::pair<Vec2, Vec2>> &out)
+std::vector<std::pair<Vec2, Vec2>> dataGeometry(const CdtInput &input, int originalNodeCount, const Quantizer &q,
+                                                const RestoredGeometry &restored)
 {
+  std::vector<std::pair<Vec2, Vec2>> out;
   for (const ConstraintSegment &c : input.constraints)
   {
     const Point &a = input.nodes[static_cast<std::size_t>(c.u)];
     const Point &b = input.nodes[static_cast<std::size_t>(c.v)];
-    out.push_back({worldPoint(q, a), worldPoint(q, b)});
+    if (restored.edges.count(edgeKey(a, b)) == 0)
+    {
+      out.push_back({worldPoint(q, a), worldPoint(q, b)});
+    }
   }
   const int n = std::min(originalNodeCount, static_cast<int>(input.nodes.size()));
   for (int i = 0; i < n; ++i)
   {
-    const Vec2 p = worldPoint(q, input.nodes[static_cast<std::size_t>(i)]);
-    out.push_back({p, p}); // point data (soundings/contour vertices) as degenerate segments
+    const Point &pnt = input.nodes[static_cast<std::size_t>(i)];
+    const Vec2 p = worldPoint(q, pnt);
+    if (restored.nodes.count(pointKey(pnt)) == 0)
+    {
+      out.push_back({p, p}); // point data (soundings/contour vertices) as degenerate segments
+    }
   }
+  return out;
 }
 
 double densityFallbackWidthM(const CdtInput &input, int originalNodeCount, const Quantizer &q)
@@ -179,12 +245,13 @@ bool levelIntervalContaining(const std::vector<double> &levels, double z, double
 DistanceConfidence::DistanceConfidence(const SparseChart &chart, const CdtInput &input, int originalNodeCount)
     : quant_(chart.scaleX, chart.scaleY, chart.originX, chart.originY), originalNodeCount_(originalNodeCount)
 {
-  std::vector<std::pair<Vec2, Vec2>> dataSegments;
-  appendDataGeometry(input, originalNodeCount_, quant_, dataSegments);
+  const SparseChart model = withRestoredIsobaths(chart);
+  const std::vector<std::pair<Vec2, Vec2>> dataSegments =
+      dataGeometry(input, originalNodeCount_, quant_, restoredGeometry(model));
   dataIndex_.build(dataSegments);
 
-  const std::map<double, std::vector<std::pair<Point, Point>>> byLevel = contourSegmentsByLevel(chart);
-  levels_ = strip_detail::ladderLevels(chart);
+  const std::map<double, std::vector<std::pair<Point, Point>>> byLevel = contourSegmentsByLevel(model);
+  levels_ = strip_detail::ladderLevels(model);
   levelIndex_.resize(levels_.size());
   for (std::size_t i = 0; i < levels_.size(); ++i)
   {
@@ -201,7 +268,7 @@ DistanceConfidence::DistanceConfidence(const SparseChart &chart, const CdtInput 
   hasFreeNodes_ = static_cast<int>(input.nodes.size()) > originalNodeCount_;
   if (hasFreeNodes_)
   {
-    const CdtInput base = cdtInputFromChart(chart);
+    const CdtInput base = cdtInputFromChart(model);
     ConstrainedTriangulation ct = delaunayConstrained(base.nodes, base.constraints);
     originalTin_ = buildTinField(std::move(ct), base.depth);
     originalDcel_ = buildDcel(originalTin_.ct);

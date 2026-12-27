@@ -15,6 +15,7 @@
 #include "export/classifier_scene.h"
 #include "export/probe_json.h"
 #include "export/viewer_data.h"
+#include "geomorph/chart_forms.h"
 #include "interpolate/sample.h"
 #include "io_util.h"
 #include "stage4.h"
@@ -91,7 +92,7 @@ int exportOne(const std::string &chartPath, const std::string &outDir, const std
     return 0;
   }
   SceneProbe probe;
-  const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, {}, probe);
+  const ViewerData data = buildViewerData(mesh, classifyChart(mesh.tin, chart), TruthField{GridSpec{}}, {}, probe);
   emitClassifierScene(probe, mesh);
   writeProbeJs(probe.scene(), outDir + "/gallery/" + cell + ".js", "window.LEADLINE_GALLERY[\"" + cell + "\"]");
   writeProfileGolden(mesh, profileEndpoints(data.bbox), outDir + "/gallery/" + cell + ".section.txt");

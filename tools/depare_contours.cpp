@@ -1,4 +1,4 @@
-// Gate #3: reconstruct isobaths from depth-area boundaries (S-57 UOC §5.4.3, contoursFromDepare) and write
+// Gate #3: reconstruct isobaths from depth-area boundaries (S-57 UOC §5.4.3, restoreDepareIsobaths) and write
 // chart with filled CONTOUR blocks. On DEPARE-only cell (no DEPCNT) shows reconstruction
 // yields nested isobaths fit for TIN constraints. All geometry in C++; reuse rendering.
 //
@@ -19,7 +19,8 @@ int main(int argc, char **argv)
   }
   leadline::SparseChart chart = leadline::readChart(argv[1]);
   const std::size_t hadDepcnt = chart.contours.size();
-  std::vector<leadline::Contour> rec = leadline::contoursFromDepare(chart.depare);
+  chart.contours.clear(); // the charted lines would silence the restored ones
+  std::vector<leadline::Contour> rec = leadline::restoreDepareIsobaths(chart).contours;
   std::size_t segs = 0;
   for (const leadline::Contour &c : rec)
   {

@@ -3,6 +3,7 @@
 #include <cstddef>
 
 #include "dcel_ops.h"
+#include "interpolate/clough_tocher.h"
 #include "predicates.h"
 #include "tin_face.h"
 
@@ -91,7 +92,20 @@ double baryDepth(const P1Triangle &tri, Point q)
          static_cast<double>(det2(tri.a, tri.b, tri.c));
 }
 
-double baryDepth(const TinField &tin, int face, Point q) { return baryDepth(faceTriangle(tin, face), q); }
+double baryDepth(const TinField &tin, int face, Point q)
+{
+  const P1Triangle t = faceTriangle(tin, face);
+  const auto isAt = [&q](Point p) { return p.x == q.x && p.y == q.y; };
+  return tin.slope.empty() || isAt(t.a) || isAt(t.b) || isAt(t.c) ? baryDepth(t, q)
+                                                                  : cloughTocherPatchAt(tin, tin.slope, face, q);
+}
+
+double leastDepth(const TinField &tin, int face)
+{
+  const P1Triangle t = faceTriangle(tin, face);
+  const double corner = std::min({t.za, t.zb, t.zc});
+  return tin.slope.empty() ? corner : std::min(corner, cloughTocherPatchControlSpan(tin, tin.slope, face)[0]);
+}
 
 std::optional<double> sampleDepth(const TinField &tin, const Dcel &dcel, Point q, int startFace)
 {

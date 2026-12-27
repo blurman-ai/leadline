@@ -11,11 +11,13 @@
 namespace leadline
 {
 
-// Vertex provenance transported with the mesh: source-chart node or inserted Steiner node.
+// Vertex provenance transported with the mesh: charted source, inserted Steiner node, or restored
+// depth-area-border node.
 enum class GlbProvenance : std::uint8_t
 {
   Original = 0,
-  Inserted = 1
+  Inserted = 1,
+  Restored = 2
 };
 
 // Indexed surface mesh in chart-local metres. `depth` is positive down, as in the pipeline;

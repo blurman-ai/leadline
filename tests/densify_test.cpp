@@ -13,6 +13,7 @@
 #include "chart_reader.h"
 #include "contour_extract.h"
 #include "densify.h"
+#include "geomorph/chart_forms.h"
 #include "interpolate/sample.h"
 #include "interpolate/tension_surface.h"
 #include "point.h"
@@ -429,16 +430,16 @@ LL_TEST(surface_registry_is_complete_and_promoted_default)
   // The default must be a resolvable registry entry, not a name the CLI cannot parse back.
   CHECK(leadline::findSurfaceMethod(leadline::surfaceMethodInfo(leadline::surface::kDefaultSurfaceMethod).name) !=
         nullptr);
-  const std::array<leadline::SurfaceMethodInfo, 5> &reg = leadline::surfaceMethodRegistry();
+  const std::array<leadline::SurfaceMethodInfo, 4> &reg = leadline::surfaceMethodRegistry();
   CHECK(reg[0].method == SurfaceMethod::Naive && std::string(reg[0].name) == "naive");
   CHECK(reg[1].method == SurfaceMethod::Canonical && std::string(reg[1].name) == "canonical");
   CHECK(reg[2].method == SurfaceMethod::Strip && std::string(reg[2].name) == "strip");
   CHECK(reg[3].method == SurfaceMethod::Tension && std::string(reg[3].name) == "tension");
-  CHECK(reg[4].method == SurfaceMethod::CloughTocher && std::string(reg[4].name) == "clough-tocher");
   CHECK(leadline::findSurfaceMethod("naive") == &reg[0]);
   CHECK(leadline::findSurfaceMethod("canonical") == &reg[1]);
   CHECK(leadline::findSurfaceMethod("strip") == &reg[2]);
   CHECK(leadline::findSurfaceMethod("tension") == &reg[3]);
+  CHECK(leadline::findSurfaceMethod("clough-tocher") == nullptr);
   CHECK(leadline::findSurfaceMethod("bogus") == nullptr);
   CHECK(leadline::surfaceMethodInfo(SurfaceMethod::Tension).summaryPrefix == std::string("tension-"));
   // Explicit opt-in to the previous default is unaffected by the promotion.
@@ -462,8 +463,10 @@ LL_TEST(densify_surface_tension_matches_viewer_worker_pipeline)
   CdtInput meshInput = cdtInputFromChart(chart);
   ConstrainedTriangulation baseCt = delaunayConstrained(meshInput.nodes, meshInput.constraints);
   const TinField baseTin = buildTinField(std::move(baseCt), meshInput.depth);
-  const TensionOdtCache cache = leadline::prepareTensionMesh(baseTin, cdtInputFromChart(chart), chart, params.tension);
-  const TensionSurfaceResult viewer = leadline::solveTensionSurface(cache, baseTin, chart, params.tension);
+  const TensionOdtCache cache = leadline::prepareTensionMesh(baseTin, cdtInputFromChart(chart), chart,
+                                                             classifyChart(baseTin, chart), params.tension);
+  const TensionSurfaceResult viewer =
+      leadline::solveTensionSurface(cache, baseTin, chart, classifyChart(baseTin, chart), params.tension);
 
   REQUIRE(product.input.nodes == viewer.input.nodes);
   REQUIRE(product.input.depth == viewer.input.depth);

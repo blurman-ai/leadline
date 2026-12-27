@@ -13,9 +13,11 @@
 #include "contour_tin.h"
 #include "dcel_ops.h"
 #include "densify.h"
+#include "depare_contour.h"
 #include "export/classifier_scene.h"
 #include "export/confidence_attributes.h"
 #include "geomorph/bank_pit.h"
+#include "geomorph/chart_forms.h"
 #include "geomorph/confidence.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"
@@ -175,16 +177,23 @@ void collectEdges(const Stage4Mesh &mesh, ViewerData &data)
   }
 }
 
-void collectSparse(const Stage4Mesh &mesh, ViewerData &data)
+void collectContourSegments(const std::vector<Contour> &contours, const Quantizer &q, ViewerData &data)
 {
-  const Quantizer &q = mesh.quant;
-  for (const Contour &c : mesh.chart.contours)
+  for (const Contour &c : contours)
   {
     for (const Segment &s : c.segments)
     {
-      data.contours.push_back({q.toWorldX(s.a.x), q.toWorldY(s.a.y), q.toWorldX(s.b.x), q.toWorldY(s.b.y), c.level});
+      data.contours.push_back(
+          {q.toWorldX(s.a.x), q.toWorldY(s.a.y), q.toWorldX(s.b.x), q.toWorldY(s.b.y), c.level, s.restored});
     }
   }
+}
+
+void collectSparse(const Stage4Mesh &mesh, ViewerData &data)
+{
+  const Quantizer &q = mesh.quant;
+  collectContourSegments(mesh.chart.contours, q, data);
+  collectContourSegments(restoreDepareIsobaths(mesh.chart).contours, q, data);
   for (const Sounding &s : mesh.chart.soundings)
   {
     data.soundings.push_back(
@@ -263,12 +272,18 @@ void emitContours(Probe &probe, const ViewerData &d)
 {
   const StageScope s = probe.stage("ingest");
   std::vector<Vec3> cs;
+  std::vector<Vec3> rs;
   for (const ViewerSeg &c : d.contours)
   {
-    cs.push_back({c.ax, c.ay, c.level});
-    cs.push_back({c.bx, c.by, c.level});
+    std::vector<Vec3> &dst = c.restored ? rs : cs;
+    dst.push_back({c.ax, c.ay, c.level});
+    dst.push_back({c.bx, c.by, c.level});
   }
   probe.addSegments(cs, Attr{"map/contours", "#ff5bd0", 0, ""});
+  if (!rs.empty())
+  {
+    probe.addSegments(rs, Attr{"map/contours-restored", "#22d3ee", 0, ""});
+  }
 }
 
 // Source soundings VIA probe (ingest stage).
@@ -494,12 +509,12 @@ ViewerData computeViewerData(const Stage4Mesh &mesh, const TruthField &truth, in
 
 } // namespace
 
-ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, const ViewerOptions &opts, Probe &probe)
+ViewerData buildViewerData(const Stage4Mesh &mesh, const ChartForms &forms, const TruthField &truth,
+                           const ViewerOptions &opts, Probe &probe)
 {
   // BASE: source DEM (grid) + contours + naive. Without upscale — emitUpscaleScene adds it if called.
-  const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
   ViewerData data =
-      computeViewerData(mesh, truth, 1, opts.truthStride, lifts); // naive is linear -> k=1 (original grid)
+      computeViewerData(mesh, truth, 1, opts.truthStride, forms.lifts); // naive is linear -> k=1 (original grid)
   // ingest (before geomorph): dem-grid + contours + soundings — via API
   emitDemGrid(probe, data);
   emitContours(probe, data); // contours already thinned + corner-smoothed at source (generalization 086)
@@ -513,12 +528,12 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, cons
   return data;
 }
 
-void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe, bool includeLabSurfaces)
+void emitUpscaleScene(const Stage4Mesh &mesh, const ChartForms &forms, const TruthField &truth, Probe &probe,
+                      bool includeLabSurfaces)
 {
   // UPSCALE PHASE (optional): didn't call it — it simply doesn't exist, base works alone. Geomorph/thalweg
   // surfaces (on dense grid) + soundings/walls/edges + landmarks.
-  const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
-  const ViewerData d = computeViewerData(mesh, truth, 4, 1, lifts);
+  const ViewerData d = computeViewerData(mesh, truth, 4, 1, forms.lifts);
   if (includeLabSurfaces)
   {
     emitOneSurface(probe, d, "surface/geomorph (lab)", 1);
@@ -531,7 +546,7 @@ void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &pr
     const StageScope geo = probe.stage("geomorph");
     emitGeomorphProbe(probe, d);
   }
-  emitThalwegLandmarks(probe, mesh, lifts, d.bbox);
+  emitThalwegLandmarks(probe, mesh, forms.lifts, d.bbox);
 }
 
 void emitRawContours(Probe &probe, const Stage4Mesh &raw)

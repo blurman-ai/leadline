@@ -12,6 +12,7 @@
 #include "export/probe_json.h"
 #include "export/viewer_data.h"
 #include "export/viewer_json.h"
+#include "geomorph/chart_forms.h"
 #include "interpolate/aniso_estimator.h"
 #include "stage4_mesh.h"
 #include "tin_build.h"
@@ -48,8 +49,8 @@ int runViewerExportChart(const leadline::SparseChart &chart, const char *outDir)
     // (provenance-guarded, #148), so the base must not double-emit them.
     leadline::ViewerOptions opts;
     opts.extremaSoundings = false;
-    const leadline::ViewerData data =
-        leadline::buildViewerData(mesh, leadline::TruthField{leadline::GridSpec{}}, opts, probe);
+    const leadline::ViewerData data = leadline::buildViewerData(
+        mesh, leadline::classifyChart(mesh.tin, chart), leadline::TruthField{leadline::GridSpec{}}, opts, probe);
     leadline::writeSectionGolden(mesh, data, {5.0, 10.0, 15.0, 20.0}, std::string(outDir) + "/section_golden.txt");
     const leadline::SurfaceBuild strip = emitChartStripScene(chart, mesh.quant, probe);
     leadline::writeProbeJs(probe.scene(), std::string(outDir) + "/probe_scene.js");

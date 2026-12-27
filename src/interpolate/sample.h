@@ -17,7 +17,12 @@ namespace leadline
 
 // Barycentric P1-depth at q inside face: z = (Σ detᵢ·zᵢ)/det(face), numerators are exact __int128,
 // one double division. At original vertex returns its depth EXACTLY (originals-exact).
+// With slopes in the TIN the face is a cubic patch and this is the depth on the patch (#288): the one evaluator of the
+// surface. A reader that takes the corners of a face for the whole of it reads another surface.
 [[nodiscard]] double baryDepth(const TinField &tin, int face, Point q);
+
+// Not deeper than any point of the face: its shallowest corner, or a bound of its patch.
+[[nodiscard]] double leastDepth(const TinField &tin, int face);
 
 // Same P1 depth on one raw triangle — for operators that read a live mesh that is not a TinField.
 [[nodiscard]] double baryDepth(const P1Triangle &tri, Point q);

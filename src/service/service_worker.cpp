@@ -15,10 +15,12 @@
 #include "cdt_input.h"
 #include "chart_quantizer.h"
 #include "chart_reader.h"
+#include "depare_contour.h"
 #include "export/confidence_attributes.h"
 #include "export/probe_json.h"
 #include "export/tension_recompute.h"
 #include "geomorph/confidence.h"
+#include "interpolate/curved_tin.h"
 #include "params/param_schema.h"
 #include "tin_build.h"
 
@@ -245,12 +247,16 @@ ServiceWorker::PreparedChart buildPrepared(const ServiceWorker::PreparedKey &key
   out.chart = readChart(key.chartPath);
   if (key.crop)
     out.chart = cropChart(out.chart, (*key.crop)[0], (*key.crop)[1], (*key.crop)[2], (*key.crop)[3]);
+  out.chart = withRestoredIsobaths(out.chart);
   out.method = findSurfaceMethod(key.method)->method;
   out.params = key.params;
   out.input = cdtInputFromChart(out.chart);
   out.baseTin = buildBaseTin(out.input);
   if (out.method == surface::SurfaceMethod::Tension)
-    out.tensionCache = prepareTensionMesh(out.baseTin, out.input, out.chart, key.params.tension);
+  {
+    out.forms = classifyChart(out.baseTin, out.chart);
+    out.tensionCache = prepareTensionMesh(out.baseTin, out.input, out.chart, out.forms, key.params.tension);
+  }
   return out;
 }
 
@@ -260,14 +266,26 @@ void appendVec3(std::vector<Vec3> &pts, const Quantizer &q, const Point &a, cons
   pts.push_back(Vec3{q.toWorldX(b.x), q.toWorldY(b.y), z});
 }
 
+void addContourSet(std::vector<Vec3> &pts, const std::vector<Contour> &contours, const Quantizer &q, bool restored)
+{
+  for (const Contour &c : contours)
+    for (const Segment &s : c.segments)
+      if (s.restored == restored)
+        appendVec3(pts, q, s.a, s.b, c.level);
+}
+
 void addChartContours(SceneProbe &probe, const SparseChart &chart, const Quantizer &q)
 {
   std::vector<Vec3> pts;
-  for (const Contour &c : chart.contours)
-    for (const Segment &s : c.segments)
-      appendVec3(pts, q, s.a, s.b, c.level);
+  addContourSet(pts, chart.contours, q, false);
   if (!pts.empty())
     probe.addSegments(pts, Attr{"map/contours", "#94a3b8", 1.0, {}});
+  pts.clear();
+  addContourSet(pts, chart.contours, q, true);
+  const DepareRestoration restoration = restoreDepareIsobaths(chart);
+  addContourSet(pts, restoration.contours, q, true);
+  if (!pts.empty())
+    probe.addSegments(pts, Attr{"map/contours-restored", "#22d3ee", 1.0, {}});
 }
 
 void addChartBreaks(SceneProbe &probe, const SparseChart &chart, const Quantizer &q)
@@ -323,9 +341,10 @@ std::string sceneJson(const ServiceWorker::SolveRecord &record)
   }
   {
     const auto st = probe.stage("surface");
-    Surface surface = meshSurface("surface/" + record.provenance.method, record.surface.tin, q);
+    const TinField drawn = drawTin(record.surface.tin, {.undrawn = &record.surface.landMask}).tin;
+    Surface surface = meshSurface("surface/" + record.provenance.method, drawn, q);
     const ConfidenceField confidence(chart);
-    setConfidence(surface, confidence.layer(record.surface.tin, chart.land));
+    setConfidence(surface, confidence.layer(drawn, chart.land));
     probe.addSurface(std::move(surface));
   }
   {
@@ -413,7 +432,7 @@ ServiceWorker::SolveRecord ServiceWorker::solve(const PreparedChart &prepared, s
   if (prepared.tensionCache && tensionMeshKey(params.tension) == tensionMeshKey(prepared.params.tension))
   {
     TensionSurfaceResult tension =
-        solveTensionSurface(*prepared.tensionCache, prepared.baseTin, prepared.chart, params.tension);
+        solveTensionSurface(*prepared.tensionCache, prepared.baseTin, prepared.chart, prepared.forms, params.tension);
     out.surface.originalNodeCount = tension.stats.originalNodes;
     out.surface.input = std::move(tension.input);
     out.surface.tin = std::move(tension.tin);

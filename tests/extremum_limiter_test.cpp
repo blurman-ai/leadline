@@ -809,3 +809,25 @@ LL_TEST(limiter_handles_exact_sounding_on_ring)
   CHECK(p.depth[onRing] == kPlain);
   CHECK(p.depth[top] <= kPlain + 5.0);
 }
+
+// #288: settling a closed-ring pocket must respect run.bounds (must not overwrite bounds outside [least, most]).
+LL_TEST(limiter_closed_ring_respects_run_bounds)
+{
+  Pool p = poolWithClosedRing(5, 40.0, 2.0);
+  LimiterRun run = closedRingRun();
+  run.bounds.least.assign(p.depth.size(), 5.0);
+  run.bounds.most.assign(p.depth.size(), 10.0);
+  const auto top = static_cast<std::size_t>(at(kMiddle, kMiddle));
+  const LimiterStats stats = limitUnchartedExtrema(p.mesh, kTolerance, p.depth, run);
+  CHECK(stats.closedRingHollows == 1);
+  for (int y = kMiddle - 4; y <= kMiddle + 4; ++y)
+  {
+    for (int x = kMiddle - 4; x <= kMiddle + 4; ++x)
+    {
+      const auto i = static_cast<std::size_t>(at(x, y));
+      CHECK(p.depth[i] >= run.bounds.least[i] - 1e-12);
+      CHECK(p.depth[i] <= run.bounds.most[i] + 1e-12);
+    }
+  }
+  CHECK(std::abs(p.depth[top] - 10.0) < 1e-12);
+}

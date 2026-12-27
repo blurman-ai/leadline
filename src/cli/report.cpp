@@ -149,8 +149,8 @@ void measureConfidence(const SurfaceBuild &built, SurfaceRow &row)
 // A section's length counts as supported when its own evidence is Supported.
 void measureAxes(const SurfaceBuild &built, SurfaceRow &row)
 {
-  row.channelAxes = static_cast<long>(built.channelAxes.size());
-  for (const channels::ChannelAxis &axis : built.channelAxes)
+  row.channelAxes = static_cast<long>(built.forms.axes.size());
+  for (const channels::ChannelAxis &axis : built.forms.axes)
   {
     for (std::size_t k = 1; k < axis.points.size() && k < axis.evidence.size(); ++k)
     {

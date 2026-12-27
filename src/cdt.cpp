@@ -83,10 +83,16 @@ struct Builder
   std::vector<bool> dead_;
   std::vector<int> vertTri_; // vertex -> any incident live triangle (walk start)
   int lastLive_ = 0;         // backup walk start if vertex sample is empty
-  std::vector<int> stamp_;   // cavity membership stamp (generation, avoids per-insert O(T) init)
+  int last_ = -1;            // vertex inserted before
+  std::size_t sampleStep_ = 1;
+  std::vector<int> stamp_; // cavity membership stamp (generation, avoids per-insert O(T) init)
   int stampGen_ = 0;
 
-  explicit Builder(const std::vector<Point> &points) : v(points), vertTri_(points.size(), -1) {}
+  explicit Builder(const std::vector<Point> &points) : v(points), vertTri_(points.size(), -1)
+  {
+    const double root = std::cbrt(static_cast<double>(points.size()));
+    sampleStep_ = std::max<std::size_t>(1, static_cast<std::size_t>(root * root));
+  }
 
   int add(const Triangle &t, const std::array<int, 3> &nb)
   {
@@ -131,35 +137,33 @@ struct Builder
   void insert(int ip);
 };
 
-// Jump-and-walk start (Mücke–Saias–Zhu 1997): deterministically (no RNG) sample
-// ~n^(1/3) already-inserted vertices at fixed step and take the triangle of the closest to p.
+// Jump-and-walk start (Mücke–Saias–Zhu 1997): deterministically (no RNG) sample ~n^(1/3) of all vertices at a fixed
+// step, and the vertex inserted before, which Morton order keeps near; take a triangle of the closest one in the mesh.
 int Builder::sampleStart(int ip) const
 {
   const Point p = v[static_cast<std::size_t>(ip)];
-  int step = 1;
-  while (step * step * step < (ip > 0 ? ip : 1))
-  {
-    ++step;
-  }
-  int t = -1;
+  int t = lastLive_;
   std::int64_t best = -1;
-  for (int s = 0; s < ip; s += step)
+  const auto consider = [&](std::size_t s)
   {
-    const int cand = vertTri_[static_cast<std::size_t>(s)];
-    if (cand < 0)
-    {
-      continue;
-    }
-    const std::int64_t dx = v[static_cast<std::size_t>(s)].x - p.x;
-    const std::int64_t dy = v[static_cast<std::size_t>(s)].y - p.y;
+    const std::int64_t dx = v[s].x - p.x;
+    const std::int64_t dy = v[s].y - p.y;
     const std::int64_t d = dx * dx + dy * dy;
-    if (best < 0 || d < best)
+    if (vertTri_[s] >= 0 && (best < 0 || d < best))
     {
       best = d;
-      t = cand;
+      t = vertTri_[s];
     }
+  };
+  if (last_ >= 0)
+  {
+    consider(static_cast<std::size_t>(last_));
   }
-  return t < 0 ? lastLive_ : t;
+  for (std::size_t s = 0; s < v.size() - 3; s += sampleStep_) // without the super-triangle
+  {
+    consider(s);
+  }
+  return t;
 }
 
 // Lawson-walk: while point p is "behind" some edge (orient2d < 0), step to the neighbor across it;
@@ -280,6 +284,7 @@ void Builder::insert(int ip)
     linkSpoke(nt, b.u, ip, seen);
     linkSpoke(nt, b.v, ip, seen);
   }
+  last_ = ip;
 }
 
 // Add super-triangle encompassing all points; return base index of its vertices. `scale` is an

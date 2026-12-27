@@ -17,7 +17,7 @@ if [ "${#STAGED[@]}" -eq 0 ]; then
   exit 0
 fi
 
-scripts/lint.sh "${STAGED[@]}" || FAIL=1
+scripts/lint.sh --staged "${STAGED[@]}" || FAIL=1
 scripts/archcheck_gate.sh --staged || FAIL=1
 
 if [ "$FAIL" -eq 0 ]; then

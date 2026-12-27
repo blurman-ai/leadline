@@ -11,6 +11,7 @@
 
 #include "chart.h"
 #include "debug/probe.h"
+#include "geomorph/chart_forms.h"
 #include "interpolate/tension_surface.h"
 #include "params/provenance.h"
 #include "stage4_mesh.h"
@@ -78,6 +79,7 @@ public:
   {
     SparseChart workChart;
     std::optional<Stage4Mesh> naiveMesh;
+    ChartForms forms;
     TensionOdtCache odtCache;
     std::vector<bool> landMask;
     double holdoutLevel = 0.0;

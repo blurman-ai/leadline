@@ -64,7 +64,15 @@ private:
 // each of its soundings lies in such an area, and only from the rim inwards: a gap amid the data is water.
 [[nodiscard]] std::vector<bool> isobathFaceMask(const TinField &tin, const SparseChart &chart);
 
-// true = the face is land or touches it, if only at one corner. For users that must keep off the shore.
+// By vertex: on a quay, where the triangulation holds the height of its top and not a depth.
+[[nodiscard]] std::vector<bool> quayVertices(const TinField &tin, const SparseChart &chart);
+
+// true = the surface is not solved on the face: land, or a corner on a quay. All other water that touches the shore is
+// water like any other (#288): the shoreline is a charted line at its own depth.
+[[nodiscard]] std::vector<bool> unsolvedFaceMask(const TinField &tin, const SparseChart &chart);
+
+// true = the face is land or touches it, if only at one corner. Only for a ship, which keeps off the shore
+// (routing/passability). A surface built without these faces has no water between the shore and the first sounding.
 [[nodiscard]] std::vector<bool> shoreFaceMask(const TinField &tin, const SparseChart &chart);
 
 } // namespace leadline

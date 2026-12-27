@@ -255,15 +255,15 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
   {
     addNode(in, idx, s.pos, s.depth, false);
   }
-  // Isobaths: original DEPCNT. If missing — recover from DEPARE boundaries (S-57 UOC §5.4.3):
-  // edge of two adjacent DEPARE = isobath at range boundary. This way DEPARE-only charts also carry TIN.
-  std::vector<Contour> fromDepare;
-  if (chart.contours.empty())
+  for (const Contour &c : chart.contours)
   {
-    fromDepare = contoursFromDepare(chart.depare);
+    for (const Segment &seg : c.segments)
+    {
+      addConstraint(in, idx, seg, c.level, false);
+    }
   }
-  const std::vector<Contour> &contours = chart.contours.empty() ? fromDepare : chart.contours;
-  for (const Contour &c : contours)
+  const DepareRestoration restoration = restoreDepareIsobaths(chart);
+  for (const Contour &c : restoration.contours)
   {
     for (const Segment &seg : c.segments)
     {

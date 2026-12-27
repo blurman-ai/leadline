@@ -5,7 +5,6 @@
 #include "chart.h"
 #include "dcel.h"
 #include "interpolate/aniso_estimator.h"
-#include "interpolate/c1_surface.h"
 #include "quantizer.h"
 #include "tin_field.h"
 
@@ -22,7 +21,6 @@ struct Stage4Mesh
   AnisoField af;
   Quantizer quant;
   SparseChart chart;
-  std::shared_ptr<const C1Surface> c1;
 };
 
 } // namespace leadline

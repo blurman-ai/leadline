@@ -39,7 +39,6 @@ files that spell the CLI flag. Reproduce any cell with, for example,
 | `--densify-max-stride` (`maxStride`) | `8` | densify | project:082 | product 1 file(s); lab 0; tests 0; cli 0 | **product-parameter** | product knob (thinning cap) |
 | `--densify-adaptive` (`adaptive`) | `true` | densify | project:082 | product 3 file(s); lab 1; tests 1; cli 0 | **product-parameter** | product knob (adaptive slicing; `--uniform`) |
 | `--curved-source-isobaths` (`curvedSourceIsobaths`) | `false` | densify | project:231 | product 2 file(s); lab 3; tests 0; cli 0 | **delete** | opt-in #231, parked (`future/`), not promoted |
-| `--c1-exact-halo` (`c1ExactHaloDepth`) | `0` | densify | project:229 | product 2 file(s); lab 2; tests 0; cli 0 | **delete** | opt-in #229, parked (`future/`), not promoted |
 | `--sched-budget` (`budget`) | `4096` | scheduler | project:153 | product 2 file(s); lab 4; tests 4; cli 0 | **default-on** | promoted default (#170); lab overrides it |
 | `--sched-link` (`targetLinkFactor`) | `1` | scheduler | project:153 | product 2 file(s); lab 1; tests 1; cli 0 | **default-on** | promoted default (#170); lab overrides it |
 | `--sched-width` (`targetWidthFactor`) | `0.1` | scheduler | project:153 | product 1 file(s); lab 1; tests 1; cli 0 | **default-on** | promoted default (#170); lab overrides it |
@@ -61,10 +60,6 @@ files that spell the CLI flag. Reproduce any cell with, for example,
 | `--sched-local-relax-qp` (`localRelaxQp`) | `false` | scheduler | project:216 | product 1 file(s); lab 1; tests 1; cli 0 | **delete** | opt-in #216, not promoted (#224 parked) |
 | `--sched-post-loop-height` (`postLoopHeightSolve`) | `false` | scheduler | project:228 | product 1 file(s); lab 0; tests 1; cli 0 | **delete** | opt-in #228, parked (`future/`) |
 | `--sched-need-gain` (`needGain`) | `0` | scheduler | project:204 | product 1 file(s); lab 0; tests 1; cli 0 | **delete** | #204 default 0 (defect-only order kept) |
-| `--sched-placement-law` (`placementLaw`) | `0` | scheduler | project:228 | product 2 file(s); lab 0; tests 1; cli 0 | **delete** | opt-in #228, parked (`future/`) |
-| `--sched-placement-angle` (`placementAngleDeg`) | `140` | scheduler | project:228 | product 1 file(s); lab 0; tests 0; cli 0 | **delete** | only meaningful with `placementLaw` (#228) |
-| `--sched-placement-aspect` (`placementAspect`) | `4` | scheduler | project:228 | product 1 file(s); lab 0; tests 0; cli 0 | **delete** | only meaningful with `placementLaw` (#228) |
-| `--sched-placement-grade` (`placementGrade`) | `0.5` | scheduler | project:228 | product 1 file(s); lab 0; tests 0; cli 0 | **delete** | only meaningful with `placementLaw` (#228) |
 | `--sched-slope-weight` (`slopeWeight`) | `2` | scheduler | project:232 | product 2 file(s); lab 0; tests 2; cli 0 | **delete** | #232 lab sensitivity, parked (`future/`) |
 | `--sched-slope-target-mode` (`slopeTargetMode`) | `0` | scheduler | project:232 | product 2 file(s); lab 0; tests 1; cli 0 | **delete** | #232 lab sensitivity, parked (`future/`) |
 | `--sched-post-loop-odt-iters` (`postLoopOdtIters`) | `0` | scheduler | project:232 | product 1 file(s); lab 0; tests 1; cli 0 | **delete** | #232 lab move, parked (`future/`) |
@@ -108,10 +103,6 @@ files that spell the CLI flag. Reproduce any cell with, for example,
 | `--uniform` | `adaptive = false` | project:082 | `src/cli/densify.cpp`, `product_registry.cpp`, `scripts/regen_gates.sh`, `scripts/smoke_gate_commands.sh` | **product-parameter** | uniform slicing switch |
 | `--naive` | alias for `--surface naive` | #161 (deprecated) | `src/cli/densify.cpp`, `scripts/regen_gates.sh`, `scripts/smoke_gate_commands.sh` | **delete** | deprecated alias; scripts now spell `--surface naive` |
 | `--strip` | alias for `--surface strip` | #161 (deprecated) | `src/cli/densify.cpp` | **delete** | deprecated alias; `--surface strip` stays |
-| `--c1-variant <n>` | C1 variant | #229 | `src/cli/densify.cpp`, `tools/crossband_bench.cpp` | **delete** | C1 lab control; the bench keeps its own parser |
-| `--c1-exact-opposite-cubic` | C1 option | #229 | `src/cli/densify.cpp`, `tools/crossband_bench.cpp` | **delete** | C1 lab control; the bench keeps its own parser |
-| `--c1-micro-pair-fix` | C1 option | #229 | `src/cli/densify.cpp`, `tools/crossband_bench.cpp` | **delete** | C1 lab control; the bench keeps its own parser |
-| `--c1-bridge-constrained` | C1 option | #229 | `src/cli/densify.cpp`, `tools/crossband_bench.cpp` | **delete** | C1 lab control; the bench keeps its own parser |
 
 ## Fields kept for `leadline_lab` and tests
 
@@ -127,7 +118,7 @@ tests listed in the table. `C1Params` (`variant`, `exactOppositeCubic`, `microPa
 - `leadline params --json`: 29 rows; `ui` present only on the six densify rows.
 - Removed flags are rejected: `leadline densify <chart> <out> --tension-thalweg 1` fails with
   `unknown densify flag`; `--naive` / `--strip` / `--c1-*` are gone while
-  `--surface naive|canonical|strip|tension|clough-tocher` still selects every registered method.
+  `--surface naive|canonical|strip|tension` still selects every registered method.
 - Default `leadline densify tests/fixtures/real/enc_us5ny1cm_sub.chart` output: the isobath and
   channel-axis bodies are byte-identical before/after the purge (773 segments, 14 levels). The
   `META` line necessarily differs: `params_hash` is a hash of the declared parameter set, and

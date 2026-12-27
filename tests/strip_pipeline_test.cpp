@@ -7,6 +7,7 @@
 #include "densify.h"
 #include "export/probe_json.h"
 #include "export/viewer_data.h"
+#include "geomorph/chart_forms.h"
 #include "interpolate/sample.h"
 #include "stage4.h"
 #include "test_harness.h"
@@ -243,7 +244,8 @@ LL_TEST(strip_pipeline_no_fake_extrema_on_inserted)
   SceneProbe probe;
   ViewerOptions opts;
   opts.extremaSoundings = false; // base must not double-emit; strip scene re-emits guarded
-  const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, opts, probe);
+  const ViewerData data =
+      buildViewerData(mesh, leadline::classifyChart(mesh.tin, mesh.chart), TruthField{GridSpec{}}, opts, probe);
   emitStripScene(probe, strip, chart, mesh.quant);
   const DebugScene scene = probe.scene();
   std::size_t emitted = 0;
@@ -292,7 +294,8 @@ LL_TEST(strip_pipeline_byte_determinism)
     SceneProbe probe;
     ViewerOptions opts;
     opts.extremaSoundings = false;
-    const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, opts, probe);
+    const ViewerData data =
+        buildViewerData(mesh, leadline::classifyChart(mesh.tin, mesh.chart), TruthField{GridSpec{}}, opts, probe);
     emitStripScene(probe, strip, chart, mesh.quant);
     writeProbeJs(probe.scene(), run == 0 ? jsPathA : jsPathB);
   }
