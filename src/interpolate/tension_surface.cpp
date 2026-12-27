@@ -2914,9 +2914,9 @@ std::vector<double> spacingAtNodes(const TinField &baseTin, const SoundingSpacin
   return out;
 }
 
-// #300: where an isobath runs into the shore, its last side has the depth of the isobath at one end and 0 m at the
-// other. It is no line of one depth, so the floor passes it as any other side. For the classifier it still is the line
-// it was.
+// #300: where an isobath runs into the shore or into another isobath, its last side has a depth of its own at each end.
+// It is no line of one depth, so the floor passes it as any other side: the levels between the two have to cross it.
+// For the classifier it still is the line it was.
 CdtInput withoutSlopedLines(CdtInput in)
 {
   const auto sloped = [&in](const ConstraintSegment &c) { return !c.wall && in.depth[c.u] != in.depth[c.v]; };
