@@ -2897,7 +2897,7 @@ std::vector<ChannelAxis> detectChannelAxes(const AnalysisGrid &grid, const Chart
   // sounding-only contour-free channels (P5)
   soundingOnlyFallback(C, csrc, axesOut);
 
-  // data-gap bridging over missing depth
+  // source-aware bridging over uncharted gaps
   bridgeGapAxes(C, axesOut);
   return axesOut;
 }
