@@ -2574,25 +2574,32 @@ struct Gap
   P2 dir{0, 0};
 };
 
-[[nodiscard]] bool gapBridgeable(const EndInfo &ea, const EndInfo &eb, const G &g, const Field &z, Gap &gap)
+struct GapQuery
 {
-  if (!ea.ok || !goodEnd(ea.st) || !eb.ok || !goodEnd(eb.st))
+  const EndInfo &ea, &eb;
+  const G &g;
+  const Field &z;
+};
+
+[[nodiscard]] bool gapBridgeable(const GapQuery &q, Gap &gap)
+{
+  if (!q.ea.ok || !goodEnd(q.ea.st) || !q.eb.ok || !goodEnd(q.eb.st))
     return false;
-  const double gx = eb.p[0] - ea.p[0], gy = eb.p[1] - ea.p[1];
+  const double gx = q.eb.p[0] - q.ea.p[0], gy = q.eb.p[1] - q.ea.p[1];
   gap.d = std::hypot(gx, gy);
-  const double wmed = 0.5 * (ea.w + eb.w);
-  if (gap.d <= 1e-6 || gap.d > BRIDGE_GAP_W * std::max(wmed, g.dx))
+  const double wmed = 0.5 * (q.ea.w + q.eb.w);
+  if (gap.d <= 1e-6 || gap.d > BRIDGE_GAP_W * std::max(wmed, q.g.dx))
     return false;
   gap.dir = {gx / gap.d, gy / gap.d};
-  if (ea.out[0] * gap.dir[0] + ea.out[1] * gap.dir[1] < BRIDGE_GAP_COS ||
-      -(eb.out[0] * gap.dir[0] + eb.out[1] * gap.dir[1]) < BRIDGE_GAP_COS ||
-      -(ea.out[0] * eb.out[0] + ea.out[1] * eb.out[1]) < BRIDGE_GAP_COS)
+  if (q.ea.out[0] * gap.dir[0] + q.ea.out[1] * gap.dir[1] < BRIDGE_GAP_COS ||
+      -(q.eb.out[0] * gap.dir[0] + q.eb.out[1] * gap.dir[1]) < BRIDGE_GAP_COS ||
+      -(q.ea.out[0] * q.eb.out[0] + q.ea.out[1] * q.eb.out[1]) < BRIDGE_GAP_COS)
     return false;
-  const int ns = std::max(3, static_cast<int>(std::ceil(gap.d / std::max(g.dx * 0.5, 1e-6))) + 1);
-  for (int q = 1; q < ns - 1; ++q)
+  const int ns = std::max(3, static_cast<int>(std::ceil(gap.d / std::max(q.g.dx * 0.5, 1e-6))) + 1);
+  for (int qd = 1; qd < ns - 1; ++qd)
   {
-    const double s = gap.d * q / (ns - 1);
-    if (!fin(bilinear(z, g, ea.p[0] + gap.dir[0] * s, ea.p[1] + gap.dir[1] * s)))
+    const double s = gap.d * qd / (ns - 1);
+    if (!fin(bilinear(q.z, q.g, q.ea.p[0] + gap.dir[0] * s, q.ea.p[1] + gap.dir[1] * s)))
       return true;
   }
   return false;
@@ -2607,19 +2614,19 @@ struct BridgeLink
   P2 gd{0, 0};
 };
 
-[[nodiscard]] bool findBestBridge(const std::vector<ChannelAxis> &axes, const G &g, const Field &z, BridgeLink &best)
+[[nodiscard]] bool findBestBridge(const std::vector<ChannelAxis> &axes, const DetectCtx &C, BridgeLink &best)
 {
   best = BridgeLink{};
   for (std::size_t ia = 0; ia < axes.size(); ++ia)
     for (std::size_t ib = ia + 1; ib < axes.size(); ++ib)
       for (int sa = 0; sa < 2; ++sa)
       {
-        const EndInfo ea = endInfo(axes[ia], sa, g.dx);
+        const EndInfo ea = endInfo(axes[ia], sa, C.g.dx);
         for (int sb = 0; sb < 2; ++sb)
         {
-          const EndInfo eb = endInfo(axes[ib], sb, g.dx);
+          const EndInfo eb = endInfo(axes[ib], sb, C.g.dx);
           Gap gap;
-          if (gapBridgeable(ea, eb, g, z, gap) && gap.d < best.d)
+          if (gapBridgeable({ea, eb, C.g, C.z}, gap) && gap.d < best.d)
             best = {gap.d, ia, ib, ea.index, eb.index, sa, sb, gap.dir};
         }
       }
@@ -2707,7 +2714,7 @@ void bridgeGapAxes(const DetectCtx &C, std::vector<ChannelAxis> &axesOut)
     return;
   const MergeCtx mc{C.g, C.z, C.S, C.tolZ, C.sSnd};
   BridgeLink link;
-  while (axesOut.size() >= 2 && findBestBridge(axesOut, C.g, C.z, link))
+  while (axesOut.size() >= 2 && findBestBridge(axesOut, C, link))
     mergeAxes(axesOut, link, mc);
 }
 
