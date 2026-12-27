@@ -67,3 +67,17 @@ landform track's flags and code.
   JP44MONC +1.5 %; weight 1.0: JP44MONC +12 %) from spurious rung fragments next to wide axes.
 - **Open:** interpolation-wedge axes in deep sparse water (GR4APP12 gate); guidance regression; memory
   80 -> 312 MB on GR4APP12; whole-chart 5 s budget is dominated by the existing TIN/surface build.
+
+## Repair 2026-12-27 — fragments across uncharted interpolation dams
+
+US5AK2HT exposed a detector defect distinct from surface guidance: a continuous north-south channel was
+emitted as four pieces where interpolation made finite shallow dams at y ≈ 6850 and y ≈ 2900. The old
+gap bridge only recognised missing depths, and the physical end of one fragment was an unsupported
+geometry-only tail bending toward the island. Gap candidates now start at the nearest supported or weak
+section, use a width-scale tangent, discard disagreeing unsupported fringe pieces when joining, and bridge
+a finite gap only when no charted shallow sounding or isobath crosses its corridor.
+
+Measured on US5AK2HT: six axes became three; the main axis is continuous for 8.397 km from y = 774 to
+y = 8338 and crosses both dam necks, while the two transverse side branches are unchanged. US5VA1KT is
+byte-identical; US5AK1NB improves a matching split entrance channel (five axes to four). Regression scenes:
+uncharted finite gap joins; a shallow sounding or shallow isobath in the gap keeps the fragments apart.
