@@ -1045,3 +1045,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: four suspects settled with a number each; the spring now aims at a curve that meets the chart where the strip ends.
 - Where we got stuck / what was unexpected: the first test scene passed with the fault in place, because springs from the other side held against it. A shore has no springs, so only a strip at the shore shows it.
 - Main takeaway in plain words: a slope measured at a line is true at the line. Do not carry it to the other side.
+
+## 2026-12-27 — #238: channel fragments across uncharted interpolation dams
+- Time: one session
+- Iterations: 3 forms of end anchoring and tangents, 3 synthetic gap-barrier scenes, whole-chart runs on US5AK2HT, US5AK1NB and US5VA1KT
+- What was done: joined aligned source-supported axis fragments over finite uncharted gaps, but not through a charted shallow sounding or isobath.
+- Where we got stuck / what was unexpected: the old bridge looked only for missing depth, while both dams were finite plateaus of the interpolated surface. The visible eastward bend was not evidence either: it lay in the unsupported open-end fringe and corrupted the end tangent.
+- Main takeaway in plain words: when joining evidence, measure from evidence. A finite interpolated depth is not chart evidence, but a charted shallow depth across the gap is a barrier.
