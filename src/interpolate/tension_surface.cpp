@@ -2914,6 +2914,16 @@ std::vector<double> spacingAtNodes(const TinField &baseTin, const SoundingSpacin
   return out;
 }
 
+// #300: where an isobath runs into the shore, its last side has the depth of the isobath at one end and 0 m at the
+// other. It is no line of one depth, so the floor passes it as any other side. For the classifier it still is the line
+// it was.
+CdtInput withoutSlopedLines(CdtInput in)
+{
+  const auto sloped = [&in](const ConstraintSegment &c) { return !c.wall && in.depth[c.u] != in.depth[c.v]; };
+  in.constraints.erase(std::remove_if(in.constraints.begin(), in.constraints.end(), sloped), in.constraints.end());
+  return in;
+}
+
 } // namespace
 
 std::vector<double> soundingSpacingAt(const TinField &baseTin, const SparseChart &chart, const CdtInput &mesh)
@@ -2936,9 +2946,10 @@ std::string tensionMeshKey(const TensionSurfaceParams &params)
   return key.str();
 }
 
-TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
+TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &chartIn, const SparseChart &chart,
                                    const ChartForms &forms, const TensionSurfaceParams &params)
 {
+  const CdtInput baseIn = withoutSlopedLines(chartIn);
   TensionOdtCache cache;
   cache.input = baseIn;
   cache.wallNodes = countWallNodes(cache.input);

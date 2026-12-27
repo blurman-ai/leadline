@@ -508,6 +508,30 @@ LL_TEST(tension_surface_digs_no_moat_round_an_islet)
   }
 }
 
+// #300: an isobath that runs into the shore does not hold a slope as if it were a line of one depth.
+LL_TEST(tension_surface_holds_no_side_with_two_depths)
+{
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  const Point meeting{0, 0};
+  chart.contours.push_back(Contour{0.0, {{{-300, 40}, meeting}, {meeting, {150, 0}}, {{150, 0}, {300, 20}}}});
+  chart.contours.push_back(Contour{5.0, {{meeting, {120, -40}}, {{120, -40}, {300, -90}}}});
+  chart.contours.push_back(Contour{10.0, {{{-300, -200}, {0, -210}}, {{0, -210}, {300, -200}}}});
+  const CdtInput in = cdtInputFromChart(chart);
+  const auto sloped = [](const CdtInput &x)
+  {
+    return std::count_if(x.constraints.begin(), x.constraints.end(),
+                         [&x](const ConstraintSegment &c) { return x.depth[c.u] != x.depth[c.v]; });
+  };
+  REQUIRE(sloped(in) == 1);
+  const TinField baseTin = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  const TensionSurfaceResult r =
+      buildTensionSurface(baseTin, in, chart, classifyChart(baseTin, chart), TensionSurfaceParams{});
+  CHECK(sloped(r.input) == 0);
+  CHECK(std::equal(in.nodes.begin(), in.nodes.end(), r.input.nodes.begin()));
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), r.input.depth.begin()));
+}
+
 LL_TEST(tension_surface_flat_face_at_contour_level_does_not_spike)
 {
   // Regression: a free vertex seeded inside a flat 20 m bay face (zP1 == 20.0) surrounded by deeper water
