@@ -1052,3 +1052,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: joined aligned source-supported axis fragments over finite uncharted gaps, but not through a charted shallow sounding or isobath.
 - Where we got stuck / what was unexpected: the old bridge looked only for missing depth, while both dams were finite plateaus of the interpolated surface. The visible eastward bend was not evidence either: it lay in the unsupported open-end fringe and corrupted the end tangent.
 - Main takeaway in plain words: when joining evidence, measure from evidence. A finite interpolated depth is not chart evidence, but a charted shallow depth across the gap is a barrier.
+
+## 2026-12-28 — #259: paused film handoff archived
+- Time: not measured.
+- Iterations: archived existing v3/v4 and planning material; no new renders or engine runs.
+- What was done: saved a checked 142-file archive, readable status and resume instructions in gates/259_film_handoff.
+- Finding: the limited scan did not establish channel-bed ridge removal; source conflicts and weak support remain documented.
+- Next step: production is paused; redesign static compositions when the author resumes.
