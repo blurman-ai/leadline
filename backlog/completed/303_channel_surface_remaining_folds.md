@@ -104,4 +104,4 @@ side by side `gates/303_channel_surface/before_after.png` (not committed).
 nothing new shows in the channel. Fit for the film as to this channel, if the author agrees on sight. No claim of depth accuracy.
 
 **Left.** 13 bed vertices in other, narrow channels have a neighbour more than 1 cm deeper, the worst by 0.42 m at (379, 4343); teeth in
-the narrow side channel x 6200-6400, y 4600-5500, which were there before: #304. The question on D4 is in `DECISIONS.md`.
+the narrow side channel x 6200-6400, y 4600-5500, which were there before: #304. What the author said about dredged depths at a quay is in `DECISIONS.md`.

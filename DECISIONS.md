@@ -28,7 +28,8 @@ an error to the shallow side is better than one to the deep side.
 **Tried and not taken.** No floor of dredged areas at all: the berth at a quay comes out at 5.3 to 7.7 m where it is dredged to 10 m
 (`tension_surface_p4_harbour_quay_wall_berth`). A bound on the vertices beside the bed by the bed: 14 -> 12 bad vertices only.
 
-**Question to the author.** D4 taken by its word would drop the floor at quays too. It stays there within the bracket. Is that right?
+**At a quay the dredged depth counts.** The author, 2026-12-28: a quay is a vertical wall and has laws of its own; the bottom beside it is
+deepened. So D4 does not take the floor of a dredged area away there.
 
 **Public source.** IHO S-57 Object Catalogue (DRGARE, DRVAL1: the least depth in the area). M. F. Hutchinson (1989), *J. Hydrology*
 106:211-232 has the crease on stream lines; it is what is taken back. No new method.
