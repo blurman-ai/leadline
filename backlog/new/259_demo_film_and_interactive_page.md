@@ -1,54 +1,86 @@
-# 259 — Film about chart-based seabed reconstruction and the geometry engine
+# 259 — Film: the chart says no, ships go here daily
 
-- Stage: showcase; status: preproduction / visual review, not a finished film.
-- Module: film; interactive page remains secondary, scope not yet fixed.
-- Filed: 2026-12-24; author scope correction recorded 2026-12-29.
-- Relates: #255, #258, #257, #118, #303, #304.
+- Stage: showcase; status: preproduction.
+- Module: film. The interactive page is not part of this ticket.
+- Complexity: hard; split by cut and by scene.
+- Filed: 2026-12-24; rewritten by the author's request 2026-12-29.
+- Relates: #309 (tide scene), #303, #304, #257, #118; [the pain and the audiences](../../docs/MARKET_PAIN_AND_USERS.md).
 
-## Goal and audience
+## Goal
 
-The film is about the whole project's reconstruction of underwater relief from a chart, NOT about a channel.
-Show computational-geometry competence to CAD-kernel employers, while remaining understandable to general
-viewers and former colleagues. The intended response is: beautiful, and I understand how it works.
-Input is an existing chart, not raw survey processing or a proposal to survey the chart.
-The initial five-minute preference was relaxed by the author: preserve important content first, trim later.
-The old 60–90-second continuous channel-flight scenario is superseded; no development-failure history.
+A film people want to forward. A viewer with no background retells, after watching without sound, what the program
+does. Everything on screen is real program output on public data, with the advisory plate of
+[BRIEF §0.5](../../BRIEF.md) in a corner.
 
-## Coverage to establish against the actual implementation
+## Two audiences, two cuts from the same shots
 
-- Chart constraints and the unknown space between source objects.
-- TIN construction, insertion/refinement, exact predicates and preservation of original constraints.
-- Different landforms: channels, banks, pits and slopes; not only the current channel case.
-- Surface construction, curved patches and how the surface produces intermediate isobaths.
-- Per-cell evidence/confidence: distinguish chart support from assumptions.
-- Practical appraisal/simulation uses and demonstrated validation, with their actual limitations.
-- Literature during each method: readable author/title/year subtitles; illustrated catalogue/end bibliography.
-First reconcile the full script with the project's achievements; give each substantial method a clear visual example.
-Do not fill an implementation gap with imagined CAD sweeps, booleans, rounding, tides or vessel-clearance results.
+1. **Navigation cut, 2:30–3:00.** For makers of routing software, simulators and autonomous-vessel benches, and for
+   former colleagues. English.
+2. **Engine cut, 60–90 s.** For employers who build CAD geometric kernels, China first. Chinese subtitles; delivered
+   on Bilibili or as a file, because YouTube does not open there.
 
-## Proposed visual storytelling, not yet approved as the full screenplay
+## The hook
 
-1. Living map: source chart rises into relief; source objects stay fixed while reconstruction appears between them.
-2. Sectioned model: a cutting plane reveals a profile directly in the terrain; useful for a local depth explanation.
-3. Geometry close-up: points, real facets, inserted nodes, patches and isobaths explain the relevant method.
-Use these as complementary chapter devices. A channel fly-through is one example, not the film's organising principle.
-Channel sequence: source -> actual shelf highlight -> matched before/after -> section/profile -> brief contextual flight.
-Any wipe is editorial comparison, not solver telemetry; staged algorithm animation requires actual intermediate states.
+Not "the space between chart lines". Open with the pain every navigator knows:
 
-## Visual direction and delivery checks
+> The chart says no. Ships go here every day.
 
-The author tentatively accepted the paired composition, not its rendering quality. Palette/light trials remain experiments.
-Research classified depth bands, labelled isobaths and restrained relief shading; continuous colour is not the only option.
-Use the [cartographic research and alternatives](../../gates/259_film_handoff/CARTOGRAPHIC_RESEARCH.md); do not anchor on one suggestion.
-Before delivery, check the full-scene goal and all mandatory beats. A standalone after-shot never replaces before/after.
-Inspect the actual images; reject unreadable floors, washed-out colours, deep shadows and illegible labels before presenting.
-Keep camera, depth classes, lighting and scale matched; no display smoothing or invented texture to hide mesh defects.
-#303 repaired the main channel; #304 remains visible in the reviewed view. Smoothness is not depth accuracy or safe passage.
-Preserve advisory framing and visible evidence on depth-bearing outputs. Use public data/methods and verify publication rights.
+A vessel of 12.5 m draught, a 10–20 m depth area painted red as a whole, the route check refuses the route. Then the
+surface is built, and the band falls apart into where there is water and where there is not. With #309 the water
+rises and the window opens.
 
-## Saved work and next step
+## Navigation cut
 
-[Integrated materials](../../gates/259_film_handoff/INTEGRATION.md) preserve the script, storyboard, bibliography and earlier diagnostics.
-Local follow-up: `data/demo259/film_resume_303/` (scene contract, profiles, comparisons, sections, light/palette studies).
-Next: review the COMPLETE script and methods inventory, propose a coherent film-wide storyboard, then refine representative shots.
-Do not resume expensive full-film rendering on the strength of approval of one composition. The interactive page is not authorised as new engine work.
+| Time | Scene | On screen |
+|---|---|---|
+| 0:00–0:20 | The refusal | Chart, vessel, the whole band red, the route refused |
+| 0:20–0:40 | What the chart knows | Soundings and contours light up; everything else is unknown |
+| 0:40–1:05 | The mesh | Triangles between the points, nodes inserted, chart points stay pinned |
+| 1:05–1:30 | Shelf to channel | A cutting plane: the flat shelf becomes a bed; one number, 3.6 → 5.1 m |
+| 1:30–1:50 | Landforms | Channel, bank and pit labelled in the same place |
+| 1:50–2:15 | Known and assumed | The confidence layer over the same surface |
+| 2:15–2:40 | The answer | The band resolved, a route found; with #309, the tide opens the window |
+| 2:40–2:50 | Close | Pull back; "C++, public data, code written with AI agents" |
+
+## Engine cut
+
+Robustness first, since that is what kernel teams lack.
+
+| Time | Scene | On screen |
+|---|---|---|
+| 0:00–0:10 | Result | The finished seabed, one line of what it is |
+| 0:10–0:30 | Exact decisions | A nearly collinear case, the exact sign, the count of charts run with zero failures |
+| 0:30–0:50 | Constrained mesh | Insertion and local edge flips on real intermediate states |
+| 0:50–1:15 | Curved patches | One triangle becomes cubic patches; a level plane cuts it into an isobath |
+| 1:15–1:30 | Close | Methods and their sources, contact |
+
+The other methods go to an illustrated atlas after the credits, not into the cuts.
+
+## Three shots that must land
+
+1. The chart rises into relief; the charted points and lines stay where they are and glow.
+2. A cutting plane travels through the relief, and the shelf turns into a channel in one frame.
+3. The water level drops, and the isobath is drawn as a shoreline on the surface itself.
+
+## Look
+
+- One place for the whole film, with land around it. Start from the Lituya Bay draft (`data/demo259/film4/`); the
+  channel of US5LMOEE is one scene, not the frame of the film.
+- 1920×1080, 30 fps, a moving camera. No plotting-library charts and no working notes in the frame.
+- Vertical scale so that slopes do not read as walls (the draft used ×7 at sea; ×30 was too much).
+- Show the mesh where it is handsome: a close-up of insertion making the triangles even, not the long needles.
+- Shoot where the surface is clean. Do not frame the side channel of #304 until it is repaired.
+- Narration in sentences of eight to ten words. The caveat is said once, in the confidence scene.
+- Depth colour: try classed bands with labelled isobaths
+  ([research](../../gates/259_film_handoff/CARTOGRAPHIC_RESEARCH.md)).
+
+## Saved work
+
+[Integrated materials](../../gates/259_film_handoff/INTEGRATION.md) hold the earlier 12-minute script, storyboard and
+bibliography; they are a source of shots, no longer the plan. Local renders: `data/demo259/film4/` (the bay draft),
+`data/demo259/film_resume_303/` (channel before and after, sections).
+
+## Next
+
+Write the shot list for the navigation cut on one place, render the three must-land shots as stills, and show them
+to the author before any animation.
