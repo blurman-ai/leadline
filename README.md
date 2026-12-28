@@ -35,6 +35,8 @@ cmake --build build/debug -- -j4
 The last command writes dense isobaths to `build/debug/example.iso` using the product default
 (`tension`, promoted on the #170 hold-out gate; DECISIONS 2026-12-14). Other registry surfaces are
 `naive`, `canonical`, and `strip`, reachable with `--surface <name>`.
+`leadline route` appraises a passage at a water level (`--water-level`) and finds its tidal windows (`--tide`,
+`--chart-datum`): see [docs/ROUTE.md](docs/ROUTE.md).
 Run the test suites with `( cd build/debug && ctest --output-on-failure )`.
 
 ## Read next

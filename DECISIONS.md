@@ -3,6 +3,31 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-29 — Water level and tidal windows in the route appraisal (#309)
+
+**Decision.**
+1. Clearance = depth at chart datum + height of the water above chart datum − draught − margin, in all three modes. The
+   level is 0 by default. Confidence does not depend on it.
+2. A route exists at a level exactly when the route with the deepest shallowest face has clearance there. One search
+   (maximum-capacity path) gives that face, and the windows are the times when the tide stands high enough.
+3. The user names the sounding datum of the chart. A curve above another datum is refused, not converted: charts of this
+   project carry no datum.
+4. Between samples the height is read on the chord, and samples more than an hour apart are refused. For a semidiurnal
+   tide of 5 m range the chord is at most 0.08 m off at one hour and 0.001 m at six minutes.
+5. Route controls stand outside `groups` in `leadline params --json`, because the web client sends every group back as
+   parameters of the surface.
+
+**Sources.** Admiralty, [Understanding ECDIS: beyond the default 30 m safety contour](https://www.admiralty.co.uk/understanding-ecdis-beyond-default-30m-safety-contour):
+"Safety depth = (draught + UKC + dynamic factors*) - height of tide". Margin: PIANC Report 121 (2014), as before.
+MLLW: "Nautical Chart Datum for all U.S. coastal waters",
+[NOAA CO-OPS API](https://api.tidesandcurrents.noaa.gov/api/prod/). Search: Pollack, M. (1960), "The Maximum Capacity
+Through a Network", *Operations Research* 8(5):733-736. The use over TIN faces is ours.
+
+**Evidence.** On US5KTNHD level 0 gives the face files and the summary of the previous version byte for byte, apart from
+the new `water_level_m` field. Windows on the Cooper River: `backlog/completed/309_tide_window_appraisal.md`.
+
+**Rollback condition.** Drop the hour limit if a better rule between high and low waters is adopted.
+
 ## 2026-12-29 — Lab-only code leaves the product library (#306)
 
 **Decision (author).** `leadline_lab` now owns `embayment`, `coast_headlands`, `shore_turn`, `strip_bench`,

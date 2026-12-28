@@ -1118,3 +1118,11 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Recorded the author's scope correction: the film covers the whole project; the channel is one example.
 - Replaced the obsolete channel-first draft with coverage, visual-storytelling options and delivery checks.
 - Preserved cartographic research and sources; remaining task is a film-wide script/methods review.
+
+## 2026-12-29 — #309: water level and tidal windows in the route appraisal
+- Time: one session.
+- Iterations: one for the code; three places tried before one held.
+- What was done: water level in all three modes, windows from a NOAA tide curve, a place on a real chart and its image.
+- Where we got stuck / what was unexpected: at Tongass Narrows the chart lets a ship round the other side of the island,
+  so the blocked band meant nothing. A new group in `params --json` would have broken the web client.
+- Main takeaway in plain words: the surface finds the window, but its confidence there is low, and the output says so.

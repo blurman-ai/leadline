@@ -187,3 +187,11 @@ python3 tools/plot_routing.py --route-dir data/gate_trail/stage5_synth \
 python3 tools/plot_routing.py --route-dir data/gate_trail/stage5_real \
   --chart tests/fixtures/real/enc_us5ny1cm_sub.chart --out gates/stage5_three_modes.png
 ```
+
+## Tidal window gate (#309) — PENDING author review
+
+| Stage / ticket | File | sha256 of artifact | Date | Author verdict / current status |
+|---|---|---|---|---|
+| Stage 5 / #309 | `gates/309_tide_window.png` | `b2d1ca512ddb0330266c86c83d9c64d32d150e87fb432717fdd6e52a2f285a01` | 2026-12-29 | **PENDING author review.** Cooper River: the chart band has no route at high water; the surface has none at datum and one, in Caution, at +1.36 m. Confidence and the tide curve beside it. |
+
+Commands: `backlog/completed/309_tide_window_appraisal.md`.
