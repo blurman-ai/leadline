@@ -34,7 +34,7 @@ do not start dependency-blocked tickets early.
 | [#253](new/253_landform_classifier_model_layer_rendering.md) | Unified landform classifier/export contract and model-layer rendering of observed vs expected axes, banks and pits | none (#118 done) | `src/export/classifier_scene.cpp`, `src/debug/probe.*`, viewer/export contract |
 | [#257](new/257_confidence_layer_green_to_red.md) | Confidence layer from green to red; flat bays always uncertain | none (#258 done) | confidence layer, viewer |
 | [#259](new/259_demo_film_and_interactive_page.md) | Demo film and interactive page from real program output | none | `web/`, `tools/viewer/` |
-| [#303](new/303_channel_surface_remaining_folds.md) | Remaining channel folds: diagnose and repair before film; stronger model, not Luna | review unmerged local ODT candidate | surface / channel beds / curved export |
+| [#304](new/304_teeth_in_narrow_side_channels.md) | Teeth in the narrow side channels, left over from #303 | none | channel beds |
 | [#260](new/260_delaunay_drops_a_thin_convex_quad.md) | `delaunay` drops a thin convex quadrilateral | none | `src/delaunay.*`, tests |
 | [#263](new/263_shore_without_a_line.md) | Shore without a coastline in the chart | none | ingest, `land_mask` |
 | [#264](new/264_foot_of_a_quay.md) | Depth at the foot of a quay | none | surface at walls |
