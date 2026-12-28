@@ -11,16 +11,13 @@
 #include "interpolate/sample.h"
 #include "stage4.h"
 #include "test_harness.h"
+#include "test_scratch.h"
 #include "tin_face.h"
 #include "validate/iso_eye.h"
 #include "validate/strip_bench.h"
 
 #ifndef LEADLINE_FIXTURES_DIR
 #define LEADLINE_FIXTURES_DIR "tests/fixtures"
-#endif
-
-#ifndef LEADLINE_TEST_SCRATCH_DIR
-#define LEADLINE_TEST_SCRATCH_DIR "/tmp"
 #endif
 
 using namespace leadline;
@@ -280,9 +277,8 @@ LL_TEST(strip_pipeline_byte_determinism)
 {
   const SparseChart chart = readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");
   const Stage4Mesh mesh = buildMeshFromChart(chart);
-  const std::string scratch = LEADLINE_TEST_SCRATCH_DIR;
-  const std::string jsPathA = scratch + "/strip_pipeline_scene_a.js";
-  const std::string jsPathB = scratch + "/strip_pipeline_scene_b.js";
+  const std::string jsPathA = lltest::scratchPath("strip_pipeline_scene_a.js");
+  const std::string jsPathB = lltest::scratchPath("strip_pipeline_scene_b.js");
   std::string isoA;
   std::string isoB;
 

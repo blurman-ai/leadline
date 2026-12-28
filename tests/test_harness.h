@@ -42,25 +42,25 @@ inline void reportFailure(const char *file, int line, const char *expr)
   std::printf("    FAIL %s:%d  %s\n", file, line, expr);
 }
 
+// Runs one case, prints its result line and returns whether it passed.
+inline bool runCase(const TestCase &tc)
+{
+  const int before = failCount();
+  {
+    LL_PROFILE_SCOPE(tc.name);
+    tc.fn();
+  }
+  const bool ok = failCount() == before;
+  std::printf(ok ? "[  OK  ] %s\n" : "[ FAIL ] %s\n", tc.name.c_str());
+  return ok;
+}
+
 inline int runAll()
 {
   int failedTests = 0;
   for (const TestCase &tc : registry())
   {
-    const int before = failCount();
-    {
-      LL_PROFILE_SCOPE(tc.name);
-      tc.fn();
-    }
-    if (failCount() == before)
-    {
-      std::printf("[  OK  ] %s\n", tc.name.c_str());
-    }
-    else
-    {
-      ++failedTests;
-      std::printf("[ FAIL ] %s\n", tc.name.c_str());
-    }
+    failedTests += runCase(tc) ? 0 : 1;
   }
   std::printf("\n%zu test(s), %d failed, %d check failure(s)\n", registry().size(), failedTests, failCount());
   LL_PROFILE_REPORT();

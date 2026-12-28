@@ -685,7 +685,7 @@ target_compile_definitions(leadline_tests PRIVATE
   LEADLINE_DATA_DIR="${CMAKE_SOURCE_DIR}/data"
   LEADLINE_TEST_SCRATCH_DIR="${CMAKE_BINARY_DIR}/test_scratch")
 target_link_libraries(leadline_tests PRIVATE leadline_lab)
-add_test(NAME leadline_tests COMMAND leadline_tests)
+add_test(NAME leadline_tests COMMAND leadline_tests --jobs 0)
 
 find_program(PYTHON3_EXECUTABLE python3)
 if(PYTHON3_EXECUTABLE)

@@ -4,6 +4,7 @@
 // cwd, so running `ctest` from the repo root (the documented way — CLAUDE.md) leaves no litter
 // behind. Task #112. Uses leadline::makeDirs (mkdir -p; no std::filesystem — gcc 8.3 on the box).
 
+#include <cstdlib>
 #include <string>
 
 #include "io_util.h"
@@ -17,7 +18,9 @@ namespace lltest
 
 inline std::string scratchRoot()
 {
-  std::string root = LEADLINE_TEST_SCRATCH_DIR;
+  // A `leadline_tests --jobs` worker sets its private directory here, so parallel cases never share files.
+  const char *own = std::getenv("LEADLINE_TEST_SCRATCH");
+  std::string root = own != nullptr ? own : LEADLINE_TEST_SCRATCH_DIR;
   if (root.empty())
   {
     root = "/tmp/leadline_test_scratch"; // fallback when built without a build-dir handle
