@@ -24,8 +24,7 @@ namespace leadline::routing
 
 PassabilityStatus classifyPassability(double effectiveDepthM, double confidence, const PassabilityParams &params)
 {
-  const double clearance = effectiveDepthM - params.draftM - params.ukcMarginM;
-  if (clearance < 0.0)
+  if (clearanceAt(effectiveDepthM, params) < 0.0)
     return PassabilityStatus::NoGo;
   return confidence < params.lowConfCutoff ? PassabilityStatus::Caution : PassabilityStatus::Go;
 }
@@ -102,9 +101,10 @@ FacePassability evaluateFace(const EvalContext &ctx, int face, bool rawChart)
     if (band.has_value())
       depth = *band;
   }
+  out.water = true;
   out.effectiveDepthM = depth;
   out.confidence = ctx.confidence == nullptr ? 1.0 : faceConfidence(*ctx.confidence, tin, face);
-  out.clearanceM = depth - ctx.params->draftM - ctx.params->ukcMarginM;
+  out.clearanceM = clearanceAt(depth, *ctx.params);
   out.status = classifyPassability(depth, out.confidence, *ctx.params);
   return out;
 }
@@ -147,6 +147,7 @@ PassabilityField appraiseChart(const SparseChart &chart, AppraisalMode mode, con
 {
   PassabilityField out;
   out.mode = mode;
+  out.params = params;
   out.quant = quantizerFromChart(chart);
   std::unique_ptr<DistanceConfidence> held;
   if (mode == AppraisalMode::RawChart)

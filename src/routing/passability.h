@@ -30,6 +30,7 @@ namespace leadline::routing
 struct PassabilityField
 {
   AppraisalMode mode = AppraisalMode::Advisory;
+  PassabilityParams params; // the appraisal was made with these
   TinField tin;
   std::vector<bool> landMask; // index-aligned with tin faces; true = charted land
   Quantizer quant{1.0, 0.0, 0.0};

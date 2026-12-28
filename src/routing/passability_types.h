@@ -32,7 +32,8 @@ enum class PassabilityStatus : std::uint8_t
   Go = 2
 };
 
-// Vessel and uncertainty parameters of the passability rule: clearance = depth - draft - UKC.
+// Vessel, water and uncertainty parameters of the passability rule:
+// clearance = charted-datum depth + water level - draft - UKC (#309).
 struct PassabilityParams
 {
   double draftM = 12.5;
@@ -40,11 +41,19 @@ struct PassabilityParams
   // In (0, 1]. Below it a non-negative clearance is Caution, never Go: low confidence is never
   // silently promoted to Go (BRIEF §0.5, #171).
   double lowConfCutoff = 0.55;
+  // Height of the water above chart datum, negative below it. The seabed and its confidence stay.
+  double waterLevelM = 0.0;
 };
 
-// One water face's appraisal in the selected mode. effectiveDepthM is the mode's safe-side depth.
+[[nodiscard]] inline double clearanceAt(double depthM, const PassabilityParams &params)
+{
+  return depthM + params.waterLevelM - params.draftM - params.ukcMarginM;
+}
+
+// One face's appraisal in the selected mode. effectiveDepthM is the mode's safe-side depth at chart datum.
 struct FacePassability
 {
+  bool water = false; // false: land or a degenerate wall face, NoGo at any water level
   PassabilityStatus status = PassabilityStatus::NoGo;
   double effectiveDepthM = 0.0;
   double clearanceM = 0.0;
