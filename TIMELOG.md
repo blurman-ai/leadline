@@ -1059,3 +1059,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: saved a checked 142-file archive, readable status and resume instructions in gates/259_film_handoff.
 - Finding: the limited scan did not establish channel-bed ridge removal; source conflicts and weak support remain documented.
 - Next step: production is paused; redesign static compositions when the author resumes.
+
+## 2026-12-28 — #303: remaining channel-surface defects queued
+- Time: not measured.
+- Iterations: one ticket and evidence preservation pass; no new surface runs or renders.
+- What was done: recorded the remaining-defect investigation, acceptance checks and stronger-model assignment constraint.
+- Evidence: archived 17 files including matched GLBs, images, diagnostics and the current unmerged candidate patch; ZIP integrity checked.
+- Next step: assign the investigation; the local correction is not a global surface-quality verdict.
