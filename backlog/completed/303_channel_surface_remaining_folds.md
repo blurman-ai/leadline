@@ -78,21 +78,32 @@ Depth along the bed axis, every 100 m from station 4000 to 6000 (m): before 5.79
 | I1 | corners of computed isobaths without a charted cause, > 30/45/60/90 degrees | 296/207/159/109 | 173/123/89/50 |
 
 **Hold-out (frozen list, `crossband_bench --variant tension --holdout 0`), before -> after.** By J5 it is written down and does not
-decide. No pair is worse by more than 0.1 %.
+decide. The errors change little and on the whole get a touch larger: geometric mean of after / before is 1.0031 for soundings, 1.0036 for depth
+on the true isobaths, 0.9953 for their distance. Worst: AU439145 -> AU5HAS01, +2.1 % at soundings; US3EC08M -> US5BALAE, +2.0 % on isobaths.
 
 | Pair | RMSE at soundings, m | true isobaths: mean depth error, m | mean way off, m |
 |---|---|---|---|
 | GR3CFQQK -> GR5QQK08 | 6.876 -> 6.871 | 4.751 -> 4.747 | 214.6 -> 214.5 |
 | GR4APP12 -> GR5V6K03 | 7.304 -> 7.301 | 3.807 -> 3.808 | 16.0 -> 16.0 |
 | JP34NC8G -> JP54NC8J | 12.965 -> 12.927 | 4.841 -> 4.838 | 239.4 -> 234.1 |
+| NO3B1208 -> NO5D1211 | 19.375 -> 19.435 | 15.457 -> 15.488 | 246.2 -> 246.3 |
+| NO3B1208 -> NO5D1311 | 19.020 -> 19.022 | 17.647 -> 17.650 | 464.2 -> 456.2 |
+| NO3B1208 -> NO5E1209 | 17.204 -> 17.206 | 17.659 -> 17.661 | 506.9 -> 506.9 |
+| US3EC08M -> US5BALAE | 0.991 -> 0.995 | 0.351 -> 0.358 | 1018.5 -> 1003.7 |
+| US3EC08M -> US5BALAF | 1.277 -> 1.285 | 1.077 -> 1.080 | 902.5 -> 909.5 |
+| AU439145 -> AU5HAS01 | 1.352 -> 1.381 | 0.916 -> 0.927 | 97.3 -> 97.3 |
+| AU439145 -> AU5HIN01 | 1.804 -> 1.804 | 1.285 -> 1.285 | 121.5 -> 121.5 |
 
 The two JP44MONC pairs have no soundings in common; their hidden isobath lies 113.76 -> 113.78 m off within the bracket and 160.23 ->
-158.96 m outside it. The seven pairs of NO3B1208, US3EC08M and AU439145 were still being computed when this was committed.
+158.96 m outside it.
 
-**Other charts, corners without a charted cause > 30/45/60/90 degrees, step 1 m to 50 m.** Better or level: JP44MONC 1113/582/337/128 ->
+**Other charts, corners without a charted cause > 30/45/60/90 degrees, step 1 m to 50 m.** Better or level: JP34NC8G 9706/4863/2786/1067 ->
+9503/4721/2716/1056, JP44MONC 1113/582/337/128 ->
 1057/550/331/126, AU5HAS01 287/165/118/52 -> 277/155/109/46, JP54MOND 109/73/49/16 -> 106/68/46/11, US5BALAF 77/49/37/16 -> 74/43/32/15,
-US5BALAE, US5BALAD, GR4APP12, GR5QQK01, NO5D1311. Unchanged: GR5V6K02, GR5V6K03, trench_80. A little worse: RU5NTL01
-1187/775/467/172 -> 1198/790/482/185, AU5HIN01 56/31/22/10 -> 60/33/27/15, 8T62B201 1081/643/439/193 -> 1084/648/440/195.
+US5BALAE, US5BALAD, GR4APP12, GR5QQK01, NO5D1311, JP54NC8J. Unchanged: GR5V6K02, GR5V6K03, trench_80. A little worse: RU5NTL01
+1187/775/467/172 -> 1198/790/482/185, AU5HIN01 56/31/22/10 -> 60/33/27/15, 8T62B201 1081/643/439/193 -> 1084/648/440/195, GR5QQK08
+1746/933/496/130 -> 1749/936/498/132. JP54NC8H
+7333/4186/2379/775 -> 7359/4204/2364/776. Not run: the five biggest charts (AU439145, NO3B1208, US3EC08M, NO5E1209, GR3CFQQK).
 
 **Tests.** 1009 passed, 0 failed, in Debug and in Release with the real charts of `data/` present.
 
