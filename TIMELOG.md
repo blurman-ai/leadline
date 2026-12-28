@@ -1073,3 +1073,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: after bed insertion, computed non-bed neighbours in the bed-node star receive one constrained ODT relocation; a regression records the measured 0.595 m sliver and checks that the local altitude grows by more than 10×.
 - Where we got stuck / what was unexpected: one visible crease was real mesh geometry, but removing it did not remove the other facets in the channel.
 - Main takeaway in plain words: after adding a constrained line, recheck the free vertices beside it before solving depths; leave the bed and chart nodes where they are.
+
+## 2026-12-28 — #259/#303: author-requested integration
+- Time: not measured; one integration pass.
+- What was done: merged the four signed local-repair commits, preserving both concurrent journal entries.
+- Materials: archived and byte-checked 216 later review files, including the scenario, camera scripts and diagnostic replay.
+- Limit: the measured sliver repair is integrated; remaining surface defects stay open in #303.
+- Hold-out: no new frozen corpus result is available; the limitation in DECISIONS remains in force.
