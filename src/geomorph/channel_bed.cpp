@@ -426,15 +426,51 @@ std::vector<ChannelBed> piecesOf(const std::vector<Point> &at, const BedDepths &
   return out;
 }
 
+struct Onward
+{
+  const IsobathPair *pair = nullptr;
+  ChannelMiddle line;
+};
+
+std::vector<Onward> onwardOf(const std::vector<IsobathPair> &pairs, const IsobathPair &pair)
+{
+  std::vector<Onward> out;
+  for (const int i : pair.onward)
+  {
+    const IsobathPair &next = pairs[static_cast<std::size_t>(i)];
+    ChannelMiddle line = next.ring.size() >= 4 ? channelMiddle(next) : ChannelMiddle{};
+    if (line.at.size() >= 2)
+    {
+      out.push_back({&next, std::move(line)});
+    }
+  }
+  return out;
+}
+
+// The soundings that tell the depth along the line, those of the pairs where the channel goes on too.
+std::vector<Reading> readingsWithOnward(const SparseChart &chart, const std::vector<IsobathPair> &pairs,
+                                        const IsobathPair &pair, const ChannelMiddle &line)
+{
+  const std::vector<Onward> onward = onwardOf(pairs, pair);
+  std::vector<Reading> readings = readingsOf(chart, pair, line.at);
+  for (const Onward &next : onward)
+  {
+    addOnward(readingsOf(chart, *next.pair, next.line.at), next.line, line, readings);
+  }
+  sortAlong(readings);
+  return readings;
+}
+
 // The pieces of the line in the water of the channel that keep edges from joining charted lines.
-std::vector<ChannelBed> bedsIn(const SparseChart &chart, const IsobathPair &pair, ChartedFaces &faces)
+std::vector<ChannelBed> bedsIn(const SparseChart &chart, const std::vector<IsobathPair> &pairs, const IsobathPair &pair,
+                               ChartedFaces &faces)
 {
   const ChannelMiddle line = channelMiddle(pair);
   if (line.at.size() < 2)
   {
     return {};
   }
-  const std::vector<Reading> readings = readingsOf(chart, pair, line.at);
+  const std::vector<Reading> readings = readingsWithOnward(chart, pairs, pair, line);
   const BedDepths told = depthsOn(line, readings, pair.level, faces);
   const std::set<int> water = faces.waterOf(pair.ring, pair.level);
   const auto wet = [&](std::size_t i) { return told.deep[i] != 0 && faces.inParts(line.at[i], water, pair.level); };
@@ -489,7 +525,7 @@ std::vector<ChannelBed> findChannelBeds(const SparseChart &chart, const TinField
   ChartedFaces faces(base, chart);
   for (const IsobathPair *pair : channels)
   {
-    std::vector<ChannelBed> found = bedsIn(chart, *pair, faces);
+    std::vector<ChannelBed> found = bedsIn(chart, pairs, *pair, faces);
     std::for_each(found.begin(), found.end(), [&](ChannelBed &bed) { lay(bed, faces); });
     std::move(found.begin(), found.end(), std::back_inserter(out));
   }
