@@ -22,7 +22,8 @@
 #include "params/param_schema.h"
 #include "predicates.h"
 #include "stage4.h"
-#include "validate/strip_bench.h"
+#include "validate/holdout.h"
+#include "validate/line_deviation.h"
 
 namespace leadline
 {

@@ -120,9 +120,6 @@ add_library(leadline_product
   src/interpolate/contour_hinge.cpp
   src/validate/error_metrics.cpp
   src/validate/iso_eye.cpp
-  src/validate/geometry_snapshot.cpp
-  src/validate/faces_csv.cpp
-  src/validate/upscale_audit.cpp
   src/geomorph/confidence.cpp
   src/geomorph/distance_confidence.cpp
   src/geomorph/charted_triangles.cpp
@@ -147,8 +144,6 @@ add_library(leadline_product
   src/geomorph/channel_axes.cpp
   src/geomorph/channel_axes_chart.cpp
   src/geomorph/chart_forms.cpp
-  src/geomorph/coast_headlands.cpp
-  src/geomorph/embayment.cpp
   src/geomorph/hard_lines.cpp
   src/geomorph/isobath_breaks.cpp
   src/geomorph/channel_bed.cpp
@@ -165,16 +160,16 @@ add_library(leadline_product
   src/geomorph/isobath_channels.cpp
   src/geomorph/ring_topology.cpp
   src/geomorph/shore_crossings.cpp
-  src/geomorph/shore_turn.cpp
   src/geomorph/water_junction.cpp
   src/geomorph/water_mesh.cpp
   src/geomorph/water_reach.cpp
   src/validate/isobath_invariants.cpp
   src/validate/isobath_land_check.cpp
   src/validate/sounding_spikes.cpp
-  src/validate/strip_bench.cpp
   src/routing/passability.cpp
   src/routing/route.cpp
+  src/validate/holdout.cpp
+  src/validate/line_deviation.cpp
   src/debug/probe.cpp
 )
 target_include_directories(leadline_product PUBLIC src)
@@ -207,6 +202,13 @@ add_library(leadline_lab
   src/validate/kink_audit.cpp
   src/validate/iso_quality.cpp
   src/validate/isobath_corners.cpp
+  src/geomorph/embayment.cpp
+  src/geomorph/coast_headlands.cpp
+  src/geomorph/shore_turn.cpp
+  src/validate/upscale_audit.cpp
+  src/validate/geometry_snapshot.cpp
+  src/validate/faces_csv.cpp
+  src/validate/strip_bench.cpp
 )
 target_include_directories(leadline_lab PUBLIC src)
 target_link_libraries(leadline_lab PUBLIC leadline_product)

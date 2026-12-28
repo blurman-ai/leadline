@@ -3,6 +3,25 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-29 — Lab-only code leaves the product library (#306)
+
+**Decision (author).** `leadline_lab` now owns `embayment`, `coast_headlands`, `shore_turn`, `strip_bench`,
+`upscale_audit`, `geometry_snapshot` and `faces_csv`. Tests and labs still build and run them.
+
+The product used three small functions from these files. They moved unchanged:
+- `holdOutLevel` to `validate/holdout`, and the line deviation measure to `validate/line_deviation`. The compute
+  service reports hold-out numbers with them.
+- `upscaleRefineParams` to `interpolate/refine`, for the viewer export.
+
+`export/tension_recompute` stays in the product. The compute service runs on it. The list in #305 named it as unused
+because that measurement left the service worker out.
+
+**Evidence.** All tests pass and all labs link. `densify` output on two chart fixtures is byte-identical apart from
+the version in the header. The product library shrinks from 2127 to 1913 KB of code, and every object file in it is
+linked into at least one product binary.
+
+**Rollback condition.** Move a module back when product code needs it.
+
 ## 2026-12-29 — The push gate builds with -O1 and runs the cases in parallel (#305)
 
 **Problem.** The gate built `Debug` (`-O0 -g`) and ran 1009 cases in one process: 180 to 480 s of tests on the

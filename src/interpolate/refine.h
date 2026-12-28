@@ -42,6 +42,11 @@ struct RefineParams
   bool greedyWorstFirst = false;
 };
 
+// Same refine() parameters as the viewer's silent upscale phase (main.cpp upscalePhasesToProbe) --
+// single source of the numbers so "audit" and "viewer" are provably the SAME run, not a lookalike
+// (#103 observability contract).
+[[nodiscard]] RefineParams upscaleRefineParams();
+
 struct RefineStats
 {
   int flatBefore = 0;        // flat faces before refinement (flatFaceCount)

@@ -1094,3 +1094,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: `-O1` gate, parallel cases, optional precompiled header.
 - Where we got stuck / what was unexpected: two test files shared one scratch directory, and one relied on another case creating it.
 - Main takeaway in plain words: the tests were slow because they ran unoptimized in one thread, not because there were too many.
+
+## 2026-12-29 — #306: lab-only code out of the product library
+- Time: one session.
+- Iterations: one; the first list of unused files was wrong about `tension_recompute`.
+- What was done: seven modules moved to `leadline_lab`, three shared functions split out, a g++ 13 build error fixed.
+- Where we got stuck / what was unexpected: the compute service was missing from the first measurement.
+- Main takeaway in plain words: before calling code unused, check it against every program we ship.

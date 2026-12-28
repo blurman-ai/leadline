@@ -14,10 +14,11 @@
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
 #include "interpolate/tension_surface.h"
-#include "quantizer.h"
 #include "stage4_mesh.h"
 #include "truth_field.h"
+#include "validate/holdout.h"
 #include "validate/iso_eye.h"
+#include "validate/line_deviation.h"
 
 namespace leadline
 {
@@ -48,18 +49,6 @@ struct CurvyScene
 
 [[nodiscard]] CurvyScene buildCurvyScene();
 
-// Thinned chart (the hidden rung's Contour removed) plus that level's stitched reference lines and
-// raw segments. Soundings, other rungs, DEPARE and walls are untouched.
-struct HoldoutChart
-{
-  SparseChart chart;
-  std::vector<ContourLine> referenceLines;
-  std::vector<Segment> referenceSegments;
-  double level = 0.0;
-};
-
-[[nodiscard]] HoldoutChart holdOutLevel(const SparseChart &chart, double level);
-
 // Middle rung of the chart's sorted unique levels (towards the deeper side for an even ladder).
 // Returns 0.0 when the chart has fewer than 2 levels.
 [[nodiscard]] double autoHoldoutLevel(const SparseChart &chart);
@@ -72,16 +61,6 @@ struct HoldoutChart
 // there would mean "no lower neighbour" and the measurement would report an empty bracketed population.
 // Ties go to the shallower level; 0.0 when no such rung exists.
 [[nodiscard]] double widestHoldoutLevel(const SparseChart &chart);
-
-struct StripDevStats
-{
-  int n = 0;
-  double mean = 0.0;
-  double p95 = 0.0;
-  double max = 0.0;
-  double worstX = 0.0; // world metres at the maximum
-  double worstY = 0.0;
-};
 
 // Densification applied to the thinned chart before reconstruction. Naive keeps the #145 baseline
 // (production P1 mesh, default); StripRefine densifies it with #146 strip-aware profile-z Steiner
@@ -168,36 +147,6 @@ struct StripBenchResult
 
 // Convenience: buildCurvyScene() then runStripBenchmark(scene.chart, opts).
 [[nodiscard]] StripBenchResult runCurvyBenchmark(const StripBenchOptions &opts = {});
-
-// Low-level, unit-testable plan-view metric: walk `from` segments at ~stepM arc-length spacing and
-// measure each sample's nearest distance to `to` (both in world metres via `quant`). Deterministic
-// in segment order; duplicate samples at shared endpoints are harmless (zero distance for identical
-// geometry). This is the primitive the bench uses for both directions.
-[[nodiscard]] StripDevStats deviationStats(const std::vector<Segment> &from, const std::vector<Segment> &to,
-                                           const Quantizer &quant, double stepM);
-
-// Non-owning input of a one-direction bracketed line measurement. `reachM < 0` disables the width
-// filter but keeps the projection/sum bracket test, matching the bench's no-width fallback.
-struct BracketDeviationInput
-{
-  const std::vector<Segment> *from = nullptr;
-  const std::vector<Segment> *to = nullptr;
-  const std::vector<Segment> *shallow = nullptr;
-  const std::vector<Segment> *deep = nullptr;
-  const Quantizer *quant = nullptr;
-  double stepM = 10.0;
-  double reachM = -1.0;
-};
-
-struct BracketDeviation
-{
-  StripDevStats bracketed;
-  StripDevStats unbounded;
-};
-
-// One direction of the #145 population split for an arbitrary segment set. The reach is caller-supplied
-// so competing constructions are filtered by exactly the same bracket as the naive control.
-[[nodiscard]] BracketDeviation directionalBracketedDeviation(const BracketDeviationInput &input);
 
 struct CoverageMeasureInput
 {

@@ -16,10 +16,7 @@ Decision and evidence: `DECISIONS.md`, 2026-12-29. Reproduce: remove `build/chec
   that is most of its compile time. For the largest sources, code generation is about 60 %.
 - `-O1` costs the same as `-O0 -g`.
 
-## Findings left open
+## Findings
 
-- 13 % of the `leadline_product` code (197 of 1467 KB) is not linked into the product binaries. Most of it:
-  `embayment.cpp` (91 KB), `strip_bench.cpp` (36 KB), `tension_recompute.cpp` (16 KB), `upscale_audit.cpp` (6 KB).
-  Tests and labs use it. Proposed: move it to `leadline_lab`, or delete what no open ticket needs.
-- `src/interpolate/extremum_limiter.cpp:310` does not compile with g++ 13, which the CI lanes use: `std::minmax`
-  returns a pair of references that `binary_search` cannot compare. Proposed: pass `std::pair<int, int>`.
+Both were closed by #306. The list of unused files here first named `tension_recompute.cpp` by mistake: the
+measurement left out `leadline_service_worker`, which uses it.

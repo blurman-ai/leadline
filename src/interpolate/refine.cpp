@@ -165,4 +165,13 @@ RefineStats refine(const TinField &tin, const RefineParams &params, InsertSink &
   return stats;
 }
 
+RefineParams upscaleRefineParams()
+{
+  RefineParams rp;
+  rp.greedyWorstFirst = true; // one insert -> rebuild -> next on new surface (no clustering)
+  rp.maxMeanEdge = 9000.0;    // stop threshold = effective min-distance between inserts
+  rp.maxIterations = 600;     // upper limit on number of inserted points
+  return rp;
+}
+
 } // namespace leadline

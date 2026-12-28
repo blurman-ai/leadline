@@ -165,15 +165,6 @@ Region insertionRegion(const std::vector<Point> &steinerGrid, const LocalityBox 
 
 } // namespace
 
-RefineParams upscaleRefineParams()
-{
-  RefineParams rp;
-  rp.greedyWorstFirst = true; // one insert -> rebuild -> next on new surface (no clustering)
-  rp.maxMeanEdge = 9000.0;    // stop threshold = effective min-distance between inserts
-  rp.maxIterations = 600;     // upper limit on number of inserted points
-  return rp;
-}
-
 UpscaleAuditReport runUpscaleAudit(const Stage4Mesh &mesh) { return runUpscaleAudit(mesh, upscaleRefineParams()); }
 
 CdtInput alignedChartInput(const Stage4Mesh &mesh)

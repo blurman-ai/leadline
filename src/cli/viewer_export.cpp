@@ -18,7 +18,6 @@
 #include "seabed.h"
 #include "seabed_sampling.h"
 #include "stage4.h"
-#include "validate/upscale_audit.h"
 
 namespace leadline::cli
 {
@@ -133,7 +132,7 @@ void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
   const leadline::StageScope stage = probe.stage("geomorph");
   leadline::CdtInput in = leadline::cdtInputFromChart(mesh.chart);
   leadline::ProbeInsertSink sink(in, mesh.quant, probe, "upscale/refine (Steiner)", "#ff8a3d");
-  // Same params as `leadline-lab upscale-audit` (validate/upscale_audit.h) -- single source, so the
+  // Same params as `leadline-lab upscale-audit` (interpolate/refine.h) -- single source, so the
   // viewer's silent phase and the audit's instrumented run are provably the same flow (#103).
   (void)leadline::refine(mesh.tin, leadline::upscaleRefineParams(), sink);
 }

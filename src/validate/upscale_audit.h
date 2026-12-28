@@ -13,11 +13,6 @@
 namespace leadline
 {
 
-// Same refine() parameters as the viewer's silent upscale phase (main.cpp upscalePhasesToProbe) --
-// single source of the numbers so "audit" and "viewer" are provably the SAME run, not a lookalike
-// (#103 observability contract).
-[[nodiscard]] RefineParams upscaleRefineParams();
-
 // CdtInput of mesh.chart with depths ALIGNED to mesh.tin (wall nodes carry resolved depth, not the
 // stub 0 that cdtInputFromChart alone leaves — see runUpscaleAudit's comment). Single source for
 // every consumer that appends Steiner nodes to a chart-pure mesh (audit itself, 117 lab).
