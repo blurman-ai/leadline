@@ -36,6 +36,12 @@ struct Reading
   double width = 0.0; // of the channel there
 };
 
+void sortAlong(std::vector<Reading> &readings)
+{
+  std::sort(readings.begin(), readings.end(), [](const Reading &p, const Reading &q)
+            { return std::tie(p.along, p.below, p.section) < std::tie(q.along, q.below, q.section); });
+}
+
 // Soundings on the sections of the line; one past an end of it, in a pool that the channel opens to, tells nothing.
 std::vector<Reading> readingsOf(const SparseChart &chart, const IsobathPair &pair, const std::vector<Point> &line)
 {
@@ -59,9 +65,47 @@ std::vector<Reading> readingsOf(const SparseChart &chart, const IsobathPair &pai
       out.push_back({s.pos, foot.along, s.depth - pair.level, 1.0 - offset * offset, a + b});
     }
   }
-  std::sort(out.begin(), out.end(), [](const Reading &p, const Reading &q)
-            { return std::tie(p.along, p.below, p.section) < std::tie(q.along, q.below, q.section); });
+  sortAlong(out);
   return out;
+}
+
+double apart(Point a, Point b) { return std::hypot(static_cast<double>(a.x - b.x), static_cast<double>(a.y - b.y)); }
+
+// Where two pairs of one channel meet: the nearest two ends of their lines.
+struct Joint
+{
+  bool atStart = false; // of the line, else at its end
+  bool toStart = false; // of the other line, else to its end
+  double gap = 0.0;
+};
+
+Joint jointOf(const ChannelMiddle &line, const ChannelMiddle &other)
+{
+  Joint best{false, false, std::numeric_limits<double>::infinity()};
+  for (const bool atStart : {true, false})
+  {
+    for (const bool toStart : {true, false})
+    {
+      const double gap =
+          apart(atStart ? line.at.front() : line.at.back(), toStart ? other.at.front() : other.at.back());
+      best = gap < best.gap ? Joint{atStart, toStart, gap} : best;
+    }
+  }
+  return best;
+}
+
+// Where the channel goes on in another pair of its level, a place next to the joint still lies between two readings
+// (#303). Those of the other pair get places before the start of this line or past its end.
+void addOnward(const std::vector<Reading> &readings, const ChannelMiddle &other, const ChannelMiddle &line,
+               std::vector<Reading> &out)
+{
+  const Joint j = jointOf(line, other);
+  for (Reading r : readings)
+  {
+    const double off = j.gap + (j.toStart ? r.along : other.along.back() - r.along);
+    r.along = j.atStart ? -off : line.along.back() + off;
+    out.push_back(r);
+  }
 }
 
 struct Profile
@@ -390,7 +434,8 @@ std::vector<ChannelBed> bedsIn(const SparseChart &chart, const IsobathPair &pair
   {
     return {};
   }
-  const BedDepths told = depthsOn(line, readingsOf(chart, pair, line.at), pair.level, faces);
+  const std::vector<Reading> readings = readingsOf(chart, pair, line.at);
+  const BedDepths told = depthsOn(line, readings, pair.level, faces);
   const std::set<int> water = faces.waterOf(pair.ring, pair.level);
   const auto wet = [&](std::size_t i) { return told.deep[i] != 0 && faces.inParts(line.at[i], water, pair.level); };
   const auto dams = [&](std::size_t i)
