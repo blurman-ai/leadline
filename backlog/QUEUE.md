@@ -37,7 +37,7 @@ do not start dependency-blocked tickets early.
 | [#304](new/304_teeth_in_narrow_side_channels.md) | Teeth in the narrow side channels, left over from #303 | none | channel beds |
 | [#260](new/260_delaunay_drops_a_thin_convex_quad.md) | `delaunay` drops a thin convex quadrilateral | none | `src/delaunay.*`, tests |
 | [#263](new/263_shore_without_a_line.md) | Shore without a coastline in the chart | none | ingest, `land_mask` |
-| [#264](new/264_foot_of_a_quay.md) | Depth at the foot of a quay | none | surface at walls |
+| [#264](new/264_vertical_walls_at_quays.md) | A quay is a vertical wall: full depth right up to it | none | mesh at walls, isobaths, GLB |
 | [#269](new/269_bed_goes_below_soundings_far_away.md) | The bed of a channel goes below every sounding it reaches | #265 | `channel_bed` |
 | [#270](new/270_dome_inside_a_closed_isobath.md) | Depth inside a closed isobath with no sounding | none | `tension_surface` |
 | [#271](new/271_levels_around_a_first_guess.md) | Levels that bound a vertex come from its first guess | none | `tension_surface` |
