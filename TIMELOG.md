@@ -1087,3 +1087,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: a dredged floor no longer passes the charted lines; the bed reads the next pair of its channel and crosses the wedge between them; no crease on the bed.
 - Where we got stuck / what was unexpected: the ridge came from a commit of the day before, and that commit had covered a false shelf of 1.8 km. A synthetic scene did not show the ridge; only a crop of the real chart did.
 - Main takeaway in plain words: a constraint on single vertices narrower than the mesh makes teeth. When a repair uncovers a new flaw, look for what the old one was hiding.
+
+## 2026-12-29 — #305: push gate under a minute
+- Time: one session.
+- Iterations: a merged (unity) build was tried and dropped, test files reuse helper names; a precompiled header was kept as an option.
+- What was done: `-O1` gate, parallel cases, optional precompiled header.
+- Where we got stuck / what was unexpected: two test files shared one scratch directory, and one relied on another case creating it.
+- Main takeaway in plain words: the tests were slow because they ran unoptimized in one thread, not because there were too many.

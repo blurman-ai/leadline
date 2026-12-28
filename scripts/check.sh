@@ -14,10 +14,10 @@ note() { printf '\n=== %s ===\n' "$1"; }
 
 scripts/lint.sh || FAIL=1        # format + cppcheck + lizard over entire tree
 scripts/archcheck_gate.sh || FAIL=1  # physical design: SF.*, Lakos.*, include case (#206)
-scripts/hooks/pre-push || FAIL=1 # build Debug + ctest
+scripts/hooks/pre-push || FAIL=1 # build (-O1, asserts) + ctest
 
 note "clang-tidy (warning-only, not a gate)"
-BUILD="$ROOT/build/debug"
+BUILD="$ROOT/build/check"
 if [ -f "$BUILD/compile_commands.json" ]; then
   clang-tidy -p "$BUILD" $(find src -name '*.cpp') 2>/dev/null \
     | grep -E "warning:|error:" || echo "clang-tidy: clean"

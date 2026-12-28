@@ -3,6 +3,25 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-29 — The push gate builds with -O1 and runs the cases in parallel (#305)
+
+**Problem.** The gate built `Debug` (`-O0 -g`) and ran 1009 cases in one process: 180 to 480 s of tests on the
+20-thread box, over 30 minutes on a two-core one. A gate that slow invites `--no-verify` (see 2026-06-23).
+
+**Decision (author asked for build plus tests within five minutes).**
+- `pre-push` builds in `build/check` with `-O1`. `NDEBUG` is not set, so asserts still run.
+- `ctest` runs `leadline_tests --jobs 0`: one process per hardware thread, each with a private working and
+  scratch directory. It fails if a case fails, a worker dies or any registered case did not finish.
+- `LEADLINE_PCH` (off by default) precompiles standard headers for the edit loop. Gates and CI build without it.
+
+**Evidence.** On the 20-thread box a cold build takes 28 s and all cases 15 s. Serial and parallel runs report the
+same result for all 1009 cases. The precompiled header cuts a cold build from 46 to 33 s.
+
+**What is lost.** The push gate no longer runs `-O0` code. The CI `Debug` lane still does, on manual dispatch.
+
+**Rollback condition.** Return `pre-push` to `Debug` if a defect reaches `master` that `-O0` catches and `-O1` does not,
+or if a case passes in parallel and fails serially.
+
 ## 2026-12-28 — The floor of a dredged lane does not reach past the charted lines; the bed is no crease (#303)
 
 **Decision.** Three changes in the default `tension` surface; no parameter and no new constant.

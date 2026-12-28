@@ -34,9 +34,13 @@
 ```sh
 cmake -B build/debug -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build/debug
-(cd build/debug && ctest --output-on-failure)
+(cd build/debug && ctest --output-on-failure)   # cases run in parallel; `leadline_tests` alone is serial
 ./build/debug/leadline --version
 ```
+
+For a quick edit loop build with `-DCMAKE_CXX_FLAGS_DEBUG=-O1 -DLEADLINE_PCH=ON`: same compile time as `-O0`,
+asserts on, much faster cases. `pre-push` uses `-O1` in `build/check` without the precompiled header, because
+that header hides a missing `#include`.
 
 Use LL_TEST in tests/*_test.cpp and commit small deterministic cases in tests/fixtures/.
 Keep bulk inputs in ignored data/ and document sources in [DATA_SOURCES.md](DATA_SOURCES.md).
