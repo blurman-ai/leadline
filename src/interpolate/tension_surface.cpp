@@ -2775,6 +2775,35 @@ void odtRelocateFreeVertices(CdtInput &io, int origN, const Quantizer &q, int it
   }
 }
 
+void odtRelocateBedAdjacentVertices(TensionOdtCache &cache, const Quantizer &q)
+{
+  CdtInput &io = cache.input;
+  std::vector<char> protectedNode(io.nodes.size(), 0);
+  std::fill(protectedNode.begin(), protectedNode.begin() + static_cast<std::ptrdiff_t>(cache.fixedNodes), 1);
+  const ConstrainedTriangulation ct = delaunayConstrained(io.nodes, io.constraints);
+  for (const ConstraintSegment &constraint : ct.constrained)
+  {
+    protectedNode[static_cast<std::size_t>(constraint.u)] = 1;
+    protectedNode[static_cast<std::size_t>(constraint.v)] = 1;
+  }
+  std::vector<char> movable(io.nodes.size(), 0);
+  for (const Triangle &t : ct.mesh.triangles)
+  {
+    if (cache.bedMeshNode[static_cast<std::size_t>(t.a)] == 0 &&
+        cache.bedMeshNode[static_cast<std::size_t>(t.b)] == 0 && cache.bedMeshNode[static_cast<std::size_t>(t.c)] == 0)
+      continue;
+    for (const int v : {t.a, t.b, t.c})
+    {
+      const std::size_t i = static_cast<std::size_t>(v);
+      if (protectedNode[i] == 0 && cache.bedMeshNode[i] == 0)
+      {
+        movable[i] = 1;
+      }
+    }
+  }
+  odtRelaxStep(io, movable, q);
+}
+
 std::optional<double> pcgRelativeResidual(double residualNorm, double rhsNorm)
 {
   if (!(rhsNorm > 0.0))
@@ -2867,6 +2896,10 @@ void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const Cha
   if (params.channelBeds)
   {
     const std::size_t seedEnd = insertChannelBeds(findChannelBeds(chart, baseTin, forms.channels), cache);
+    if (!cache.bedMeshNode.empty())
+    {
+      odtRelocateBedAdjacentVertices(cache, quantizerFromChart(chart));
+    }
     referToBeds(seedEnd, cache);
   }
 }
