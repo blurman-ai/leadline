@@ -306,7 +306,7 @@ bool isFlipEdge(const LimiterMesh &mesh, const std::vector<double> &depth, int f
         shared[n++] = va;
   if (n < 2)
     return false;
-  const auto e = std::minmax(shared[0], shared[1]);
+  const std::pair<int, int> e = std::minmax(shared[0], shared[1]); // values: minmax returns references
   return std::binary_search(mesh.levelEdges.begin(), mesh.levelEdges.end(), e) &&
          std::abs(depth[static_cast<std::size_t>(e.first)] - level) <= 1e-9 &&
          std::abs(depth[static_cast<std::size_t>(e.second)] - level) <= 1e-9;
