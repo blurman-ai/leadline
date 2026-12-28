@@ -156,8 +156,9 @@ struct TensionOdtCache
   // the solve like the closed-contour targets, never fixes a depth.
   std::vector<double> bedTarget;
   std::vector<double> bedMost;      // #262: deepest the soundings near that node allow; as long as bedTarget
+  std::vector<char> bedMeshNode;    // geometry nodes on a bed line, including places with no depth target
   std::vector<double> nodeSpacingM; // #288 M1/M2/Step 4: local chart-object spacing D(x) per node (world m)
-  int chartedConstraints = -1;      // #258: input.constraints of the chart, before those of beds; -1 without beds
+  int chartedConstraints = -1;      // constraints before bed edges: chart, restored isobaths and M3 splits
   int originalNodes = 0;            // of the chart, numbered first
   int fixedNodes = 0;               // those and the vertices put on charted lines after them (#301)
   int freeNodes = 0;
@@ -168,6 +169,9 @@ struct TensionOdtCache
 // stay fixed. Each pass reads one shared triangulation and accepts a move only inside the vertex star kernel
 // at an unoccupied grid point. Used by tension seeding and the #232 lab relocation test.
 void odtRelocateFreeVertices(CdtInput &io, int origN, const Quantizer &q, int iters);
+
+// One local ODT pass beside a channel bed. Chart nodes, hard-constraint vertices and bed nodes stay in place.
+void odtRelocateBedAdjacentVertices(TensionOdtCache &cache, const Quantizer &q);
 
 // Metres between soundings at every node of a mesh that begins with the nodes of the chart: the tension length is a
 // multiple of it (#288).

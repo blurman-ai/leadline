@@ -42,6 +42,7 @@ public:
       charted_.emplace_back(node(c.u), node(c.v));
     }
     index_.build(charted_);
+    cache.bedMeshNode.resize(cache.input.nodes.size(), 0);
     cache.bedTarget.resize(cache.input.nodes.size(), std::numeric_limits<double>::quiet_NaN());
     cache.bedMost.resize(cache.input.nodes.size(), std::numeric_limits<double>::quiet_NaN());
   }
@@ -76,6 +77,7 @@ private:
     if (known != nodeAt_.end())
     {
       const auto i = static_cast<std::size_t>(known->second);
+      cache_.bedMeshNode[i] = 1;
       if (known->second >= cache_.fixedNodes && std::isfinite(target))
       {
         cache_.bedTarget[i] = target; // a free node of the density field; a charted one keeps its depth
@@ -89,6 +91,7 @@ private:
     cache_.input.nodes.push_back(p);
     cache_.input.depth.push_back(std::isfinite(target) ? target : bed.charted[at]);
     cache_.input.wallNode.push_back(false);
+    cache_.bedMeshNode.push_back(1);
     cache_.bedTarget.push_back(target);
     cache_.bedMost.push_back(bed.most[at]);
     ++cache_.freeNodes;
