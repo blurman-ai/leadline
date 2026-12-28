@@ -1112,3 +1112,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: five loops that copied a pair, one false overflow alarm of g++ 13 and two cppcheck style notes.
 - Where we got stuck / what was unexpected: g++ 15 and cppcheck 2.19 on the box see none of these; the CI versions do.
 - Main takeaway in plain words: check with the versions CI uses, not with the newest ones.
+
+## 2026-12-29 — #259: restore the full film scope
+- Time: not measured; one documentation pass, no renders.
+- Recorded the author's scope correction: the film covers the whole project; the channel is one example.
+- Replaced the obsolete channel-first draft with coverage, visual-storytelling options and delivery checks.
+- Preserved cartographic research and sources; remaining task is a film-wide script/methods review.
