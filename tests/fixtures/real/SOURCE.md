@@ -36,3 +36,11 @@ Tiny committed clips of public data for offline real-ingest tests. Bulk tiles li
   linear piers.
 - **Date downloaded:** 2026-12-09.
 - **License:** NOAA ENC — **public domain**.
+
+## enc_us5lmoee_channel_sub.chart
+- **Source:** NOAA ENC cell **US5LMOEE** (Atchafalaya Bay), S-57.
+- **Service:** https://www.charts.noaa.gov/ENCs/US5LMOEE.zip
+- **Processing:** `tools/enc_to_chart.py`, then the window x 4400..7271, y 5000..8349 m of the local frame. Of the depth
+  areas only those dredged to one depth are kept, and no walls or land. For the ridge along a channel bed (#303).
+- **Date of the source chart file:** 2026-12-28.
+- **License:** NOAA ENC — **public domain**.

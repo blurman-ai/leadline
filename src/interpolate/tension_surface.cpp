@@ -790,19 +790,13 @@ bool clampToDepare(const std::optional<DepareRange> &area, double lo, double hi,
   {
     return false;
   }
-  // An area dredged to one depth: that is the least depth in it (S-57 DRVAL1), and nothing tells the greatest.
-  const bool exactFloor = area->zmax == area->zmin;
-  const double deepest = exactFloor ? std::numeric_limits<double>::infinity() : area->zmax;
-  if ((!exactFloor && area->zmin > hi) || deepest < lo)
-  {
-    return false;
-  }
-  // For a ranged area the contour and sounding evidence outranks the depth-area fill, so the two brackets
-  // must overlap. An exact dredged floor is not the deep end of such a range: it may lie past the contour
-  // bracket, which then gives way only as far as that charted least depth.
+  // The contour and sounding evidence outranks the depth-area fill, so the two brackets must overlap. For an area
+  // dredged to one depth that is the least depth in it (S-57 DRVAL1), and nothing tells the greatest. It is no evidence
+  // of a depth past the charted lines either (rule D4): there it would hold single vertices of the mesh down (#303).
+  const double deepest = area->zmax > area->zmin ? area->zmax : std::numeric_limits<double>::infinity();
   const double dLo = std::max(lo, area->zmin);
-  const double dHi = exactFloor ? std::max(dLo, std::min(hi, deepest)) : std::min(hi, deepest);
-  if (dLo > dHi || (z >= dLo && z <= dHi))
+  const double dHi = std::min(hi, deepest);
+  if (dLo >= dHi || (z >= dLo && z <= dHi))
   {
     return false;
   }

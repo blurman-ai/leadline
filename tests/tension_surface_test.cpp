@@ -123,7 +123,8 @@ LL_TEST(filter_redundant_depare_does_not_trust_restored_contour)
   CHECK(filterRedundantDepare(chart).size() == 2);
 }
 
-LL_TEST(tension_surface_exact_dredged_area_can_pass_the_contour_cap)
+// #303, rule D4: what an area was dredged to is no evidence of a depth that the charted lines around it deny.
+LL_TEST(tension_surface_dredged_area_does_not_pass_the_contour_cap)
 {
   const auto makeChart = [](bool exact)
   {
@@ -181,7 +182,7 @@ LL_TEST(tension_surface_exact_dredged_area_can_pass_the_contour_cap)
   const auto [rangedCount, rangedDeepest] = inside(ranged);
   REQUIRE(exactCount > 0);
   CHECK(rangedCount == exactCount);
-  CHECK(exactDeepest >= 6.0);
+  CHECK(exactDeepest < 5.0);
   CHECK(rangedDeepest < 5.0);
 }
 

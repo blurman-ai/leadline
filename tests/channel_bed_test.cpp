@@ -7,6 +7,7 @@
 #include <limits>
 #include <numeric>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -516,6 +517,34 @@ LL_TEST(channel_bed_is_not_held_up_by_a_depth_area_that_the_soundings_break)
     }
   }
   CHECK(onBed > 40);
+}
+
+// #303: the channel of US5LMOEE, 5.0 to 5.2 m by its soundings, with lanes dredged to 5.8 and 6 m beside them. The bed
+// went by the soundings and the vertices next to it by the lanes, up to 0.9 m deeper: a ridge with teeth.
+LL_TEST(channel_bed_is_no_ridge_between_the_vertices_of_dredged_lanes)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5lmoee_channel_sub.chart");
+  const SurfaceBuild built = surfaceOf(chart, true);
+  const auto computed = [&](int v)
+  { return v >= built.tensionStats.fixedNodes && built.bedNode[static_cast<std::size_t>(v)] == 0; };
+  const auto onBed = [&](int v) { return built.bedNode[static_cast<std::size_t>(v)] != 0; };
+  double worst = 0.0;
+  int count = 0;
+  for (std::size_t f = 0; f < built.tin.ct.mesh.triangles.size(); ++f)
+  {
+    const Triangle &t = built.tin.ct.mesh.triangles[f];
+    for (const auto &[a, b] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
+    {
+      if (!built.landMask[f] && (onBed(a) ? computed(b) : onBed(b) && computed(a)))
+      {
+        const double off = built.tin.depth[static_cast<std::size_t>(b)] - built.tin.depth[static_cast<std::size_t>(a)];
+        worst = std::max(worst, onBed(a) ? off : -off);
+        ++count;
+      }
+    }
+  }
+  CHECK(count > 40);
+  CHECK(worst < 0.1);
 }
 
 // #303: a computed line is no place for a crease: the vertices beside it lie at any distance, so the sides came out as
