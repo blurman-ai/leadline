@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <iterator>
 #include <limits>
+#include <numeric>
 #include <set>
 #include <utility>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "compartment_checks.h"
+#include "dcel.h"
 #include "densify.h"
 #include "geomorph/channel_bed.h"
 #include "geomorph/chart_forms.h"
@@ -20,6 +22,7 @@
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
 #include "interpolate/channel_bed_mesh.h"
+#include "interpolate/sample.h"
 #include "interpolate/tension_surface.h"
 #include "stage4.h"
 #include "test_harness.h"
@@ -513,6 +516,36 @@ LL_TEST(channel_bed_is_not_held_up_by_a_depth_area_that_the_soundings_break)
     }
   }
   CHECK(onBed > 40);
+}
+
+// #303: a computed line is no place for a crease: the vertices beside it lie at any distance, so the sides came out as
+// a row of teeth. The channel is the same all along, so at one offset from the middle there is one depth.
+LL_TEST(channel_bed_has_even_sides)
+{
+  SparseChart chart = straightChannel();
+  for (std::int64_t x = 200; x < kLength; x += 400)
+  {
+    chart.soundings.push_back({{x, 0}, 6.0});
+  }
+  const SurfaceBuild built = surfaceOf(chart, true);
+  const Dcel dcel = buildDcel(built.tin.ct);
+  std::vector<double> z;
+  for (std::int64_t x = 400; x <= 3600; x += 10)
+  {
+    for (const std::int64_t offset : {-kHalf / 3, kHalf / 3})
+    {
+      const Point p{x, offset};
+      const int face = locateFace(dcel, p, 0);
+      REQUIRE(face >= 0);
+      z.push_back(baryDepth(built.tin, face, p));
+    }
+  }
+  const double mean = std::accumulate(z.begin(), z.end(), 0.0) / static_cast<double>(z.size());
+  const double squares =
+      std::accumulate(z.begin(), z.end(), 0.0, [mean](double sum, double v) { return sum + (v - mean) * (v - mean); });
+  const double spread = std::sqrt(squares / static_cast<double>(z.size()));
+  std::printf("    a third of the way to the wall: %.3f m, spread %.3f m\n", mean, spread);
+  CHECK(spread < 0.15);
 }
 
 // #262: a free node beside the bed was held between the charted levels of the dam that the bed had cut.

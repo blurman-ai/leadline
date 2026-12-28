@@ -1737,12 +1737,6 @@ std::vector<bool> hingeMaskOf(const GeomorphCtx &gctx, TensionSurfaceResult &out
   const ContourHingeParams hinge{p.contourKinkHinges, p.contourHingeKinkRatio};
   std::vector<bool> mask = contourHingeMask(out.input, *gctx.baseTin, *gctx.q, hinge);
   out.stats.hingeReleasedVertices = countReleasedHinges(mask, out.input, out.stats.fixedNodes);
-  // #258: a bed with a depth is a breakline: the slope may change across it (Hutchinson 1989, stream lines). Without
-  // the hinge the spline overshoots between the bed and the walls.
-  for (std::size_t i = 0; gctx.bedTarget != nullptr && i < gctx.bedTarget->size(); ++i)
-  {
-    mask[i] = mask[i] || std::isfinite((*gctx.bedTarget)[i]);
-  }
   return mask;
 }
 
