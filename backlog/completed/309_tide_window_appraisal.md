@@ -5,7 +5,7 @@
 - Complexity: medium
 - Filed: 2026-12-29 (author)
 - Started: 2026-12-29
-- Closed: 2026-12-29; the gate image awaits the author's review
+- Closed: 2026-12-29; gate image and place accepted by the author the same day
 - Relates: #173 (route appraisal), #284 (confidence in Go), #259 (film scene), [the pain](../../docs/MARKET_PAIN_AND_USERS.md)
 
 ## Why

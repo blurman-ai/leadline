@@ -42,6 +42,16 @@ rises and the window opens.
 | 2:15–2:40 | The answer | The band resolved, a route found; with #309, the tide opens the window |
 | 2:40–2:50 | Close | Pull back; "C++, public data, code written with AI agents" |
 
+### The tide scene
+
+Place accepted by the author, 2026-12-29: Cooper River above Charleston, US5SC1LO, 32.9727 N 79.9175 W. Numbers, limits
+and commands: [#309](../completed/309_tide_window_appraisal.md); image `gates/309_tide_window.png`.
+
+- Draught 7.5 m, margin 1 m, not the 12.5 m of the hook. The band has no window in January 2027, the surface has 60.
+- For the shot: 1 January 2027, open 05:55 to 12:13 UTC, high water 1.36 m at 09:12.
+- The route is Caution: confidence at the deciding place is 0.09. Show it, and do not call the passage safe.
+- "Ships go here every day" is not checked for this place.
+
 ## Engine cut
 
 Robustness first, since that is what kernel teams lack.
