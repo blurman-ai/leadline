@@ -108,14 +108,15 @@ std::optional<Point> odtTargetForVertex(const std::vector<Point> &nodes, const s
   return wSum > 0.0 ? std::optional<Point>(q.toGrid(ax / wSum, ay / wSum)) : std::nullopt;
 }
 
-std::vector<std::vector<int>> freeVertexIncidence(const std::vector<Triangle> &tris, std::size_t nVerts, int origN)
+std::vector<std::vector<int>> freeVertexIncidence(const std::vector<Triangle> &tris, std::size_t nVerts,
+                                                  const std::vector<char> &movable)
 {
   std::vector<std::vector<int>> inc(nVerts);
   for (std::size_t f = 0; f < tris.size(); ++f)
   {
     for (int v : {tris[f].a, tris[f].b, tris[f].c})
     {
-      if (v >= origN)
+      if (movable[static_cast<std::size_t>(v)] != 0)
       {
         inc[static_cast<std::size_t>(v)].push_back(static_cast<int>(f));
       }
@@ -124,14 +125,14 @@ std::vector<std::vector<int>> freeVertexIncidence(const std::vector<Triangle> &t
   return inc;
 }
 
-void odtRelaxStep(CdtInput &io, int origN, const Quantizer &q)
+void odtRelaxStep(CdtInput &io, const std::vector<char> &movable, const Quantizer &q)
 {
   const ConstrainedTriangulation ct = delaunayConstrained(io.nodes, io.constraints);
-  const std::vector<std::vector<int>> inc = freeVertexIncidence(ct.mesh.triangles, io.nodes.size(), origN);
+  const std::vector<std::vector<int>> inc = freeVertexIncidence(ct.mesh.triangles, io.nodes.size(), movable);
   std::set<GridKey> taken = strip_detail::nodeKeySet(io.nodes);
-  for (std::size_t v = static_cast<std::size_t>(origN); v < io.nodes.size(); ++v)
+  for (std::size_t v = 0; v < io.nodes.size(); ++v)
   {
-    if (inc[v].size() < 3)
+    if (movable[v] == 0 || inc[v].size() < 3)
     {
       continue;
     }
@@ -2766,9 +2767,11 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
 
 void odtRelocateFreeVertices(CdtInput &io, int origN, const Quantizer &q, int iters)
 {
+  std::vector<char> movable(io.nodes.size(), 0);
+  std::fill(movable.begin() + static_cast<std::ptrdiff_t>(origN), movable.end(), 1);
   for (int it = 0; it < iters; ++it)
   {
-    odtRelaxStep(io, origN, q);
+    odtRelaxStep(io, movable, q);
   }
 }
 
