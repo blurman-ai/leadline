@@ -577,6 +577,57 @@ LL_TEST(channel_bed_has_even_sides)
   CHECK(spread < 0.15);
 }
 
+// #303: one channel in two pairs that meet at a corner of one wall. The wedge between their ends is of neither.
+LL_TEST(channel_bed_goes_on_from_one_pair_of_a_channel_to_the_next)
+{
+  SparseChart chart = straightChannel();
+  chart.soundings.push_back({{600, 0}, 6.0});
+  chart.soundings.push_back({{3400, 0}, 6.0});
+  const auto pairOf = [](std::int64_t lowFrom, std::int64_t lowTo, std::int64_t highFrom, std::int64_t highTo)
+  {
+    IsobathPair pair;
+    pair.level = kWall;
+    pair.channel = 0;
+    for (std::int64_t x = lowFrom; x <= lowTo; x += 40)
+    {
+      pair.ring.push_back({x, -kHalf});
+    }
+    pair.farEnd = pair.ring.size();
+    for (std::int64_t x = highTo; x >= highFrom; x -= 40)
+    {
+      pair.ring.push_back({x, kHalf});
+    }
+    return pair;
+  };
+  std::vector<IsobathPair> pairs = {pairOf(0, 1960, 0, 2000), pairOf(2080, kLength, 2000, kLength)};
+  pairs[0].onward = {1};
+  pairs[1].onward = {0};
+  const std::vector<ChannelBed> beds = findChannelBeds(chart, buildMeshFromChart(chart).tin, pairs);
+  std::set<std::int64_t> told;
+  for (const ChannelBed &bed : beds)
+  {
+    for (std::size_t i = 0; i < bed.line.size(); ++i)
+    {
+      const std::int64_t x = bed.line[i].x;
+      if (x >= 600 && x <= 3400)
+      {
+        CHECK(std::isfinite(bed.depth[i]) && std::abs(bed.depth[i] - 6.0) < 0.1);
+        told.insert(x);
+      }
+    }
+  }
+  REQUIRE(told.size() > 2);
+  std::int64_t widest = 0;
+  for (auto it = std::next(told.begin()); it != told.end(); ++it)
+  {
+    widest = std::max(widest, *it - *std::prev(it));
+  }
+  std::printf("    widest gap in the bed: %lld\n", static_cast<long long>(widest));
+  CHECK(*told.begin() < 700);
+  CHECK(*told.rbegin() > 3300);
+  CHECK(widest <= kHalf);
+}
+
 // #262: a free node beside the bed was held between the charted levels of the dam that the bed had cut.
 LL_TEST(channel_bed_frees_the_nodes_beside_it_from_the_levels_of_the_dam)
 {

@@ -94,6 +94,34 @@ Joint jointOf(const ChannelMiddle &line, const ChannelMiddle &other)
   return best;
 }
 
+// The ends of two pairs that meet need not be one section: the water in the wedge between them is of neither (#303).
+// The line goes on through it to the other one, in steps of at most a quarter of the width.
+void leadTo(const ChannelMiddle &other, ChannelMiddle &line)
+{
+  const Joint j = jointOf(line, other);
+  const double width = j.atStart ? line.width.front() : line.width.back();
+  if (j.gap == 0.0 || j.gap > width)
+  {
+    return;
+  }
+  const Point from = j.atStart ? line.at.front() : line.at.back();
+  const Point to = j.toStart ? other.at.front() : other.at.back();
+  const int steps = static_cast<int>(std::ceil(4.0 * j.gap / width));
+  for (int i = 1; i <= steps; ++i)
+  {
+    const double t = static_cast<double>(i) / steps;
+    const Point p{from.x + std::llround(t * static_cast<double>(to.x - from.x)),
+                  from.y + std::llround(t * static_cast<double>(to.y - from.y))};
+    line.at.insert(j.atStart ? line.at.begin() : line.at.end(), p);
+    line.width.insert(j.atStart ? line.width.begin() : line.width.end(), width);
+  }
+  line.along.assign(1, 0.0);
+  for (std::size_t i = 1; i < line.at.size(); ++i)
+  {
+    line.along.push_back(line.along.back() + apart(line.at[i - 1], line.at[i]));
+  }
+}
+
 // Where the channel goes on in another pair of its level, a place next to the joint still lies between two readings
 // (#303). Those of the other pair get places before the start of this line or past its end.
 void addOnward(const std::vector<Reading> &readings, const ChannelMiddle &other, const ChannelMiddle &line,
@@ -447,11 +475,19 @@ std::vector<Onward> onwardOf(const std::vector<IsobathPair> &pairs, const Isobat
   return out;
 }
 
-// The soundings that tell the depth along the line, those of the pairs where the channel goes on too.
+// The soundings that tell the depth along the line, those of the pairs where the channel goes on too. The line is led
+// to the lines of these pairs.
 std::vector<Reading> readingsWithOnward(const SparseChart &chart, const std::vector<IsobathPair> &pairs,
-                                        const IsobathPair &pair, const ChannelMiddle &line)
+                                        const IsobathPair &pair, ChannelMiddle &line)
 {
   const std::vector<Onward> onward = onwardOf(pairs, pair);
+  for (const Onward &next : onward)
+  {
+    if (next.pair > &pair) // one of the two lines closes the wedge
+    {
+      leadTo(next.line, line);
+    }
+  }
   std::vector<Reading> readings = readingsOf(chart, pair, line.at);
   for (const Onward &next : onward)
   {
@@ -465,7 +501,7 @@ std::vector<Reading> readingsWithOnward(const SparseChart &chart, const std::vec
 std::vector<ChannelBed> bedsIn(const SparseChart &chart, const std::vector<IsobathPair> &pairs, const IsobathPair &pair,
                                ChartedFaces &faces)
 {
-  const ChannelMiddle line = channelMiddle(pair);
+  ChannelMiddle line = channelMiddle(pair);
   if (line.at.size() < 2)
   {
     return {};
