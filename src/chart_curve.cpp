@@ -261,7 +261,7 @@ bool hitsObstacle(const Hash &h, const Point &p, const Point &q)
 bool soundingInLens(const Hash &h, const std::vector<Point> &ring)
 {
   Point lo = ring.front();
-  Point hi = ring.front();
+  Point hi = lo;
   for (const Point &p : ring)
   {
     lo = Point{std::min(lo.x, p.x), std::min(lo.y, p.y)};

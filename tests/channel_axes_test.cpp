@@ -289,7 +289,7 @@ LL_TEST(channel_axes_golden_synthetic)
 {
   std::string out;
   for (const bool channel : {true, false})
-    for (const auto [xEnd, xStart] : {std::pair{1500.0, -1e9}, std::pair{1200.0, 600.0}})
+    for (const auto &[xEnd, xStart] : {std::pair{1500.0, -1e9}, std::pair{1200.0, 600.0}})
     {
       ChartSources src;
       const AnalysisGrid g = makeGrid(channel, xEnd, xStart, src);

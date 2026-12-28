@@ -122,7 +122,7 @@ RingAxis::RingAxis(const IsobathPair &pair, const DeepestAcross &deepest)
   const std::set<Side> banks(mesh_.edges.begin(), mesh_.edges.end());
   for (const int t : waterTriangles(pair, mesh_))
   {
-    for (const Side s : sidesOf(t))
+    for (const Side &s : sidesOf(t))
     {
       if (banks.count(s) == 0)
       {
@@ -239,7 +239,7 @@ std::vector<std::pair<Side, int>> RingAxis::treeFrom(Side mouth, int triangle) c
   for (std::size_t i = 0; i < found.size(); ++i)
   {
     const auto [from, t] = found[i];
-    for (const Side s : sidesOf(t))
+    for (const Side &s : sidesOf(t))
     {
       const int next = s == from ? -1 : beyond(s, t);
       if (next >= 0 && seen.insert(next).second)
@@ -260,7 +260,7 @@ Arm RingAxis::armFrom(Side mouth, int triangle) const
   {
     const Side from = f->first;
     out.length[from] = 0.0;
-    for (const Side s : sidesOf(f->second))
+    for (const Side &s : sidesOf(f->second))
     {
       if (s == from || out.length.count(s) == 0)
       {
@@ -305,7 +305,7 @@ Course RingAxis::toFar(std::size_t from) const
 void RingAxis::addFork(int triangle, Side mouth, std::vector<Fork> &found) const
 {
   std::vector<std::size_t> chords;
-  for (const Side s : sidesOf(triangle))
+  for (const Side &s : sidesOf(triangle))
   {
     if (const auto p = place_.find(s); p != place_.end())
     {

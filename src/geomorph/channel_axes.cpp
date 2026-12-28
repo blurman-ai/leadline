@@ -913,7 +913,7 @@ void buildSndGrid(const std::vector<std::array<double, 3>> &snd, const GridGeo &
   if (n < 2)
     return kInf;
   // bucket grid for nearest neighbour
-  double xmin = kInf, ymin = kInf, xmax = -kInf, ymax = -kInf;
+  double xmin = kInf, ymin = kInf, xmax = -kInf, ymax = xmax;
   for (const auto &s : snd)
     xmin = std::min(xmin, s[0]), xmax = std::max(xmax, s[0]), ymin = std::min(ymin, s[1]), ymax = std::max(ymax, s[1]);
   const double area = std::max((xmax - xmin) * (ymax - ymin), 1.0);

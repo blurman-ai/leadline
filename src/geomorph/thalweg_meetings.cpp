@@ -75,7 +75,8 @@ bool endAtMeeting(std::vector<ThalwegLine> &lines, int which, int other)
       const auto k = static_cast<std::ptrdiff_t>(j);
       joined.line.insert(joined.line.begin() + k, *at);
       joined.width.insert(joined.width.begin() + k, std::min(joined.width[j - 1], joined.width[j]));
-      joined.source.insert(joined.source.begin() + k, joined.source[j - 1]);
+      // With a count: g++ 13 -O3 takes the insertion of one value for an overflow.
+      joined.source.insert(joined.source.begin() + k, 1, joined.source[j - 1]);
       cutAfter(line, i, *at);
       line.joins = other;
       line.rank = ThalwegRank::Branch;

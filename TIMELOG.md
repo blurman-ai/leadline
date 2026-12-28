@@ -1106,3 +1106,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Time: under an hour.
 - What was done: 19 warnings fixed in the code, none switched off; results do not change.
 - Main takeaway in plain words: the `-Werror` lane had been failing unseen, because CI runs only by hand.
+
+## 2026-12-29 — #308: the CI lanes that failed
+- Time: under an hour of work, plus the CI run.
+- What was done: five loops that copied a pair, one false overflow alarm of g++ 13 and two cppcheck style notes.
+- Where we got stuck / what was unexpected: g++ 15 and cppcheck 2.19 on the box see none of these; the CI versions do.
+- Main takeaway in plain words: check with the versions CI uses, not with the newest ones.
