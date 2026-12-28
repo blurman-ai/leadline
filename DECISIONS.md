@@ -3,6 +3,38 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-28 — The floor of a dredged lane does not reach past the charted lines; the bed is no crease (#303)
+
+**Decision.** Three changes in the default `tension` surface; no parameter and no new constant.
+1. The floor of an area dredged to one depth holds a computed vertex only within the bracket of the charted lines and soundings
+   around it. This takes back `1873449b` (#259, 2026-12-27), which let it pass the bracket.
+2. A channel bed reads the soundings of the pairs in which its channel goes on, and its line is led through the wedge between two
+   pairs, if the wedge is no longer than the channel is wide.
+3. The surface runs round over a bed. The crease of #258 on the bed is gone.
+
+**Why.** On US5LMOEE the dredged lanes (5.8 to 6.1 m) are narrower than the mesh is wide, and the soundings between them say 5.0 to
+5.2 m. The bed went by the soundings and single vertices next to it by the lanes: a ridge with teeth, up to 0.90 m. Rule D4 says that
+DRGARE is no evidence of a depth. Without the floor a false shelf of 3.60 m showed for 1.8 km, which the floor had covered: that is
+change 2. A crease on a computed line, with vertices at uneven distances beside it, is a row of teeth: change 3.
+
+**Measured.** US5LMOEE, 0.6 / 9: vertices beside the target bed more than 0.2 m deeper than it 12 -> 0; corners of computed isobaths
+without a charted cause over 30 / 45 / 60 / 90 degrees 296/207/159/109 -> 173/123/89/50. Other charts and the hold-out:
+`backlog/completed/303_*`.
+
+**Between soundings the bed is a little shallower.** On a synthetic curved channel with 6.0 m soundings every 400 m its mean is 5.61 m
+(before 5.87); on US5LMOEE the mean bed is 0.04 m shallower. The author, 2026-12-28: this is right. The bottom there is not known, and
+an error to the shallow side is better than one to the deep side.
+
+**Tried and not taken.** No floor of dredged areas at all: the berth at a quay comes out at 5.3 to 7.7 m where it is dredged to 10 m
+(`tension_surface_p4_harbour_quay_wall_berth`). A bound on the vertices beside the bed by the bed: 14 -> 12 bad vertices only.
+
+**Question to the author.** D4 taken by its word would drop the floor at quays too. It stays there within the bracket. Is that right?
+
+**Public source.** IHO S-57 Object Catalogue (DRGARE, DRVAL1: the least depth in the area). M. F. Hutchinson (1989), *J. Hydrology*
+106:211-232 has the crease on stream lines; it is what is taken back. No new method.
+
+**Rollback condition.** A bed that sags below what the soundings beside it allow, or a berth that comes out shallower than before.
+
 ## 2026-12-27 — A long side of an isobath gets vertices beside fine cells (#301)
 
 **Decision.** The mesh may put a vertex in the middle of a side of a charted isobath, if the side is longer than two of the cells that

@@ -3,7 +3,7 @@
 The author requested integration of the local repair, scenario and remaining work into master.
 Merge `90cf6883` brings commits `37c4d442`, `b21eab5f`, `9154691e`, `edd1efa5` into master.
 The repair removes the measured bed-adjacent sliver. It does not close the remaining surface defects:
-[task #303](../../backlog/new/303_channel_surface_remaining_folds.md) stays queued for a stronger model, not Luna.
+[task #303](../../backlog/completed/303_channel_surface_remaining_folds.md) was done on 2026-12-28.
 No final film or global smoothness approval is implied by this integration.
 
 ## Saved packages

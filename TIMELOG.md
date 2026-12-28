@@ -1080,3 +1080,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Materials: archived and byte-checked 216 later review files, including the scenario, camera scripts and diagnostic replay.
 - Limit: the measured sliver repair is integrated; remaining surface defects stay open in #303.
 - Hold-out: no new frozen corpus result is available; the limitation in DECISIONS remains in force.
+
+## 2026-12-28 — #303: remaining folds of the channel surface
+- Time: one session.
+- Iterations: three causes found one behind the other; two repairs tried and dropped.
+- What was done: a dredged floor no longer passes the charted lines; the bed reads the next pair of its channel and crosses the wedge between them; no crease on the bed.
+- Where we got stuck / what was unexpected: the ridge came from a commit of the day before, and that commit had covered a false shelf of 1.8 km. A synthetic scene did not show the ridge; only a crop of the real chart did.
+- Main takeaway in plain words: a constraint on single vertices narrower than the mesh makes teeth. When a repair uncovers a new flaw, look for what the old one was hiding.
