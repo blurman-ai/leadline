@@ -168,6 +168,8 @@ add_library(leadline_product
   src/validate/sounding_spikes.cpp
   src/routing/passability.cpp
   src/routing/route.cpp
+  src/routing/tide_curve.cpp
+  src/routing/tide_window.cpp
   src/validate/holdout.cpp
   src/validate/line_deviation.cpp
   src/debug/probe.cpp
