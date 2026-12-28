@@ -4698,3 +4698,40 @@ triangulation, and turned by a right angle it may get another one.
 Schumaker & Speleers (2010) for keeping bounds; Ruppert (1995) and Shewchuk (2002) for the mesh; Mücke, Saias & Zhu (1999) and Morton (1966) for its order; IHO S-57 for DRVAL1.
 
 **Rollback condition.** `--tension-no-curved` gives the flat faces back.
+
+## 2026-12-28 — One ODT relocation after channel-bed insertion (#259)
+
+**Decision.** Keep one constrained ODT relocation pass after channel-bed insertion and before the normal
+bed reference and depth solve. The pass moves only non-bed, non-fixed vertices in bed-adjacent triangles.
+All vertices of the actual constrained-edge pieces remain fixed, including computed vertices where an
+original chart/restored-isobath/M3 segment was split. The bed line stays in place and the regular solve
+and depth clamps still determine computed depths. This is a correction to the default `channelBeds=true`
+execution path: it changes no parameter default, but may change free-node XY and the resulting depths.
+
+**Rules touched.** M1 (remove the measured long-thin cell), D1 (preserve original chart nodes), D2 (do not
+pin computed depth), C1/C2 (keep the channel bed and its topology), and J3/J5 (repair the visible worst
+smoothness breach before judging depth accuracy). The focused production-path and constraint regressions
+are in `tests/channel_bed_test.cpp`.
+
+**Measured result.** On the matched US5LMOEE 0.6/9 replay, the selected display-face gradient magnitude
+fell from 0.7228 to 0.0363 m/m and the old seam's normal turn fell from 35.758 degrees to effectively
+zero. The chosen spike disappears in the matched frame. Same-XY cross-section samples 20 m to either
+side changed by +0.608 m and −0.257 m, respectively; those are substantive local effects, not a claim of
+improved depth accuracy. Four off-channel control samples changed by 0 to 0.0011 m. Residual channel
+facets remain. Reproducible geometry, hashes, parameters, controls and frame are recorded in
+`data/demo259/luna_surface_diagnosis_v1/SURFACE_FIX_REPORT.md` and `replay_provenance_0p6_9.json`.
+
+**Hold-out status.** No new frozen #161/#167 corpus result is claimed for this local repair. J5 says the
+hold-out does not block a change that removes an established smoothness breach; this decision is not a
+promotion of a new surface method or a depth-accuracy claim. A corpus hold-out is still required before
+any broader promotion. The existing #262 gate and its earlier reports measure previous code and are not
+presented as evidence for this revision.
+
+**Rollback condition.** Revert the post-bed pass if a same-parameter replay restores the selected wedge,
+if any original or hard-constrained vertex moves, or if C1/C2 invariants fail. Before promoting any
+broader surface behavior, run the frozen #167 hold-out on the candidate and compare against the product
+before this change under its published shape and guard rules.
+
+**Public source.** ODT vertex smoothing uses the existing citation in the 2026-12-06 `tension_surface`
+decision: Chen, L. & Xu, J. (2004), “Optimal Delaunay Triangulations,” *Journal of Computational
+Mathematics*, 22(2):299–308. No new method or source is introduced.

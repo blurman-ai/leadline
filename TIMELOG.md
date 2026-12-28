@@ -1052,3 +1052,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: joined aligned source-supported axis fragments over finite uncharted gaps, but not through a charted shallow sounding or isobath.
 - Where we got stuck / what was unexpected: the old bridge looked only for missing depth, while both dams were finite plateaus of the interpolated surface. The visible eastward bend was not evidence either: it lay in the unsupported open-end fringe and corrupted the end tangent.
 - Main takeaway in plain words: when joining evidence, measure from evidence. A finite interpolated depth is not chart evidence, but a charted shallow depth across the gap is a barrier.
+
+## 2026-12-28 — #259: free-node sliver beside an inserted channel bed
+- Time: one session
+- Iterations: one local ODT repair, one chart replay, one matched render
+- What was done: after bed insertion, computed non-bed neighbours in the bed-node star receive one constrained ODT relocation; a regression records the measured 0.595 m sliver and checks that the local altitude grows by more than 10×.
+- Where we got stuck / what was unexpected: one visible crease was real mesh geometry, but removing it did not remove the other facets in the channel.
+- Main takeaway in plain words: after adding a constrained line, recheck the free vertices beside it before solving depths; leave the bed and chart nodes where they are.
