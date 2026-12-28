@@ -35,3 +35,11 @@ Preferred review composition and highlight scripts: `channel_front_view_v1/`.
 
 The original README describes the earlier pause at v4. This document supersedes its current-status section.
 The next work is #303 surface diagnosis and repair, followed by visual review before further film rendering.
+
+## Integration checks
+
+Full-tree lint, architecture checks and surface-rule checks passed on the merged source.
+Debug suite: 1,006 tests, zero failures; all three CTest targets passed in both the integration run
+and the mandatory push hook (390.20 s and 402.58 s total respectively).
+The optional all-source clang-tidy scan was stopped after about one minute; no complete result is claimed.
+No new frozen corpus hold-out was run; its outstanding status remains explicit in DECISIONS and #303.
