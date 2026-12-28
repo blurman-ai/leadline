@@ -10,6 +10,7 @@
 
 #include "densify.h"
 #include "params/provenance.h"
+#include "routing/passability_types.h"
 
 namespace leadline::params
 {
@@ -25,7 +26,8 @@ enum class ParamGroup : std::uint8_t
 {
   Densify,
   Scheduler,
-  Tension
+  Tension,
+  Route // read by `leadline route` only; no part of SurfaceParams
 };
 
 // One generation knob. Ranges are validation limits; the optional ui_* fields are the narrower,
@@ -53,6 +55,9 @@ struct ParamSpec
 };
 
 [[nodiscard]] const std::vector<ParamSpec> &schema();
+// #309: numeric controls of `leadline route`, kept apart because they are not parameters of the surface.
+[[nodiscard]] const std::vector<ParamSpec> &routeSchema();
+[[nodiscard]] bool routeParamsInRange(const routing::PassabilityParams &params);
 [[nodiscard]] const ParamSpec *findParam(ParamGroup group, std::string_view key);
 [[nodiscard]] const ParamSpec *findCliParam(const std::string &flag, bool &negated);
 [[nodiscard]] std::string_view groupName(ParamGroup group);

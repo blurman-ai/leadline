@@ -126,6 +126,20 @@ const std::vector<ParamSpec> kSchema = {
      offsetof(TensionSurfaceParams, depareClamp), 0.0, 1.0, false, 0.0, 0.0, 0.0, 0},
 };
 
+const std::vector<ParamSpec> kRouteSchema = {
+    {"draftM", "--draft", "", "m", "draught of the vessel", "pianc-121-2014", "", ParamType::Double, ParamGroup::Route,
+     offsetof(routing::PassabilityParams, draftM), 0.0, 12000.0, false, 0.0, 0.0, 0.0, 0},
+    {"ukcMarginM", "--ukc", "", "m", "under-keel margin; squat, waves and currents belong in it", "pianc-121-2014", "",
+     ParamType::Double, ParamGroup::Route, offsetof(routing::PassabilityParams, ukcMarginM), 0.0, 12000.0, false, 0.0,
+     0.0, 0.0, 0},
+    {"lowConfCutoff", "--low-conf", "", "x", "confidence below which a passable face is Caution and not Go",
+     "project:173", "", ParamType::Double, ParamGroup::Route, offsetof(routing::PassabilityParams, lowConfCutoff), 1e-9,
+     1.0, false, 0.0, 0.0, 0.0, 0},
+    {"waterLevelM", "--water-level", "", "m", "height of the water above chart datum, negative below it",
+     "admiralty-safety-depth", "", ParamType::Double, ParamGroup::Route,
+     offsetof(routing::PassabilityParams, waterLevelM), -20.0, 20.0, false, 0.0, 0.0, 0.0, 0},
+};
+
 void *groupBase(SurfaceParams &params, ParamGroup group)
 {
   switch (group)
@@ -136,6 +150,8 @@ void *groupBase(SurfaceParams &params, ParamGroup group)
     return &params.scheduler;
   case ParamGroup::Tension:
     return &params.tension;
+  case ParamGroup::Route:
+    break;
   }
   return nullptr;
 }
@@ -145,6 +161,7 @@ const void *defaultGroupBase(ParamGroup group)
   static const DensifyParams densify;
   static const SchedulerParams scheduler;
   static const TensionSurfaceParams tension;
+  static const routing::PassabilityParams route;
   switch (group)
   {
   case ParamGroup::Densify:
@@ -153,6 +170,8 @@ const void *defaultGroupBase(ParamGroup group)
     return &scheduler;
   case ParamGroup::Tension:
     return &tension;
+  case ParamGroup::Route:
+    return &route;
   }
   return nullptr;
 }
@@ -615,7 +634,7 @@ void writeGroupJson(std::ostream &out, ParamGroup group)
   writeEscaped(out, groupName(group));
   out << ":[";
   bool first = true;
-  for (const ParamSpec &spec : schema())
+  for (const ParamSpec &spec : group == ParamGroup::Route ? kRouteSchema : schema())
   {
     if (spec.group != group)
       continue;
@@ -649,6 +668,14 @@ void applyJsonScalar(void *base, const ParamSpec &spec, const JsonValue &value)
 } // namespace
 
 const std::vector<ParamSpec> &schema() { return kSchema; }
+
+const std::vector<ParamSpec> &routeSchema() { return kRouteSchema; }
+
+bool routeParamsInRange(const routing::PassabilityParams &params)
+{
+  return std::all_of(kRouteSchema.begin(), kRouteSchema.end(),
+                     [&params](const ParamSpec &spec) { return inRange(readNumber(&params, spec), spec); });
+}
 
 const ParamSpec *findParam(ParamGroup group, std::string_view key)
 {
@@ -689,6 +716,8 @@ std::string_view groupName(ParamGroup group)
     return "scheduler";
   case ParamGroup::Tension:
     return "tension";
+  case ParamGroup::Route:
+    return "route";
   }
   return "unknown";
 }
@@ -795,7 +824,13 @@ void writeSchemaJson(std::ostream &out)
   writeGroupJson(out, ParamGroup::Scheduler);
   out << ',';
   writeGroupJson(out, ParamGroup::Tension);
-  out << "}}";
+  // Outside "groups": clients send every group there back as parameters of the surface.
+  out << "},\"commands\":{";
+  writeGroupJson(out, ParamGroup::Route);
+  out << R"(},"command_inputs":{"route":[)"
+      << R"({"cli":"--tide","type":"file","requires":"--chart-datum","meaning":"tide curve: UTC time and height"},)"
+      << R"({"cli":"--chart-datum","type":"string","requires":"--tide",)"
+      << R"("meaning":"sounding datum of the chart; a curve on another datum is refused"}]}})";
 }
 
 std::string canonicalParamsJson(const DensifyParams &params)

@@ -233,6 +233,7 @@ add_executable(leadline
   src/cli/viewer_export_chart.cpp
   src/cli/gallery_export.cpp
   src/cli/route.cpp
+  src/cli/route_tide.cpp
   src/cli/export_cmd.cpp
   src/cli/report.cpp
   src/cli/tin_export.cpp
@@ -675,6 +676,7 @@ add_executable(leadline_tests
   tests/product_e2e_test.cpp
   tests/routing_test.cpp
   tests/route_cli_test.cpp
+  tests/tide_window_test.cpp
   tests/product_export_test.cpp
   tests/report_cli_test.cpp
   tests/service_worker_test.cpp
@@ -683,6 +685,7 @@ add_executable(leadline_tests
   src/cli/display_mesh.cpp
   src/cli/viewer_export.cpp
   src/cli/route.cpp
+  src/cli/route_tide.cpp
   src/cli/export_cmd.cpp
   src/cli/report.cpp
 )

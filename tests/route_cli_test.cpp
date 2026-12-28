@@ -134,4 +134,13 @@ LL_TEST(route_cli_flags_reject_bad_input)
   CHECK(!parseArgs({"--from", "1", "2", "--to", "3", "4", "--low-conf", "1.5"}, o));
   CHECK(!parseArgs({"--from", "1", "2", "--to", "3", "4", "--draft", "-1"}, o));
   CHECK(!parseArgs({"--from", "nan", "2", "--to", "3", "4"}, o));
+  CHECK(!parseArgs({"--from", "1", "2", "--to", "3", "4", "--water-level", "nan"}, o));
+  CHECK(!parseArgs({"--from", "1", "2", "--to", "3", "4", "--water-level", "21"}, o));
+  CHECK(!parseArgs({"--from", "1", "2", "--to", "3", "4", "--tide", "a.tide"}, o)); // no --chart-datum
+  leadline::cli::RouteOptions tide;
+  REQUIRE(parseArgs(
+      {"--from", "1", "2", "--to", "3", "4", "--water-level", "-0.5", "--tide", "a", "--chart-datum", "MLLW"}, tide));
+  CHECK(tide.passability.waterLevelM == -0.5);
+  CHECK(tide.tidePath == "a");
+  CHECK(tide.chartDatum == "MLLW");
 }

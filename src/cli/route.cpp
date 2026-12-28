@@ -8,7 +8,7 @@
 #include <iomanip>
 #include <limits>
 #include <ostream>
-#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -16,7 +16,9 @@
 #include "chart_reader.h"
 #include "cli/cli_util.h"
 #include "cli/commands.h"
+#include "cli/route_tide.h"
 #include "io_util.h"
+#include "params/param_schema.h"
 #include "routing/passability.h"
 #include "routing/route.h"
 #include "tin_face.h"
@@ -25,18 +27,6 @@ namespace leadline::cli
 {
 namespace
 {
-
-constexpr const char *kModeNames[] = {"raw", "naive", "advisory"};
-
-const char *modeName(routing::AppraisalMode mode) { return kModeNames[static_cast<int>(mode)]; }
-
-// Fixed-precision JSON/CSV number. Negative zero is normalised so a re-run is byte-identical.
-std::string num(double v, int precision = 6)
-{
-  std::ostringstream s;
-  s << std::fixed << std::setprecision(precision) << (v == 0.0 ? 0.0 : v);
-  return s.str();
-}
 
 struct WorldBox
 {
@@ -173,6 +163,7 @@ void writeSummaryHeader(std::ostream &out, const SparseChart &chart, const Route
   out << "\"params\":{\"from\":[" << num(options.fromX) << ',' << num(options.fromY) << "],\"to\":[" << num(options.toX)
       << ',' << num(options.toY) << "],\"draft_m\":" << num(options.passability.draftM)
       << ",\"ukc_margin_m\":" << num(options.passability.ukcMarginM)
+      << ",\"water_level_m\":" << num(options.passability.waterLevelM)
       << ",\"low_confidence_cutoff\":" << num(options.passability.lowConfCutoff)
       << ",\"caution_penalty\":" << num(options.planner.cautionPenalty) << "},\n";
   out << "\"chart_bbox\":[" << num(box.minX) << ',' << num(box.minY) << ',' << num(box.maxX) << ',' << num(box.maxY)
@@ -235,7 +226,8 @@ bool parsePair(char **argv, int &i, double &a, double &b)
 void printUsage()
 {
   std::fprintf(stderr, "route: usage: route <chart> <outdir> --from <x0> <y0> --to <x1> <y1> [--draft 12.5] "
-                       "[--ukc 1.0] [--low-conf 0.55]\n");
+                       "[--ukc 1.0] [--low-conf 0.55]\n"
+                       "       [--water-level 0.0] [--tide <curve> --chart-datum <name>]\n");
 }
 
 } // namespace
@@ -246,36 +238,40 @@ struct RouteFlags
   bool haveTo = false;
 };
 
+// One-value options; false when `arg` is none of them or its value is malformed.
+bool parseValue(const std::string &arg, const char *value, RouteOptions &options)
+{
+  if (arg == "--draft")
+    return parseDouble(value, options.passability.draftM);
+  if (arg == "--ukc")
+    return parseDouble(value, options.passability.ukcMarginM);
+  if (arg == "--low-conf")
+    return parseDouble(value, options.passability.lowConfCutoff);
+  if (arg == "--water-level")
+    return parseDouble(value, options.passability.waterLevelM);
+  std::string *text = arg == "--tide" ? &options.tidePath : arg == "--chart-datum" ? &options.chartDatum : nullptr;
+  if (text == nullptr)
+    return false;
+  *text = value;
+  return !text->empty();
+}
+
 bool parseOption(int &i, int argc, char **argv, RouteOptions &options, RouteFlags &flags)
 {
   const std::string arg = argv[i];
-  bool ok = false;
   if (arg == "--from" && i + 2 < argc)
-  {
-    ok = parsePair(argv, i, options.fromX, options.fromY);
-    flags.haveFrom = ok;
-  }
-  else if (arg == "--to" && i + 2 < argc)
-  {
-    ok = parsePair(argv, i, options.toX, options.toY);
-    flags.haveTo = ok;
-  }
-  else if (arg == "--draft" && i + 1 < argc)
-    ok = parseDouble(argv[++i], options.passability.draftM);
-  else if (arg == "--ukc" && i + 1 < argc)
-    ok = parseDouble(argv[++i], options.passability.ukcMarginM);
-  else if (arg == "--low-conf" && i + 1 < argc)
-    ok = parseDouble(argv[++i], options.passability.lowConfCutoff);
-  return ok;
+    return flags.haveFrom = parsePair(argv, i, options.fromX, options.fromY);
+  if (arg == "--to" && i + 2 < argc)
+    return flags.haveTo = parsePair(argv, i, options.toX, options.toY);
+  return i + 1 < argc && parseValue(arg, argv[++i], options);
 }
 
 bool routeOptionsValid(const RouteOptions &options, const RouteFlags &flags)
 {
-  const routing::PassabilityParams &p = options.passability;
   const bool finite = std::isfinite(options.fromX) && std::isfinite(options.fromY) && std::isfinite(options.toX) &&
-                      std::isfinite(options.toY) && std::isfinite(p.draftM) && std::isfinite(p.ukcMarginM);
-  return flags.haveFrom && flags.haveTo && finite && p.draftM >= 0.0 && p.ukcMarginM >= 0.0 && p.lowConfCutoff > 0.0 &&
-         p.lowConfCutoff <= 1.0;
+                      std::isfinite(options.toY);
+  return flags.haveFrom && flags.haveTo && finite && params::routeParamsInRange(options.passability) &&
+         options.tidePath.empty() == options.chartDatum.empty();
 }
 
 bool parseRouteArgs(int argc, char **argv, RouteOptions &options)
@@ -287,7 +283,8 @@ bool parseRouteArgs(int argc, char **argv, RouteOptions &options)
   return routeOptionsValid(options, flags);
 }
 
-int runRoute(const SparseChart &chart, const std::string &outDir, const RouteOptions &options)
+int runRoute(const SparseChart &chart, const std::string &outDir, const RouteOptions &options,
+             const routing::TideCurve *tide)
 {
   makeDirs(outDir);
   const routing::RouteRequest request{options.fromX, options.fromY, options.toX, options.toY};
@@ -308,6 +305,8 @@ int runRoute(const SparseChart &chart, const std::string &outDir, const RouteOpt
   }
   if (!writeSummaryFile(outDir + "/route_summary.json", chart, options, fields, routes))
     return 3;
+  if (tide != nullptr && !writeTideWindows(outDir + "/tide_windows.json", *tide, options, fields))
+    return 3;
   for (int m = 0; m < 3; ++m)
     std::printf("route: %s %s\n", modeName(static_cast<routing::AppraisalMode>(m)),
                 routes[static_cast<std::size_t>(m)].found ? "found" : "not found");
@@ -327,7 +326,18 @@ int cmdRoute(int argc, char **argv)
     printUsage();
     return 2;
   }
-  return runRoute(readChart(argv[2]), argv[3], options);
+  if (options.tidePath.empty())
+    return runRoute(readChart(argv[2]), argv[3], options);
+  try
+  {
+    const routing::TideCurve tide = loadTide(options);
+    return runRoute(readChart(argv[2]), argv[3], options, &tide);
+  }
+  catch (const std::invalid_argument &refusal)
+  {
+    std::fprintf(stderr, "route: %s\n", refusal.what());
+    return 2;
+  }
 }
 
 } // namespace leadline::cli

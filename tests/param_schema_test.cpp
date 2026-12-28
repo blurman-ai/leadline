@@ -66,6 +66,22 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   CHECK(!provenance.gitDescribe.empty());
 }
 
+LL_TEST(param_schema_names_the_route_controls_apart_from_the_surface)
+{
+  std::ostringstream out;
+  leadline::params::writeSchemaJson(out);
+  const leadline::params::JsonValue root = leadline::params::parseJson(out.str());
+  CHECK(root.object.at("groups").object.count("route") == 0); // clients send every group as surface parameters
+  const std::vector<leadline::params::JsonValue> &route = root.object.at("commands").object.at("route").array;
+  REQUIRE(route.size() == 4);
+  CHECK(route[3].object.at("cli").string == "--water-level");
+  CHECK(route[3].object.at("default").number == 0.0);
+  const std::vector<leadline::params::JsonValue> &inputs = root.object.at("command_inputs").object.at("route").array;
+  REQUIRE(inputs.size() == 2);
+  CHECK(inputs[0].object.at("cli").string == "--tide");
+  CHECK(inputs[1].object.at("cli").string == "--chart-datum");
+}
+
 LL_TEST(canonical_params_hash_covers_tension_height_solve)
 {
   // Canonical heights come from the tension solve (#191): a tension parameter must change its provenance.
