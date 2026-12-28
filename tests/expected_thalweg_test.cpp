@@ -505,8 +505,11 @@ LL_TEST(thalweg_does_not_climb_over_a_shoal_on_its_way_into_a_channel)
   REQUIRE(net.lines().size() == 1);
   const Point from{2000, middleAt(2000) + 56};
   const auto to = net.from(from, kBank, kBank, kBank);
-  CHECK(!to ||
-        !runsInside({ThalwegLine{ThalwegRank::Main, {from, net.at(*to)}, {}, {}, -1}}, chart.contours.back().segments));
+  if (to)
+  {
+    const std::vector<ThalwegLine> way{ThalwegLine{ThalwegRank::Main, {from, net.at(*to)}, {}, {}, -1}};
+    CHECK(!runsInside(way, chart.contours.back().segments));
+  }
   CHECK(!charted.descends(from, {2000, middleAt(2000)}, kBank)); // over the shoal: 7 m twice
   CHECK(charted.descends(from, {2000, shoal.y + 4}, kBank));
   CHECK(!charted.descends(from, {2000, shoal.y + 4}, 7.0));

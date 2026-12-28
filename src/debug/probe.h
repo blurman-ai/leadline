@@ -54,7 +54,7 @@ struct Primitive
   std::string color;
   std::string label;
   double size = 0;
-  SegmentConfidence confidence;
+  SegmentConfidence confidence{};
 };
 
 // One NAMED surface = one layer (085: code adds named entities, they are the layers).

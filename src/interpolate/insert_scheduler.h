@@ -193,7 +193,7 @@ struct EvidenceSource
   std::function<Proposal(const LiveCdt &tin, int face, const CandidateGate &gate)> propose;
   // Optional mesh-global poll (used by tools/wrinkle_lab.cpp forced mode). The scheduler calls it
   // before each pop; the returned candidate owns any live face and replaces a queued candidate on it.
-  std::function<std::optional<InsertCandidate>(const LiveCdt &tin, const CandidateGate &gate)> poll;
+  std::function<std::optional<InsertCandidate>(const LiveCdt &tin, const CandidateGate &gate)> poll{};
 };
 
 enum class AuditEvent : std::uint8_t

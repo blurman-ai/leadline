@@ -1626,10 +1626,10 @@ struct SndAxis
   const Src &S;
   double tolZ;
   std::array<double, 3> coef{};
-  Field resGrid, resS;
+  Field resGrid{}, resS{};
   double mSnd = 0.0;
-  Poly rs;
-  std::vector<double> tx, ty, widths;
+  Poly rs{};
+  std::vector<double> tx{}, ty{}, widths{};
 };
 
 [[nodiscard]] bool sndResiduals(SndAxis &A)

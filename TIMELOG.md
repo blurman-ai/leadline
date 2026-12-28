@@ -1101,3 +1101,8 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: seven modules moved to `leadline_lab`, three shared functions split out, a g++ 13 build error fixed.
 - Where we got stuck / what was unexpected: the compute service was missing from the first measurement.
 - Main takeaway in plain words: before calling code unused, check it against every program we ship.
+
+## 2026-12-29 — #307: no g++ warnings
+- Time: under an hour.
+- What was done: 19 warnings fixed in the code, none switched off; results do not change.
+- Main takeaway in plain words: the `-Werror` lane had been failing unseen, because CI runs only by hand.

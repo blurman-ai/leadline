@@ -966,7 +966,7 @@ LL_TEST(local_relax_qp_slope_corridor_cap_bounds_target_projection)
   LocalRelaxer relaxOff(off, q, brackets, originals, &ctx);
   for (const int seed : freeOff)
   {
-    relaxOff.relax(seed, pOff);
+    (void)relaxOff.relax(seed, pOff);
   }
 
   LocalRelaxParams pOn = pOff;
@@ -974,7 +974,7 @@ LL_TEST(local_relax_qp_slope_corridor_cap_bounds_target_projection)
   LocalRelaxer relaxOn(on, q, brackets, originals, &ctx);
   for (const int seed : freeOn)
   {
-    relaxOn.relax(seed, pOn);
+    (void)relaxOn.relax(seed, pOn);
   }
 
   REQUIRE(freeOff.size() == freeOn.size());

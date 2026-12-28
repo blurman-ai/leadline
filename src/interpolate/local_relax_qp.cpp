@@ -851,7 +851,7 @@ bool cotanRowLinearPrecise(const LiveCdt &mesh, const Quantizer &q, const std::v
 
 // --- Step 3: Spatially varying tension length L_t(v) + flat-sounding attenuation -----------------
 
-double fallbackBaseLt(const LocalRelaxChartContext *ctx, const LocalRelaxParams &params)
+double fallbackBaseLt(const LocalRelaxChartContext *ctx)
 {
   const double hMed = (ctx != nullptr && ctx->medianEdgeM > 0.0) ? ctx->medianEdgeM : 100.0;
   return kDefaultTensionScale * hMed;
@@ -881,7 +881,7 @@ double averagedNeighbourBaseLt(const LiveCdt &mesh, int v, const LocalRelaxParam
 
 double computeBaseLt(const LiveCdt &mesh, int v, const LocalRelaxParams &params, LocalRelaxChartContext *ctx)
 {
-  const double fallback = fallbackBaseLt(ctx, params);
+  const double fallback = fallbackBaseLt(ctx);
   if (ctx == nullptr)
   {
     return fallback;

@@ -165,16 +165,6 @@ ChannelBed joined(const std::vector<ChannelBed> &beds)
   return out;
 }
 
-double shallowestOnBed(const ChannelBed &bed)
-{
-  double least = 1e9;
-  for (const double z : bed.depth)
-  {
-    least = std::isfinite(z) ? std::min(least, z) : least;
-  }
-  return least;
-}
-
 double deepestOnBed(const ChannelBed &bed)
 {
   double most = -1e9;
