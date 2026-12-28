@@ -1,13 +1,16 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <set>
 #include <utility>
 #include <vector>
 
 #include "cdt.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "compartment_checks.h"
 #include "densify.h"
@@ -91,6 +94,26 @@ SurfaceBuild surfaceOf(const SparseChart &chart, bool beds)
   return buildSurface(chart, surface::SurfaceMethod::Tension, params);
 }
 
+SparseChart scaledChannel(SparseChart chart, std::int64_t factor)
+{
+  for (Contour &contour : chart.contours)
+  {
+    for (Segment &segment : contour.segments)
+    {
+      segment.a.x *= factor;
+      segment.a.y *= factor;
+      segment.b.x *= factor;
+      segment.b.y *= factor;
+    }
+  }
+  for (Sounding &sounding : chart.soundings)
+  {
+    sounding.pos.x *= factor;
+    sounding.pos.y *= factor;
+  }
+  return chart;
+}
+
 // Triangle edges from one 2 m isobath to the other. The two that close the open ends of the channel do not count.
 std::size_t wallToWall(const SurfaceBuild &surface)
 {
@@ -157,6 +180,30 @@ double deepestOnBed(const ChannelBed &bed)
   }
   return most;
 }
+
+double altitudeAcrossBedEdge(const CdtInput &input, const Triangulation &mesh, int bedA, int bedB)
+{
+  double best = std::numeric_limits<double>::infinity();
+  for (const Triangle &t : mesh.triangles)
+  {
+    const std::array<int, 3> ids = {t.a, t.b, t.c};
+    if (std::find(ids.begin(), ids.end(), bedA) == ids.end() || std::find(ids.begin(), ids.end(), bedB) == ids.end())
+    {
+      continue;
+    }
+    const Point a = input.nodes[static_cast<std::size_t>(t.a)];
+    const Point b = input.nodes[static_cast<std::size_t>(t.b)];
+    const Point c = input.nodes[static_cast<std::size_t>(t.c)];
+    const double ab = std::hypot(static_cast<double>(a.x - b.x), static_cast<double>(a.y - b.y));
+    const double bc = std::hypot(static_cast<double>(b.x - c.x), static_cast<double>(b.y - c.y));
+    const double ca = std::hypot(static_cast<double>(c.x - a.x), static_cast<double>(c.y - a.y));
+    const double twiceArea = std::abs(static_cast<double>((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)));
+    best = std::min(best, twiceArea / std::max({ab, bc, ca}));
+  }
+  return best / 1000.0;
+}
+
+Point scaledPoint(double x, double y) { return {std::llround(1000.0 * x), std::llround(1000.0 * y)}; }
 
 std::vector<Point> box(std::int64_t x0, std::int64_t x1, std::int64_t y0, std::int64_t y1)
 {
@@ -347,6 +394,98 @@ LL_TEST(channel_bed_keeps_edges_from_joining_the_walls_of_the_product_surface)
   CHECK(drift.maxX == 0.0);
   CHECK(drift.maxY == 0.0);
   CHECK(drift.maxZ == 0.0);
+}
+
+LL_TEST(channel_bed_local_relaxation_removes_the_long_thin_face_without_moving_the_bed)
+{
+  // Face 50205's A–B–C sliver; scale the same dimensionless fixture to catch metre-specific thresholds.
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1000.0;
+  for (const std::int64_t factor : {1, 2})
+  {
+    const Point support = scaledPoint(5873.986667 * factor, 5958.539799 * factor);
+    const Point nearby = scaledPoint(5909.760093 * factor, 5893.860135 * factor);
+    const Point bedA = scaledPoint(5893.360639 * factor, 5885.983775 * factor);
+    const Point bedB = scaledPoint(5945.301995 * factor, 5908.871167 * factor);
+    TensionOdtCache cache;
+    cache.input.nodes = {support, nearby};
+    cache.input.depth = {5.8, 5.8};
+    cache.input.wallNode = {false, false};
+    cache.fixedNodes = 0;
+    cache.originalNodes = 0;
+    cache.freeNodes = 2;
+    const ChannelBed bed{{bedA, bedB}, {5.1, 5.1}, {5.8, 5.8}, {5.8, 5.8}};
+    insertChannelBeds({bed}, cache);
+    cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
+    const double before = altitudeAcrossBedEdge(cache.input, cache.ct.mesh, 2, 3);
+    const double bedEdge =
+        std::hypot(static_cast<double>(bedB.x - bedA.x), static_cast<double>(bedB.y - bedA.y)) / chart.scaleX;
+    CHECK(before / bedEdge < 0.02);
+
+    const std::vector<Point> bedPositions = {cache.input.nodes[2], cache.input.nodes[3]};
+    const std::vector<double> depths = cache.input.depth;
+    odtRelocateBedAdjacentVertices(cache, quantizerFromChart(chart));
+    cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
+    const double after = altitudeAcrossBedEdge(cache.input, cache.ct.mesh, 2, 3);
+
+    CHECK(after / bedEdge > 10.0 * (before / bedEdge));
+    CHECK(cache.input.nodes[2] == bedPositions[0]);
+    CHECK(cache.input.nodes[3] == bedPositions[1]);
+    CHECK(cache.input.nodes[1] != nearby);
+    CHECK(cache.input.depth == depths);
+    CHECK(cache.bedMeshNode[2] == 1);
+    CHECK(cache.bedMeshNode[3] == 1);
+  }
+}
+
+LL_TEST(channel_bed_relocation_keeps_computed_vertices_on_non_bed_constraints)
+{
+  TensionOdtCache cache;
+  cache.input.nodes = {{0, 0}, {5, 0}, {10, 0}, {7, 5}, {3, -8}};
+  cache.input.depth = {2.0, 3.0, 4.0, 5.0, 6.0};
+  cache.input.wallNode = {false, false, false, false, false};
+  cache.input.constraints = {{0, 2, false}};
+  cache.fixedNodes = 0;
+  cache.originalNodes = 0;
+  cache.freeNodes = 5;
+  cache.chartedConstraints = 1;
+  cache.bedMeshNode = {0, 0, 0, 1, 0};
+  const ConstrainedTriangulation before = delaunayConstrained(cache.input.nodes, cache.input.constraints);
+  CHECK(std::any_of(before.constrained.begin(), before.constrained.end(),
+                    [](const ConstraintSegment &edge) { return edge.u == 1 || edge.v == 1; }));
+
+  const Point constrainedNode = cache.input.nodes[1];
+  CdtInput unconstrained = cache.input;
+  const Quantizer q{1.0, 1.0, 0.0, 0.0};
+  odtRelocateFreeVertices(unconstrained, 0, q, 1);
+  CHECK(unconstrained.nodes[1] != constrainedNode);
+  odtRelocateBedAdjacentVertices(cache, q);
+  CHECK(cache.input.nodes[1] == constrainedNode);
+}
+
+LL_TEST(channel_bed_relocation_runs_through_the_production_surface_build)
+{
+  for (const std::int64_t factor : {1, 2})
+  {
+    const SparseChart chart = scaledChannel(channelWithBed(6.0), factor);
+    const SurfaceBuild off = surfaceOf(chart, false);
+    const SurfaceBuild on = surfaceOf(chart, true);
+    CHECK(on.originalNodeCount == off.originalNodeCount);
+    CHECK(on.bedNode.size() == on.tin.ct.mesh.vertices.size());
+
+    bool movedFreeNode = false;
+    const std::size_t shared = std::min(off.tin.ct.mesh.vertices.size(), on.tin.ct.mesh.vertices.size());
+    for (std::size_t i = static_cast<std::size_t>(on.originalNodeCount); i < shared; ++i)
+    {
+      movedFreeNode = movedFreeNode || off.tin.ct.mesh.vertices[i] != on.tin.ct.mesh.vertices[i];
+    }
+    CHECK(movedFreeNode);
+
+    const OriginalsDrift drift = originalNodeDrift(on, chart);
+    CHECK(drift.maxX == 0.0);
+    CHECK(drift.maxY == 0.0);
+    CHECK(drift.maxZ == 0.0);
+  }
 }
 
 // #262: the depth area says 2 to 5 m, the soundings inside it say 10.
