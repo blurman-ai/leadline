@@ -37,6 +37,9 @@ option(LEADLINE_BUILD_LABS "Build experimental lab and gate executables" OFF)
 
 # Scoped profiler (src/profile/profiler.h): measures wall-clock, diagnostic only,
 # does not affect pipeline output. Off by default → LL_PROFILE_* macros become no-op.
+# Off by default: a precompiled header hides a missing #include, so the gates build without it (#305).
+option(LEADLINE_PCH "Precompile standard headers for a faster edit loop" OFF)
+
 option(LEADLINE_PROFILE "Enable LL_PROFILE scoped timing instrumentation (diagnostic only)" OFF)
 if(LEADLINE_PROFILE)
   add_compile_definitions(LL_PROFILE)
@@ -686,6 +689,14 @@ target_compile_definitions(leadline_tests PRIVATE
   LEADLINE_TEST_SCRATCH_DIR="${CMAKE_BINARY_DIR}/test_scratch")
 target_link_libraries(leadline_tests PRIVATE leadline_lab)
 add_test(NAME leadline_tests COMMAND leadline_tests --jobs 0)
+
+if(LEADLINE_PCH)
+  foreach(target leadline_product leadline_lab leadline leadline_tests)
+    target_precompile_headers(${target} PRIVATE
+      <algorithm> <array> <cmath> <cstdint> <cstdio> <fstream> <functional> <limits> <map> <memory>
+      <numeric> <optional> <set> <sstream> <string> <tuple> <utility> <vector>)
+  endforeach()
+endif()
 
 find_program(PYTHON3_EXECUTABLE python3)
 if(PYTHON3_EXECUTABLE)
