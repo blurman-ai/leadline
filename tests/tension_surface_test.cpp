@@ -15,14 +15,18 @@
 #include "chart_reader.h"
 #include "dcel.h"
 #include "densify.h"
+#include "export/quay_skin.h"
 #include "export/tension_recompute.h"
 #include "geomorph/chart_forms.h"
 #include "interpolate/chart_object_mesh.h"
+#include "interpolate/curved_tin.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "interpolate/tension_surface.h"
 #include "land_mask.h"
 #include "predicates.h"
+#include "routing/passability.h"
+#include "routing/route.h"
 #include "test_harness.h"
 #include "tin_build.h"
 #include "validate/geometry_check.h"
@@ -327,7 +331,7 @@ LL_TEST(tension_surface_p4_harbour_quay_wall_berth)
   // Synthetic harbour berth: quay wall at y=0 separates shallow back (0 m) from dredged berth (12 m) & outer (15 m).
   SparseChart chart;
   chart.scaleX = chart.scaleY = 1.0;
-  chart.walls.push_back(Wall{{{0, 0}, {100, 0}, {200, 0}, {300, 0}, {400, 0}}});
+  chart.walls.push_back(Wall{{{0, 0}, {100, 0}, {200, 0}, {300, 0}, {400, 0}}, WallType::Quay});
   chart.contours.push_back(Contour{
       0.0,
       {{{0, -100}, {100, -100}}, {{100, -100}, {200, -100}}, {{200, -100}, {300, -100}}, {{300, -100}, {400, -100}}}});
@@ -337,8 +341,8 @@ LL_TEST(tension_surface_p4_harbour_quay_wall_berth)
   chart.soundings.push_back(Sounding{{200, 20}, 12.0});
   chart.soundings.push_back(Sounding{{300, 20}, 12.0});
   chart.soundings.push_back(Sounding{{200, -50}, 0.0});
-  chart.depare.push_back(
-      DeparePolygon{12.0, 12.0, {{{0, 0}, {400, 0}}, {{400, 0}, {400, 80}}, {{400, 80}, {0, 80}}, {{0, 80}, {0, 0}}}});
+  chart.depare.push_back(DeparePolygon{
+      12.0, 12.0, {{{0, 0}, {400, 0}}, {{400, 0}, {400, 80}}, {{400, 80}, {0, 80}}, {{0, 80}, {0, 0}}}, true});
 
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
@@ -369,6 +373,14 @@ LL_TEST(tension_surface_p4_harbour_quay_wall_berth)
   }
   CHECK(berthNodes > 0);
   CHECK(minBerthZ >= 10.0);
+  int relaxedFeet = 0;
+  for (std::size_t i = 0; i < r.tin.quayFeet.size(); ++i)
+    if (inferredQuayFoot(r.tin.quayFeet[i]))
+    {
+      CHECK(i >= static_cast<std::size_t>(r.stats.fixedNodes));
+      ++relaxedFeet;
+    }
+  CHECK(relaxedFeet > 0);
   const Dcel mesh = buildDcel(r.tin.ct);
   for (const int offset : {2, 6, 10})
   {
@@ -379,6 +391,94 @@ LL_TEST(tension_surface_p4_harbour_quay_wall_berth)
     std::printf("    berth at %d m: %.3f m\n", offset, depth);
     CHECK(depth >= 12.0 - 1e-9);
   }
+}
+
+namespace
+{
+
+SparseChart twoSidedQuay(bool knownSouth)
+{
+  SparseChart chart;
+  chart.walls.push_back({{{0, 0}, {100, 0}, {200, 0}}, WallType::Quay, 4.0});
+  chart.contours.push_back({12.0, {{{0, 80}, {200, 80}}}});
+  chart.contours.push_back({7.0, {{{0, -80}, {200, -80}}}});
+  chart.depare.push_back(
+      {12.0, 12.0, {{{0, 0}, {200, 0}}, {{200, 0}, {200, 80}}, {{200, 80}, {0, 80}}, {{0, 80}, {0, 0}}}, true});
+  if (knownSouth)
+    chart.depare.push_back(
+        {7.0, 7.0, {{{0, -80}, {200, -80}}, {{200, -80}, {200, 0}}, {{200, 0}, {0, 0}}, {{0, 0}, {0, -80}}}, true});
+  return chart;
+}
+
+std::optional<double> atSurface(const TinField &tin, Point p) { return sampleDepth(tin, buildDcel(tin.ct), p, 0); }
+
+} // namespace
+
+LL_TEST(tension_surface_two_sided_quay_is_a_route_barrier)
+{
+  const SparseChart chart = twoSidedQuay(true);
+  routing::PassabilityParams vessel;
+  vessel.draftM = 1.0;
+  const auto field = routing::appraiseChart(chart, routing::AppraisalMode::Advisory, vessel);
+  const auto north = atSurface(field.tin, {50, 2});
+  const auto south = atSurface(field.tin, {50, -2});
+  REQUIRE(north && south);
+  CHECK(std::abs(*north - 12.0) < 1e-6);
+  CHECK(std::abs(*south - 7.0) < 1e-6);
+
+  int wetSides = 0;
+  for (const QuayPanel &side : field.tin.quayPanels)
+  {
+    CHECK(side.topDepth == -4.0);
+    CHECK(field.faces[side.face].water);
+    CHECK(field.faces[side.face].status == routing::PassabilityStatus::Caution);
+    ++wetSides;
+  }
+  CHECK(wetSides == 4);
+  const auto path = routing::planRoute(field, {}, {50.0, 2.0, 50.0, -2.0});
+  CHECK(!path.found);
+}
+
+LL_TEST(tension_surface_quay_keeps_charted_contacts_and_masks_unknown_depth)
+{
+  SparseChart chart = twoSidedQuay(false);
+  chart.soundings.push_back({{100, 0}, 6.0});
+  chart.contours.push_back({5.0, {{{0, 0}, {0, 60}}}});
+  const SurfaceBuild built = buildSurface(chart, surface::kDefaultSurfaceMethod, SurfaceParams{});
+  CHECK(!atSurface(built.tin, {150, -2}));
+  CHECK(atSurface(built.tin, {50, 2}).has_value());
+  CHECK(originalNodeDrift(built, chart).maxZ == 0.0);
+  const auto pinned = [&](Point point, double depth)
+  {
+    int used = 0;
+    for (const QuayPanel &side : built.tin.quayPanels)
+      for (int v : {side.a, side.b})
+        if (built.tin.ct.mesh.vertices[v] == point)
+        {
+          CHECK(built.tin.depth[v] == depth);
+          CHECK(built.tin.quayFeet[v] == QuayFoot::Charted);
+          ++used;
+        }
+    CHECK(used > 0);
+  };
+  pinned({100, 0}, 6.0);
+  pinned({0, 0}, 5.0);
+
+  TinField skin = drawTin(built.tin, {.undrawn = &built.landMask}).tin;
+  addQuaySkin(skin);
+  CHECK(std::count(skin.quayFeet.begin(), skin.quayFeet.end(), QuayFoot::Unknown) == 0);
+  int vertical = 0;
+  for (const Triangle &t : skin.ct.mesh.triangles)
+  {
+    const auto &vertices = skin.ct.mesh.vertices;
+    if (orient2d(vertices[t.a], vertices[t.b], vertices[t.c]) == 0)
+    {
+      CHECK(vertices[t.a].y == 0 && vertices[t.b].y == 0 && vertices[t.c].y == 0);
+      CHECK(std::min({skin.depth[t.a], skin.depth[t.b], skin.depth[t.c]}) == -4.0);
+      ++vertical;
+    }
+  }
+  CHECK(vertical > 0);
 }
 
 LL_TEST(tension_surface_p5_p6_p7_opt_in_geomorph_guidance)

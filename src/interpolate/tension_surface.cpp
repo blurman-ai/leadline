@@ -2982,6 +2982,37 @@ CdtInput withoutSlopedLines(CdtInput in)
   return in;
 }
 
+void splitQuays(const TinField &base, const SparseChart &chart, TensionOdtCache &cache)
+{
+  const int fixed = cache.fixedNodes;
+  cache.initTin = splitQuaySeam(cache.initTin, QuayDepths(chart, base), landFaceMask(cache.initTin, chart), fixed);
+  if (cache.initTin.quayFeet.empty())
+    return;
+  const auto &feet = cache.initTin.quayFeet;
+  const int relaxed = static_cast<int>(std::count_if(feet.begin(), feet.end(), inferredQuayFoot));
+  const int added = static_cast<int>(feet.size() - cache.input.depth.size()) - relaxed;
+  cache.ct = cache.initTin.ct;
+  cache.input.nodes = cache.ct.mesh.vertices;
+  cache.input.depth = cache.initTin.depth;
+  cache.input.constraints = cache.ct.constrained;
+  cache.input.wallNode.insert(cache.input.wallNode.begin() + fixed, added, true);
+  cache.input.wallNode.resize(feet.size(), true);
+  const auto insertAtSeam = [fixed, added, relaxed](auto &values, auto empty)
+  {
+    if (!values.empty())
+    {
+      values.insert(values.begin() + fixed, added, empty);
+      values.resize(values.size() + relaxed, empty);
+    }
+  };
+  insertAtSeam(cache.bedTarget, std::numeric_limits<double>::quiet_NaN());
+  insertAtSeam(cache.bedMost, std::numeric_limits<double>::quiet_NaN());
+  insertAtSeam(cache.bedMeshNode, char{0});
+  cache.fixedNodes += added;
+  cache.wallNodes += added + relaxed;
+  cache.freeNodes += relaxed;
+}
+
 } // namespace
 
 std::vector<double> soundingSpacingAt(const TinField &baseTin, const SparseChart &chart, const CdtInput &mesh)
@@ -3028,6 +3059,7 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &char
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
   forgetBedEdges(cache);
   cache.initTin = buildTinField(cache.ct, cache.input.depth);
+  splitQuays(baseTin, chart, cache);
   cache.nodeSpacingM = spacingAtNodes(baseTin, spacing, cache.input);
   return cache;
 }
