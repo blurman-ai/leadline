@@ -43,5 +43,45 @@ void removeUnknownFaces(TinField &tin)
   triangles = std::move(visible);
 }
 
+std::vector<int> removeUnknown(TinField &tin)
+{
+  removeUnknownFaces(tin);
+  std::vector<int> remap(tin.depth.size(), -1);
+  tin.quayFeet.resize(tin.depth.size(), QuayFoot::None);
+  int kept = 0;
+  for (int v = 0; v < static_cast<int>(tin.depth.size()); ++v)
+  {
+    if (tin.quayFeet[v] == QuayFoot::Unknown)
+      continue;
+    remap[v] = kept;
+    tin.quayFeet[kept] = tin.quayFeet[v];
+    if (!tin.limited.empty())
+      tin.limited[kept] = tin.limited[v];
+    tin.depth[kept] = tin.depth[v];
+    tin.ct.mesh.vertices[kept++] = tin.ct.mesh.vertices[v];
+  }
+  if (!tin.limited.empty())
+    tin.limited.resize(kept);
+  tin.quayFeet.resize(kept);
+  tin.depth.resize(kept);
+  tin.ct.mesh.vertices.resize(kept);
+  for (Triangle &t : tin.ct.mesh.triangles)
+    t = {remap[t.a], remap[t.b], remap[t.c]};
+  return remap;
+}
+
 } // namespace
+
+void addQuaySkin(TinField &tin)
+{
+  if (tin.quayPanels.empty())
+    return;
+  const std::vector<int> remap = removeUnknown(tin);
+  tin.ct.constrained.clear(); // display mesh has no planar traversal contract
+  for (const QuayPanel &panel : tin.quayPanels)
+    if (remap[panel.a] >= 0 && remap[panel.b] >= 0)
+      appendPanel(tin, {remap[panel.a], remap[panel.b], panel.topDepth, panel.face});
+  tin.quayPanels.clear();
+}
+
 } // namespace leadline
