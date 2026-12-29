@@ -65,5 +65,56 @@ struct Fan
   std::optional<double> depth;
 };
 
+void offer(Fan &fan, QuayFoot kind, std::optional<double> depth)
+{
+  const auto rank = [](QuayFoot source)
+  {
+    switch (source)
+    {
+    case QuayFoot::Charted:
+      return 3;
+    case QuayFoot::Dredged:
+      return 2;
+    case QuayFoot::Inferred:
+      return 1;
+    default:
+      return 0;
+    }
+  };
+  if (!fan.depth || rank(kind) > rank(fan.kind) || (kind == fan.kind && depth && *depth < *fan.depth))
+  {
+    fan.kind = kind;
+    fan.depth = depth;
+  }
+}
+
+std::map<int, Fan> quayFans(const Dcel &dcel, const QuayDepths &depths, const Tops &tops, const std::vector<int> &roots,
+                            const std::vector<bool> &land)
+{
+  std::map<int, Fan> fans;
+  for (const auto &[i, top] : tops)
+  {
+    const HalfEdge &e = dcel.halfEdges[i];
+    const Point a = dcel.vertices[e.origin];
+    const Point b = dcel.vertices[halfEdgeDest(dcel, i)];
+    for (int corner : {i, e.next})
+    {
+      const int v = dcel.halfEdges[corner].origin;
+      Fan &fan = fans.try_emplace(roots[corner], Fan{v, -1, QuayFoot::None, std::nullopt}).first->second;
+      if (land[e.face])
+        offer(fan, QuayFoot::None, top);
+      else if (const auto z = depths.charted(dcel.vertices[v]))
+        offer(fan, QuayFoot::Charted, z);
+      else if (const auto z = depths.dredged(a, b))
+        offer(fan, QuayFoot::Dredged, z);
+      else if (const auto z = depths.foot(a, b, dcel.vertices[v]))
+        offer(fan, QuayFoot::Inferred, z);
+      else
+        offer(fan, QuayFoot::Unknown, std::nullopt);
+    }
+  }
+  return fans;
+}
+
 } // namespace
 } // namespace leadline
