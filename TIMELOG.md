@@ -1126,3 +1126,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Where we got stuck / what was unexpected: at Tongass Narrows the chart lets a ship round the other side of the island,
   so the blocked band meant nothing. A new group in `params --json` would have broken the web client.
 - Main takeaway in plain words: the surface finds the window, but its confidence there is low, and the output says so.
+
+## 2026-12-29 — #259: isolated film stills for visual review
+- Time: one short session; iterations: CLI replay, contour-distance control, fixed-crop review.
+- The legacy density flag had no effect. The mesh still uses two values of the spacing control in the library.
+- The quay section reproduced the unresolved ramp in #264. #231 is a display experiment using the curve library.
+- Real-chart contour comparisons, crop coordinates and limits are in [the gallery](gates/259_navigation_cut/GALLERY.md).
