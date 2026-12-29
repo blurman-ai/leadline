@@ -509,9 +509,30 @@ std::vector<bool> quayVertices(const TinField &tin, const SparseChart &chart)
   return out;
 }
 
+bool unknownQuaySide(const TinField &tin, const QuayPanel &panel)
+{
+  return tin.quayFeet[panel.a] == QuayFoot::Unknown || tin.quayFeet[panel.b] == QuayFoot::Unknown;
+}
+
+bool unknownQuayFace(const TinField &tin, int face)
+{
+  if (tin.quayFeet.empty())
+    return false;
+  const Triangle &t = tin.ct.mesh.triangles[face];
+  const auto unknown = [&](int i)
+  { return i < static_cast<int>(tin.quayFeet.size()) && tin.quayFeet[i] == QuayFoot::Unknown; };
+  return unknown(t.a) || unknown(t.b) || unknown(t.c);
+}
+
 std::vector<bool> unsolvedFaceMask(const TinField &tin, const SparseChart &chart)
 {
   std::vector<bool> mask = landFaceMask(tin, chart);
+  if (!tin.quayFeet.empty())
+  {
+    for (int f = 0; f < static_cast<int>(mask.size()); ++f)
+      mask[f] = mask[f] || unknownQuayFace(tin, f);
+    return mask;
+  }
   const std::vector<bool> quay = quayVertices(tin, chart);
   for (std::size_t f = 0; f < mask.size(); ++f)
   {

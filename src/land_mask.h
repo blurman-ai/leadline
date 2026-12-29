@@ -67,8 +67,11 @@ private:
 // By vertex: on a quay, where the triangulation holds the height of its top and not a depth.
 [[nodiscard]] std::vector<bool> quayVertices(const TinField &tin, const SparseChart &chart);
 
-// true = the surface is not solved on the face: land, or a corner on a quay. All other water that touches the shore is
-// water like any other (#288): the shoreline is a charted line at its own depth.
+// True if a split quay has a corner with no depth evidence.
+[[nodiscard]] bool unknownQuaySide(const TinField &tin, const QuayPanel &panel);
+[[nodiscard]] bool unknownQuayFace(const TinField &tin, int face);
+
+// Land and unknown quay faces are outside the depth model. Unsplit comparison TINs keep the legacy quay mask.
 [[nodiscard]] std::vector<bool> unsolvedFaceMask(const TinField &tin, const SparseChart &chart);
 
 // true = the face is land or touches it, if only at one corner. Only for a ship, which keeps off the shore
