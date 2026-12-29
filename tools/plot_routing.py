@@ -46,7 +46,7 @@ def read_chart(path):
             scene["contours"] += [tuple(map(int, next(it))) for _ in range(int(parts[2]))]
         elif kw == "SOUNDING":
             scene["soundings"] += [tuple(map(float, next(it))) for _ in range(int(parts[1]))]
-        elif kw == "DEPARE":
+        elif kw in ("DEPARE", "DRGARE"):
             scene["depare"] += [tuple(map(int, next(it))) for _ in range(int(parts[3]))]
         elif kw == "WALL":
             n = int(parts[3]) if parts[1] in ("COASTLINE", "QUAY") else int(parts[1])
@@ -158,7 +158,7 @@ def depare_band(scene):
     with open(scene, encoding="utf-8") as handle:
         for line in handle:
             parts = line.split()
-            if parts and parts[0] == "DEPARE":
+            if parts and parts[0] in ("DEPARE", "DRGARE"):
                 depths.append((float(parts[1]), float(parts[2])))
     if not depths:
         return None
