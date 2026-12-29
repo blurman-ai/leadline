@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <utility>
@@ -116,6 +117,19 @@ void sortByPlace(std::vector<GradedVertex> &v)
   std::sort(keyed.begin(), keyed.end(), [](const auto &a, const auto &b)
             { return a.first != b.first ? a.first < b.first : placeOf(a.second.pos) < placeOf(b.second.pos); });
   std::transform(keyed.begin(), keyed.end(), v.begin(), [](const auto &k) { return k.second; });
+}
+
+std::optional<Point> segmentMiddle(Point a, Point b)
+{
+  if (placeOf(b) < placeOf(a))
+    std::swap(a, b);
+  const auto dx = b.x - a.x;
+  const auto dy = b.y - a.y;
+  const auto steps = std::gcd(dx, dy);
+  if (steps <= 1)
+    return std::nullopt;
+  const auto mid = steps / 2;
+  return Point{a.x + mid * (dx / steps), a.y + mid * (dy / steps)};
 }
 
 class GradedMesher
@@ -504,9 +518,9 @@ private:
     const int across = r.dcel.halfEdges[static_cast<std::size_t>(e.twin)].face;
     const Point &a = nodes_[static_cast<std::size_t>(e.origin)];
     const Point &b = nodes_[static_cast<std::size_t>(to)];
-    const Point mid{a.x + (b.x - a.x) / 2, a.y + (b.y - a.y) / 2};
-    if (r.claimed[static_cast<std::size_t>(e.face)] != 0 || r.claimed[static_cast<std::size_t>(across)] != 0 ||
-        !keepsSides(r, he, mid) || !add(mid, baseFace_[static_cast<std::size_t>(e.origin)]))
+    const auto mid = segmentMiddle(a, b);
+    if (!mid || r.claimed[static_cast<std::size_t>(e.face)] != 0 || r.claimed[static_cast<std::size_t>(across)] != 0 ||
+        !keepsSides(r, he, *mid) || !add(*mid, baseFace_[static_cast<std::size_t>(e.origin)]))
     {
       return false;
     }
