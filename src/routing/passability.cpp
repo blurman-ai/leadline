@@ -85,7 +85,7 @@ bool blockedFace(const EvalContext &ctx, int face)
   const std::vector<bool> &land = *ctx.landMask;
   if (face < 0 || face >= static_cast<int>(land.size()))
     return true;
-  return land[static_cast<std::size_t>(face)] || degenerateFace(*ctx.tin, face);
+  return land[static_cast<std::size_t>(face)] || unknownQuayFace(*ctx.tin, face) || degenerateFace(*ctx.tin, face);
 }
 
 FacePassability evaluateFace(const EvalContext &ctx, int face, bool rawChart)
@@ -104,6 +104,10 @@ FacePassability evaluateFace(const EvalContext &ctx, int face, bool rawChart)
   out.water = true;
   out.effectiveDepthM = depth;
   out.confidence = ctx.confidence == nullptr ? 1.0 : faceConfidence(*ctx.confidence, tin, face);
+  const Triangle &t = tin.ct.mesh.triangles[face];
+  for (const int v : {t.a, t.b, t.c})
+    if (!tin.quayFeet.empty() && inferredQuayFoot(tin.quayFeet[v]))
+      out.confidence = std::min(out.confidence, 1.0 / 3.0);
   out.clearanceM = clearanceAt(depth, *ctx.params);
   out.status = classifyPassability(depth, out.confidence, *ctx.params);
   return out;
@@ -133,7 +137,14 @@ std::unique_ptr<DistanceConfidence> buildSolvedField(PassabilityField &out, cons
       mode == AppraisalMode::Naive ? surface::SurfaceMethod::Naive : surface::kDefaultSurfaceMethod;
   SurfaceBuild built = buildSurface(chart, method, surfaceParams);
   out.tin = std::move(built.tin);
-  out.landMask = shoreFaceMask(out.tin, chart); // the mask of the build is the one for isobaths
+  out.landMask = shoreFaceMask(out.tin, chart);
+  for (std::size_t f = 0; !out.tin.quayFeet.empty() && f < out.landMask.size(); ++f)
+  {
+    const Triangle &t = out.tin.ct.mesh.triangles[f];
+    const auto &foot = out.tin.quayFeet;
+    if (foot[t.a] != QuayFoot::None || foot[t.b] != QuayFoot::None || foot[t.c] != QuayFoot::None)
+      out.landMask[f] = built.landMask[f];
+  }
   if (mode != AppraisalMode::Advisory)
     return nullptr;
   out.channelAxes = std::move(built.forms.axes);

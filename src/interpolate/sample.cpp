@@ -4,6 +4,7 @@
 
 #include "dcel_ops.h"
 #include "interpolate/clough_tocher.h"
+#include "land_mask.h"
 #include "predicates.h"
 #include "tin_face.h"
 
@@ -78,7 +79,7 @@ int locateFace(const Dcel &dcel, Point q, int startFace)
     const int tw = dcel.halfEdges[static_cast<std::size_t>(he)].twin;
     if (tw < 0)
     {
-      return -1; // exited convex hull
+      return dcel.halfEdges[static_cast<std::size_t>(he)].wall ? bruteLocate(dcel, q) : -1;
     }
     f = dcel.halfEdges[static_cast<std::size_t>(tw)].face;
   }
@@ -110,7 +111,7 @@ double leastDepth(const TinField &tin, int face)
 std::optional<double> sampleDepth(const TinField &tin, const Dcel &dcel, Point q, int startFace)
 {
   const int f = locateFace(dcel, q, startFace);
-  if (f < 0)
+  if (f < 0 || unknownQuayFace(tin, f))
   {
     return std::nullopt;
   }
