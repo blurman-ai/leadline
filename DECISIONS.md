@@ -4831,3 +4831,15 @@ before this change under its published shape and guard rules.
 **Public source.** ODT vertex smoothing uses the existing citation in the 2026-12-06 `tension_surface`
 decision: Chen, L. & Xu, J. (2004), “Optimal Delaunay Triangulations,” *Journal of Computational
 Mathematics*, 22(2):299–308. No new method or source is introduced.
+
+## 2026-12-29 — #264: solve wet quay sides on the TIN
+
+A typed quay remains an exact constrained line in the planar CDT. Cut the final mesh along it,
+keeping one copy of a contact for each incident side, then apply the existing tension energy to
+the wet faces. An inferred foot is a free vertex with a soft depth target. The signed area tests
+and the ordinary even-odd polygon rule evaluate the chart area on the water side of the breakline.
+Dredged minima are lower bounds only at the quay. Charted sounding and isobath contacts retain
+their original depths. Unresolved water faces have no output depth. The GLB and service viewer
+add the vertical faces after tessellation. Depth areas and dredged areas retain their respective
+source types per the [IHO S-57 encoding guidance](https://iho.int/uploads/user/pubs/standards/s-57/S-57%20Appendix%20B.1%20Annex%20A_Ed%204.4.0_FINAL.pdf).
+The product default method and parameters are unchanged. [Acceptance evidence](reports/264_VERTICAL_QUAYS.md).

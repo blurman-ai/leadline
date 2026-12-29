@@ -279,3 +279,7 @@ CLAUDE.md §1). Expands as new concepts emerge.
 - **Evidence class** — what the depth at a place rests on (#257). *Measured*: charted data right here. *Bounded*: limited from both sides by charted data, between isobaths of different level or in a triangle of charted depths, one at least a
   sounding, that agree within one contour interval. *Assumed*: at most one limit is known: flat pocket, bay without soundings, closed isobath without a sounding, strip along a shore, channel between its soundings, ground whose depth
   the limiter decided (#267, #270, #280). *Land*: no depth. *IHO S-4 B-410; Kastrisios et al. 2019; DECISIONS 2026-12-26 (#257).*
+
+- **Quay foot** (#264) — wet-side intersection of a vertical quay and the bed. One charted breakline
+  can bound separate wet face fans with distinct depths at identical plan coordinates. Dredged-area
+  minima come from DRVAL1 on DRGARE. [IHO S-57 Appendix B.1, Annex A](https://iho.int/uploads/user/pubs/standards/s-57/S-57%20Appendix%20B.1%20Annex%20A_Ed%204.4.0_FINAL.pdf)
