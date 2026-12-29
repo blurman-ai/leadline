@@ -35,7 +35,7 @@ rises and the window opens.
 |---|---|---|
 | 0:00–0:20 | The refusal | Chart, vessel, the whole band red, the route refused |
 | 0:20–0:40 | What the chart knows | Soundings and contours light up; everything else is unknown |
-| 0:40–1:00 | The mesh and elastic surface | Insert nodes, then cut to the shared elastic-surface shot. The chart points and lines stay pinned while the seabed between them takes shape. |
+| 0:40–1:00 | The mesh and elastic surface | Insert nodes, then use the approved four-point shot. Four gold markers stay fixed as the fold between them bends. |
 | 1:00–1:20 | Geomorphology principles | Four promoted seabed rules from [GEOMORPH_PRINCIPLES.md](../../docs/GEOMORPH_PRINCIPLES.md) shown directly on the relief: **P1** monotone slope (no overshoot), **P2/P10** concave coastal profile, **P3** steep headland vs gentle bay, **P8** smooth along strike |
 | 1:20–1:42 | Shelf to channel | A cutting plane: the flat shelf becomes a bed; one number, 3.6 → 5.1 m |
 | 1:42–2:00 | Landforms & bay thalwegs | Channel, bank and pit labelled in the same place; **expected thalwegs (#118) run across flat triangles in bays up to confirmed depths**, styled distinct from source-supported axes |
@@ -62,7 +62,7 @@ Robustness first, since that is what kernel teams lack.
 | 0:00–0:10 | Result | The finished seabed, one line of what it is |
 | 0:10–0:30 | Exact decisions | A nearly collinear case, the exact sign, the count of charts run with zero failures |
 | 0:30–0:47 | Constrained mesh | Insertion and local edge flips on real intermediate states |
-| 0:47–1:01 | Elastic solve | Reuse the navigation shot. Highlight fixed chart vertices and free vertices. Show the free depths settle on the same mesh. |
+| 0:47–1:01 | Elastic solve | Reuse the approved four-point shot. Explain fixed and free depths in the narration and credit Smith & Wessel (1990). |
 | 1:01–1:15 | Curved patches | One triangle becomes cubic patches; a level plane cuts it into an isobath |
 | 1:15–1:30 | Close | Methods and their sources, contact |
 
@@ -89,9 +89,10 @@ The other methods go to an illustrated atlas after the credits, not into the cut
 ### Mandatory before/after visual demos (author, 2026-12-29)
 
 Each shown as a matched **WITHOUT → WITH** visual transition on the same camera with a short source chip:
-1. **Elastic plate, in both cuts** — match the camera and refined TIN before and after the depth solve. The navigation cut
-   shows the seabed take shape between fixed chart points and lines. The engine cut highlights fixed and free vertices
-   and credits Smith & Wessel (1990). Keep the full chart-only versus final reconstruction for the closing reveal.
+1. **Elastic plate, in both cuts** — the author accepted the five-second four-point synthetic shot
+   (`data/demo259/elastic_four_points/four_fixed_points.mp4` in the shared film assets). Reuse the fixed camera, four gold
+   markers and single moving surface in both edits. The shape change previews two computed states on the same TIN.
+   Keep the full chart-only versus final reconstruction for the closing reveal.
 2. **Anisotropic field (P8, Merwade 2006)** — cross-slope bleed vs smoothing aligned along contours/channels.
 3. **Thalwegs & channel beds (#118, #255, #258)** — flat shelf/sill vs valley axis through flat triangles and deep bed.
 4. **Source-isobath corner smoothing** *(experimental, display-only, #231 / Catmull–Rom)* — originals stay exact.
