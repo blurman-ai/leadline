@@ -43,23 +43,54 @@ unsupported side. The natural-shore tests continue to exercise mesh density and 
 
 ## Real charts
 
-The default chart exports and the capped probes retain source geography. The capped probe used at
-most 18,000 initial free vertices, 500 PCG iterations, 1 m isobaths and a 50 m ceiling. RU5NTL01
-initially hit the working grid assertion in both product versions while constructing a circumcentre
-outside the grid. The matched diagnostic divided each integer coordinate and its axis scale by their
-common integer factor, preserving every source position. The wet contour invariants both read zero
-on RU5NTL01 and 8T62B201 in the paired capped runs. The plots also show residual sharp turns near
-wall corners, so the visual criterion requires further checking.
+The before and after exports used the original grids and the default tension settings. At a 1 m
+interval up to 50 m, there were **0 → 352** exported segment endpoints at the typed quays in RU5NTL01
+and **0 → 440** in 8T62B201, measured within 1.5 cm to allow for the geographic export's decimal
+precision. The benchmark with a cap of 18,000 initial free vertices and 500 PCG iterations also
+returned zero interior breaks and zero isobaths on land for both comparisons.
+
+The specified RU5NTL01 port crop now has contours reaching the quay and still has close parallel
+lines and hooks. The strongest measured corner in the final 8T62B201 crop already exists before
+the change. Other corners remain near the quay. A diagnostic that averaged adjacent sounding
+targets by inverse distance displaced some hooks without removing them. The visual condition of
+zero bundles and zigzags remains open. The diagnostic did not change the product.
+
+RU5NTL01 initially asserted in both versions while proposing a circumcentre outside the integer
+grid. The guard now refuses that proposal before quantisation. The original-grid candidate both
+densified and exported without the assertion. An additional matched diagnostic divided each
+coordinate and its axis scale by a common integer factor, preserving source positions.
 
 ## Hold-out
 
-The #161 frozen corpus has twelve pairs and no coarse chart with a `WALL QUAY`. A dedicated blind
-quay check with public cell 8T62BD06 withheld every fifth sounding in lexicographic (x, y, depth)
-order. Before either solve, it selected the 149 withheld positions in a training chart face
-incident to a typed quay vertex. Positions coincident with the source were excluded. Both variants
-were scored at the same positions. An initial diagnostic with the same reduced mesh budget and the
-extremum limiter disabled measured RMSE 0.708 → 0.293 m, with 149/149 depths available in both
-variants. The full runs are recorded separately.
+The #161 frozen corpus has twelve pairs and no coarse chart with a `WALL QUAY`. In the completed
+pairs, the 3,632 matched soundings of JP34NC8G / JP54NC8J give identical records. JP44MONC /
+JP54MOND has no overlapping soundings. The full corpus comparison is pending.
+
+The dedicated blind quay run on public cell 8T62BD06 withheld every fifth sounding in
+lexicographic (x, y, depth) order. Before either solve, it selected the 149 withheld positions
+in a training chart face incident to a typed quay vertex. Positions coincident with the source
+were excluded. The default-budget comparison used the original grid and the same proposal guard
+on both binaries. All 149 samples returned a depth from both variants.
+
+| Depth guard, metres | Before | After |
+|---|---:|---:|
+| RMSE | 0.623 | 0.286 |
+| Mean absolute error | 0.432 | 0.210 |
+| Maximum absolute error | 2.499 | 0.892 |
+
+Both builds reached the PCG cap, and both returned zero original drift, zero interior breaks and
+zero isobaths on land. Individual errors can still grow. The largest absolute-error increase
+was about 0.850 m at a 1.6 m hidden sounding. The independent smaller-mesh check with the limiter
+enabled gave RMSE 0.637 → 0.289 m, with the same 149 matched soundings.
+
+## Reproduce
+
+The artifacts and commands are in the worktree's ignored `data/quay264/`: the S-57 conversions,
+the two film inputs and GLBs, `render_berth.py`, `plot_wall_isobaths.py`, and the hold-out driver
+`holdout_probe.cpp.txt` and truth TSVs. The baseline implementation is commit `28733414`. The
+film exports use `leadline export <chart> <out_prefix> 1 50 --format glb`. The route CSV also
+omits depth and clearance for unsupported quay faces. The missing-side check reported two sides
+and six blank advisory face depths on the analytic input without a dry parcel.
 
 ## Film
 

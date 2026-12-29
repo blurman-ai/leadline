@@ -1144,3 +1144,15 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   and picture are now in [docs/FILM.md](docs/FILM.md).
 - The terminal and tide scenes are the same bend of the Cooper River; the screenplay no longer calls it a nearby reach.
 - Gates 0 and 1 wait for the author: [gates/259_film/GATES.md](gates/259_film/GATES.md).
+## 2026-12-29 — #264 vertical quay walls
+- Time: about 40 minutes of implementation and diagnostics, with real-chart and corpus jobs in parallel.
+- Iterations: failing berth section → split wet fans → computed feet through relaxation → GLB,
+  web and routing → real-chart diagnostics and blind quay hold-out.
+- What was done: the synthetic berth now holds 12 m between soundings up to the wall. Built the
+  matching export views, tested both sides and unknown depth, and checked the St Petersburg cells.
+- Where we got stuck: RU5NTL01 exposed an out-of-grid circumcentre proposal in the old and new
+  engines. The input remains exact after refusing the proposal. A different sounding target did
+  not remove the remaining sharp contour turns. The full #161 comparison took longer than the
+  dedicated wall hold-out.
+- Main takeaway: splitting the water and top surfaces removes the measurable berth shoal. Near
+  a quay the measured error can improve even while the shape of a remaining contour needs work.
