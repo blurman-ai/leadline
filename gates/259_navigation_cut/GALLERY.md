@@ -34,6 +34,7 @@ OFF segment at the same depth. It describes this crop and does not measure accur
 | [P2/P10 profile](ab_p2_p10.png) | `--tension-adaptive-power` false → true | Fixed power 1 versus estimated power, 20.1 m at 5 m. |
 | [P8 anisotropy](ab_p8_shallow.png) | `--tension-aniso` 0 → 1 | Shallow Lituya Bay crop, 35.0 m at 5 m. |
 | [Channel bed](ab_channel_beds.png) | `--tension-channel-beds` false → true on US5LMOEE | A closed loop gives way to contours running along the reach. Changed connectivity makes a lateral shift number misleading. |
+| [Expected thalweg](thalwegs_118.png) | Overlay from the Lituya `.iso.thalwegs` sidecar on the chart-only TIN | The dashed reach follows bay shape and joins the main axis. Solid strokes have chart-depth or channel support. |
 | [Source-isobath curves](ab_source_curves.png) | Display the original 5.4 m source geometry or the #231 library curve | Same original vertices. Display-only experiment. The legacy CLI flag was removed in `2f4bdb1f`. |
 | [Quay diagnostic](quay_264_current.png) | Current product profile through the #264 synthetic berth fixture | 1.69 / 7.09 / 10.76 m at 2 / 6 / 10 m from the wall, against the fixture's 12 m target. A completed wall comparison is pending #264. |
 
