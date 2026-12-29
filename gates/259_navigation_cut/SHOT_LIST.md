@@ -44,15 +44,15 @@ with an on-screen source chip and one short line naming what changed:
 
 | # | Technique | Without | With (what changes on screen) | Source |
 |---|---|---|---|---|
-| 1 | **Membrane vs thin-plate** ("rubber sheet" vs "metal plate") | Pure membrane ("rubber") forms tents/cones at soundings | Tensioned biharmonic ("metal plate") bends smoothly and preserves slope across soundings | Thin-plate / tension spline |
+| 1 | **Elastic plate** | Chart-only triangulation and faceted starting surface | Tensioned biharmonic surface with inserted nodes; the closing comparison shows the whole pipeline | Smith & Wessel 1990; Lawson 1977 |
 | 2 | **Anisotropic field (P8)** | Isotropic smoothing bleeds across channel rims and crests | Ellipses align along contour/channel strike; cross-slope edges stay crisp | Merwade et al. 2006 |
 | 3 | **Thalwegs & channel beds (#118, #255, #258)** | Flat shelf / artificial sill in bays and between walls | Expected thalweg draws through flat triangles; bed drops along the channel axis | Thibault & Gold 2000; Guilbert & Zhang 2012 |
-| 4 | **Source-isobath corner smoothing / splines** *(experimental, display-only)* | Angular generalized polylines from chart encoding | Smooth curves through original vertices — **originals stay exact and pinned** (`--curved-source-isobaths`, #231; Chaikin 1974) | Chaikin 1974; Riesenfeld 1975 |
+| 4 | **Source-isobath corner smoothing** *(experimental, display-only)* | Angular generalized polylines from chart encoding | Catmull–Rom curves through the original vertices (#231 library) | Yuksel, Schaefer & Keyser 2011 |
 | 5 | **Final computed-isobath smoothness** | Angular / kinked contours on naive or unguided surface | Smooth contours after P1 (no overshoot) + P8 + elastic relaxation | Fritsch & Carlson 1980; Merwade 2006 |
-| 6 | **Vertical quay walls (P4, #264)** | Slope bleeds across the wall, shallowing the berth | Hard break-edge with duplicated top/bottom vertices: full depth right up to the quay | IHO S-4 / S-57 (`SLCONS`/`COALNE`) |
+| 6 | **Vertical quay walls (P4, #264, open)** | Current product has a shallow ramp at the quay | Intended hard break-edge with two depths; product pair pending #264 | IHO S-4 / S-57 (`SLCONS`/`COALNE`) |
 
-> **Honesty guard:** Item 4 (`--curved-source-isobaths`, #231) is labelled **experimental / display-only** — original
-> chart vertices and depths are never altered or resampled.
+The [review stills](GALLERY.md#isolated-comparisons-for-visual-review) include individual P1, P2/P10, P8 and
+channel-bed toggles. The final START → FINAL reveal covers the complete pipeline.
 
 ## Known limits carried forward
 

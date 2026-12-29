@@ -15,7 +15,7 @@ Every implemented, opt-in and rejected principle/technique from `BRIEF.md`, `GLO
 | G3 | Constrained Delaunay Triangulation (CDT) | default | Nav, Eng |
 | G4 | Incremental insertion + local Lawson flips (`LiveCdt`) | default (#153) | Nav, Eng |
 | G5 | Morton Z-order + STR R-tree index | default (#150) | Atlas |
-| G6 | Quay walls & vertical break-edges | default (#264) | Eng, Atlas |
+| G6 | Quay walls & vertical break-edges | chart break-edges available; vertical product wall open (#264) | Eng, Atlas |
 | G7 | Even mesh / ODT relocation | default (#288) | Eng |
 | G8 | DDT / edge-kink tension swaps | lab (#084, #144) | Atlas |
 | P1 | Monotone cross-contour slopes (no overshoot) | default (#159) | **Nav, Eng** |
@@ -69,8 +69,7 @@ Every implemented, opt-in and rejected principle/technique from `BRIEF.md`, `GLO
   Quick Z-curve sweeps across chart nodes.
   Caption: *"Cache-local order and spatial index."*
 - **G6 · Quay walls & break-edges** (`IHO S-4 / S-57`) — *Eng, Atlas*
-  Vertical cut at a quay: water stays deep right up to the wall.
-  Caption: *"Zero slope bleed across quay walls."*
+  The charted break-edge can be shown. The two-sided product depth and its before/after cut await #264.
 - **G7 · Even mesh / ODT relocation** (`Chen 2004`) — *Eng*
   Slivers relax into balanced triangles while chart vertices stay pinned.
   Caption: *"Free nodes relax for even triangles."*
@@ -90,8 +89,7 @@ Every implemented, opt-in and rejected principle/technique from `BRIEF.md`, `GLO
   Camera arcs headland → bay: slope arrows steepen at convex headland, flatten inside bay.
   Caption: *"Steeper off headlands, gentler in bays."*
 - **P4 · Hard breaks at walls / berths** (`IHO S-4 / S-57`) — *Eng, Atlas*
-  Same sharp vertical transition as G6.
-  Caption: *"Hard breaks stay sharp."*
+  Show the measured berth profile as a diagnostic while G6 remains open.
 - **P5 · Banks & shoals** (`IHO S-4; Wood 1996`) — *Nav*
   Concentric ring highlight wraps around shallowest sounding with outward arrows.
   Caption: *"Closed shallow contour around a bank."*
