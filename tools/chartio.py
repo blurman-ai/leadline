@@ -54,7 +54,7 @@ def _consume(toks):
         elif kw == "SOUNDING":
             n = int(take())
             chart["soundings"] = [(int(take()), int(take()), float(take())) for _ in range(n)]
-        elif kw == "DEPARE":
+        elif kw in ("DEPARE", "DRGARE"):
             zmin, zmax, n = float(take()), float(take()), int(take())
             segs = [(int(take()), int(take()), int(take()), int(take())) for _ in range(n)]
             chart["depare"].append((zmin, zmax, segs))

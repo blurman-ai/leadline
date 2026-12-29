@@ -65,7 +65,7 @@ def read_chart(path):
             for _ in range(n):
                 ax, ay, bx, by = (int(toks[i + k]) for k in range(4)); i += 4
                 land.append((xy(ax, ay), xy(bx, by)))
-        elif kw == 'DEPARE':
+        elif kw in ('DEPARE', 'DRGARE'):
             i += 3 + 4 * int(toks[i + 2])
         elif kw == 'GEOREF':
             while i < len(toks) and isnum(toks[i]):
