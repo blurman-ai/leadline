@@ -35,12 +35,13 @@ rises and the window opens.
 |---|---|---|
 | 0:00–0:20 | The refusal | Chart, vessel, the whole band red, the route refused |
 | 0:20–0:40 | What the chart knows | Soundings and contours light up; everything else is unknown |
-| 0:40–1:05 | The mesh | Triangles between the points, nodes inserted, chart points stay pinned |
-| 1:05–1:30 | Shelf to channel | A cutting plane: the flat shelf becomes a bed; one number, 3.6 → 5.1 m |
-| 1:30–1:50 | Landforms | Channel, bank and pit labelled in the same place |
-| 1:50–2:15 | Known and assumed | The confidence layer over the same surface |
-| 2:15–2:40 | The answer | The band resolved, a route found; with #309, the tide opens the window |
-| 2:40–2:50 | Close | Pull back; "C++, public data, code written with AI agents" |
+| 0:40–1:00 | The mesh | Triangles between the points, nodes inserted, chart points stay pinned |
+| 1:00–1:20 | Geomorphology principles | Four promoted seabed rules from [GEOMORPH_PRINCIPLES.md](../../docs/GEOMORPH_PRINCIPLES.md) shown directly on the relief: **P1** monotone slope (no overshoot), **P2/P10** concave coastal profile, **P3** steep headland vs gentle bay, **P8** smooth along strike |
+| 1:20–1:42 | Shelf to channel | A cutting plane: the flat shelf becomes a bed; one number, 3.6 → 5.1 m |
+| 1:42–2:00 | Landforms & bay thalwegs | Channel, bank and pit labelled in the same place; **expected thalwegs (#118) run across flat triangles in bays up to confirmed depths**, styled distinct from source-supported axes |
+| 2:00–2:20 | Known and assumed | The confidence layer over the same surface |
+| 2:20–2:45 | The answer | The band resolved, a route found; with #309, the tide opens the window |
+| 2:45–2:55 | Close | Pull back; "C++, public data, code written with AI agents" |
 
 ### The tide scene
 
@@ -84,6 +85,16 @@ The other methods go to an illustrated atlas after the credits, not into the cut
 - Depth colour: try classed bands with labelled isobaths
   ([research](../../gates/259_film_handoff/CARTOGRAPHIC_RESEARCH.md)).
 
+### Mandatory before/after visual demos (author, 2026-12-29)
+
+Each shown as a matched **WITHOUT → WITH** visual transition on the same camera with a short source chip:
+1. **Membrane vs thin-plate** ("rubber sheet" vs "metal plate") — cones/tents at soundings vs smooth bending.
+2. **Anisotropic field (P8, Merwade 2006)** — cross-slope bleed vs smoothing aligned along contours/channels.
+3. **Thalwegs & channel beds (#118, #255, #258)** — flat shelf/sill vs valley axis through flat triangles and deep bed.
+4. **Source-isobath corner smoothing / splines** *(experimental, display-only, #231 / Chaikin 1974)* — originals stay exact.
+5. **Final computed-isobath smoothness** — jagged naive contours vs smooth contours under P1 + P8 + elastic relaxation.
+6. **Vertical quay walls (P4, #264)** — slope bleed into berth vs full depth right up to the wall.
+
 ## Saved work
 
 [Integrated materials](../../gates/259_film_handoff/INTEGRATION.md) hold the earlier 12-minute script, storyboard and
@@ -92,5 +103,12 @@ bibliography; they are a source of shots, no longer the plan. Local renders: `da
 
 ## Next
 
-Write the shot list for the navigation cut on one place, render the three must-land shots as stills, and show them
-to the author before any animation.
+Done 2026-12-29 (awaiting author visual review before any animation):
+- Navigation cut shot list on Lituya Bay (`US5AK1NB`, with accepted Cooper River `US5SC1LO` tide cut-in from #309):
+  [SHOT_LIST.md](../../gates/259_navigation_cut/SHOT_LIST.md).
+- Three must-land stills rendered at 1920×1080 in Blender 5.0.1 using classified bathymetric bands and BRIEF §0.5
+  advisory plates: [GALLERY.md](../../gates/259_navigation_cut/GALLERY.md).
+  Reproduce with `PATH=/usr/bin:/bin blender -b -P tools/demo/render_259_stills.py` and
+  `python3 tools/demo/overlay_259_stills.py`.
+
+Next after author approval: animate the navigation cut from these three approved looks.
