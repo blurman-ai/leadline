@@ -100,4 +100,43 @@ void QuayDepths::indexAreas(const SparseChart &chart)
   }
 }
 
+void QuayDepths::indexObservations(const SparseChart &chart, const TinField &base)
+{
+  const auto observations = waterSoundings(chart);
+  for (const auto &[k, s] : observations)
+    charted_.emplace(k, s.depth);
+  for (const Contour &c : chart.contours)
+    for (const Segment &seg : c.segments)
+      if (!seg.restored)
+        for (Point p : {seg.a, seg.b})
+          if (const auto [it, inserted] = charted_.emplace(key(p), c.level); !inserted)
+            it->second = std::min(it->second, c.level);
+  const Dcel dcel = buildDcel(base.ct);
+  for (std::size_t i = 0; i < dcel.halfEdges.size(); ++i)
+  {
+    const HalfEdge &e = dcel.halfEdges[i];
+    const Point a = dcel.vertices[e.origin];
+    const Point b = dcel.vertices[halfEdgeDest(dcel, static_cast<int>(i))];
+    if (const auto it = observations.find(key(b)); it != observations.end())
+      adjacent_[key(a)].push_back(it->second);
+    if (const auto it = observations.find(key(a)); it != observations.end())
+      adjacent_[key(b)].push_back(it->second);
+  }
+}
+
+std::optional<double> QuayDepths::top(Point a, Point b) const
+{
+  std::optional<double> out;
+  for (const auto &[segment, depth] : walls_)
+    if (covers(segment, a, b))
+      offer(out, depth);
+  return out;
+}
+
+std::optional<double> QuayDepths::charted(Point p) const
+{
+  const auto it = charted_.find(key(p));
+  return it == charted_.end() ? std::nullopt : std::optional<double>(it->second);
+}
+
 } // namespace leadline
