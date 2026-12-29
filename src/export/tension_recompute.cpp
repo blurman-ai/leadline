@@ -15,6 +15,7 @@
 #include "depare_contour.h"
 #include "export/confidence_attributes.h"
 #include "export/probe_json.h"
+#include "export/quay_skin.h"
 #include "geomorph/confidence.h"
 #include "grid.h"
 #include "interpolate/curved_tin.h"
@@ -232,7 +233,8 @@ void emitProductSurfaces(SceneProbe &probe, const TensionRecomputeSession::Cache
 {
   const Quantizer &q = c.naiveMesh->quant;
   const std::vector<bool> land = isobathFaceMask(res.tin, c.workChart);
-  const TinField drawn = drawTin(res.tin, {.undrawn = &land}).tin;
+  TinField drawn = drawTin(res.tin, {.undrawn = &land}).tin;
+  addQuaySkin(drawn);
   Surface tensionSurface = tinToProbeSurface("tension/live", drawn, q, "");
   setConfidence(tensionSurface, confidence.layer(drawn, c.workChart.land));
   probe.addSurface(std::move(tensionSurface));

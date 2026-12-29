@@ -1,5 +1,6 @@
 #include "cli/export_cmd.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -18,8 +19,10 @@
 #include "export/fgb_writer.h"
 #include "export/geojson_writer.h"
 #include "export/glb_writer.h"
+#include "export/quay_skin.h"
 #include "geomorph/confidence.h"
 #include "interpolate/curved_tin.h"
+#include "land_mask.h"
 #include "params/param_schema.h"
 
 namespace leadline::cli
@@ -159,13 +162,24 @@ struct GlbWriteInput
   const std::string &path;
 };
 
+std::size_t reportUnknownQuaySides(const TinField &tin)
+{
+  const auto count = static_cast<std::size_t>(std::count_if(
+      tin.quayPanels.begin(), tin.quayPanels.end(), [&](const QuayPanel &side) { return unknownQuaySide(tin, side); }));
+  if (count != 0)
+    std::fprintf(stderr, "export: depth unavailable for %zu quay sides\n", count);
+  return count;
+}
+
 bool writeGlb(const GlbWriteInput &input)
 {
   const SurfaceBuild &built = input.built;
   const SparseChart &chart = input.chart;
   const Quantizer quant = quantizerFromChart(chart);
   GlbMesh mesh;
-  const TinField tin = drawTin(built.tin, {.undrawn = &built.landMask}).tin;
+  mesh.unknownQuaySides = reportUnknownQuaySides(built.tin);
+  TinField tin = drawTin(built.tin, {.undrawn = &built.landMask}).tin;
+  addQuaySkin(tin);
   const std::vector<Point> &vertices = tin.ct.mesh.vertices;
   mesh.xy.reserve(vertices.size());
   for (const Point &v : vertices)
