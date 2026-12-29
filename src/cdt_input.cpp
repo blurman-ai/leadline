@@ -245,6 +245,18 @@ void addWalls(CdtInput &in, NodeIndex &idx, const std::vector<Wall> &walls)
   }
 }
 
+// Preserve a charted water contact where the planar index also carries a quay top.
+std::map<int, double> quayContacts(const CdtInput &in, const NodeIndex &idx, const SparseChart &chart)
+{
+  std::map<int, double> depths;
+  for (const Wall &wall : chart.walls)
+    if (wall.type == WallType::Quay)
+      for (const Point &p : wall.line)
+        if (const auto it = idx.find({p.x, p.y}); it != idx.end())
+          depths.try_emplace(it->second, in.depth[it->second]);
+  return depths;
+}
+
 } // namespace
 
 CdtInput cdtInputFromChart(const SparseChart &chart)
@@ -262,6 +274,7 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
       addConstraint(in, idx, seg, c.level, false);
     }
   }
+  const auto contacts = quayContacts(in, idx, chart);
   const DepareRestoration restoration = restoreDepareIsobaths(chart);
   for (const Contour &c : restoration.contours)
   {
@@ -272,6 +285,8 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
   }
   addWalls(in, idx, chart.walls);
   addMissingLandShore(in, idx, chart);
+  for (const auto &[node, depth] : contacts)
+    in.depth[node] = depth;
   return in;
 }
 
@@ -318,7 +333,8 @@ void collectFeatures(const SparseChart &chart, std::map<PointKey, PointFeatures>
       PointFeatures &f = features[pointKey(p)];
       f.hasWall = true;
       f.wallDepth = std::min(f.wallDepth, dryDepth);
-      noteFeatureDepth(f, dryDepth);
+      if (w.type != WallType::Quay || !std::isfinite(f.minDepth))
+        noteFeatureDepth(f, dryDepth);
     }
   }
 }
