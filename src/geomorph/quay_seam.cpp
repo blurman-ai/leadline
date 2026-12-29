@@ -116,5 +116,34 @@ std::map<int, Fan> quayFans(const Dcel &dcel, const QuayDepths &depths, const To
   return fans;
 }
 
+int addFanNodes(TinField &out, std::map<int, Fan> &fans, int firstNew)
+{
+  auto &pts = out.ct.mesh.vertices;
+  const int oldSize = static_cast<int>(pts.size());
+  out.quayFeet.resize(oldSize, QuayFoot::None);
+  const auto append = [&](Fan &fan)
+  {
+    fan.node = static_cast<int>(pts.size());
+    const Point p = pts[fan.original];
+    const double z = fan.depth ? *fan.depth : out.depth[fan.original];
+    pts.push_back(p);
+    out.depth.push_back(z);
+    out.quayFeet.push_back(fan.kind);
+  };
+  for (auto &[_, fan] : fans)
+    if (!inferredQuayFoot(fan.kind))
+      append(fan);
+  const int fixed = static_cast<int>(pts.size()) - oldSize;
+  std::rotate(pts.begin() + firstNew, pts.begin() + oldSize, pts.end());
+  std::rotate(out.depth.begin() + firstNew, out.depth.begin() + oldSize, out.depth.end());
+  std::rotate(out.quayFeet.begin() + firstNew, out.quayFeet.begin() + oldSize, out.quayFeet.end());
+  for (auto &[_, fan] : fans)
+    if (inferredQuayFoot(fan.kind))
+      append(fan);
+    else
+      fan.node += firstNew - oldSize;
+  return fixed;
+}
+
 } // namespace
 } // namespace leadline
