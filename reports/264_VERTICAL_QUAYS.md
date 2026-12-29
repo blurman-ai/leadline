@@ -44,8 +44,8 @@ unsupported side. The natural-shore tests continue to exercise mesh density and 
 ## Real charts
 
 The before and after exports used the original grids and the default tension settings. At a 1 m
-interval up to 50 m, there were **0 → 352** exported segment endpoints at the typed quays in RU5NTL01
-and **0 → 440** in 8T62B201, measured within 1.5 cm to allow for the geographic export's decimal
+interval up to 50 m, there were **0 → 362** exported segment endpoints at the typed quays in RU5NTL01
+and **0 → 441** in 8T62B201, measured within 1.5 cm to allow for the geographic export's decimal
 precision. The benchmark with a cap of 18,000 initial free vertices and 500 PCG iterations also
 returned zero interior breaks and zero isobaths on land for both comparisons.
 
@@ -60,11 +60,19 @@ grid. The guard now refuses that proposal before quantisation. The original-grid
 densified and exported without the assertion. An additional matched diagnostic divided each
 coordinate and its axis scale by a common integer factor, preserving source positions.
 
+The exact coordinate-and-depth check found no missing soundings, isobath vertices or covered
+source spans on RU5NTL01 after the fixes. The first real run exposed 37 isobath contacts with bare
+LAND/DEPARE borders whose depths had been overwritten in both products. The original depths now
+take precedence. The final 47 incomplete source spans in the capped probe exposed a rounded
+chart-line midpoint. Subdivision now uses an exact lattice point when the span has one, and the
+check found zero missing spans. The index-based drift check on this chart has recorded a large
+false drift since before #264 because restored isobaths reorder the source index.
+
 ## Hold-out
 
 The #161 frozen corpus has twelve pairs and no coarse chart with a `WALL QUAY`. In the completed
 pairs, the 3,632 matched soundings of JP34NC8G / JP54NC8J give identical records. JP44MONC /
-JP54MOND has no overlapping soundings. The full corpus comparison is pending.
+JP54MOND has no overlapping soundings. The full corpus comparison did not finish in the available run. The dedicated quay results below use the final implementation.
 
 The dedicated blind quay run on public cell 8T62BD06 withheld every fifth sounding in
 lexicographic (x, y, depth) order. Before either solve, it selected the 149 withheld positions
@@ -85,9 +93,9 @@ enabled gave RMSE 0.637 → 0.289 m, with the same 149 matched soundings.
 
 ## Reproduce
 
-The artifacts and commands are in the worktree's ignored `data/quay264/`: the S-57 conversions,
+The artifacts and commands are in the worktree's ignored `data/quay264/`, including the S-57 conversions,
 the two film inputs and GLBs, `render_berth.py`, `plot_wall_isobaths.py`, and the hold-out driver
-`holdout_probe.cpp.txt` and truth TSVs. The baseline implementation is commit `28733414`. The
+`holdout_probe.cpp.txt` and truth TSVs. The direct source audit is in `original_check.cpp.txt`. The baseline implementation is commit `28733414`. The
 film exports use `leadline export <chart> <out_prefix> 1 50 --format glb`. The route CSV also
 omits depth and clearance for unsupported quay faces. The missing-side check reported two sides
 and six blank advisory face depths on the analytic input without a dry parcel.

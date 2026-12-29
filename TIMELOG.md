@@ -1145,7 +1145,7 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - The terminal and tide scenes are the same bend of the Cooper River; the screenplay no longer calls it a nearby reach.
 - Gates 0 and 1 wait for the author: [gates/259_film/GATES.md](gates/259_film/GATES.md).
 ## 2026-12-29 — #264 vertical quay walls
-- Time: about 40 minutes of implementation and diagnostics, with real-chart and corpus jobs in parallel.
+- Time: about 50 minutes of implementation and diagnostics, with real-chart and corpus jobs in parallel.
 - Iterations: failing berth section → split wet fans → computed feet through relaxation → GLB,
   web and routing → real-chart diagnostics and blind quay hold-out.
 - What was done: the synthetic berth now holds 12 m between soundings up to the wall. Built the
