@@ -16,6 +16,7 @@ Corner plates carry the BRIEF §0.5 advisory notice.
 | [shot1_chart_rises.png](shot1_chart_rises.png) | Shot 3 — chart rises into relief | Depth-driven reveal: authentic chart paper on the shallows dissolves as depth drops (4–48 m), letting classified 3D blue bathymetric bands and 10 m isobaths emerge while dark chart numerals/contours stay crisp (`MULTIPLY`) and 692 soundings + 7 contours glow |
 | [shot2_cutting_plane.png](shot2_cutting_plane.png) | Shot 5 — cutting plane | 50/50 split along bay axis: reconstructed surface with 10 m isobaths (left) vs coarse naive triangulation with wireframe (right); glowing cut line lies directly on the seabed without intersecting hills |
 | [shot3_waterline_drop.png](shot3_waterline_drop.png) | Shot 7 — waterline isobath (40 m) | Glowing 40 m contour acts as shoreline directly on the relief, wrapping both main basin and isolated bank |
+| [demo1_naive_vs_plate_pair.png](demo1_naive_vs_plate_pair.png) | Must-have demo — naive → elastic plate | Real `v_naive` rigid facets and kinked contours (left) vs real `leadline` tensioned biharmonic surface (right), same pinned soundings |
 
 **Status:** PENDING author visual review before any animation.
 
