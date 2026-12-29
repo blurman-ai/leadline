@@ -28,6 +28,7 @@
 #include "geomorph/bank_pit.h"
 #include "geomorph/channel_bed.h"
 #include "geomorph/chart_forms.h"
+#include "geomorph/quay_seam.h"
 #include "geomorph/segment_index.h"
 #include "geomorph/skeleton.h"
 #include "interpolate/bounded_quadratic.h"
@@ -2278,49 +2279,10 @@ std::optional<DepareIndex> buildDepareClampIndex(const SparseChart &chart, const
   return out;
 }
 
-// By vertex of a quay: the depth of the nearest vertex off it, over the water. The others keep theirs.
-std::vector<double> depthOffQuay(const TinField &base, const std::vector<bool> &quay, const std::vector<bool> &land)
-{
-  const std::vector<Point> &p = base.ct.mesh.vertices;
-  std::vector<double> depth = base.depth;
-  std::vector<double> nearest(p.size(), std::numeric_limits<double>::infinity());
-  const auto offer = [&](int at, int other)
-  {
-    const auto u = static_cast<std::size_t>(at);
-    const auto v = static_cast<std::size_t>(other);
-    const double d = std::hypot(static_cast<double>(p[v].x - p[u].x), static_cast<double>(p[v].y - p[u].y));
-    if (quay[u] && !quay[v] && d < nearest[u])
-    {
-      nearest[u] = d;
-      depth[u] = base.depth[v];
-    }
-  };
-  for (std::size_t f = 0; f < land.size(); ++f)
-  {
-    const Triangle &t = base.ct.mesh.triangles[f];
-    for (const auto &[a, b] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
-    {
-      if (!land[f])
-      {
-        offer(a, b);
-        offer(b, a);
-      }
-    }
-  }
-  return depth;
-}
-
-// The chart as it tells the depth of the water: a quay holds its top there. The bottom goes up to the wall at the depth
-// of the nearest vertex off the quay (DECISIONS 2026-06-20: a wall is a vertical fault).
+// The reference and the refined mesh use the same side-dependent chart evidence.
 TinField waterReference(const TinField &base, const SparseChart &chart)
 {
-  TinField out = base;
-  const std::vector<bool> quay = quayVertices(base, chart);
-  if (std::any_of(quay.begin(), quay.end(), [](bool q) { return q; }))
-  {
-    out.depth = depthOffQuay(base, quay, landFaceMask(base, chart));
-  }
-  return out;
+  return splitQuaySeam(base, QuayDepths(chart, base), landFaceMask(base, chart), static_cast<int>(base.depth.size()));
 }
 
 // The face at the rim next to a point: the vertices that the mesher puts on the rim stand a little outside of it.
@@ -2721,7 +2683,7 @@ std::vector<char> takeOutUnchartedExtrema(const GeomorphCtx &gctx, const CotanGr
   return std::move(stats.decided);
 }
 
-void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)
+void solveAndClampDepths(const GeomorphCtx &gctx, TensionSurfaceResult &out)
 {
   const int origN = out.stats.fixedNodes;
   const std::vector<double> trueP1 = originalTinP1(gctx, out);
@@ -2747,7 +2709,7 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   reportPastBounds(out, bounds);
   auditFreeDepths(trueP1, out);
   reportSolveAudit(out, effPower, p.referenceFromOriginals);
-  out.tin = buildTinField(ct, out.input.depth);
+  out.tin.depth = out.input.depth;
   out.tin.limited = std::move(limited);
 }
 
@@ -2947,7 +2909,7 @@ std::vector<double> cellsOfForms(std::vector<double> spacingM, const TensionSurf
 }
 
 // The vertices of the graded mesh, with the depth of the plain triangulation as a first guess (#288 M1/M2).
-void addGradedVertices(const GradedMeshInput &in, TensionOdtCache &cache)
+void addGradedVertices(const GradedMeshInput &in, const TinField &water, TensionOdtCache &cache)
 {
   const auto append = [&cache](const Point &p, double depth)
   {
@@ -2964,7 +2926,7 @@ void addGradedVertices(const GradedMeshInput &in, TensionOdtCache &cache)
   cache.input.constraints = std::move(mesh.constraints);
   for (const GradedVertex &v : mesh.free)
   {
-    append(v.pos, baryDepth(*in.baseTin, v.baseFace, v.pos));
+    append(v.pos, baryDepth(water, v.baseFace, v.pos));
   }
   cache.freeNodes = static_cast<int>(cache.input.nodes.size()) - cache.fixedNodes;
 }
@@ -3032,17 +2994,17 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &char
   const TinField water = waterReference(baseTin, chart);
   const SoundingSpacing spacing = measureSoundingSpacing(baseTin, baseLand, labelChartObjects(baseIn), q);
   const std::vector<double> formCells = cellsOfForms(spacing.atNodeM, params);
-  addGradedVertices({&baseIn, &water, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
+  addGradedVertices({&baseIn, &baseTin, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
                      joined(placesOfForms(forms, baseTin, spacing.atNodeM, params),
                             placesOfLineEnds(baseIn, baseTin.ct.mesh, q, formCells))},
-                    cache);
+                    water, cache);
   odtRelocateFreeVertices(cache.input, cache.fixedNodes, q, params.odtIters);
   enforceRuleM3(chart, q, cache);
   layChannelBeds(chart, baseTin, forms, params, cache);
-  cache.nodeSpacingM = spacingAtNodes(baseTin, spacing, cache.input);
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
   forgetBedEdges(cache);
   cache.initTin = buildTinField(cache.ct, cache.input.depth);
+  cache.nodeSpacingM = spacingAtNodes(baseTin, spacing, cache.input);
   return cache;
 }
 
@@ -3116,7 +3078,7 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
       corridor = measureChannelAxisCorridor(forms.axes);
       gctx.corridor = &corridor;
     }
-    solveAndClampDepths(gctx, cache.ct, out);
+    solveAndClampDepths(gctx, out);
   }
   out.bedNode = bedNodesOf(cache);
   if (params.curvedFacets)
