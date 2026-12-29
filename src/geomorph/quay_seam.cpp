@@ -145,5 +145,41 @@ int addFanNodes(TinField &out, std::map<int, Fan> &fans, int firstNew)
   return fixed;
 }
 
+struct Seam
+{
+  const Dcel &dcel;
+  const Tops &tops;
+  const std::vector<int> &roots;
+  const std::vector<bool> &land;
+};
+
+TinField duplicateCorners(const TinField &tin, const Seam &seam, std::map<int, Fan> &fans, int firstNew)
+{
+  const auto &[dcel, tops, roots, land] = seam;
+  TinField out = tin;
+  const int fixed = addFanNodes(out, fans, firstNew);
+  const auto node = [&](int corner)
+  {
+    const auto it = fans.find(roots[corner]);
+    const int v = dcel.halfEdges[corner].origin;
+    return it != fans.end() ? it->second.node : v + (v < firstNew ? 0 : fixed);
+  };
+  auto &triangles = out.ct.mesh.triangles;
+  out.ct.constrained.clear();
+  for (int i = 0; i < static_cast<int>(dcel.halfEdges.size()); i += 3)
+    triangles[i / 3] = {node(i), node(i + 1), node(i + 2)};
+  for (int i = 0; i < static_cast<int>(dcel.halfEdges.size()); ++i)
+  {
+    const HalfEdge &e = dcel.halfEdges[i];
+    if (e.constrained && (e.twin < i || node(i) != node(dcel.halfEdges[e.twin].next) || node(e.next) != node(e.twin)))
+      out.ct.constrained.push_back({node(i), node(e.next), e.wall});
+    const auto top = tops.find(i);
+    if (top != tops.end() && !land[e.face])
+      out.quayPanels.push_back({node(i), node(e.next), top->second, e.face});
+  }
+  return out;
+}
+
 } // namespace
+
 } // namespace leadline
