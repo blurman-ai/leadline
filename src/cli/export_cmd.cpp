@@ -160,6 +160,7 @@ struct GlbWriteInput
   const ConfidenceField &confidence;
   const OutputProvenance &provenance;
   const std::string &path;
+  std::size_t unknownQuaySides;
 };
 
 std::size_t reportUnknownQuaySides(const TinField &tin)
@@ -177,7 +178,7 @@ bool writeGlb(const GlbWriteInput &input)
   const SparseChart &chart = input.chart;
   const Quantizer quant = quantizerFromChart(chart);
   GlbMesh mesh;
-  mesh.unknownQuaySides = reportUnknownQuaySides(built.tin);
+  mesh.unknownQuaySides = input.unknownQuaySides;
   TinField tin = drawTin(built.tin, {.undrawn = &built.landMask}).tin;
   addQuaySkin(tin);
   const std::vector<Point> &vertices = tin.ct.mesh.vertices;
@@ -285,6 +286,7 @@ int runExport(const SparseChart &chart, const std::string &outPrefix, const Expo
   params.densify.interval = options.interval;
   params.densify.maxDepth = options.maxDepth;
   SurfaceBuild built = buildSurface(chart, options.method, params);
+  const std::size_t unknown = reportUnknownQuaySides(built.tin);
   const ConfidenceField confidence(chart);
   const OutputProvenance provenance = params::makeOutputProvenance(options.method, params);
   if (wants(options, ExportFormat::GeoJson) && !writeGeoJson(built, chart, provenance, outPrefix))
@@ -292,7 +294,7 @@ int runExport(const SparseChart &chart, const std::string &outPrefix, const Expo
   if (wants(options, ExportFormat::Fgb) && !writeFgb(built, chart, outPrefix + ".isobaths.fgb"))
     return 3;
   if (wants(options, ExportFormat::Glb) &&
-      !writeGlb(GlbWriteInput{built, chart, confidence, provenance, outPrefix + ".surface.glb"}))
+      !writeGlb(GlbWriteInput{built, chart, confidence, provenance, outPrefix + ".surface.glb", unknown}))
     return 3;
   std::printf("export: %s (%zu isobath levels, %zu channel axes)\n", outPrefix.c_str(), built.isobaths.size(),
               built.forms.axes.size());
