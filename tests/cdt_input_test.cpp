@@ -152,9 +152,8 @@ LL_TEST(cdt_input_shared_sounding_resolves_to_shallower_depth)
   CHECK(audit.conflicts[0].nodeDepth == 6.0);
 }
 
-// A contour vertex on a wall/coastline node carries the wall dry-side depth (shallower than charted
-// water depth) and names the wall as the cause.
-LL_TEST(cdt_input_shared_wall_resolves_to_dry_side_depth)
+// A quay can meet an original isobath without replacing its wet elevation.
+LL_TEST(cdt_input_shared_quay_preserves_wet_contour_depth)
 {
   SparseChart chart;
   Contour c;
@@ -166,12 +165,10 @@ LL_TEST(cdt_input_shared_wall_resolves_to_dry_side_depth)
   wall.drySideHeightM = 3.0;
   wall.line = {Point{0, 0}, Point{0, 10}};
   chart.walls = {wall};
-  CHECK(depthAt(cdtInputFromChart(chart), Point{0, 0}) == -3.0);
+  CHECK(depthAt(cdtInputFromChart(chart), Point{0, 0}) == 10.0);
   const ChartIngestAudit audit = auditChartIngest(chart);
-  CHECK(audit.mixedDepthSegments == 1);
-  REQUIRE(audit.conflicts.size() == 1);
-  CHECK(audit.conflicts[0].shared == SharedFeature::Wall);
-  CHECK(audit.conflicts[0].nodeDepth == -3.0);
+  CHECK(audit.mixedDepthSegments == 0);
+  CHECK(audit.conflicts.empty());
 }
 
 // A zero-length charted segment is not a constraint; the audit counts it as degenerate instead of

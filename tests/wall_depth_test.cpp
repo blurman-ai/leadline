@@ -147,9 +147,8 @@ LL_TEST(wall_depth_quay_height_resolved_in_input_assembly)
   CHECK(wallNodes == 2);
 }
 
-// Exact chart coincidences do not re-open the contract: a wall vertex is still the typed dry side even
-// when a sounding or contour initially created the same integer-grid coordinate.
-LL_TEST(wall_depth_wall_wins_exact_coordinate_coincidence)
+// The planar index keeps the sounding at an exact quay contact.
+LL_TEST(wall_depth_sounding_survives_at_exact_quay_contact)
 {
   SparseChart chart = wallChart(verticalWall(WallType::Quay, 3.0));
   chart.soundings.push_back(Sounding{Point{250, 50}, 12.0});
@@ -159,7 +158,7 @@ LL_TEST(wall_depth_wall_wins_exact_coordinate_coincidence)
     if (input.nodes[i] == Point{250, 50})
     {
       CHECK(input.wallNode[i]);
-      CHECK(input.depth[i] == -3.0);
+      CHECK(input.depth[i] == 12.0);
     }
   }
 }
