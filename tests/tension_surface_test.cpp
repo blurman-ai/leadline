@@ -369,6 +369,16 @@ LL_TEST(tension_surface_p4_harbour_quay_wall_berth)
   }
   CHECK(berthNodes > 0);
   CHECK(minBerthZ >= 10.0);
+  const Dcel mesh = buildDcel(r.tin.ct);
+  for (const int offset : {2, 6, 10})
+  {
+    const Point sample{150, offset};
+    const int face = locateFace(mesh, sample, 0);
+    REQUIRE(face >= 0);
+    const double depth = baryDepth(r.tin, face, sample);
+    std::printf("    berth at %d m: %.3f m\n", offset, depth);
+    CHECK(depth >= 12.0 - 1e-9);
+  }
 }
 
 LL_TEST(tension_surface_p5_p6_p7_opt_in_geomorph_guidance)
