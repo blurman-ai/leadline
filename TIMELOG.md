@@ -1132,3 +1132,8 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - The legacy density flag had no effect. The mesh still uses two values of the spacing control in the library.
 - The quay section reproduced the unresolved ramp in #264. #231 is a display experiment using the curve library.
 - Real-chart contour comparisons, crop coordinates and limits are in [the gallery](gates/259_navigation_cut/GALLERY.md).
+
+## 2026-12-29 — #259: shared elastic-surface shot
+- Time: not measured; several visual iterations over one session.
+- Side-by-side shoal views showed too little change. The twin-sounding example needed an explanation of the starting mesh.
+- The author accepted the five-second synthetic surface with four fixed points for both cuts.
