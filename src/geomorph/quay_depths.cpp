@@ -68,4 +68,36 @@ std::map<std::pair<std::int64_t, std::int64_t>, Sounding> waterSoundings(const S
 
 } // namespace
 
+QuayDepths::QuayDepths(const SparseChart &chart, const TinField &base)
+{
+  for (const Wall &w : chart.walls)
+    if (w.type == WallType::Quay)
+      for (std::size_t i = 1; i < w.line.size(); ++i)
+        if (w.line[i - 1] != w.line[i])
+          walls_.push_back({{w.line[i - 1], w.line[i]}, wallDryDepth(w)});
+  if (!empty())
+  {
+    indexAreas(chart);
+    indexObservations(chart, base);
+  }
+}
+
+void QuayDepths::indexAreas(const SparseChart &chart)
+{
+  for (const DeparePolygon &d : chart.depare)
+  {
+    if (d.boundary.empty() || !std::isfinite(d.zmin))
+      continue;
+    Point lo = d.boundary.front().a;
+    Point hi = lo;
+    for (const Segment &s : d.boundary)
+      for (Point p : {s.a, s.b})
+      {
+        lo = {std::min(lo.x, p.x), std::min(lo.y, p.y)};
+        hi = {std::max(hi.x, p.x), std::max(hi.y, p.y)};
+      }
+    areas_.push_back({&d, lo, hi});
+  }
+}
+
 } // namespace leadline
