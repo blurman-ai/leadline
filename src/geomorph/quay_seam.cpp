@@ -182,4 +182,17 @@ TinField duplicateCorners(const TinField &tin, const Seam &seam, std::map<int, F
 
 } // namespace
 
+TinField splitQuaySeam(const TinField &tin, const QuayDepths &depths, const std::vector<bool> &land, int firstNew)
+{
+  if (depths.empty())
+    return tin;
+  const Dcel dcel = buildDcel(tin.ct);
+  const Tops tops = quayEdges(dcel, depths);
+  if (tops.empty())
+    return tin;
+  const std::vector<int> roots = cornerFans(dcel, tops, land);
+  auto fans = quayFans(dcel, depths, tops, roots, land);
+  return duplicateCorners(tin, {dcel, tops, roots, land}, fans, firstNew);
+}
+
 } // namespace leadline
