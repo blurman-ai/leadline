@@ -21,6 +21,7 @@ struct DeparePolygon
   double zmin = 0.0;
   double zmax = 0.0;
   std::vector<Segment> boundary;
+  bool dredged = false;
 };
 
 // Source type of a hard land/water construction line. The ingester writes it; geometry never guesses it.

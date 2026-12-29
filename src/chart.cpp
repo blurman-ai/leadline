@@ -362,13 +362,14 @@ void readSoundingBlock(std::ifstream &in, SparseChart &chart)
   }
 }
 
-void readDepareBlock(std::ifstream &in, SparseChart &chart)
+void readDepareBlock(std::ifstream &in, SparseChart &chart, bool dredged)
 {
   double zmin = 0.0;
   double zmax = 0.0;
   std::size_t n = 0;
   in >> zmin >> zmax >> n;
   DeparePolygon d;
+  d.dredged = dredged;
   d.zmin = zmin;
   d.zmax = zmax;
   d.boundary = readSegments(in, n);
@@ -442,9 +443,9 @@ void readBlock(const std::string &kw, std::ifstream &in, SparseChart &chart)
   {
     readSoundingBlock(in, chart);
   }
-  else if (kw == "DEPARE")
+  else if (kw == "DEPARE" || kw == "DRGARE")
   {
-    readDepareBlock(in, chart);
+    readDepareBlock(in, chart, kw == "DRGARE");
   }
   else if (kw == "WALL")
   {
@@ -519,7 +520,7 @@ void writeChart(const SparseChart &chart, const std::string &path)
   }
   for (const DeparePolygon &d : chart.depare)
   {
-    out << "DEPARE " << d.zmin << ' ' << d.zmax << ' ' << d.boundary.size() << '\n';
+    out << (d.dredged ? "DRGARE " : "DEPARE ") << d.zmin << ' ' << d.zmax << ' ' << d.boundary.size() << '\n';
     writeSegments(out, d.boundary);
   }
   writeWalls(out, chart.walls);
