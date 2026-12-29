@@ -2214,6 +2214,19 @@ FcPenalty penaltiesOf(const GeomorphCtx &gctx, const CotanGraph &g, const FcHeig
   return fc;
 }
 
+void addQuayTargets(const CotanGraph &g, const FcHeights &h, const TensionSurfaceResult &out, FcPenalty &fc)
+{
+  for (std::size_t i = out.stats.fixedNodes; !out.tin.quayFeet.empty() && i < h.zReal.size(); ++i)
+  {
+    if (inferredQuayFoot(out.tin.quayFeet[i]))
+    {
+      const double wt = g.rowSum[i] * g.invMass[i];
+      fc.diag[i] += wt;
+      fc.rhs[i] += wt * std::pow(std::max(0.0, h.zReal[i]), h.effPower);
+    }
+  }
+}
+
 SolvedSpline solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const SolveHeights &h,
                                TensionSurfaceResult &out)
 {
@@ -2231,6 +2244,7 @@ SolvedSpline solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, con
   harmonicWarmStart(g, origN, p.harmonicWarmIters, out.input.depth);
   const std::vector<bool> zeroCurv = hingeMaskOf(gctx, out);
   FcPenalty fc = penaltiesOf(gctx, g, FcHeights{zRefWork, zReal, effPower}, out);
+  addQuayTargets(g, FcHeights{zRefWork, zReal, effPower}, out, fc);
   const PenaltyTerms terms{&zeroCurv, &fc.diag, &fc.rhs};
   SolvedSpline solved = solveWithTensionField(gctx, g, terms, h, out);
   // P12 AMLE is a relaxation of the solved surface, not an initial guess: run after the PCG solve so
@@ -2323,6 +2337,8 @@ std::vector<double> originalTinP1(const GeomorphCtx &gctx, const TensionSurfaceR
   int hint = 0;
   for (std::size_t i = static_cast<std::size_t>(out.stats.fixedNodes); i < z.size(); ++i)
   {
+    if (!out.tin.quayFeet.empty() && out.tin.quayFeet[i] != QuayFoot::None)
+      continue; // the two wet sides have distinct reference depths at the same XY
     const int inside = locateFace(dcel, out.input.nodes[i], hint);
     const int f = inside < 0 ? rimFaceBeside(dcel, out.input.nodes[i]) : inside;
     if (f >= 0)
@@ -2352,7 +2368,15 @@ void clampFreeDepths(const TensionSurfaceResult &out, const ClampPass &pass, Ten
   for (std::size_t i = static_cast<std::size_t>(out.stats.fixedNodes); i < depth.size(); ++i)
   {
     const FreeClampTarget t{out.input.nodes[i], (*pass.zRef)[i], (*pass.trueP1)[i]};
-    clampOneFreeVertex(t, ctx, depth[i]);
+    if (!out.tin.quayFeet.empty() && out.tin.quayFeet[i] != QuayFoot::None)
+    {
+      // A wall coordinate has two possible depth areas. Its side's evidence was already resolved.
+      const auto [lo, hi] = stripBracketOf(t.zRef, *ctx.levels);
+      const double least = out.tin.quayFeet[i] == QuayFoot::Dredged ? t.zRef : lo;
+      depth[i] = std::clamp(depth[i], std::max(0.0, least), std::max(std::max(0.0, least), hi));
+    }
+    else
+      clampOneFreeVertex(t, ctx, depth[i]);
     // Beside a charted sounding the spline overshoots. A bed deeper than every sounding near it is nobody's depth.
     if (pass.bedMost != nullptr && i < pass.bedMost->size() && (*pass.bedMost)[i] < depth[i])
     {
