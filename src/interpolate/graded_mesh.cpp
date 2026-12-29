@@ -12,6 +12,7 @@
 
 #include "dcel_ops.h"
 #include "geomorph/segment_index.h"
+#include "grid.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "log.h"
@@ -520,10 +521,16 @@ private:
     return true;
   }
 
+  bool insideGrid(const Vec2 &p) const
+  {
+    return p[0] >= q_.toWorldX(-kGridMax) && p[0] <= q_.toWorldX(kGridMax) && p[1] >= q_.toWorldY(-kGridMax) &&
+           p[1] <= q_.toWorldY(kGridMax);
+  }
+
   bool grant(Round &r, const Wish &w)
   {
     const Circle c = circumcircle(cornerOf(r, 3 * w.face), cornerOf(r, 3 * w.face + 1), cornerOf(r, 3 * w.face + 2));
-    if (!std::isfinite(c.radius))
+    if (!std::isfinite(c.radius) || !insideGrid(c.centre))
     {
       return false;
     }

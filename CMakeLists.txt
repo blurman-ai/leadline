@@ -91,6 +91,7 @@ add_library(leadline_product
   src/export/classifier_scene.cpp
   src/export/gallery_export.cpp
   src/export/glb_writer.cpp
+  src/export/quay_skin.cpp
   src/export/fgb_writer.cpp
   src/export/geojson_writer.cpp
   src/interpolate/sample.cpp
@@ -130,6 +131,8 @@ add_library(leadline_product
   src/geomorph/feature_support.cpp
   src/geomorph/merge_tree.cpp
   src/geomorph/corridor.cpp
+  src/geomorph/quay_depths.cpp
+  src/geomorph/quay_seam.cpp
   src/geomorph/wall_zdouble.cpp
   src/geomorph/bank_pit.cpp
   src/geomorph/landform_objects.cpp
