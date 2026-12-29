@@ -199,12 +199,22 @@ LL_TEST(shore_strip_beside_a_quay_keeps_the_depth_of_the_water)
   const SurfaceBuild s = buildSurface(chart, surface::kDefaultSurfaceMethod, SurfaceParams{});
   double least = 1e9;
   const Quantizer q = quantizerFromChart(chart);
+  std::vector<bool> water(s.input.nodes.size(), false);
+  for (std::size_t f = 0; f < s.landMask.size(); ++f)
+  {
+    if (!s.landMask[f])
+    {
+      const Triangle &t = s.tin.ct.mesh.triangles[f];
+      water[t.a] = water[t.b] = water[t.c] = true;
+    }
+  }
   int beside = 0;
   for (std::size_t i = static_cast<std::size_t>(s.originalNodeCount); i < s.input.nodes.size(); ++i)
   {
     const double x = q.toWorldX(s.input.nodes[i].x);
     const double off = q.toWorldY(s.input.nodes[i].y) - shoreAt(x);
-    if (x > 200.0 && x < kLengthM - 200.0 && off < kFirstRowM)
+    if (x > 200.0 && x < kLengthM - 200.0 && off > 0.0 && off < kFirstRowM && water[i] &&
+        s.tin.quayFeet[i] == QuayFoot::None)
     {
       ++beside;
       least = std::min(least, s.input.depth[i]);

@@ -18,9 +18,11 @@
 #include "depare_contour.h"
 #include "export/confidence_attributes.h"
 #include "export/probe_json.h"
+#include "export/quay_skin.h"
 #include "export/tension_recompute.h"
 #include "geomorph/confidence.h"
 #include "interpolate/curved_tin.h"
+#include "land_mask.h"
 #include "params/param_schema.h"
 #include "tin_build.h"
 
@@ -328,6 +330,16 @@ Surface meshSurface(const std::string &name, const TinField &tin, const Quantize
   return out;
 }
 
+void addUnknownQuaySides(SceneProbe &probe, const TinField &tin, const Quantizer &q)
+{
+  std::vector<Vec3> segments;
+  for (const QuayPanel &side : tin.quayPanels)
+    if (unknownQuaySide(tin, side))
+      appendVec3(segments, q, tin.ct.mesh.vertices[side.a], tin.ct.mesh.vertices[side.b], side.topDepth);
+  if (!segments.empty())
+    probe.addSegments(segments, Attr{"map/quay depth unavailable", "#a55cd7", 2.0, {}});
+}
+
 std::string sceneJson(const ServiceWorker::SolveRecord &record)
 {
   const SparseChart &chart = record.chart;
@@ -341,11 +353,13 @@ std::string sceneJson(const ServiceWorker::SolveRecord &record)
   }
   {
     const auto st = probe.stage("surface");
-    const TinField drawn = drawTin(record.surface.tin, {.undrawn = &record.surface.landMask}).tin;
+    TinField drawn = drawTin(record.surface.tin, {.undrawn = &record.surface.landMask}).tin;
+    addQuaySkin(drawn);
     Surface surface = meshSurface("surface/" + record.provenance.method, drawn, q);
     const ConfidenceField confidence(chart);
     setConfidence(surface, confidence.layer(drawn, chart.land));
     probe.addSurface(std::move(surface));
+    addUnknownQuaySides(probe, record.surface.tin, q);
   }
   {
     const auto st = probe.stage("isobaths");
