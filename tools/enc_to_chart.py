@@ -162,8 +162,8 @@ def main():
 
     def read_depth_areas(df, drgare):
         # drgare = True: dredged area guarantees depth >= DRVAL1; DRVAL2 in ENC is empty
-        # (NaN), so set upper strip bound to DRVAL1 (point = strip). Reuses
-        # DEPARE machinery, no new block type. Non-polygon parts (task 149: Band 5 cells
+        # (NaN), so set upper strip bound to DRVAL1 (point = strip). Shares
+        # DEPARE geometry while retaining its source object class. Non-polygon parts (task 149: Band 5 cells
         # store open DEPARE boundary LineStrings alongside polygons) are counted and
         # skipped: an open line cannot bound a depth range — write nothing we cannot defend.
         out = []
@@ -184,7 +184,6 @@ def main():
 
     depares, depare_skipped = read_depth_areas(da, drgare=False)
     drgares, drgare_skipped = read_depth_areas(dr, drgare=True)
-    depares += drgares
     skipped_nonpolygon = depare_skipped + drgare_skipped
 
 # LNDARE: land. Polygon (exterior + interior = holes) → boundary segments, like DEPARE.
@@ -269,10 +268,11 @@ def main():
         f.write(f"SOUNDING {len(snds)}\n")
         for (x, y), d in snds:
             f.write(f"{x} {y} {d}\n")
-        for lo, hi, segs in depares:
-            f.write(f"DEPARE {lo:g} {hi:g} {len(segs)}\n")
-            for (ax, ay), (bx, by) in segs:
-                f.write(f"{ax} {ay} {bx} {by}\n")
+        for kind, areas in (("DEPARE", depares), ("DRGARE", drgares)):
+            for lo, hi, segs in areas:
+                f.write(f"{kind} {lo:g} {hi:g} {len(segs)}\n")
+                for (ax, ay), (bx, by) in segs:
+                    f.write(f"{ax} {ay} {bx} {by}\n")
         for segs in lands:
             f.write(f"LAND {len(segs)}\n")
             for (ax, ay), (bx, by) in segs:

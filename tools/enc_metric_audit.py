@@ -136,7 +136,7 @@ def _scan_contour_extent(path):
             tokens = line.split()
             if not tokens:
                 continue
-            if tokens[0] in {"CONTOUR", "SOUNDING", "DEPARE", "LAND", "WALL", "META"}:
+            if tokens[0] in {"CONTOUR", "SOUNDING", "DEPARE", "DRGARE", "LAND", "WALL", "META"}:
                 in_contour = tokens[0] == "CONTOUR"
                 continue
             if not in_contour or len(tokens) < 4:
