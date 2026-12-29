@@ -201,6 +201,8 @@ void appendAssetExtras(std::ostringstream &json, const GlbMesh &mesh)
 {
   json << "\"advisory\":\"advisory reconstruction, NOT navigational depth\",\"coordinate_system\":\"chart-local "
           "metres; POSITION=(east,-depth,-north); _DEPTH is positive down\"";
+  if (mesh.unknownQuaySides != 0)
+    json << ",\"unknownQuaySides\":" << mesh.unknownQuaySides;
   if (!mesh.georef.empty())
   {
     json << ",\"georef\":\"" << jsonEscape(mesh.georef) << "\"";

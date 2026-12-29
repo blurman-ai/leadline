@@ -37,6 +37,7 @@ struct GlbMesh
   std::string georef;
   std::string method;
   std::string paramsHash;
+  std::size_t unknownQuaySides = 0;
 };
 
 // Binary glTF 2.0 (GLB) writer, no external dependency. Emits one indexed triangulated mesh with
