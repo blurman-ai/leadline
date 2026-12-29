@@ -168,7 +168,19 @@ struct ShoreMatchContext
   const LineIndex &wallLines;
   const LineIndex &depareLines;
   std::set<EdgeCoords> seen;
+  int sourceNodes;
 };
+
+int shoreNode(CdtInput &in, NodeIndex &idx, Point p, double depth, int sourceNodes)
+{
+  const auto it = idx.find({p.x, p.y});
+  if (it != idx.end() && it->second < sourceNodes)
+  {
+    in.wallNode[it->second] = true;
+    return it->second;
+  }
+  return addNode(in, idx, p, depth, true);
+}
 
 void processLandShoreSegment(CdtInput &in, NodeIndex &idx, const Segment &s, ShoreMatchContext &ctx)
 {
@@ -187,7 +199,9 @@ void processLandShoreSegment(CdtInput &in, NodeIndex &idx, const Segment &s, Sho
   }
   else if (const auto depIt = ctx.depareFoot.find(key); depIt != ctx.depareFoot.end())
   {
-    addConstraint(in, idx, s, depIt->second, true);
+    const int a = shoreNode(in, idx, s.a, depIt->second, ctx.sourceNodes);
+    const int b = shoreNode(in, idx, s.b, depIt->second, ctx.sourceNodes);
+    in.constraints.push_back({a, b, true});
   }
   else if (hasCollinearOverlap(ctx.depareLines, s.a, s.b))
   {
@@ -197,9 +211,9 @@ void processLandShoreSegment(CdtInput &in, NodeIndex &idx, const Segment &s, Sho
 
 // #263: Under S-57 App. B.1 Group 1, a LAND edge shared with DEPARE/DRGARE separates land from water
 // (not an open pile pier over water). Add any such edge lacking a WALL using the safe foot depth
-// max(0, DRVAL1) of the adjacent depth area(s); shallower depth wins at shared edges/vertices.
+// max(0, DRVAL1) of the adjacent depth area(s). Charted depths outrank these bounds (D4).
 // Exact integer line-overlap check counts partial overlaps and prevents duplicate constraints on WALL.
-void addMissingLandShore(CdtInput &in, NodeIndex &idx, const SparseChart &chart)
+void addMissingLandShore(CdtInput &in, NodeIndex &idx, const SparseChart &chart, int sourceNodes)
 {
   if (chart.land.empty() || chart.depare.empty())
   {
@@ -209,7 +223,7 @@ void addMissingLandShore(CdtInput &in, NodeIndex &idx, const SparseChart &chart)
   const std::map<EdgeCoords, double> depareFoot = collectDepareFoot(chart);
   const LineIndex wallLines = indexEdgeLines(wallEdges);
   const LineIndex depareLines = indexDepareLines(depareFoot);
-  ShoreMatchContext ctx{wallEdges, depareFoot, wallLines, depareLines, {}};
+  ShoreMatchContext ctx{wallEdges, depareFoot, wallLines, depareLines, {}, sourceNodes};
   for (const LandArea &l : chart.land)
   {
     for (const Segment &s : l.boundary)
@@ -257,6 +271,13 @@ std::map<int, double> quayContacts(const CdtInput &in, const NodeIndex &idx, con
   return depths;
 }
 
+void addContours(CdtInput &in, NodeIndex &idx, const std::vector<Contour> &contours)
+{
+  for (const Contour &c : contours)
+    for (const Segment &s : c.segments)
+      addConstraint(in, idx, s, c.level, false);
+}
+
 } // namespace
 
 CdtInput cdtInputFromChart(const SparseChart &chart)
@@ -267,24 +288,13 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
   {
     addNode(in, idx, s.pos, s.depth, false);
   }
-  for (const Contour &c : chart.contours)
-  {
-    for (const Segment &seg : c.segments)
-    {
-      addConstraint(in, idx, seg, c.level, false);
-    }
-  }
+  addContours(in, idx, chart.contours);
+  const int sourceNodes = static_cast<int>(in.nodes.size());
   const auto contacts = quayContacts(in, idx, chart);
   const DepareRestoration restoration = restoreDepareIsobaths(chart);
-  for (const Contour &c : restoration.contours)
-  {
-    for (const Segment &seg : c.segments)
-    {
-      addConstraint(in, idx, seg, c.level, false);
-    }
-  }
+  addContours(in, idx, restoration.contours);
   addWalls(in, idx, chart.walls);
-  addMissingLandShore(in, idx, chart);
+  addMissingLandShore(in, idx, chart, sourceNodes);
   for (const auto &[node, depth] : contacts)
     in.depth[node] = depth;
   return in;

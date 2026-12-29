@@ -243,6 +243,19 @@ LL_TEST(cdt_input_bare_shore_uses_shallower_foot_or_sounding)
   CHECK(depthAt(in, Point{30, 0}) == 6.0);
 }
 
+LL_TEST(cdt_input_bare_shore_preserves_a_charted_contour)
+{
+  SparseChart chart;
+  const Segment edge{{0, 0}, {10, 0}};
+  chart.land = {leadline::LandArea{{edge}}};
+  chart.depare = {leadline::DeparePolygon{2.0, 10.0, {edge}}};
+  chart.contours = {Contour{5.0, {edge}}};
+  const CdtInput in = cdtInputFromChart(chart);
+  CHECK(countWallConstraints(in) == 1);
+  CHECK(depthAt(in, edge.a) == 5.0);
+  CHECK(depthAt(in, edge.b) == 5.0);
+}
+
 // #263: Existing WALL on a LAND/DEPARE edge is not duplicated and keeps its quay dry-side height.
 LL_TEST(cdt_input_does_not_duplicate_existing_wall_on_land_depare_edge)
 {
