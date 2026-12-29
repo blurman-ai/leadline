@@ -88,7 +88,10 @@ LL_TEST(chart_vertices_within_grid_bounds)
 // Invariant originals-preserved: write → read recovers originals EXACTLY (zero deviation).
 LL_TEST(chart_roundtrip_preserves_originals_exactly)
 {
-  const SparseChart a = makeChart();
+  SparseChart a = makeChart();
+  DeparePolygon dredged = a.depare.front();
+  dredged.dredged = true;
+  a.depare.push_back(dredged);
   const std::string path = lltest::scratchPath("chart_roundtrip.tmp");
   writeChart(a, path);
   const SparseChart b = readChart(path);
@@ -112,6 +115,9 @@ LL_TEST(chart_roundtrip_preserves_originals_exactly)
     CHECK(a.soundings[k].depth == b.soundings[k].depth); // depth exact (precision 17)
   }
 
+  REQUIRE(b.depare.size() == 2);
+  CHECK(!b.depare[0].dredged);
+  CHECK(b.depare[1].dredged);
   REQUIRE(b.walls.size() == 1);
   CHECK(a.walls.front().line.front() == b.walls.front().line.front());
   CHECK(a.walls.front().line.back() == b.walls.front().line.back());
