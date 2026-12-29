@@ -55,12 +55,15 @@ the change. Other corners remain near the quay. A diagnostic that averaged adjac
 targets by inverse distance displaced some hooks without removing them. The visual condition of
 zero bundles and zigzags remains open. The diagnostic did not change the product.
 
+- [RU5NTL01 before and after](../data/quay264/RU5NTL01-isobath-comparison.png)
+- [8T62B201 before and after](../data/quay264/8T62B201-isobath-comparison.png)
+
 RU5NTL01 initially asserted in both versions while proposing a circumcentre outside the integer
 grid. The guard now refuses that proposal before quantisation. The original-grid candidate both
 densified and exported without the assertion. An additional matched diagnostic divided each
 coordinate and its axis scale by a common integer factor, preserving source positions.
 
-The exact coordinate-and-depth check found no missing soundings, isobath vertices or covered
+The exact coordinate-and-depth check found no missing soundings, isobath vertices or
 source spans on RU5NTL01 after the fixes. The first real run exposed 37 isobath contacts with bare
 LAND/DEPARE borders whose depths had been overwritten in both products. The original depths now
 take precedence. The final 47 incomplete source spans in the capped probe exposed a rounded
