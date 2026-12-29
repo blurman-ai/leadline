@@ -18,6 +18,7 @@
 #include "cli/commands.h"
 #include "cli/route_tide.h"
 #include "io_util.h"
+#include "land_mask.h"
 #include "params/param_schema.h"
 #include "routing/passability.h"
 #include "routing/route.h"
@@ -181,8 +182,12 @@ void writeFacesCsv(std::ostream &out, const routing::PassabilityField &field)
     const P1Triangle t = faceTriangle(field.tin, f);
     const routing::FacePassability &fp = field.faces[static_cast<std::size_t>(f)];
     out << f << ',' << q.toWorldX(t.a.x) << ',' << q.toWorldY(t.a.y) << ',' << q.toWorldX(t.b.x) << ','
-        << q.toWorldY(t.b.y) << ',' << q.toWorldX(t.c.x) << ',' << q.toWorldY(t.c.y) << ',' << fp.effectiveDepthM << ','
-        << fp.clearanceM << ',' << fp.confidence << ',' << static_cast<int>(fp.status) << '\n';
+        << q.toWorldY(t.b.y) << ',' << q.toWorldX(t.c.x) << ',' << q.toWorldY(t.c.y) << ',';
+    if (unknownQuayFace(field.tin, f))
+      out << ",,0,";
+    else
+      out << fp.effectiveDepthM << ',' << fp.clearanceM << ',' << fp.confidence << ',';
+    out << static_cast<int>(fp.status) << '\n';
   }
 }
 

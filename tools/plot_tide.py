@@ -35,7 +35,9 @@ def load(directory):
 def read_water(path):
     """Faces without those the appraisal never entered: land and walls carry neither depth nor clearance."""
     with open(path, newline="", encoding="utf-8") as handle:
-        dry = [float(r["effective_depth_m"]) == 0 and float(r["clearance_m"]) == 0 for r in csv.DictReader(handle)]
+        dry = [not r["effective_depth_m"] or
+               (float(r["effective_depth_m"]) == 0 and float(r["clearance_m"]) == 0)
+               for r in csv.DictReader(handle)]
     return [f for f, d in zip(read_faces(path), dry) if not d]
 
 
