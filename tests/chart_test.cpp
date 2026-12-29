@@ -89,7 +89,7 @@ LL_TEST(chart_vertices_within_grid_bounds)
 LL_TEST(chart_roundtrip_preserves_originals_exactly)
 {
   SparseChart a = makeChart();
-  DeparePolygon dredged = a.depare.front();
+  leadline::DeparePolygon dredged = a.depare.front();
   dredged.dredged = true;
   a.depare.push_back(dredged);
   const std::string path = lltest::scratchPath("chart_roundtrip.tmp");
