@@ -88,12 +88,12 @@ The other methods go to an illustrated atlas after the credits, not into the cut
 ### Mandatory before/after visual demos (author, 2026-12-29)
 
 Each shown as a matched **WITHOUT → WITH** visual transition on the same camera with a short source chip:
-1. **Membrane vs thin-plate** ("rubber sheet" vs "metal plate") — cones/tents at soundings vs smooth bending.
+1. **Elastic plate** — chart-only triangulation as the starting point; show the full elastic surface in the closing reveal.
 2. **Anisotropic field (P8, Merwade 2006)** — cross-slope bleed vs smoothing aligned along contours/channels.
 3. **Thalwegs & channel beds (#118, #255, #258)** — flat shelf/sill vs valley axis through flat triangles and deep bed.
-4. **Source-isobath corner smoothing / splines** *(experimental, display-only, #231 / Chaikin 1974)* — originals stay exact.
+4. **Source-isobath corner smoothing** *(experimental, display-only, #231 / Catmull–Rom)* — originals stay exact.
 5. **Final computed-isobath smoothness** — jagged naive contours vs smooth contours under P1 + P8 + elastic relaxation.
-6. **Vertical quay walls (P4, #264)** — slope bleed into berth vs full depth right up to the wall.
+6. **Vertical quay walls (P4, #264, open)** — current ramp reproduced in the gallery; the finished pair depends on #264.
 
 ## Saved work
 
@@ -111,4 +111,5 @@ Done 2026-12-29 (awaiting author visual review before any animation):
   Reproduce with `PATH=/usr/bin:/bin blender -b -P tools/demo/render_259_stills.py` and
   `python3 tools/demo/overlay_259_stills.py`.
 
-Next after author approval: animate the navigation cut from these three approved looks.
+The [isolated comparison stills](../../gates/259_navigation_cut/GALLERY.md#isolated-comparisons-for-visual-review) are
+ready for review alongside the hero shots. Animation begins after author approval.
