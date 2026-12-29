@@ -139,4 +139,37 @@ std::optional<double> QuayDepths::charted(Point p) const
   return it == charted_.end() ? std::nullopt : std::optional<double>(it->second);
 }
 
+std::optional<double> QuayDepths::areaDepth(Point a, Point b, bool dredged) const
+{
+  const Point mid{a.x + b.x, a.y + b.y};
+  std::optional<double> out;
+  for (const Area &area : areas_)
+  {
+    if (area.source->dredged == dredged &&
+        within({2 * area.min.x, 2 * area.min.y}, {2 * area.max.x, 2 * area.max.y}, mid) &&
+        inside(area.source->boundary, a, b))
+      offer(out, std::max(0.0, area.source->zmin));
+  }
+  return out;
+}
+
+std::optional<double> QuayDepths::soundingDepth(Point a, Point b, Point end) const
+{
+  std::optional<double> depth;
+  if (const auto it = adjacent_.find(key(end)); it != adjacent_.end())
+    for (const Sounding &s : it->second)
+      if (orient2d(a, b, s.pos) > 0)
+        offer(depth, s.depth);
+  return depth;
+}
+
+std::optional<double> QuayDepths::dredged(Point a, Point b) const { return areaDepth(a, b, true); }
+
+std::optional<double> QuayDepths::foot(Point a, Point b, Point end) const
+{
+  if (const auto sounding = soundingDepth(a, b, end))
+    return sounding;
+  return areaDepth(a, b, false);
+}
+
 } // namespace leadline
