@@ -15,6 +15,7 @@
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "land_mask.h"
+#include "predicates.h"
 #include "tin_build.h"
 #include "tin_face.h"
 
@@ -255,6 +256,18 @@ PlaceConfidence ConfidenceField::between(EvidenceClass evidence, double nearestM
   return {bottom + closeness * (top - bottom), evidence};
 }
 
+namespace
+{
+bool inferredQuayCorner(const TinField &tin, int face)
+{
+  const Triangle &t = tin.ct.mesh.triangles[face];
+  for (const int v : {t.a, t.b, t.c})
+    if (v < static_cast<int>(tin.quayFeet.size()) && inferredQuayFoot(tin.quayFeet[v]))
+      return true;
+  return false;
+}
+} // namespace
+
 PlaceConfidence ConfidenceField::at(const TinField &tin, int face, std::array<double, 2> qGrid, double depth,
                                     Cursor &cursor) const
 {
@@ -267,7 +280,9 @@ PlaceConfidence ConfidenceField::at(const TinField &tin, int face, std::array<do
                                   e.isobathM >= 0.0 ? e.isobathM : std::numeric_limits<double>::infinity());
   const int onChart = chartFace(gridPoint(inside), cursor);
   // On a charted sounding or isobath the distance is exactly 0, found on the grid and not in metres.
-  if (nearest > 0.0 && touchesLimited(tin, face))
+  if (unknownQuayFace(tin, face))
+    return {kLeast, EvidenceClass::Assumed};
+  if (nearest > 0.0 && (touchesLimited(tin, face) || inferredQuayCorner(tin, face)))
   {
     return between(EvidenceClass::Assumed, nearest, onChart);
   }
@@ -414,7 +429,9 @@ ConfidenceLayer ConfidenceField::layer(const TinField &tin, const std::vector<La
     for (std::size_t f = begin; f < end; ++f)
     {
       const int face = static_cast<int>(f);
-      ofFace[f] = query.contains(faceCentroid(tin, face)) ? ofFace[f] : faceConfidence(tin, face, cursor);
+      const P1Triangle t = faceTriangle(tin, face);
+      if (orient2d(t.a, t.b, t.c) != 0 && !query.contains(centroid(t)))
+        ofFace[f] = faceConfidence(tin, face, cursor);
     }
   };
   inChunks(triangles.size(), judge);

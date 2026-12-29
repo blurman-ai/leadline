@@ -439,6 +439,8 @@ public:
     out_.tin.ct = tin.ct;
     out_.tin.depth = tin.depth;
     out_.tin.limited = tin.limited;
+    out_.tin.quayFeet = tin.quayFeet;
+    out_.tin.quayPanels = tin.quayPanels;
     out_.fromFace.resize(tin.ct.mesh.triangles.size());
     fresh_.assign(out_.fromFace.size(), 1);
     std::iota(out_.fromFace.begin(), out_.fromFace.end(), 0);
