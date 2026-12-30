@@ -76,6 +76,7 @@ if True:
     import csv
     TR={'favorite':.05,'rudyerd':.028}[name]; tid={'favorite':'F0040','rudyerd':'R0012'}[name]
     W=np.array([[float(r['x']),float(r['y'])] for r in csv.DictReader(open(f'ais/{name}_tracks.csv')) if r['track_id']==tid]); W=W[np.r_[True,np.hypot(*np.diff(W,axis=0).T)>1.]]
+    if name=='rudyerd': W=W[:W[:,0].argmax()+1]  # the way in only (author, 2026-12-31): up to the easternmost report
     lo_,hi_=np.asarray(V)[:,:2].min(0),np.asarray(V)[:,:2].max(0); W=W[((W>=lo_)&(W<=hi_)).all(1)]; print('ROUTE',tid,'reports in the frame box:',len(W))
     d=np.r_[0,np.cumsum(np.hypot(*np.diff(W,axis=0).T))]; print('ROUTE longest step m',round(np.diff(d).max())); g=np.arange(0,d[-1],20.); R=np.c_[np.interp(g,d,W[:,0]),np.interp(g,d,W[:,1])]
     md='raw' if state=='before' else 'advisory'; T=D[md+'_t'][D[md+'_s']==0]; bad=0

@@ -15,9 +15,9 @@ frame. Run them in one working directory (used: `data/film259_style/`, ignored b
 6. `label.py <name> before|after`.
 
 What is display only: land heights under water are lowered so that they do not pierce the seabed; the line is
-a real cruise ship's AIS track, F0040 of 2019-07-18 and R0012 of 2017-06-04, its reports joined point to point with
+a real cruise ship's AIS track, F0040 of 2019-07-18 and R0012 of 2017-06-04 (the way in only), the reports joined point to point with
 nothing smoothed. None of it lies in refused faces of the
-rebuilt surface; on the closed frame 128 of 466 and 94 of 566 of its points do, and there it is drawn on top of the red. The program is not a route planner. It is drawn at
+rebuilt surface; on the closed frame 128 of 466 and 52 of 304 of its points do, and there it is drawn on top of the red. The program is not a route planner. It is drawn at
 one level, the shallowest bed under it, without a shadow: at water level it seemed to slide over the land, and on the
 bed itself a straight leg looked bent. The seabed is the program's TIN and the
 isobaths are cut from it. Sea and land have different vertical scales, printed on the frame.
