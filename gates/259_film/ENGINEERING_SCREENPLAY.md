@@ -116,7 +116,7 @@ loses the corner it had copied.
 
 **Picture.** Control 10. `SECTION` square to a quay, the marker 2 m from the wall. Without the wall rule the bottom
 ramps up to the quay. With it the wall is vertical and the full depth stands right against it. `OBLIQUE`: the wall as
-a vertical face. Use the matched pair of #264; do not frame isobaths at real quays while that criterion is open.
+a vertical face. Use the matched pair of #264; do not frame isobaths at real quays until #311 is done.
 
 **Voice.**
 

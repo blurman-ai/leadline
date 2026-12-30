@@ -105,8 +105,8 @@ Each shown as a matched **WITHOUT → WITH** visual transition on the same camer
 4. **Source-isobath corner smoothing** *(experimental, display-only, #231 / Catmull–Rom)* — originals stay exact.
 5. **Final computed-isobath smoothness** — jagged naive contours vs smooth contours under P1 + P8 + elastic relaxation.
 6. **Vertical quay walls (P4, #264, open)** — current ramp reproduced in the gallery; the finished pair depends on #264.
-   State 2026-12-30: the wall is built on the branch `bb/264-thr_e9j9abqcgj` (vertical in the GLB, full depth at the
-   wall); only isobaths at real quays remain open. The pair goes into the engineering film from that branch.
+   State 2026-12-30: #264 is done (vertical in the GLB, full depth at the wall); isobaths at real quays are #311.
+   The pair goes into the engineering film.
 
 ## Saved work
 

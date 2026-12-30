@@ -34,11 +34,11 @@ do not start dependency-blocked tickets early.
 | [#253](new/253_landform_classifier_model_layer_rendering.md) | Unified landform classifier/export contract and model-layer rendering of observed vs expected axes, banks and pits | none (#118 done) | `src/export/classifier_scene.cpp`, `src/debug/probe.*`, viewer/export contract |
 | [#257](new/257_confidence_layer_green_to_red.md) | Confidence layer from green to red; flat bays always uncertain | none (#258 done) | confidence layer, viewer |
 | [#259](new/259_demo_film_and_interactive_page.md) | Film in two cuts: navigation (the chart says no) and geometry engine | #309 for the tide scene | film renders |
-| [#310](new/310_frame_where_controls_move_the_isobath.md) | The frame where each of eleven controls visibly moves one isobath, for the engineering film | #264 branch for the quay control | film stills, `gates/310_isobath_controls/` |
+| [#310](new/310_frame_where_controls_move_the_isobath.md) | The frame where each of eleven controls visibly moves one isobath, for the engineering film | none (#264 done) | film stills, `gates/310_isobath_controls/` |
 | [#304](new/304_teeth_in_narrow_side_channels.md) | Teeth in the narrow side channels, left over from #303 | none | channel beds |
 | [#260](new/260_delaunay_drops_a_thin_convex_quad.md) | `delaunay` drops a thin convex quadrilateral | none | `src/delaunay.*`, tests |
 | [#263](new/263_shore_without_a_line.md) | Shore without a coastline in the chart | none | ingest, `land_mask` |
-| [#264](new/264_vertical_walls_at_quays.md) | A quay is a vertical wall: full depth right up to it | none | mesh at walls, isobaths, GLB |
+| [#311](new/311_isobaths_at_real_quays.md) | Isobaths at real quays: no bundles, no zigzags; left over from #264 | none | isobaths at walls |
 | [#269](new/269_bed_goes_below_soundings_far_away.md) | The bed of a channel goes below every sounding it reaches | #265 | `channel_bed` |
 | [#270](new/270_dome_inside_a_closed_isobath.md) | Depth inside a closed isobath with no sounding | none | `tension_surface` |
 | [#271](new/271_levels_around_a_first_guess.md) | Levels that bound a vertex come from its first guess | none | `tension_surface` |

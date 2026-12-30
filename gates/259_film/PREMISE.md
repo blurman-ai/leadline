@@ -44,7 +44,7 @@ isobaths as curves (#231), the quay wall (#264), the slicing step.
 | Thalwegs and channel beds | Navigation, chapter 2; engineering, scene 4 |
 | Final computed-isobath smoothness | Engineering, scene 8 |
 | Source-isobath corner smoothing, #231 | Engineering, scene 5. Required by the author, 2026-12-30. Display only, experimental; the CLI flag was removed in #239, so the shot goes through the library path |
-| Vertical quay walls, #264 | Engineering, scene 6. The wall is built on the branch `bb/264-thr_e9j9abqcgj`, six of seven boxes done, not on `master` yet; isobaths at real quays remain open and are not framed |
+| Vertical quay walls, #264 | Engineering, scene 6. #264 is done and on `master`; isobaths at real quays are #311 and are not framed |
 
 ## For the author to accept or refuse
 

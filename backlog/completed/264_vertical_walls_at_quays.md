@@ -39,11 +39,13 @@ read, not in the solved mesh. Begin by finding out whether it can be used.
 
 ## Acceptance
 
-[Implementation and validation report](../../reports/264_VERTICAL_QUAYS.md). The visual criterion remains open.
+[Implementation and validation report](../../reports/264_VERTICAL_QUAYS.md). Closed 2026-12-30. The author moved the
+visual criterion for isobaths at real quays to [#311](../new/311_isobaths_at_real_quays.md) (DECISIONS 2026-12-30).
 
 - [x] First: list which steps take a wall vertex with one depth (mesh, solver, isobaths, router, confidence, GLB, web), and the plan.
 - [x] A test fails now and passes then: in the scene above the depth is 12 m or more at 2, 6 and 10 m from the wall, between soundings too.
-- [ ] Isobaths come up to the wall or run along it: no bundle and no zigzag at RU5NTL01 and 8T62B201.
+- Moved to #311, not met here: isobaths come up to the wall or run along it, no bundle and no zigzag at RU5NTL01 and
+  8T62B201.
 - [x] The wall is vertical in the GLB; matched pictures before and after.
 - [x] No edge and no depth passes through the wall; piers with water on both sides have a foot on each side.
 - [x] Charted soundings and isobaths exact (D1). Natural shores as they were.

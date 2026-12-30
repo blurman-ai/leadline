@@ -2,7 +2,7 @@
 
 - Stage: showcase; status: new.
 - Module: film (#259), engineering film "What Moves an Isobath".
-- Depends on: none to start. The quay control needs the branch of #264 (`bb/264-thr_e9j9abqcgj`), not yet on `master`.
+- Depends on: none. #264 is on `master`; isobaths at real quays are #311.
 - Complexity: medium.
 - Filed: 2026-12-30 by the author's request.
 
@@ -44,7 +44,7 @@ product CLI no longer carries are set through `leadline_lab` or the struct field
 - [ ] One contact sheet of the off and on stills, same camera within each pair, in `gates/310_isobath_controls/`.
 - [ ] The charted points and source isobaths are identical in every pair, checked, not assumed. For control 9 the
       original vertices are identical and the screenplay says the curve is display only.
-- [ ] The frame avoids the defects of #304 and the open visual criterion of #264 (isobaths at real quays).
+- [ ] The frame avoids the defects of #304 and of #311 (isobaths at real quays).
 
 ## Where to look first
 

@@ -3,6 +3,19 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-30 — #264 closes; isobaths at real quays go to #311
+
+**Decision (author).** #264 is closed with six of its seven acceptance boxes met and its work integrated into `master`.
+The seventh, "no bundle and no zigzag of isobaths at RU5NTL01 and 8T62B201", is not met and becomes #311.
+
+**Reason.** The vertical wall, the full depth beside it, the exports and the hold-out are done and are needed by the
+film (#259, #310). The remaining defect is in how isobaths meet a wall and has its own cause to find.
+
+**Evidence.** `reports/264_VERTICAL_QUAYS.md`: contours reach the quays; close parallel lines and hooks remain in the
+RU5NTL01 port crop.
+
+**Rollback condition.** None: this moves a criterion between tickets and changes no code.
+
 ## 2026-12-29 — Water level and tidal windows in the route appraisal (#309)
 
 **Decision.**

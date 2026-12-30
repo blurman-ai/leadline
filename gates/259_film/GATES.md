@@ -29,4 +29,3 @@ several palettes written into each script, so none of them is a style frame.
   surface there is clean enough to show; if not, say so before the style frame.
 - The engineering film needs one frame where as many of the eleven controls as possible visibly move the line:
   [#310](../../backlog/new/310_frame_where_controls_move_the_isobath.md).
-- The quay scene uses the branch of #264, which is not on `master`.
