@@ -1,53 +1,79 @@
 # Between the Lines — Engineering
 
-**English screenplay · approximately 1:45.** Stay with one failed section and two matched model states. Question: can we give the mesh room to follow the channel while preserving the chart features the model started with?
+**English screenplay, about 1:45, in metres; Chinese subtitles.** Gate 1 of [the film rules](../../docs/FILM.md);
+premise in [PREMISE.md](PREMISE.md). The film stays with one faulty section and the two matched model states of
+[#303](../../backlog/completed/303_channel_surface_remaining_folds.md). Question: can the mesh follow a channel while
+every charted point and depth stays exact?
 
-## 00:00–00:17 · Open on the defect
+**Numbers.** At one position on the channel of US5LMOEE: 3.6 m on the first triangulation, 5.1 m on the reconstructed
+surface. Both are read from the two exports by the shot script.
 
-**Picture.** Begin on a section through one US5LMOEE channel. Show the shallow shelf in the initial model and a single position marker. Inset plan carries that same marker. Tilt into the initial triangulation at the spot. Show the shelf first; trace the small set of edges that produces it second.
+**The marker.** One gold marker at that position, in every scene, on the section, the plan and the relief.
 
-**Voice.**
+## 1 · 00:00–00:17 · Open on the defect
 
-> This shelf shows up in a first reconstruction of a channel. We’re building a geometry engine that takes charted depths and contours, reconstructs a seabed between them, and extracts new contours. This section shows why joining the chart points is only a starting point.
-
-**On screen.** NOAA ENC US5LMOEE · initial triangulation · probe: 3.6 m on the initial surface.
-
-## 00:17–00:41 · Look at what the engine can change
-
-**Picture.** Switch to plan at the same marker. Mark the original edge and its charted depths, then the channel sides and inferred bed direction. Zoom to a few adjacent faces. Animate the observed old and new edge positions using the actual two exports. The camera holds the original vertices still. If a literal insertion trace is available, use it at this scale. Show the exact orientation test as an inset only when its consequence for the local connection is visible.
-
-**Voice.**
-
-> Gold marks a constraint from the chart. These new vertices give the mesh room to represent the channel. The engine rebuilds the connections around them. Near an edge, an exact orientation sign decides which side a point belongs on. The charted positions and depths stay fixed throughout.
-
-**On screen.** Chart constraint · added vertex · rebuilt local connections. Exact predicate inset: Shewchuk (1997).
-
-## 00:41–01:05 · Geometry first, then depths
-
-**Picture.** Keep the same plan locator. Show a section of the free surface bending while the original points and contours remain marked. Use the four-point illustration only as a very short labelled inset if the real section needs clarification. Return to the real shelf and compare both section lines on the same scale. Highlight the same marker before displaying the two numbers.
+**Picture.** `SECTION` through the channel: a shelf where the bed should be, the marker on it. A small `PLAN` inset
+carries the same marker. Move to `CLOSE` on the first triangulation at the marker and stop. The few long edges that
+bridge the channel light up.
 
 **Voice.**
 
-> Adding a vertex gives us a place to represent a change in shape. Its depth comes from the surface solve under the chart constraints. The inferred direction of the channel guides the shape of the bed. Back in the section, the same position now reads about five point one metres.
+> This shelf should not be here. It appears in a first reconstruction of a charted channel. Our engine takes charted
+> depths and contours and builds a seabed. Joining the charted points is only where it starts.
 
-**On screen.** Same section and position · 3.6 m initial / 5.1 m reconstructed. Tensioned surface reference: Smith & Wessel (1990).
+**On screen.** NOAA ENC US5LMOEE · first triangulation · 3.6 m at the marker.
 
-## 01:05–01:26 · Show the output coming from the surface
+## 2 · 00:17–00:43 · What the engine may change
 
-**Picture.** Match-cut from the solved profile to a 3D horizontal plane passing through the same reconstructed bed. Hold the level and retain its intersection. Tilt to plan with the trace visible so the viewer sees where a new contour comes from. If curved construction is shown, use a real patch close-up or a clearly labelled schematic.
-
-**Voice.**
-
-> A horizontal cut through the reconstructed surface gives a contour at that depth. In plan, you can see the computed line alongside the source contours. Follow either line back into the section and you can see where it came from.
-
-**On screen.** Source contour / computed contour. Curved surface references if shown: Clough & Tocher (1965); Kosinka & Cashman (2015).
-
-## 01:26–01:45 · The check that closes the story
-
-**Picture.** Return once more to the opening view and lock the camera. Hold the two section lines with the original chart anchors visible. Change only the model state. The closing credit sits on this result. Keep quay, coastal forms and anisotropy as separate scenes in the project library. They do not interrupt the proof of this case.
+**Picture.** `PLAN` at the marker. The charted edges and points turn gold before the voice names them. New vertices
+appear one at a time; after each, only the faces around it are redrawn. Use the real intermediate states. The gold
+does not move. Then `CLOSE` on one inserted vertex that lies almost on a gold edge: an inset shows the orientation
+test for that vertex and that edge with their real coordinates and its exact sign.
 
 **Voice.**
 
-> Same input chart, same camera, same probe. The reconstructed surface follows a different path between depths that remain fixed. That gives us a surface we can inspect in section and turn into additional isobaths.
+> The gold edges and points come from the chart. They never move. The engine adds vertices between them, one at a
+> time. After each, it rebuilds only the nearby triangles. Which side of an edge a point lies on is computed exactly.
+> No rounding decides the topology.
 
-**Credits.** [NOAA ENC](https://www.charts.noaa.gov/ENCs/ENCs.shtml) US5LMOEE · matched #303 model exports · [Shewchuk (1997)](https://people.eecs.berkeley.edu/~jrs/jrspapers.html) · [Smith & Wessel (1990)](https://doi.org/10.1190/1.1442837).
+**On screen.** Chart constraint · added vertex · exact orientation, Shewchuk (1997).
+
+## 3 · 00:43–01:05 · Geometry first, then depths
+
+**Picture.** Five seconds of the accepted four-point shot as a labelled inset: four gold points fixed, the surface
+between them settling. Back to the `SECTION` of scene 1 on the same camera. The channel sides light up; the free
+vertices settle into the bed. The first profile stays as a thin line. The marker lights before the number appears.
+
+**Voice.**
+
+> A new vertex is a place where the shape can change. Its depth comes from a solve under the chart's constraints. The
+> channel's sides tell the solve which way the bed runs. At the same marker the depth is now five point one metres.
+
+**On screen.** Same section, same position · 5.1 m. Tensioned surface: Smith & Wessel (1990).
+
+## 4 · 01:05–01:26 · From the surface to a contour
+
+**Picture.** From the section to `OBLIQUE` on the reconstructed bed, stop. A level plane passes through it and leaves
+its trace. Tilt to `PLAN` with the trace kept: the computed contour lies between the charted ones, in its own line
+style.
+
+**Voice.**
+
+> Cut the surface with a level plane. The cut is a contour at that depth. In plan it lies between the charted
+> contours. Follow it back into the section to see where it came from.
+
+**On screen.** Charted contour · computed contour.
+
+## 5 · 01:26–01:45 · The same frame again
+
+**Picture.** The `SECTION` of scene 1, camera locked, both profiles, the gold anchors. Only the model state
+switches, twice. Credits over the last state.
+
+**Voice.**
+
+> Same chart, same camera, same marker. Three point six metres before, five point one after. The charted depths did
+> not move. The surface between them did.
+
+**Credits.** [NOAA ENC](https://www.charts.noaa.gov/ENCs/ENCs.shtml) US5LMOEE · matched exports of #303 ·
+[Shewchuk (1997)](https://people.eecs.berkeley.edu/~jrs/jrspapers.html) ·
+[Smith & Wessel (1990)](https://doi.org/10.1190/1.1442837) · advisory reconstruction, not for navigation.

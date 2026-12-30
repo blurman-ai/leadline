@@ -6,6 +6,13 @@
 - Filed: 2026-12-24; rewritten by the author's request 2026-12-29.
 - Relates: #309 (tide scene), #303, #304, #257, #118; [the pain and the audiences](../../docs/MARKET_PAIN_AND_USERS.md).
 
+## How it is made (author, 2026-12-30)
+
+Production follows [docs/FILM.md](../../docs/FILM.md): premise, screenplay, one style frame, style module, storyboard,
+animatic, motion. State of the gates: [gates/259_film/GATES.md](../../gates/259_film/GATES.md). The premise and the two
+screenplays in [gates/259_film/](../../gates/259_film/PREMISE.md) replace the scene tables below once the author
+accepts gate 0; the premise lists what that changes. Capabilities outside the two stories become clips.
+
 ## Goal
 
 A film people want to forward. A viewer with no background retells, after watching without sound, what the program

@@ -1,0 +1,27 @@
+# 259 — gates
+
+The order and the meaning of the gates: [docs/FILM.md](../../docs/FILM.md). A gate is passed when the author's yes
+stands here with its date.
+
+| # | Gate | File | State |
+|---|---|---|---|
+| 0 | Premise | [PREMISE.md](PREMISE.md) | Proposed 2026-12-30. Waits for the author. |
+| 1 | Screenplay | [Navigation](NAVIGATION_SCREENPLAY.md), [Engineering](ENGINEERING_SCREENPLAY.md) | Revised 2026-12-30. Waits for gate 0, then for the author. |
+| 2 | Style frame | `style_frame.png` | Not started. One still of the Cooper River bend. |
+| 3 | Style module | `tools/film/style.py` | Not started. |
+| 4 | Storyboard | `storyboard_navigation.jpg`, `storyboard_engineering.jpg` | Not started. |
+| 5 | Animatic | — | Not started. |
+| 6 | Motion and final render | — | Not started. |
+
+## What exists from before the gates
+
+Renders and scripts in `data/film259_*` and the stills in `gates/259_navigation_cut/` are material. The cut of
+2026-12-29 in `data/film259_directors_cut/*.mp4` follows the earlier eleven-scene script. Its shots use five places and
+several palettes written into each script, so none of them is a style frame.
+
+## Open before gate 2
+
+- The terminal shot (`data/film259_cinematic/port`, run `nexans`, own `track.json`) and the tide shot
+  (run `cooper_18ft`) use different runs. One run must feed both. Check that the end of the `cooper_18ft` passage,
+  (2613, 6368), is the terminal the label names; otherwise rerun to the terminal or change the label.
+- "Ships go here every day" is not checked for this place (#259, the tide scene). The screenplay does not say it.

@@ -1137,3 +1137,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Time: not measured; several visual iterations over one session.
 - Side-by-side shoal views showed too little change. The twin-sounding example needed an explanation of the starting mesh.
 - The author accepted the five-second synthetic surface with four fixed points for both cuts.
+
+## 2026-12-30 — #259: film rules, premise and screenplays
+- Time: not measured; one session.
+- The cut of 2026-12-29 used five places and several palettes; the narration could not join it. Rules of order, story
+  and picture are now in [docs/FILM.md](docs/FILM.md).
+- The terminal and tide scenes are the same bend of the Cooper River; the screenplay no longer calls it a nearby reach.
+- Gates 0 and 1 wait for the author: [gates/259_film/GATES.md](gates/259_film/GATES.md).
