@@ -15,7 +15,7 @@ that line exists.
 
 | # | Gate | What is delivered | What the author judges |
 |---|---|---|---|
-| 0 | Premise | `PREMISE.md`: the question of the film in one sentence, the home place, the excursions, the unit system, the capabilities left to clips | Is this the film I want |
+| 0 | Premise | `PREMISE.md`: what the film shows in one sentence, the list of problems or controls with sources, the places, the unit system | Is this the film I want |
 | 1 | Screenplay | `<CUT>_SCREENPLAY.md`: picture, voice and on-screen text per scene | Does the story hold when read aloud |
 | 2 | Style frame | `style_frame.png`: one 1920×1080 still of the home place | Is this picture good enough to forward |
 | 3 | Style module | `tools/film/style.py`, made from the approved frame | Nothing; gate 4 proves it |
@@ -32,9 +32,16 @@ that line exists.
 
 ## 2. Story
 
-1. **One question.** The first 20 seconds show the question as a picture. The last scene answers it in the same frame.
-2. **A home place.** The question is asked and answered on one chart, at one marked position. A film may leave it for
-   an excursion: at most two in a cut of up to three minutes, at most one under two minutes.
+**Start from the viewer's problem.** Before any scene is written, the premise answers in plain words what the film
+shows and what the viewer can do after it. A film for users is built from their real problems: each chapter names
+one problem in the user's words with a public source, shows what the program gives for it, and ends with one line
+"You get". A film for engineers is built from controls: each scene switches one control and shows what it moves.
+A scene that shows only a fragment of the model or a number, with no problem and no control behind it, is cut.
+
+1. **One opening picture.** The first 20 seconds show the problem as a picture. The last scene returns to that frame
+   with the answers on it.
+2. **A home place.** The film opens and closes on one chart, at one marked position, and most chapters stay there.
+   It may leave for an excursion when a capability shows better elsewhere: at most three places in a film.
 3. **An excursion earns its way.** It answers a question the home place has just raised. It is labelled with its chart
    when it starts. It ends by returning to the home frame with the same camera.
 4. **One device, repeated.** One marker ties the plan, the relief and the section. The viewer learns it once.
@@ -44,9 +51,8 @@ that line exists.
    Numbers on screen are read from the run's files by the shot script. Nobody types them.
 7. **One unit system per cut.** Feet for a US navigation audience, metres for an engineering one. The other unit may
    stand small beside it on screen. The voice uses one.
-8. **A cut is not a catalogue.** A capability that does not answer the question of the cut becomes a clip: 15 to 25
-   seconds, one capability, on the chart that shows it best, with the same style module and the same device. Clips are
-   listed in `PREMISE.md` and may be joined into a reel.
+8. **Every capability hangs on a problem or a control.** A capability enters a film as the answer to a named problem
+   or as a named control. One that fits neither becomes a separate clip of 15 to 25 seconds in the same style.
 9. **Voice.** Sentences of eight to ten words. At most two numbers in a sentence. A colour or a term is on screen
    before the voice names it. The voice never mentions what the picture direction calls optional.
 10. **Confidence is said as it is.** At the place that decides the answer, show the confidence number and the status.
@@ -74,7 +80,7 @@ Run these and put the answers into the message that asks for the review.
 
 - [ ] `GATES.md` has the author's yes for every earlier gate.
 - [ ] `grep -nE "#[0-9a-fA-F]{6}|\.ttf" <shot scripts>` finds nothing outside `tools/film/style.py`.
-- [ ] Every place in the cut is the home place or a listed excursion.
+- [ ] Every chapter names its problem and source, or its control and parameter; every place is listed in the premise.
 - [ ] Every number in the voice and on screen is found in a run file or a ticket, named in the screenplay.
 - [ ] The contact sheet was looked at as one image: same background, same water colour, same type in every frame.
 - [ ] The voice was read against the stills: nothing is named before it is shown.

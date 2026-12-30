@@ -1,48 +1,52 @@
-# 259 — premise of the two cuts and the clips
+# 259 — premise of the two films
 
-Gate 0 of [the film rules](../../docs/FILM.md). Proposed 2026-12-30; waits for the author's yes in [GATES.md](GATES.md).
+Gate 0 of [the film rules](../../docs/FILM.md). Rewritten 2026-12-30 on the author's direction: the navigation film
+answers real problems of navigators, and the geomorphology goes to them too; the engineering film shows what moves an
+isobath. Waits for the author's yes in [GATES.md](GATES.md).
 
-## Navigation cut, about 2:40, feet
+## Navigation film — "The Chart Says No", about 3:00, feet
 
-- **Question.** How much water can we account for under this ship along the whole approach?
-- **Home place.** Cooper River above Charleston, NOAA ENC US5SC1LO, the bend at (2100, 5305) m in the chart frame,
-  32.9727 N 79.9175 W. The refusal, the answer and the tide are all shown at this bend with one marker.
-- **Run.** `data/film259_cinematic/cooper_18ft`: from (1022, 2707) to (2613, 6368), draught 18 ft, margin 3 ft,
-  NOAA predictions for station 8664022, January 2027, chart and curve on MLLW.
-- **One excursion.** The channel of US5LMOEE (#303): how joining chart points loses a channel and how it comes back.
-  It answers "how can a surface find water the band hides".
+**In one sentence.** A depth band on a chart gives a navigator five problems; for each the program gives something
+he can use.
+
+| # | The problem, from a public source | What the program gives |
+|---|---|---|
+| 1 | The safety contour jumps to the next charted contour; a whole band becomes no-go (Nautical Institute, AMSA) | Contours every metre between the charted ones; the no-go shrinks to the shallow water |
+| 2 | Crews draw their own no-go line by hand (OCIMF) | A draft of that line, shaped by seabed rules: the channel bed, the steady slope, headland and bay |
+| 3 | A modelled depth does not say what is measured and what is guessed | Every depth marked charted, bounded or assumed |
+| 4 | In a tidal port the chart says no while the tide gives enough water (tidal-port practice) | Tidal windows for a draught, by the band and by the surface |
+| 5 | Automatic routing reads the same bands; routes there are laid by hand (ChartWorld; the author's observation) | A route proposal for a person to check |
+
+- **Place.** The bend of the Cooper River, US5SC1LO, for the opening, chapters 1, 3, 4, 5 and the close. Chapter 2
+  shows the seabed rules on the channel of US5LMOEE and the shore of Lituya Bay.
+- **Sources.** [The pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md), researched 2026-12-29 from the open web.
+  It found no live forum thread of navigators. Problem 3 has no outside source; it is the objection to our own work.
 - **Screenplay.** [NAVIGATION_SCREENPLAY.md](NAVIGATION_SCREENPLAY.md).
 
-## Engineering cut, about 1:45, metres
+## Engineering film — "What Moves an Isobath", about 2:05, metres
 
-- **Question.** Can the mesh follow a channel while every charted point and depth stays exact?
-- **Home place.** One section through the channel of US5LMOEE, one marker, the two matched exports of #303.
-- **No excursion.** The four-point elastic shot the author accepted on 2026-12-29 is a five-second inset in scene 3,
-  drawn through the style module.
+**In one sentence.** One computed isobath between two charted ones, and nine controls switched on one at a time, each
+moving the line: flat triangles, vertex insertion with exact predicates, the elastic solve and its tension, monotone
+slope (P1), shore profile (P2/P10), headland and bay (P3), smoothing along the strike (P8), the channel bed, the
+slicing step.
+
+- **Frame.** One plan frame with a section inset through one marker, held through the film.
 - **Screenplay.** [ENGINEERING_SCREENPLAY.md](ENGINEERING_SCREENPLAY.md). Chinese subtitles as in the ticket.
 
-## Clips, 15 to 25 seconds each
+## Where the six mandatory demos of 2026-12-29 went
 
-One capability each, on the chart that shows it best, in the style and with the marker device of the cuts. Each is a
-matched without → with pair on a locked camera.
+| Demo | Now in |
+|---|---|
+| Elastic plate, the four-point shot | Engineering, scene 2 |
+| Anisotropic field, P8 | Engineering, scene 3 |
+| Thalwegs and channel beds | Navigation, chapter 2; engineering, scene 4 |
+| Final computed-isobath smoothness | Engineering, scene 6 |
+| Source-isobath corner smoothing, #231 | Left out: the flag is parked |
+| Vertical quay walls, #264 | Left out until #264 is done |
 
-| Clip | Capability | Place | State |
-|---|---|---|---|
-| Elastic surface | Fixed and free depths, Smith & Wessel (1990) | Four-point synthetic | Shot accepted 2026-12-29; restyle |
-| Along the channel | Anisotropic smoothing, P8, Merwade (2006) | To choose | Stills exist |
-| Coastal profile | P1, P2/P10, P3 on a real shore | Lituya Bay, US5AK1NB | Stills exist |
-| Bay thalwegs | #118: a low line through flat triangles to a confirmed depth | Duncan Canal, US5AK2HT | Experimental; stills exist |
-| Known and assumed | The confidence layer, #257 | Duncan Canal, US5AK2HT | A shot is in the cut of 2026-12-29 |
-| Curved source isobaths | #231, display only, originals exact | To choose | Stills exist |
-| Smooth computed isobaths | Naive against final contours | To choose | Stills exist |
-| Quay wall | P4, #264 | Synthetic berth | Waits for #264 |
+## For the author to accept or refuse
 
-## What changes against the ticket, for the author to accept or refuse
-
-1. The home place of the navigation cut is the Cooper River bend. The ticket named Lituya Bay as the one place.
-   Lituya Bay moves to the coastal-profile clip.
-2. The six mandatory before → after demos of 2026-12-29 become clips. Only the channel bed stays inside the cuts,
-   and the elastic shot stays inside the engineering cut.
-3. The navigation cut drops the geomorphology-principles, landform and bay-thalweg scenes to the clips.
-4. The engineering cut opens on the defect. The ticket asked for the finished seabed first and exact decisions second;
-   exact decisions are now inside scene 2.
+1. The navigation film is five problems and five answers, with the Cooper River bend as its place.
+2. The engineering film is 2:05, not 60 to 90 seconds: nine controls do not fit into less.
+3. Two demos are left out, as in the table.
+4. Whether to search again for navigators' own words (forums, incident reports) before gate 1 is closed.

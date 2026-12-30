@@ -5,9 +5,9 @@ stands here with its date.
 
 | # | Gate | File | State |
 |---|---|---|---|
-| 0 | Premise | [PREMISE.md](PREMISE.md) | Proposed 2026-12-30. Waits for the author. |
+| 0 | Premise | [PREMISE.md](PREMISE.md) | Rewritten 2026-12-30 on the author's direction: problems and answers; what moves an isobath. Waits for the author. |
 | 1 | Screenplay | [Navigation](NAVIGATION_SCREENPLAY.md), [Engineering](ENGINEERING_SCREENPLAY.md) | Revised 2026-12-30. Waits for gate 0, then for the author. |
-| 2 | Style frame | `style_frame.png` | Not started. One still of the Cooper River bend. |
+| 2 | Style frame | `style_frame.png` | Not started. One still of the Cooper River bend: chapter 1, the band and the metre contours. |
 | 3 | Style module | `tools/film/style.py` | Not started. |
 | 4 | Storyboard | `storyboard_navigation.jpg`, `storyboard_engineering.jpg` | Not started. |
 | 5 | Animatic | — | Not started. |
@@ -25,3 +25,7 @@ several palettes written into each script, so none of them is a style frame.
   (run `cooper_18ft`) use different runs. One run must feed both. Check that the end of the `cooper_18ft` passage,
   (2613, 6368), is the terminal the label names; otherwise rerun to the terminal or change the label.
 - "Ships go here every day" is not checked for this place (#259, the tide scene). The screenplay does not say it.
+- Chapter 1 needs computed contours every metre at the bend and the no-go drawn from the surface. Check that the
+  surface there is clean enough to show; if not, say so before the style frame.
+- The engineering film needs one frame where as many of the nine controls as possible visibly move the line. Find it
+  by rendering off and on stills, not by raising parameter values.

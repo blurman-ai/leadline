@@ -1,109 +1,150 @@
-# Between the Lines — Navigation
+# The Chart Says No — navigation film
 
-**English screenplay, about 2:40, in feet.** Gate 1 of [the film rules](../../docs/FILM.md); premise in
-[PREMISE.md](PREMISE.md). One question leads the film: how much water can we account for under this ship along the
-whole approach? The film stays at one bend of the Cooper River and leaves it once.
+**English screenplay, about 3:00, in feet.** Gate 1 of [the film rules](../../docs/FILM.md); premise in
+[PREMISE.md](PREMISE.md).
 
-**Numbers.** All from the run `data/film259_cinematic/cooper_18ft` (`route_summary.json`, `tide_windows.json`) and from
-[#309](../../backlog/completed/309_tide_window_appraisal.md); the channel pair from
-[#303](../../backlog/completed/303_channel_surface_remaining_folds.md). Shot scripts read them from those files.
+**What the film shows.** Five problems a navigator has with a depth band on a chart, each from a public source, and
+what the program gives for each. Every chapter has the same three beats: the problem in the navigator's words with
+its source, the program's answer on the chart, and one line "You get".
+
+| # | The problem | Source | You get |
+|---|---|---|---|
+| 1 | The safety contour jumps to the next charted contour and a whole band becomes no-go | [Nautical Institute](https://www.nautinst.org/resources-page/safety-contours.html), [AMSA](https://amsa.gov.au/node/13166/printable/print) | Contours every metre between the charted ones |
+| 2 | Crews draw their own no-go line by hand | [OCIMF](https://maritimecyprus.com/wp-content/uploads/2020/11/OCIMF_rec-on-usage-of-ecdis.pdf) | A draft of that line, shaped by the rules of the seabed |
+| 3 | Nobody can tell what in a model is measured and what is guessed | The objection to any modelled depth; [BRIEF §0.5](../../BRIEF.md) | Every depth marked charted, bounded or assumed |
+| 4 | In a tidal port the chart says no while the tide gives enough water | [Vraga Marine](https://vragamarine.com/ecdis-in-tidal-ports/) | Tidal windows for a draught, by the band and by the surface |
+| 5 | Automatic routes read the same bands, so routes there are laid by hand | [ChartWorld](https://www.chartworld.com/web/on-route/auto-routing/); the author's field observation | A route proposal for a person to check |
+
+Sources and their limits: [the pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md).
+
+**Place.** Cooper River above Charleston, NOAA ENC US5SC1LO, the bend at (2100, 5305) m: opening, chapters 1, 3, 4, 5
+and the close. Chapter 2 leaves it twice, for the channel of US5LMOEE and the shore of Lituya Bay (US5AK1NB).
+
+**Numbers.** Run `data/film259_cinematic/cooper_18ft` and [#309](../../backlog/completed/309_tide_window_appraisal.md);
+channel pair from [#303](../../backlog/completed/303_channel_surface_remaining_folds.md). Shot scripts read them.
 
 | Quantity | Value |
 |---|---|
-| Draught, margin, depth needed | 18 ft, 3 ft, 21 ft (5.49 m, 0.91 m, 6.40 m) |
+| Draught, margin, depth needed | 18 ft, 3 ft, 21 ft (6.40 m) |
 | Chart depth band at the bend | 18 to 30 ft (5.4 to 9.1 m) |
-| Reconstructed depth at the bend | 25.3 ft (7.71 m), confidence 0.09, status Caution |
-| Water level at which the band opens | +3.3 ft (+1.00 m) |
-| First band window | 1 January 2027, 06:46 to 11:29 UTC; high water +4.5 ft (1.36 m) at 09:12 |
-| Under the keel at that high water | band 4.2 ft, surface 11.7 ft |
-| Surface corridor | open at every predicted level in January 2027, Caution throughout, never Go |
-| Channel of US5LMOEE, same position | 3.6 m first mesh, 5.1 m reconstructed: about 12 and 17 ft |
+| Reconstructed depth at the bend | 25.3 ft (7.71 m), confidence 0.09, Caution |
+| Band opens above | +3.3 ft (+1.00 m); first window 1 January 2027, 06:46–11:29 UTC |
+| Surface corridor | open at every predicted level in January 2027, Caution, never Go |
+| Channel of US5LMOEE, same position | 3.6 m → 5.1 m, about 12 → 17 ft |
 
-**The marker.** One gold marker stands at the bend, (2100, 5305) m in the chart frame. It is in every home scene, on
-the plan, on the relief and on the section.
+## 0 · 00:00–00:15 · The chart says no
 
-## 1 · 00:00–00:22 · The gap that matters
-
-**Picture.** `SECTION` at the marker: water, hull, keel, bottom. A bracket marks the space under the keel, with the
-3 ft line. No panel yet. Pull out to `PLAN`: the same marker on the bend, the start and the terminal. The chart band
-at the marker turns red and the route line stops there.
+**Picture.** `PLAN` of the bend. A ship outline at the start, the terminal marked. The depth band across the river
+turns red. The marker drops on the bend.
 
 **Voice.**
 
-> This ship draws eighteen feet. We want three more under the keel. So the approach must offer twenty-one feet of
-> water. At this bend the chart promises only eighteen to thirty. A check that trusts the shallow end finds no route.
+> The chart says no. This ship needs twenty-one feet of water. The chart offers a band: eighteen to thirty. Five
+> problems follow from that band. Here is what we do about each.
 
-**On screen.** Cooper River, South Carolina · NOAA ENC US5SC1LO · water at chart datum. At the marker: 18–30 ft.
+**On screen.** Cooper River, South Carolina · NOAA ENC US5SC1LO · 18 ft draught + 3 ft under the keel.
 
-## 2 · 00:22–00:46 · What the chart records, and what we build
+## 1 · 00:15–00:45 · The safety contour jumps
 
-**Picture.** `PLAN`, same marker. The soundings near the bend show their numbers; the two contours of the band light
-up. Tilt to `OBLIQUE` with the bank in view and stop. The seabed rises between the marks; the charted points and
-contours keep their gold and do not move. A level plane cuts the surface and leaves one new contour in a second line
-style.
+**Problem chip.** "ECDIS takes the next deeper charted contour." — Nautical Institute, AMSA.
 
-**Voice.**
-
-> The chart records depths at points and along contours. Between them it says nothing. Our software builds a seabed
-> through those marks. Every charted point stays exactly where it was. Slice it at one depth and a new contour appears.
-
-**On screen.** Charted · reconstructed · computed contour. Vertical scale.
-
-## 3 · 00:46–01:14 · Excursion: how a channel gets lost
-
-**Picture.** Label the change of place before anything moves. `OBLIQUE` on one bend of the channel, stop on the
-shelf in the first mesh. A marker on the shelf; `SECTION` along the channel through it. The first profile in a thin
-line. The channel sides and the charted depths along it light up. Match-cut to the reconstructed bed on the same
-camera; the first profile stays as the thin line. Return to the Cooper River `PLAN` of scene 1.
+**Picture.** `PLAN`, locked. The 18 ft and 30 ft contours light up; a 21 ft tick sits between them with no line to
+follow. The safety contour snaps to 30 ft and the whole band is red. Tilt to `OBLIQUE` and stop: the seabed rises
+between the charted marks, which stay gold. Back to the locked `PLAN`: computed contours appear one per metre, and
+the red shrinks to the water shallower than 21 ft.
 
 **Voice.**
 
-> How can a surface find water the band hides? Here is a channel on another chart. Joining the charted points with
-> flat triangles bridges it. The model shows a shelf about twelve feet down. But the chart records the channel's sides
-> and its depths. Guided by them, the bed reads about seventeen feet.
+> Problem one. Your ECDIS can only use charted contours. Need twenty-one feet, and it jumps to thirty. The whole band
+> turns into no-go. We rebuild the seabed between the charted depths. Then we draw the contours the chart leaves out.
+> The no-go shrinks to where it is shallow.
 
-**On screen.** Another chart: NOAA ENC US5LMOEE · same position, same section · 12 ft (3.6 m) → 17 ft (5.1 m).
+**You get.** Contours every metre between the charted ones.
 
-## 4 · 01:14–01:42 · Back at the bend
+## 2 · 00:45–01:25 · The line drawn by hand
 
-**Picture.** The `PLAN` frame of scene 1, camera locked. Only the layer changes: the red band gives way to the
-reconstructed surface with its hatching where confidence is low. The route line runs on through the marker to the
-terminal. Then `SECTION` at the marker with the reconstructed bottom and the bracket under the keel.
+**Problem chip.** "Draw a manual no-go line." — OCIMF, recommendations on ECDIS.
 
-**Voice.**
+**Picture.** `PLAN` of the bend: a hand draws a no-go line through the band, hesitating. Then three pairs, each
+without → with on a locked camera, ten seconds each, each labelled with its chart:
 
-> Back at the bend. Same ship, same water level. The band check still stops here. The surface estimates twenty-five
-> feet at this spot. That joins a corridor from the start to the terminal. The hatching says the chart supports this
-> estimate weakly. So this is a candidate to examine, never a clearance.
+1. US5LMOEE, `SECTION` along the channel: flat triangles leave a shelf; the bed follows the channel between two
+   soundings. 12 ft → 17 ft at one marker.
+2. Lituya Bay, `SECTION` from the shore: a bump between two contours; a slope that only goes down.
+3. Lituya Bay, `OBLIQUE` with the land: contours crowd off the headland and spread in the bay.
 
-**On screen.** Chart band: no route. Reconstructed: 25.3 ft · confidence 0.09 · Caution.
-
-## 5 · 01:42–02:18 · Change one thing: the water
-
-**Picture.** The `SECTION` of scene 4, camera locked, bottom fixed. Two gauges under the keel, one for the band and
-one for the surface, with the 3 ft line across both. Start at high water, both gauges above the line. The water and
-the ship go down together. Pause when the band gauge meets the line. Continue to chart datum. A small tide curve
-shows the first window as a bar.
+Return to the bend: the computed contour lies where the hand hesitated.
 
 **Voice.**
 
-> Now change one thing: the water. At high water both gauges clear three feet. Let the tide fall. The band gauge
-> crosses the line first. By the chart band, this ship has under five hours. The surface keeps its corridor open at
-> every level. It is still marked caution.
+> Problem two. Crews fix the band by hand: they draw their own line. Where should it run? The seabed has habits. A
+> channel keeps its bed between two soundings. The bottom falls steadily from the shore, without bumps. It drops
+> steeply off a headland and gently in a bay. We build those habits into the surface. So the computed contour is a
+> reasoned draft of your line.
 
-**On screen.** 1 January 2027 · NOAA predictions, station 8664022, downriver of the bend · band opens above +3.3 ft ·
-window 06:46–11:29 UTC.
+**You get.** A draft no-go line, shaped by the rules of the seabed.
 
-## 6 · 02:18–02:38 · What to take away
+## 3 · 01:25–01:50 · What is measured and what is guessed
 
-**Picture.** `PLAN` of scene 1 once more: the marker, one charted sounding, the computed contour, the hatched
-stretch. Hold. Credits over it.
+**Problem chip.** "A smooth surface does not mean a known depth."
+
+**Picture.** `OBLIQUE` of the bend, locked. The depth colours give way to the confidence colours, one class at a
+time with its legend line: green, amber, red with hatching. Then the marker: its depth and its confidence.
 
 **Voice.**
 
-> The chart still tells you what was measured. The surface shows a possible shape between those measurements. Where
-> the two disagree, you know where to look.
+> Problem three. How much of this is guessed? We show it on the surface itself. Green: charted data right here.
+> Amber: held between charted data. Red hatching: assumed. At this bend our depth is an assumption. So the program
+> says caution, never go.
 
-**Credits.** [NOAA electronic charts](https://www.charts.noaa.gov/ENCs/ENCs.shtml) US5SC1LO, US5LMOEE ·
+**On screen.** At the marker: 25.3 ft · confidence 0.09 · Caution.
+
+**You get.** Every depth marked charted, bounded or assumed.
+
+## 4 · 01:50–02:22 · The tide
+
+**Problem chip.** "Charted depth is below the safety contour; at the tide there is enough water." — tidal ports.
+
+**Picture.** `SECTION` at the marker, locked, bottom fixed. Ship, keel, the 3 ft line. Two gauges under the keel:
+band and surface. Start at high water; water and ship go down together. Pause when the band gauge meets the line.
+A small tide curve shows the band's window as a bar.
+
+**Voice.**
+
+> Problem four. In a tidal port the chart says no at low water. When is there enough? Watch the water fall under
+> the same ship. By the chart band, the window is under five hours. By the surface, a corridor stays open at every
+> level. It is still marked caution.
+
+**On screen.** 1 January 2027 · NOAA predictions, station 8664022, downriver of the bend · band window
+06:46–11:29 UTC.
+
+**You get.** Tidal windows for your draught, by the band and by the surface.
+
+## 5 · 02:22–02:45 · The route laid by hand
+
+**Problem chip.** "Automatic routing runs on chart bands and a hand-kept route network."
+
+**Picture.** The `PLAN` of scene 0, locked. On the band layer the route line stops at the bend and a hand places
+waypoints one by one. Switch the layer to the surface: the route check runs the line through to the terminal, with
+the weak stretches hatched.
+
+**Voice.**
+
+> Problem five. Automatic routing reads the same bands. Where the band says no, somebody lays the route by hand. On
+> the surface, the check finds a corridor to the terminal. It hands you a candidate, with its weak stretches marked.
+
+**You get.** A route proposal for a person to check.
+
+## 6 · 02:45–03:00 · What you get
+
+**Picture.** The same `PLAN`. The four results stay on it together: the metre contours, the draft line, the tide
+bar, the route. The five "You get" lines stand in a column. Credits over the frame.
+
+**Voice.**
+
+> Contours at your depth. A draft no-go line. Tidal windows. A route candidate. Each with its confidence, from the
+> chart you already have. For appraisal and simulation, not for navigation.
+
+**Credits.** [NOAA electronic charts](https://www.charts.noaa.gov/ENCs/ENCs.shtml) US5SC1LO, US5LMOEE, US5AK1NB ·
 [NOAA tide predictions, station 8664022](https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=8664022) ·
-advisory reconstruction for appraisal and simulation, not for navigation.
+sources of the five problems as in the table above.
