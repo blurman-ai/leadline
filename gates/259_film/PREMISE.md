@@ -23,14 +23,15 @@ he can use.
   It found no live forum thread of navigators. Problem 3 has no outside source; it is the objection to our own work.
 - **Screenplay.** [NAVIGATION_SCREENPLAY.md](NAVIGATION_SCREENPLAY.md).
 
-## Engineering film — "What Moves an Isobath", about 2:05, metres
+## Engineering film — "What Moves an Isobath", about 2:35, metres
 
-**In one sentence.** One computed isobath between two charted ones, and nine controls switched on one at a time, each
+**In one sentence.** One computed isobath between two charted ones, and eleven controls switched on one at a time, each
 moving the line: flat triangles, vertex insertion with exact predicates, the elastic solve and its tension, monotone
-slope (P1), shore profile (P2/P10), headland and bay (P3), smoothing along the strike (P8), the channel bed, the
-slicing step.
+slope (P1), shore profile (P2/P10), headland and bay (P3), smoothing along the strike (P8), the channel bed, source
+isobaths as curves (#231), the quay wall (#264), the slicing step.
 
-- **Frame.** One plan frame with a section inset through one marker, held through the film.
+- **Frame.** One plan frame with a section inset through one marker, held through the film. Which frame:
+  [#310](../../backlog/new/310_frame_where_controls_move_the_isobath.md).
 - **Screenplay.** [ENGINEERING_SCREENPLAY.md](ENGINEERING_SCREENPLAY.md). Chinese subtitles as in the ticket.
 
 ## Where the six mandatory demos of 2026-12-29 went
@@ -40,13 +41,12 @@ slicing step.
 | Elastic plate, the four-point shot | Engineering, scene 2 |
 | Anisotropic field, P8 | Engineering, scene 3 |
 | Thalwegs and channel beds | Navigation, chapter 2; engineering, scene 4 |
-| Final computed-isobath smoothness | Engineering, scene 6 |
-| Source-isobath corner smoothing, #231 | Left out: the flag is parked |
-| Vertical quay walls, #264 | Left out until #264 is done |
+| Final computed-isobath smoothness | Engineering, scene 8 |
+| Source-isobath corner smoothing, #231 | Engineering, scene 5. Required by the author, 2026-12-30. Display only, experimental; the CLI flag was removed in #239, so the shot goes through the library path |
+| Vertical quay walls, #264 | Engineering, scene 6. The wall is built on the branch `bb/264-thr_e9j9abqcgj`, six of seven boxes done, not on `master` yet; isobaths at real quays remain open and are not framed |
 
 ## For the author to accept or refuse
 
 1. The navigation film is five problems and five answers, with the Cooper River bend as its place.
-2. The engineering film is 2:05, not 60 to 90 seconds: nine controls do not fit into less.
-3. Two demos are left out, as in the table.
-4. Whether to search again for navigators' own words (forums, incident reports) before gate 1 is closed.
+2. The engineering film is 2:35, not 60 to 90 seconds: eleven controls do not fit into less.
+3. Whether to search again for navigators' own words (forums, incident reports) before gate 1 is closed.

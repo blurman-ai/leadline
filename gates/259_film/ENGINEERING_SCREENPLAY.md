@@ -1,6 +1,6 @@
 # What Moves an Isobath — engineering film
 
-**English screenplay, about 2:05, in metres; Chinese subtitles.** Gate 1 of [the film rules](../../docs/FILM.md);
+**English screenplay, about 2:35, in metres; Chinese subtitles.** Gate 1 of [the film rules](../../docs/FILM.md);
 premise in [PREMISE.md](PREMISE.md).
 
 **What the film shows.** One computed isobath between two charted ones, and every control that decides where it
@@ -17,12 +17,14 @@ its value. The charted points and contours are gold and never move.
 | 6 | Headland and bay, P3 | `--tension-curv-gain` (−0.5) | Close up off the headland, spread in the bay |
 | 7 | Smoothing along the strike, P8 | `--tension-aniso` (1), Merwade (2006) | Stop leaking across the channel |
 | 8 | Channel bed | channel axes and beds, #255, #258 | Turn up the channel where the shelf was |
-| 9 | Slicing | `--densify-interval` (1 m), `--densify-max-depth` (50 m) | Multiply: one line per step |
+| 9 | Source isobaths as curves, #231 | experimental, display only; original vertices exact | The charted line lose its corners while its vertices stay put |
+| 10 | Quay wall, P4, #264 | `WALL` break edge | Run up to the wall at full depth instead of fanning away from it |
+| 11 | Slicing | `--densify-interval` (1 m), `--densify-max-depth` (50 m) | Multiply: one line per step |
 
 Parameters and defaults: [the flag audit](../../docs/PARAM_FLAG_AUDIT.md) and `leadline params --json`; the rules:
 [geomorphology principles](../../docs/GEOMORPH_PRINCIPLES.md). Before a shot is made, its script reads the default
 from `leadline params --json`; a control whose off and on states do not move the line on the chosen frame gets
-another frame, not a bigger number.
+another frame, not a bigger number. The frames are found by [#310](../../backlog/new/310_frame_where_controls_move_the_isobath.md).
 
 **The frame.** One `PLAN` frame with a `SECTION` inset through one marker, held for the whole film. Controls 5 and 6
 need a shore with a headland and a bay; control 8 needs the channel of US5LMOEE. The place is chosen at gate 2 so
@@ -97,9 +99,35 @@ shelf, then the bed. In `PLAN` the line that crossed the channel now turns up it
 
 **Chips.** Channel axis and bed · 3.6 m → 5.1 m at one position.
 
-## 5 · 01:45–01:57 · The cut
+## 5 · 01:45–02:00 · The charted line itself
 
-**Picture.** Control 9. `OBLIQUE`, stop. A level plane passes through the surface and leaves the line. The step chip
+**Picture.** Control 9. `CLOSE` on a bend of a gold charted contour. Its vertices are marked. The straight segments
+between them give way to a curve through the same vertices; the vertices do not move. The computed line beside it
+loses the corner it had copied.
+
+**Voice.**
+
+> The chart stores a contour as points joined by straight segments. The cartographer drew a smooth line. We can draw
+> the curve through the same points. Every charted vertex stays exact. The corner was never in the seabed.
+
+**Chips.** Source isobath as a curve · experimental, display only · #231.
+
+## 6 · 02:00–02:15 · The quay
+
+**Picture.** Control 10. `SECTION` square to a quay, the marker 2 m from the wall. Without the wall rule the bottom
+ramps up to the quay. With it the wall is vertical and the full depth stands right against it. `OBLIQUE`: the wall as
+a vertical face. Use the matched pair of #264; do not frame isobaths at real quays while that criterion is open.
+
+**Voice.**
+
+> A quay is a wall, and smoothing must stop at it. Without that rule the bottom ramps up to the berth. With it the
+> wall is vertical. Full depth stands right against it.
+
+**Chips.** Quay wall as a break edge · depth at 2 m from the wall, before and after, read from the #264 report.
+
+## 7 · 02:15–02:27 · The cut
+
+**Picture.** Control 11. `OBLIQUE`, stop. A level plane passes through the surface and leaves the line. The step chip
 changes and more planes leave more lines. Tilt back to the `PLAN` frame.
 
 **Voice.**
@@ -108,7 +136,7 @@ changes and more planes leave more lines. Tilt back to the `PLAN` frame.
 
 **Chips.** `densify-interval` 1 m.
 
-## 6 · 01:57–02:08 · All off, all on
+## 8 · 02:27–02:38 · All off, all on
 
 **Picture.** The frame of scene 0, locked. Everything off: the broken line. Everything on: the final line. Twice.
 The gold does not move. Credits over the last state.

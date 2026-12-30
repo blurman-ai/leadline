@@ -27,5 +27,6 @@ several palettes written into each script, so none of them is a style frame.
 - "Ships go here every day" is not checked for this place (#259, the tide scene). The screenplay does not say it.
 - Chapter 1 needs computed contours every metre at the bend and the no-go drawn from the surface. Check that the
   surface there is clean enough to show; if not, say so before the style frame.
-- The engineering film needs one frame where as many of the nine controls as possible visibly move the line. Find it
-  by rendering off and on stills, not by raising parameter values.
+- The engineering film needs one frame where as many of the eleven controls as possible visibly move the line:
+  [#310](../../backlog/new/310_frame_where_controls_move_the_isobath.md).
+- The quay scene uses the branch of #264, which is not on `master`.
