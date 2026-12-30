@@ -34,3 +34,33 @@ On which Japanese ENC does one wide depth band close a strait between islands, a
 - [ ] Two stills on one camera, band and surface, in `gates/312_wide_band_strait/`, and the numbers for the
       [screenplay](../../gates/259_film/NAVIGATION_SCREENPLAY.md), whose chapter 2 holds placeholders until then.
 - [ ] Whether the seabed rules of chapter 3 can be shown on the same chart, so that the film needs no fourth place.
+
+## First search, 2026-12-30
+
+A scan of every depth area in the six Japanese cells held in `data/enc/crossband/` (2590 areas), with the soundings
+inside each. Corridors below are a grid search between soundings, not `leadline route`; no surface was built.
+
+- **No sounded area is encoded 0–50 or 0–200.** The wide ranges present are 20–200 m (JP54NC8H: 17 areas, JP54NC8J: 9,
+  JP34NC8G: 3) and 30–200 m. So the band refuses only a ship that needs more than 20 m, a draught of about 18 m or more.
+- **The 0–200 areas of JP34NC8G hold no soundings.** They are placeholders: the chart's caution says bathymetry is
+  omitted and a larger-scale cell should be used. One fills the O-Shiba strait at Akitsu (34.287 N 132.800 E, 398 m wide,
+  RCID 804). We hold no larger-scale cell for it.
+- JP54MONC and JP54MOND have nothing deeper than 10–20 m.
+
+| Place | Cell, RCID | Position | Range, area | Soundings: count, min / median / max | Strait | Port |
+|---|---|---|---|---|---|---|
+| Off Kikuma, Imabari | JP54NC8J 1537 | 34.054 N 132.825 E | 20–200 m, 18.3 km² | 439: 20.1 / 27 / 50 m | none, open coast | Sea berth and dolphins at the edge |
+| Between Etajima and Higashi-Nomi | JP54NC8H 4571 | 34.164 N 132.422 E | 20–200 m, 11.3 km² | 204: 20.2 / 27 / 54 m | 1130 m | Kanokawa sea berth, 460 m outside |
+| Kurushima Strait, Namikata | JP54NC8J 1963 | 34.125 N 132.902 E | 20–200 m, 55.6 km² | 699: 20.3 / 40 / 132 m | 640–950 m | Namikata sea berth |
+| Off Iwakuni and Otake | JP54NC8H 1480 | 34.166 N 132.324 E | 20–200 m, 180 km² | 603: 21 / 27 / 48 m | 4.1 km | Harbour limits of Iwakuni and Otake |
+| Mitarai, Osaki-Kami to Okamura | JP54NC8J 1960 | 34.203 N 132.869 E | 20–200 m, 3.7 km² | 187: 20.1 / 28 / 54 m | 903 m | Mitarai, a small harbour |
+
+- **Kikuma** has the best ship: a [shipping-data page](https://shipnext.com/port/kikuma-jpkik-jpn) gives the sea berth a
+  20 m maximum draught. Draught 19.5 m plus 2 m needs about 22 m; the band starts at 20 and refuses; a 5 km corridor from
+  the west edge keeps clear of every sounding under 22 m. It is not a strait.
+- **Etajima** is the strait with a port, but the corridor stops 735 m short of the berth, which lies in 10–20 m water.
+- **Kurushima** is the best-known place with the deepest soundings; no ship of 19 m draught is known to use it.
+
+Open: none of these is the picture the author described, a strait closed outright; that needs cells we do not hold.
+No free source of Japanese cells was found ([JHA](https://jha.or.jp/en/jha/purchase/enc.html) sells them, S-63
+encrypted). The repository does not record where the six cells came from: settle that before they appear in a film.
