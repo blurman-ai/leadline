@@ -1,7 +1,7 @@
-# Style frame, draft
+# Film shots
 
-Draft scripts for gate 2 of [the film rules](../../docs/FILM.md). They become `style.py` after the author approves a
-frame. Run them in one working directory (used: `data/film259_style/`, ignored by git).
+`style.py` holds the look the author approved on 2026-12-31 ([the film rules](../../docs/FILM.md)); the shot scripts hold no
+colour or font. Run them in one working directory (used: `data/film259_style/`, ignored by git).
 
 1. `<name>.chart`, `<name>.surface.glb` and `<name>.route/` come from `enc_to_chart.py`, `leadline export --format glb` and
    `leadline route`; cells, points and draught are in [#312](../../backlog/new/312_strait_closed_by_a_wide_band.md).
@@ -10,9 +10,9 @@ frame. Run them in one working directory (used: `data/film259_style/`, ignored b
 4. Real ship tracks: `ais_fetch.sh <zip>` for each file (2017 June to August zones 8 and 9; 2019-07-16 to 20), then
    `ais_tracks.py` from `ais/`; `AIS_RAW` names the folder for raw rows. Source: MarineCadastre AIS, NOAA Office for
    Coastal Management.
-5. `blender -b -P scene.py -- <name> before|after <out.png> 100 128`. Needs the official Blender 5.0.1 build: the
-   distribution package has no GPU support.
-6. `label.py <name> before|after`.
+5. `cooper_track.py` for the cargo ship at the Cooper River bend.
+6. `storyboard.sh`: `shot.py` (Blender 5.0.1, the official build: the distribution package has no GPU support), `section.py` for
+   the tide, `card.py` for titles and the sheet.
 
 What is display only: land heights under water are lowered so that they do not pierce the seabed; the line is
 a real cruise ship's AIS track, F0040 of 2019-07-18 and R0012 of 2017-06-04 (the way in only), the reports joined point to point with

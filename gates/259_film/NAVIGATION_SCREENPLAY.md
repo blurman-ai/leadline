@@ -38,11 +38,11 @@ channel pair from [#303](../../backlog/completed/303_channel_surface_remaining_f
 ## 0 · 00:00–00:15 · The chart says no
 
 **Picture.** `PLAN` of the bend. A ship outline at the start, the terminal marked. The depth band across the river
-turns red. The marker drops on the bend.
+turns red. The marker drops on the bend. The track of a real cargo ship, 16 July 2024, runs through the marker.
 
 **Voice.**
 
-> The chart says no. This ship needs twenty-one feet of water. The chart offers a band: eighteen to thirty. Six
+> The chart says no. This ship needs twenty-one feet of water. The chart offers a band: eighteen to thirty. Five
 > problems follow from that band. Here is what we do about each.
 
 **On screen.** Cooper River, South Carolina · NOAA ENC US5SC1LO · 18 ft draught + 3 ft under the keel.
@@ -99,7 +99,7 @@ AIS from MarineCadastre; its use wording is to be checked before the film is pub
 **Picture.** `PLAN` of the bend: a hand draws a no-go line through the band, hesitating. Then three pairs, each
 without → with on a locked camera, ten seconds each, each labelled with its chart:
 
-1. US5LMOEE, `SECTION` along the channel: flat triangles leave a shelf; the bed follows the channel between two
+1. US5LMOEE, `OBLIQUE`: flat triangles leave a shelf; the bed follows the channel between two
    soundings. 12 ft → 17 ft at one marker.
 2. Lituya Bay, `SECTION` from the shore: a bump between two contours; a slope that only goes down.
 3. Lituya Bay, `OBLIQUE` with the land: contours crowd off the headland and spread in the bay.

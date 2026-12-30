@@ -1,0 +1,25 @@
+"""The look of the films (#259). Approved by the author on the frames of Favorite Channel and Rudyerd Bay, 2026-12-31.
+Every colour, font, camera and vertical scale lives here; shot scripts hold none of their own."""
+FONT = '/usr/share/fonts/truetype/lato/Lato-{}.ttf'
+C = dict(red='#a8160f', red_dark='#98170f', red_light='#b01d15', open='#1d5f78', track='#ffc400', iso='#ffffff', charted='#ffc94d',
+         shore='#fff6dd', table='#16212b', side='#2a3640', rock='#7f7a70',
+         green='#3f9d5a', amber='#e0a63a', assumed='#c4473a',
+         text='#ffffff', text2='#dfe9ec', text3='#c9d6da', closed='#e5483c', ink='#1b1206', shade='#07121b',
+         sand='#d9cfa6', hull='#22303b', boot='#8c2f28', house='#eef1ef', funnel='#d98e2b', hatchway='#8fa1a8', curve='#8fc3d6', sky0='#263a4a', sky1='#7896a4')
+DEPTH = [(0, '#f3efcf'), (.16, '#bfe3c4'), (.32, '#74c6bd'), (.5, '#3798ad'), (.68, '#24689a'), (.84, '#253f78'), (1, '#1b1f45')]
+LAND = [(0, '#8d936f'), (.08, '#5d7253'), (.4, '#6f7a5f'), (.62, '#a39f8f'), (.8, '#f4f4f2')]
+# sea, land: vertical scale; deep: depth in metres at the dark end; k: line and lift scale; cameras: look x y, distance, azimuth, elevation
+PLACE = {
+    'favorite': dict(title='Favorite Channel, Alaska', cell='US4AK5RJ', sea=9., land=1.7, deep=260, hmax=1100, k=1., track=('F0040', .05), sun=(-72, 48),
+                     cam=dict(OBLIQUE=(12000, 23300, 22., -8, 62))),
+    'rudyerd': dict(title='Rudyerd Bay, Alaska', cell='US4AK5IP', sea=3.2, land=1.4, deep=420, hmax=1100, k=.42, track=('R0012', .028), sun=(-75, 66),
+                    cam=dict(OBLIQUE=(31350, 5500, 9.4, -7, 58))),
+    'cooper': dict(title='Cooper River, South Carolina', cell='US5SC1LO', sea=14., land=6., deep=17, hmax=16, k=.17, track=('C0001', .05), sun=(-72, 48),
+                   cam=dict(PLAN=(2250, 5330, 4.6, 0, 89.9), OBLIQUE=(2180, 5330, 3.1, -8, 48))),
+    'lituya': dict(title='Lituya Bay, Alaska', cell='US5AK1NB', sea=5., land=2.2, deep=150, hmax=500, k=.2, track=None, sun=(150, 42),
+                   cam=dict(OBLIQUE=(4250, 5050, 4.4, 172, 44))),
+    'lmoee': dict(title='Louisiana coast', cell='US5LMOEE', sea=40., land=6., deep=6.5, hmax=8, k=.2, track=None, sun=(-72, 48),
+                  cam=dict(OBLIQUE=(3350, 4850, 5.2, -20, 50))),
+}
+PLACE['lmoeenaive'] = PLACE['lmoee']
+PLACE['coopernaive'] = PLACE['cooper']

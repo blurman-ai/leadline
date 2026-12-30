@@ -14,12 +14,12 @@ p=j['meshes'][0]['primitives'][0]; A=p['attributes']
 P=acc(A['POSITION']); V=np.c_[P[:,0],-P[:,2],P[:,1]].astype(float); ev=acc(A['_EVIDENCE']); cf=acc(A['_CONFIDENCE'])
 F=acc(p['indices']).reshape(-1,3).astype(int) if 'indices' in p else np.arange(len(V)).reshape(-1,3)
 u,inv=np.unique(np.round(V*[100,100,1000]).astype(np.int64),axis=0,return_inverse=True); inv=inv.ravel()
-first=np.zeros(len(u),int); first[inv]=np.arange(len(V)); V=V[first]; ev=ev[first]; cf=cf[first]; F=inv[F]
+m_=j['meshes'][0]; ex={**m_.get('extras',{}),**p.get('extras',{}),**j.get('extras',{})}; fe=acc(ex['faceEvidence']) if 'faceEvidence' in ex else None; print('extras',list(ex)[:12]); first=np.zeros(len(u),int); first[inv]=np.arange(len(V)); V=V[first]; ev=ev[first]; cf=cf[first]; F=inv[F]
 land=np.all(V[F,2]>=-0.001,axis=1); print(n,len(V),len(F),'land/flat faces',land.sum(),'evidence',np.unique(ev,return_counts=True))
-m=700; q=V[F]; keep=~land&(q[...,0].max(1)>x0-m)&(q[...,0].min(1)<x1+m)&(q[...,1].max(1)>y0-m)&(q[...,1].min(1)<y1+m); F=F[keep]
+m=700; q=V[F]; keep=~land&(q[...,0].max(1)>x0-m)&(q[...,0].min(1)<x1+m)&(q[...,1].max(1)>y0-m)&(q[...,1].min(1)<y1+m); F=F[keep]; fe=fe[keep] if fe is not None else np.zeros(len(F))
 use=np.unique(F); re_=np.full(len(V),-1); re_[use]=np.arange(len(use)); V=V[use]; cf=cf[use]; F=re_[F]; print('kept',V.shape,F.shape,'z',V[:,2].min(),V[:,2].max())
 h=open(n+'.chart').readline(); lon0,lat0,mx,my=[float(re.search(k+r'=(\S+)',h)[1]) for k in('lon0','lat0','mx','my')]; lon0/=1e7; lat0/=1e7
-g=16.; xs=np.arange(x0-m,x1+m+g,g); ys=np.arange(y0-m,y1+m+g,g); Z=np.full((len(ys),len(xs)),np.nan); X,Y=np.meshgrid(xs,ys)
+g=5. if n.startswith('cooper') else 8. if n=='lituya' or n.startswith('lmoee') else 16.; xs=np.arange(x0-m,x1+m+g,g); ys=np.arange(y0-m,y1+m+g,g); Z=np.full((len(ys),len(xs)),np.nan); X,Y=np.meshgrid(xs,ys)
 import glob
 from scipy.ndimage import map_coordinates
 for f in glob.glob(f'dl/{n}_t*.tif'):
@@ -28,7 +28,7 @@ for f in glob.glob(f'dl/{n}_t*.tif'):
 print('dem nan',np.isnan(Z).sum(),np.nanmin(Z),np.nanmax(Z)); Z=np.nan_to_num(Z)
 im=Image.new('F',(len(xs),len(ys)),1e6); d=ImageDraw.Draw(im); t=(V[F][...,:2]-[xs[0],ys[0]])/g; zz=V[F][...,2].mean(1)
 for a,z in zip(t,zz): d.polygon([tuple(s) for s in a],fill=float(z))
-S=np.array(im); w=S<1e5; from scipy.ndimage import minimum_filter; Sm=minimum_filter(np.where(w,S,0),7); Z=np.where(w,Sm-12-0.25*np.abs(Sm),np.maximum(Z,1.5))
+S=np.array(im); w=S<1e5; from scipy.ndimage import minimum_filter; Sm=minimum_filter(np.where(w,S,0),7); Z=np.where(w,Sm-(1.5 if n.startswith('lmoee') else 3 if n.startswith('cooper') else 12)-0.25*np.abs(Sm),np.maximum(Z,1.5))
 # isobaths cut from the TIN
 def iso(l):
     z=V[F,2]+l+1e-6; o=[]
@@ -36,12 +36,12 @@ def iso(l):
         a_,b_,c_=i,(i+1)%3,(i+2)%3; s=((z[:,a_]>0)!=(z[:,b_]>0))&((z[:,a_]>0)!=(z[:,c_]>0)); A_,B_,C_=(V[F[s,k]] for k in(a_,b_,c_)); za,zb,zc=(z[s,k][:,None] for k in(a_,b_,c_))
         o.append(np.stack([A_+(B_-A_)*za/(za-zb),A_+(C_-A_)*za/(za-zc)],1))
     return np.concatenate(o)
-iso_={f'iso{l}':iso(l) for l in(1,10,20,30,40,50,60,80,100,150,200,300)}
-W=json.load(open(n+'.route/route_summary.json'))['modes']['advisory']['waypoints']; W=np.array(W)
+iso_={f'iso{l}':iso(l) for l in((1,2,3,4,5,6,7,8,9,10,11,12,13,14,5.4864,6.4008) if n.startswith('cooper') else tuple(range(5,125,5))+(1,) if n=='lituya' else (1,2,3,4,5,6,.6,1.2,1.8,2.4,3.,3.6,4.2,4.8,5.4) if n.startswith('lmoee') else (1,10,20,30,40,50,60,80,100,150,200,300))}
+import os; W=np.zeros((0,2)); has=os.path.isdir(n+'.route')
 fr={}
-for md in('raw','advisory'):
+for md in('raw','advisory') if has else():
     T=[];s=[]
     for r in csv.DictReader(open(f'{n}.route/faces_{md}.csv')):
         T.append([[float(r[f'x{i}']),float(r[f'y{i}'])] for i in range(3)]); s.append(int(r['status']))
     fr[md+'_t'],fr[md+'_s']=np.array(T),np.array(s)
-np.savez_compressed(n+'.npz',V=V,F=F,cf=cf,X=xs,Y=ys,Z=Z,W=W,box=[x0,x1,y0,y1],**iso_,**fr)
+np.savez_compressed(n+'.npz',V=V,F=F,cf=cf,fe=fe,X=xs,Y=ys,Z=Z,W=W,box=[x0,x1,y0,y1],**iso_,**fr)
