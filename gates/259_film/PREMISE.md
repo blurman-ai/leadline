@@ -4,24 +4,26 @@ Gate 0 of [the film rules](../../docs/FILM.md). Rewritten 2026-12-30 on the auth
 answers real problems of navigators, and the geomorphology goes to them too; the engineering film shows what moves an
 isobath. Waits for the author's yes in [GATES.md](GATES.md).
 
-## Navigation film — "The Chart Says No", about 3:00, feet
+## Navigation film — "The Chart Says No", about 3:30, feet
 
-**In one sentence.** A depth band on a chart gives a navigator five problems; for each the program gives something
+**In one sentence.** A depth band on a chart gives a navigator six problems; for each the program gives something
 he can use.
 
 | # | The problem, from a public source | What the program gives |
 |---|---|---|
 | 1 | The safety contour jumps to the next charted contour; a whole band becomes no-go (Nautical Institute, AMSA) | Contours every metre between the charted ones; the no-go shrinks to the shallow water |
-| 2 | Crews draw their own no-go line by hand (OCIMF) | A draft of that line, shaped by seabed rules: the channel bed, the steady slope, headland and bay |
-| 3 | A modelled depth does not say what is measured and what is guessed | Every depth marked charted, bounded or assumed |
-| 4 | In a tidal port the chart says no while the tide gives enough water (tidal-port practice) | Tidal windows for a draught, by the band and by the surface |
-| 5 | Automatic routing reads the same bands; routes there are laid by hand (ChartWorld; the author's observation) | A route proposal for a person to check |
+| 2 | One wide band, 20 to 200 m for example, closes a whole strait although the soundings inside read 50 to 70 m (the author's observation on Japanese charts; Capt. R. Sharma) | The strait opened where its own soundings show deep water |
+| 3 | Crews draw their own no-go line by hand (OCIMF) | A draft of that line, shaped by seabed rules: the channel bed, the steady slope, headland and bay |
+| 4 | A modelled depth does not say what is measured and what is guessed | Every depth marked charted, bounded or assumed |
+| 5 | In a tidal port the chart says no while the tide gives enough water (tidal-port practice) | Tidal windows for a draught, by the band and by the surface |
+| 6 | Automatic routing reads the same bands; routes there are laid by hand (ChartWorld; the author's observation) | A route proposal for a person to check |
 
-- **Place.** The bend of the Cooper River, US5SC1LO, for the opening, chapters 1, 3, 4, 5 and the close. Chapter 2
+- **Place.** The bend of the Cooper River, US5SC1LO, for the opening, chapters 1, 4, 5, 6 and the close. Chapter 2
+  is a strait on a Japanese chart, to be found by [#312](../../backlog/new/312_strait_closed_by_a_wide_band.md). Chapter 3
   shows the seabed rules on the channel of US5LMOEE and the shore of Lituya Bay.
 - **Sources.** [The pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md), researched 2026-12-29 from the open web.
-  A second search, 2026-12-30, found practitioners' own words for problems 1, 2 and 4; they open those chapters.
-  Problems 3 and 5 have weak first-hand support: see the limits there.
+  A second search, 2026-12-30, found practitioners' own words for problems 1, 3 and 5; they open those chapters.
+  Problems 4 and 6 have weak first-hand support: see the limits there.
 - **Screenplay.** [NAVIGATION_SCREENPLAY.md](NAVIGATION_SCREENPLAY.md).
 
 ## Engineering film — "What Moves an Isobath", about 2:35, metres
@@ -41,13 +43,14 @@ isobaths as curves (#231), the quay wall (#264), the slicing step.
 |---|---|
 | Elastic plate, the four-point shot | Engineering, scene 2 |
 | Anisotropic field, P8 | Engineering, scene 3 |
-| Thalwegs and channel beds | Navigation, chapter 2; engineering, scene 4 |
+| Thalwegs and channel beds | Navigation, chapter 3; engineering, scene 4 |
 | Final computed-isobath smoothness | Engineering, scene 8 |
 | Source-isobath corner smoothing, #231 | Engineering, scene 5. Required by the author, 2026-12-30. Display only, experimental; the CLI flag was removed in #239, so the shot goes through the library path |
 | Vertical quay walls, #264 | Engineering, scene 6. #264 is done and on `master`; isobaths at real quays are #311 and are not framed |
 
 ## For the author to accept or refuse
 
-1. The navigation film is five problems and five answers, with the Cooper River bend as its place.
+1. The navigation film is six problems and six answers, with the Cooper River bend as its place.
 2. The engineering film is 2:35, not 60 to 90 seconds: eleven controls do not fit into less.
-3. Whether to add a sixth problem the search found: a depth area whose encoded range is too broad.
+3. The film now has four places against the three of the rules, until #312 tells whether chapter 3 can move to the
+   Japanese chart.

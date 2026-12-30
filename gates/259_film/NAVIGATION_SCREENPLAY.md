@@ -1,25 +1,28 @@
 # The Chart Says No — navigation film
 
-**English screenplay, about 3:00, in feet.** Gate 1 of [the film rules](../../docs/FILM.md); premise in
+**English screenplay, about 3:30, in feet.** Gate 1 of [the film rules](../../docs/FILM.md); premise in
 [PREMISE.md](PREMISE.md).
 
-**What the film shows.** Five problems a navigator has with a depth band on a chart, each from a public source, and
+**What the film shows.** Six problems a navigator has with a depth band on a chart, each from a public source, and
 what the program gives for each. Every chapter has the same three beats: the problem in the navigator's words with
 its source, the program's answer on the chart, and one line "You get".
 
 | # | The problem | Source | You get |
 |---|---|---|---|
 | 1 | The safety contour jumps to the next charted contour and a whole band becomes no-go | [Nautical Institute](https://www.nautinst.org/resources-page/safety-contours.html), [AMSA](https://amsa.gov.au/node/13166/printable/print) | Contours every metre between the charted ones |
-| 2 | Crews draw their own no-go line by hand | [OCIMF](https://maritimecyprus.com/wp-content/uploads/2020/11/OCIMF_rec-on-usage-of-ecdis.pdf) | A draft of that line, shaped by the rules of the seabed |
-| 3 | Nobody can tell what in a model is measured and what is guessed | The objection to any modelled depth; [BRIEF §0.5](../../BRIEF.md) | Every depth marked charted, bounded or assumed |
-| 4 | In a tidal port the chart says no while the tide gives enough water | [Vraga Marine](https://vragamarine.com/ecdis-in-tidal-ports/) | Tidal windows for a draught, by the band and by the surface |
-| 5 | Automatic routes read the same bands, so routes there are laid by hand | [ChartWorld](https://www.chartworld.com/web/on-route/auto-routing/); the author's field observation | A route proposal for a person to check |
+| 2 | One wide band closes a whole strait although the soundings inside it are deep | The author's observation on Japanese charts; [Capt. R. Sharma](https://forum.gcaptain.com/t/ecdis-depth-portrayal-how-often-do-we-check-the-underlying-enc-attributes/79014) | Depth inside a wide band, taken from its own soundings |
+| 3 | Crews draw their own no-go line by hand | [OCIMF](https://maritimecyprus.com/wp-content/uploads/2020/11/OCIMF_rec-on-usage-of-ecdis.pdf) | A draft of that line, shaped by the rules of the seabed |
+| 4 | Nobody can tell what in a model is measured and what is guessed | The objection to any modelled depth; [BRIEF §0.5](../../BRIEF.md) | Every depth marked charted, bounded or assumed |
+| 5 | In a tidal port the chart says no while the tide gives enough water | [Vraga Marine](https://vragamarine.com/ecdis-in-tidal-ports/) | Tidal windows for a draught, by the band and by the surface |
+| 6 | Automatic routes read the same bands, so routes there are laid by hand | [ChartWorld](https://www.chartworld.com/web/on-route/auto-routing/); the author's field observation | A route proposal for a person to check |
 
 Sources, the practitioners' quotes used as chips and their limits:
 [the pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md#in-the-words-of-practitioners).
 
-**Place.** Cooper River above Charleston, NOAA ENC US5SC1LO, the bend at (2100, 5305) m: opening, chapters 1, 3, 4, 5
-and the close. Chapter 2 leaves it twice, for the channel of US5LMOEE and the shore of Lituya Bay (US5AK1NB).
+**Place.** Cooper River above Charleston, NOAA ENC US5SC1LO, the bend at (2100, 5305) m: opening, chapters 1, 4, 5, 6
+and the close. Chapter 2 is a strait on a Japanese chart, to be found by
+[#312](../../backlog/new/312_strait_closed_by_a_wide_band.md). Chapter 3 leaves for the channel of US5LMOEE and the shore
+of Lituya Bay (US5AK1NB), unless #312 shows the seabed rules can be filmed on the Japanese chart.
 
 **Numbers.** Run `data/film259_cinematic/cooper_18ft` and [#309](../../backlog/completed/309_tide_window_appraisal.md);
 channel pair from [#303](../../backlog/completed/303_channel_surface_remaining_folds.md). Shot scripts read them.
@@ -40,7 +43,7 @@ turns red. The marker drops on the bend.
 
 **Voice.**
 
-> The chart says no. This ship needs twenty-one feet of water. The chart offers a band: eighteen to thirty. Five
+> The chart says no. This ship needs twenty-one feet of water. The chart offers a band: eighteen to thirty. Six
 > problems follow from that band. Here is what we do about each.
 
 **On screen.** Cooper River, South Carolina · NOAA ENC US5SC1LO · 18 ft draught + 3 ft under the keel.
@@ -63,7 +66,29 @@ the red shrinks to the water shallower than 21 ft.
 
 **You get.** Contours every metre between the charted ones.
 
-## 2 · 00:45–01:25 · The line drawn by hand
+## 2 · 00:45–01:17 · One band closes a strait
+
+**Problem chip.** "conservative shallow-water portrayal in otherwise navigable waters" — Capt. Raghu Sharma, 2026.
+
+**Picture.** Labelled change of place: a strait between two islands on a Japanese chart. `PLAN`, locked. One depth
+area fills the strait from shore to shore; its encoded range appears on it. The check trusts the shallow end and the
+whole strait turns red. Then the soundings inside the area light up one by one with their numbers, all far deeper
+than the shallow end. Tilt to `OBLIQUE` with both islands in view and stop: the surface is built through those
+soundings. Back to the locked `PLAN`: the red retreats to the shores, the strait opens, and the confidence shows
+where soundings stand close and where they do not.
+
+**Voice.**
+
+> Problem two. Sometimes the band is enormous. This whole strait is one depth area, from shallow to very deep. A
+> check may trust only its shallow end. So the strait between the islands is closed. Yet the soundings inside it are
+> deep. We carry those soundings into a surface. The strait opens where the chart itself shows deep water.
+
+**On screen.** The chart, the encoded range of the area, the soundings, the draught and margin: placeholders until
+[#312](../../backlog/new/312_strait_closed_by_a_wide_band.md) names the place. Metres as charted, feet small beside.
+
+**You get.** Depth inside a wide band, taken from its own soundings.
+
+## 3 · 01:17–01:57 · The line drawn by hand
 
 **Problem chip.** "the mariner has to draw more or less 50 NM of lines" — E. Caroletti, 2021.
 
@@ -79,14 +104,14 @@ Return to the bend: the computed contour lies where the hand hesitated.
 
 **Voice.**
 
-> Problem two. Crews fix the band by hand: they draw their own line. Where should it run? The seabed has habits. A
+> Problem three. Crews fix the band by hand: they draw their own line. Where should it run? The seabed has habits. A
 > channel keeps its bed between two soundings. The bottom falls steadily from the shore, without bumps. It drops
 > steeply off a headland and gently in a bay. We build those habits into the surface. So the computed contour is a
 > reasoned draft of your line.
 
 **You get.** A draft no-go line, shaped by the rules of the seabed.
 
-## 3 · 01:25–01:50 · What is measured and what is guessed
+## 4 · 01:57–02:22 · What is measured and what is guessed
 
 **Problem chip.** "you should not rely on these chartered depths" — master, product tanker; MAIB/DMAIB ECDIS study, 2021.
 
@@ -95,7 +120,7 @@ time with its legend line: green, amber, red with hatching. Then the marker: its
 
 **Voice.**
 
-> Problem three. How much of this is guessed? We show it on the surface itself. Green: charted data right here.
+> Problem four. How much of this is guessed? We show it on the surface itself. Green: charted data right here.
 > Amber: held between charted data. Red hatching: assumed. At this bend our depth is an assumption. So the program
 > says caution, never go.
 
@@ -103,7 +128,7 @@ time with its legend line: green, amber, red with hatching. Then the marker: its
 
 **You get.** Every depth marked charted, bounded or assumed.
 
-## 4 · 01:50–02:22 · The tide
+## 5 · 02:22–02:54 · The tide
 
 **Problem chip.** "The safety contour does not consider the tide." — second officer, car carrier; MAIB/DMAIB ECDIS
 study, 2021.
@@ -114,7 +139,7 @@ A small tide curve shows the band's window as a bar.
 
 **Voice.**
 
-> Problem four. In a tidal port the chart says no at low water. When is there enough? Watch the water fall under
+> Problem five. In a tidal port the chart says no at low water. When is there enough? Watch the water fall under
 > the same ship. By the chart band, the window is under five hours. By the surface, a corridor stays open at every
 > level. It is still marked caution.
 
@@ -123,7 +148,7 @@ A small tide curve shows the band's window as a bar.
 
 **You get.** Tidal windows for your draught, by the band and by the surface.
 
-## 5 · 02:22–02:45 · The route laid by hand
+## 6 · 02:54–03:17 · The route laid by hand
 
 **Problem chip.** "put in a series of extra waypoints to force the route" — a sailor on chart auto-routing, 2018. Check
 the wording on the page before use; no commercial officer was found saying this, so the vendor line may replace it.
@@ -134,21 +159,21 @@ the weak stretches hatched.
 
 **Voice.**
 
-> Problem five. Automatic routing reads the same bands. Where the band says no, somebody lays the route by hand. On
+> Problem six. Automatic routing reads the same bands. Where the band says no, somebody lays the route by hand. On
 > the surface, the check finds a corridor to the terminal. It hands you a candidate, with its weak stretches marked.
 
 **You get.** A route proposal for a person to check.
 
-## 6 · 02:45–03:00 · What you get
+## 7 · 03:17–03:32 · What you get
 
 **Picture.** The same `PLAN`. The four results stay on it together: the metre contours, the draft line, the tide
-bar, the route. The five "You get" lines stand in a column. Credits over the frame.
+bar, the route. The opened strait stands as a small inset. The six "You get" lines stand in a column. Credits over the frame.
 
 **Voice.**
 
-> Contours at your depth. A draft no-go line. Tidal windows. A route candidate. Each with its confidence, from the
+> Contours at your depth. Straits the band had closed. A draft no-go line. Tidal windows. A route candidate. Each with its confidence, from the
 > chart you already have. For appraisal and simulation, not for navigation.
 
 **Credits.** [NOAA electronic charts](https://www.charts.noaa.gov/ENCs/ENCs.shtml) US5SC1LO, US5LMOEE, US5AK1NB ·
 [NOAA tide predictions, station 8664022](https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=8664022) ·
-sources of the five problems as in the table above.
+sources of the six problems as in the table above.
