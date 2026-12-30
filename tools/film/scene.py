@@ -87,9 +87,6 @@ else:
     z=np.array(r3); print('ROUTE points off the seabed:',miss,'of',len(z)); g_=np.isfinite(z); z=np.interp(np.arange(len(z)),np.flatnonzero(g_),z[g_])
     print('ROUTE shallowest bed under the line m',round(z.max()/U/SEA,1)); z=np.full(len(z),z.max())  # one level, the shallowest bed under the line: a straight leg stays straight on screen
     o=tubes('route',[np.c_[R,z/U/SEA]],0,TR,emis('gold','#ff6a00',.55),.03); o.visible_shadow=False
-    wm=emis('wp','#ffffff',.9)
-    for p in P[1:-1]:
-        k_=int(np.hypot(*(R-p).T).argmin()); bpy.ops.mesh.primitive_uv_sphere_add(radius=1.7*TR,location=(*np.asarray(pos([R[k_][0],R[k_][1],0.]))[:2],z[k_]+.03)); o=bpy.context.object; o.data.materials.append(wm); o.visible_shadow=False
 # block sides and table
 m,t,b=mat('table'); b.inputs['Base Color'].default_value=lin('#16212b'); b.inputs['Roughness'].default_value=.7
 zmin=min(pos(V)[:,2].min(),-1)-.3; 

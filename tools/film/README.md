@@ -13,9 +13,9 @@ frame. Run them in one working directory (used: `data/film259_style/`, ignored b
    distribution package has no GPU support.
 6. `label.py <name> before|after`.
 
-What is display only: land heights under water are lowered so that they do not pierce the seabed; the route line is
-straight legs with rounded turns from `legs.py`, over the program's own faces, and **not yet the program's route**
-([#313](../../backlog/new/313_route_in_straight_legs.md)). 0 of its checked points are in refused faces. It is drawn at
+What is display only: land heights under water are lowered so that they do not pierce the seabed; the line is
+straight legs with rounded turns, drawn by `legs.py` over the program's faces to show where the water is. The program is
+not a route planner. 0 of its checked points are in refused faces. It is drawn at
 one level, the shallowest bed under it, without a shadow: at water level it seemed to slide over the land, and on the
 bed itself a straight leg looked bent. The seabed is the program's TIN and the
 isobaths are cut from it. Sea and land have different vertical scales, printed on the frame.

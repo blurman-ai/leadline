@@ -1,9 +1,9 @@
 # The Chart Says No — navigation film
 
-**English screenplay, about 3:30, in feet.** Gate 1 of [the film rules](../../docs/FILM.md); premise in
+**English screenplay, about 3:10, in feet.** Gate 1 of [the film rules](../../docs/FILM.md); premise in
 [PREMISE.md](PREMISE.md).
 
-**What the film shows.** Six problems a navigator has with a depth band on a chart, each from a public source, and
+**What the film shows.** Five problems a navigator has with a depth band on a chart, each from a public source, and
 what the program gives for each. Every chapter has the same three beats: the problem in the navigator's words with
 its source, the program's answer on the chart, and one line "You get".
 
@@ -14,7 +14,6 @@ its source, the program's answer on the chart, and one line "You get".
 | 3 | Crews draw their own no-go line by hand | [OCIMF](https://maritimecyprus.com/wp-content/uploads/2020/11/OCIMF_rec-on-usage-of-ecdis.pdf) | A draft of that line, shaped by the rules of the seabed |
 | 4 | Nobody can tell what in a model is measured and what is guessed | The objection to any modelled depth; [BRIEF §0.5](../../BRIEF.md) | Every depth marked charted, bounded or assumed |
 | 5 | In a tidal port the chart says no while the tide gives enough water | [Vraga Marine](https://vragamarine.com/ecdis-in-tidal-ports/) | Tidal windows for a draught, by the band and by the surface |
-| 6 | Automatic routes read the same bands, so routes there are laid by hand | [ChartWorld](https://www.chartworld.com/web/on-route/auto-routing/); the author's field observation | A route proposal for a person to check |
 
 Sources, the practitioners' quotes used as chips and their limits:
 [the pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md#in-the-words-of-practitioners).
@@ -74,8 +73,8 @@ the red shrinks to the water shallower than 21 ft.
 and Saginaw Channel to the west. One depth area lies across both; its encoded range appears on it, 18 to 300 ft. The
 check trusts the shallow end and both channels turn red. Then the soundings inside the area light up with their
 numbers. Tilt to `OBLIQUE` with the island and the mainland in view and stop: the surface is built through those
-soundings. Back to the locked `PLAN`: the red retreats to the shores, the route line runs through Favorite Channel, and
-its few amber stretches stay visible.
+soundings. Back to the locked `PLAN`: the red retreats to the shores and Favorite Channel lies open. A plain line through
+it only shows where the water is; the program does not lay routes.
 
 **Voice.**
 
@@ -85,7 +84,7 @@ its few amber stretches stay visible.
 > water.
 
 **On screen.** Favorite Channel, Alaska · NOAA ENC US4AK5RJ · area 18–300 ft (5.4–91.4 m) · 28 ft draught + 5 ft. On the
-route: least depth 60 ft (18.2 m), least confidence 0.50, Caution on 1.2 % of it. Run and limits:
+line: least depth 57 ft (17.6 m), least confidence 0.33, Caution on 2.4 % of it. Run and limits:
 [#312](../../backlog/new/312_strait_closed_by_a_wide_band.md). Source of the Skagway line: Coast Pilot 8, ch. 9.
 
 **You get.** Depth inside a wide band, taken from its own soundings.
@@ -150,32 +149,16 @@ A small tide curve shows the band's window as a bar.
 
 **You get.** Tidal windows for your draught, by the band and by the surface.
 
-## 6 · 02:54–03:17 · The route laid by hand
+## 6 · 02:54–03:09 · What you get
 
-**Problem chip.** "put in a series of extra waypoints to force the route" — a sailor on chart auto-routing, 2018. Check
-the wording on the page before use; no commercial officer was found saying this, so the vendor line may replace it.
-
-**Picture.** The `PLAN` of scene 0, locked. On the band layer the route line stops at the bend and a hand places
-waypoints one by one. Switch the layer to the surface: the route check runs the line through to the terminal, with
-the weak stretches hatched.
+**Picture.** The same `PLAN`. The three results stay on it together: the metre contours, the draft line, the tide
+bar. The opened strait stands as a small inset. The five "You get" lines stand in a column. Credits over the frame.
 
 **Voice.**
 
-> Problem six. Automatic routing reads the same bands. Where the band says no, somebody lays the route by hand. On
-> the surface, the check finds a corridor to the terminal. It hands you a candidate, with its weak stretches marked.
-
-**You get.** A route proposal for a person to check.
-
-## 7 · 03:17–03:32 · What you get
-
-**Picture.** The same `PLAN`. The four results stay on it together: the metre contours, the draft line, the tide
-bar, the route. The opened strait stands as a small inset. The six "You get" lines stand in a column. Credits over the frame.
-
-**Voice.**
-
-> Contours at your depth. Straits the band had closed. A draft no-go line. Tidal windows. A route candidate. Each with its confidence, from the
+> Contours at your depth. Straits the band had closed. A draft no-go line. Tidal windows. Each with its confidence, from the
 > chart you already have. For appraisal and simulation, not for navigation.
 
 **Credits.** [NOAA electronic charts](https://www.charts.noaa.gov/ENCs/ENCs.shtml) US5SC1LO, US5LMOEE, US5AK1NB ·
 [NOAA tide predictions, station 8664022](https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=8664022) ·
-sources of the six problems as in the table above.
+sources of the five problems as in the table above.

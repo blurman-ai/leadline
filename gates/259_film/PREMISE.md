@@ -4,9 +4,9 @@ Gate 0 of [the film rules](../../docs/FILM.md). Rewritten 2026-12-30 on the auth
 answers real problems of navigators, and the geomorphology goes to them too; the engineering film shows what moves an
 isobath. Waits for the author's yes in [GATES.md](GATES.md).
 
-## Navigation film — "The Chart Says No", about 3:30, feet
+## Navigation film — "The Chart Says No", about 3:10, feet
 
-**In one sentence.** A depth band on a chart gives a navigator six problems; for each the program gives something
+**In one sentence.** A depth band on a chart gives a navigator five problems; for each the program gives something
 he can use.
 
 | # | The problem, from a public source | What the program gives |
@@ -16,14 +16,15 @@ he can use.
 | 3 | Crews draw their own no-go line by hand (OCIMF) | A draft of that line, shaped by seabed rules: the channel bed, the steady slope, headland and bay |
 | 4 | A modelled depth does not say what is measured and what is guessed | Every depth marked charted, bounded or assumed |
 | 5 | In a tidal port the chart says no while the tide gives enough water (tidal-port practice) | Tidal windows for a draught, by the band and by the surface |
-| 6 | Automatic routing reads the same bands; routes there are laid by hand (ChartWorld; the author's observation) | A route proposal for a person to check |
 
-- **Place.** The bend of the Cooper River, US5SC1LO, for the opening, chapters 1, 4, 5, 6 and the close. Chapter 2
+- **Place.** The bend of the Cooper River, US5SC1LO, for the opening, chapters 1, 4, 5 and the close. Chapter 2
   is Favorite Channel by Shelter Island, Alaska, US4AK5RJ, closed by one area of 18 to 300 ft: [#312](../../backlog/new/312_strait_closed_by_a_wide_band.md). Chapter 3
   shows the seabed rules on the channel of US5LMOEE and the shore of Lituya Bay.
 - **Sources.** [The pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md), researched 2026-12-29 from the open web.
   A second search, 2026-12-30, found practitioners' own words for problems 1, 3 and 5; they open those chapters.
-  Problems 4 and 6 have weak first-hand support: see the limits there.
+  Problem 4 has weak first-hand support: see the limits there.
+- **Not in the film.** Route laying. The program rebuilds the seabed and its isobaths; it is not a route planner (author,
+  2026-12-31). A chapter that promised a route proposal was cut. A line in a frame only shows where the water is.
 - **Screenplay.** [NAVIGATION_SCREENPLAY.md](NAVIGATION_SCREENPLAY.md).
 
 ## Engineering film — "What Moves an Isobath", about 2:35, metres
@@ -50,7 +51,7 @@ isobaths as curves (#231), the quay wall (#264), the slicing step.
 
 ## For the author to accept or refuse
 
-1. The navigation film is six problems and six answers, with the Cooper River bend as its place.
+1. The navigation film is five problems and five answers, with the Cooper River bend as its place.
 2. The engineering film is 2:35, not 60 to 90 seconds: eleven controls do not fit into less.
 3. The film now has four places against the three of the rules, because chapter 2
    gained Favorite Channel. Accept four, or drop Lituya Bay from chapter 3.
