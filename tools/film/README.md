@@ -12,5 +12,7 @@ frame. Run them in one working directory (used: `data/film259_style/`, ignored b
 5. `label.py <name> before|after`.
 
 What is display only: land heights under water are lowered so that they do not pierce the seabed; the route line is a
-moving average of the program's route, 0 of its checked points in refused faces. The seabed is the program's TIN and the
+moving average of the program's route,
+0 of its checked points in refused faces. It lies on the seabed and casts no shadow (author, 2026-12-31): drawn at water
+level it slid over the land in an oblique view. The seabed is the program's TIN and the
 isobaths are cut from it. Sea and land have different vertical scales, printed on the frame.

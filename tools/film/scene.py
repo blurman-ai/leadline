@@ -3,8 +3,8 @@ import bpy,sys,math,numpy as np
 from mathutils import Vector
 name,state,out,pct,spp=sys.argv[sys.argv.index('--')+1:][:5]; pct=int(pct); spp=int(spp)
 D=np.load(name+'.npz'); x0,x1,y0,y1=D['box']; cx,cy=(x0+x1)/2,(y0+y1)/2; U=1/1000.
-CFG={'favorite':dict(sea=9.,land=1.7,look=(12000,22300),dist=22.,az=-8,el=43,lens=50,sun=(-72,48),tube=1.),
-     'rudyerd':dict(sea=3.2,land=1.4,look=(31350,5500),dist=9.4,az=-7,el=42,lens=50,sun=(-75,50),tube=.42)}[name]
+CFG={'favorite':dict(sea=9.,land=1.7,look=(12000,23300),dist=22.,az=-8,el=62,lens=50,sun=(-72,48),tube=1.),
+     'rudyerd':dict(sea=3.2,land=1.4,look=(31350,5500),dist=9.4,az=-7,el=58,lens=50,sun=(-75,66),tube=.42)}[name]
 SEA,LAND,K=CFG['sea'],CFG['land'],CFG['tube']
 def pos(p): p=np.asarray(p,float); return np.stack([(p[...,0]-cx)*U,(p[...,1]-cy)*U,p[...,2]*U*np.where(p[...,2]>0,LAND,SEA)],-1)
 S=bpy.context.scene
@@ -27,11 +27,11 @@ c=ramp(t,[(0,'#f3efcf'),(.16,'#bfe3c4'),(.32,'#74c6bd'),(.5,'#3798ad'),(.68,'#24
 t.links.new(c,b.inputs['Base Color']); b.inputs['Roughness'].default_value=.55; b.inputs['Specular IOR Level'].default_value=.08
 V=D['V']; dep=-V[:,2]; tone=np.clip(np.sqrt(dep/ (260 if name=='favorite' else 420)),0,1)
 F=D['F']; q=V[F]; inside=lambda q:(q[...,0].min(1)>=x0)&(q[...,0].max(1)<=x1)&(q[...,1].min(1)>=y0)&(q[...,1].max(1)<=y1)
-obj('sea',pos(V),F[inside(q)],m,tone=tone)
+sea=obj('sea',pos(V),F[inside(q)],m,tone=tone)
 # land
 X,Y,Z=D['X'],D['Y'],D['Z']; G=np.stack([*np.meshgrid(X,Y),Z],-1); ok=(X>=x0)&(X<=x1); oy=(Y>=y0)&(Y<=y1); G=G[oy][:,ok]; h,w=G.shape[:2]; i=np.arange(h*w).reshape(h,w)
 m,t,b=mat('land'); geo=t.nodes.new('ShaderNodeNewGeometry'); sep=t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(geo.outputs['Normal'],sep.inputs[0]); a=t.nodes.new('ShaderNodeAttribute'); a.attribute_name='h'
-low=ramp(t,[(0,'#a9a789'),(.12,'#74836a'),(.45,'#969580'),(.75,'#cfcabb'),(1,'#f1efe8')],a.outputs['Fac']); rock=t.nodes.new('ShaderNodeMix'); rock.data_type='RGBA'
+low=ramp(t,[(0,'#8d936f'),(.08,'#5d7253'),(.4,'#6f7a5f'),(.62,'#a39f8f'),(.8,'#f4f4f2')],a.outputs['Fac']); rock=t.nodes.new('ShaderNodeMix'); rock.data_type='RGBA'
 mr=t.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value=.45; mr.inputs[2].default_value=.85; t.links.new(sep.outputs[2],mr.inputs[0]); t.links.new(mr.outputs[0],rock.inputs[0]); rock.inputs[6].default_value=lin('#7f7a70'); t.links.new(low,rock.inputs[7]); t.links.new(rock.outputs[2],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.9; b.inputs['Specular IOR Level'].default_value=.1
 obj('land',pos(G.reshape(-1,3)),np.stack([i[:-1,:-1],i[:-1,1:],i[1:,1:],i[1:,:-1]],-1).reshape(-1,4),m,h=np.clip(G[...,2].ravel()/1100,0,1))
 def emis(n,col,s):
@@ -67,7 +67,9 @@ def sheet(n,T,m,z):
 def glass(n,col,al,em):
     m,t,b=mat(n); b.inputs['Base Color'].default_value=lin(col); b.inputs['Alpha'].default_value=al; b.inputs['Roughness'].default_value=.25; b.inputs['Emission Color'].default_value=lin(col); b.inputs['Emission Strength'].default_value=em; return m
 if state=='before':
-    sheet('refused',D['raw_t'][D['raw_s']==0],glass('red','#a8160f',.84,.10),.03)
+    def hatch(m):
+        t=m.node_tree; b=t.nodes['Principled BSDF']; c=t.nodes.new('ShaderNodeTexCoord'); w=t.nodes.new('ShaderNodeTexWave'); w.bands_direction='DIAGONAL'; w.inputs['Scale'].default_value=1.1/K; r=ramp(t,[(0,'#98170f'),(.42,'#98170f'),(.5,'#b01d15'),(1,'#b01d15')],w.outputs['Fac']); t.links.new(c.outputs['Object'],w.inputs['Vector']); t.links.new(r,b.inputs['Base Color']); t.links.new(r,b.inputs['Emission Color']); return m
+    sheet('refused',D['raw_t'][D['raw_s']==0],hatch(glass('red','#a8160f',.8,.10)),.03)
     sheet('open',D['raw_t'][D['raw_s']>0],glass('teal','#1d5f78',.84,.02),.02)
 else:
     # route: moving average for display; checked against refused faces of the same run
@@ -76,7 +78,12 @@ else:
     for p in R[::3]:
         near=T[(np.abs(T[:,0]-p)).max(1)<600]; e=lambda a,b_:(b_[:,0]-a[:,0])*(p[1]-a[:,1])-(b_[:,1]-a[:,1])*(p[0]-a[:,0]); s1,s2,s3=e(near[:,0],near[:,1]),e(near[:,1],near[:,2]),e(near[:,2],near[:,0]); bad+=bool((((s1>=0)&(s2>=0)&(s3>=0))|((s1<=0)&(s2<=0)&(s3<=0))).any())
     print('ROUTE display points in refused faces:',bad,'of',len(R[::3]))
-    tubes('route',[R],0,.045,emis('gold','#ff6a00',.55),.03)
+    bpy.context.view_layer.update(); r3=[]; miss=0
+    for p in R:
+        a=pos([p[0],p[1],0.]); hit,loc,_,_=sea.ray_cast(Vector((a[0],a[1],1.)),Vector((0,0,-1))); miss+=not hit; r3.append(loc.z if hit else np.nan)
+    z=np.array(r3); print('ROUTE points off the seabed:',miss,'of',len(z)); g_=np.isfinite(z); z=np.interp(np.arange(len(z)),np.flatnonzero(g_),z[g_])
+    e=np.pad(z,8,'edge'); z=np.array([e[i:i+17].max() for i in range(len(z))]); e=np.pad(z,8,'edge'); z=np.convolve(e,np.ones(17)/17,'valid')  # rides just above the bed
+    o=tubes('route',[np.c_[R,z/U/SEA]],0,.05,emis('gold','#ff6a00',.55),.03); o.visible_shadow=False
 # block sides and table
 m,t,b=mat('table'); b.inputs['Base Color'].default_value=lin('#16212b'); b.inputs['Roughness'].default_value=.7
 zmin=min(pos(V)[:,2].min(),-1)-.3; 
