@@ -1,0 +1,47 @@
+# TIN from the program -> display arrays. The TIN is used as is; the raster below only shapes the LAND model under water.
+import sys,json,struct,re,csv,numpy as np,rasterio
+from PIL import Image,ImageDraw
+from scipy.ndimage import gaussian_filter
+n,x0,x1,y0,y1=sys.argv[1],*map(float,sys.argv[2:6])
+b=open(n+'.surface.glb','rb').read(); L=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+L]); B=b[28+L:]
+def acc(i):
+    a=j['accessors'][i]; v=j['bufferViews'][a['bufferView']]; d={5126:'<f4',5125:'<u4',5121:'u1',5123:'<u2'}[a['componentType']]; k={'SCALAR':1,'VEC3':3}[a['type']]
+    st=v.get('byteStride'); o=v.get('byteOffset',0)+a.get('byteOffset',0); sz=np.dtype(d).itemsize*k
+    if st and st!=sz: r=np.lib.stride_tricks.as_strided(np.frombuffer(B,'u1',offset=o)[:],(a['count'],sz),(st,1)).copy().view(d)
+    else: r=np.frombuffer(B,d,a['count']*k,o)
+    return r.reshape(-1,k) if k>1 else r.ravel()
+p=j['meshes'][0]['primitives'][0]; A=p['attributes']
+P=acc(A['POSITION']); V=np.c_[P[:,0],-P[:,2],P[:,1]].astype(float); ev=acc(A['_EVIDENCE']); cf=acc(A['_CONFIDENCE'])
+F=acc(p['indices']).reshape(-1,3).astype(int) if 'indices' in p else np.arange(len(V)).reshape(-1,3)
+u,inv=np.unique(np.round(V*[100,100,1000]).astype(np.int64),axis=0,return_inverse=True); inv=inv.ravel()
+first=np.zeros(len(u),int); first[inv]=np.arange(len(V)); V=V[first]; ev=ev[first]; cf=cf[first]; F=inv[F]
+land=np.all(V[F,2]>=-0.001,axis=1); print(n,len(V),len(F),'land/flat faces',land.sum(),'evidence',np.unique(ev,return_counts=True))
+m=700; q=V[F]; keep=~land&(q[...,0].max(1)>x0-m)&(q[...,0].min(1)<x1+m)&(q[...,1].max(1)>y0-m)&(q[...,1].min(1)<y1+m); F=F[keep]
+use=np.unique(F); re_=np.full(len(V),-1); re_[use]=np.arange(len(use)); V=V[use]; cf=cf[use]; F=re_[F]; print('kept',V.shape,F.shape,'z',V[:,2].min(),V[:,2].max())
+h=open(n+'.chart').readline(); lon0,lat0,mx,my=[float(re.search(k+r'=(\S+)',h)[1]) for k in('lon0','lat0','mx','my')]; lon0/=1e7; lat0/=1e7
+g=16.; xs=np.arange(x0-m,x1+m+g,g); ys=np.arange(y0-m,y1+m+g,g); Z=np.full((len(ys),len(xs)),np.nan); X,Y=np.meshgrid(xs,ys)
+import glob
+from scipy.ndimage import map_coordinates
+for f in glob.glob(f'dl/{n}_t*.tif'):
+    r=rasterio.open(f); a=r.read(1).astype(float); a[a<-1000]=0; c,rw=~r.transform*(lon0+X/mx,lat0+Y/my); ok=(c>=0)&(c<=r.width)&(rw>=0)&(rw<=r.height)
+    Z[ok]=map_coordinates(a,[rw[ok]-.5,c[ok]-.5],order=1,mode='nearest')
+print('dem nan',np.isnan(Z).sum(),np.nanmin(Z),np.nanmax(Z)); Z=np.nan_to_num(Z)
+im=Image.new('F',(len(xs),len(ys)),1e6); d=ImageDraw.Draw(im); t=(V[F][...,:2]-[xs[0],ys[0]])/g; zz=V[F][...,2].mean(1)
+for a,z in zip(t,zz): d.polygon([tuple(s) for s in a],fill=float(z))
+S=np.array(im); w=S<1e5; from scipy.ndimage import minimum_filter; Sm=minimum_filter(np.where(w,S,0),7); Z=np.where(w,Sm-12-0.25*np.abs(Sm),np.maximum(Z,1.5))
+# isobaths cut from the TIN
+def iso(l):
+    z=V[F,2]+l+1e-6; o=[]
+    for i in range(3):
+        a_,b_,c_=i,(i+1)%3,(i+2)%3; s=((z[:,a_]>0)!=(z[:,b_]>0))&((z[:,a_]>0)!=(z[:,c_]>0)); A_,B_,C_=(V[F[s,k]] for k in(a_,b_,c_)); za,zb,zc=(z[s,k][:,None] for k in(a_,b_,c_))
+        o.append(np.stack([A_+(B_-A_)*za/(za-zb),A_+(C_-A_)*za/(za-zc)],1))
+    return np.concatenate(o)
+iso_={f'iso{l}':iso(l) for l in(1,10,20,30,40,50,60,80,100,150,200,300)}
+W=json.load(open(n+'.route/route_summary.json'))['modes']['advisory']['waypoints']; W=np.array(W)
+fr={}
+for md in('raw','advisory'):
+    T=[];s=[]
+    for r in csv.DictReader(open(f'{n}.route/faces_{md}.csv')):
+        T.append([[float(r[f'x{i}']),float(r[f'y{i}'])] for i in range(3)]); s.append(int(r['status']))
+    fr[md+'_t'],fr[md+'_s']=np.array(T),np.array(s)
+np.savez_compressed(n+'.npz',V=V,F=F,cf=cf,X=xs,Y=ys,Z=Z,W=W,box=[x0,x1,y0,y1],**iso_,**fr)

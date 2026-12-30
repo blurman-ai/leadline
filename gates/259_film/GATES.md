@@ -7,7 +7,7 @@ stands here with its date.
 |---|---|---|---|
 | 0 | Premise | [PREMISE.md](PREMISE.md) | Rewritten 2026-12-30 on the author's direction: problems and answers; what moves an isobath. Waits for the author. |
 | 1 | Screenplay | [Navigation](NAVIGATION_SCREENPLAY.md), [Engineering](ENGINEERING_SCREENPLAY.md) | Revised 2026-12-30. Waits for gate 0, then for the author. |
-| 2 | Style frame | `style_frame.png` | Not started. One still of the Cooper River bend: chapter 1, the band and the metre contours. |
+| 2 | Style frame | `favorite-*-titled.png`, `rudyerd-*-titled.png` (ignored by git), scripts in [tools/film](../../tools/film/README.md) | Draft shown 2026-12-30: Favorite Channel and Rudyerd Bay, closed and open. The author likes both places. Waits for the author on the look. |
 | 3 | Style module | `tools/film/style.py` | Not started. |
 | 4 | Storyboard | `storyboard_navigation.jpg`, `storyboard_engineering.jpg` | Not started. |
 | 5 | Animatic | — | Not started. |
