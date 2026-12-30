@@ -36,6 +36,7 @@ do not start dependency-blocked tickets early.
 | [#259](new/259_demo_film_and_interactive_page.md) | Film in two cuts: navigation (the chart says no) and geometry engine | #309 for the tide scene | film renders |
 | [#310](new/310_frame_where_controls_move_the_isobath.md) | The frame where each of eleven controls visibly moves one isobath, for the engineering film | none (#264 done) | film stills, `gates/310_isobath_controls/` |
 | [#312](new/312_strait_closed_by_a_wide_band.md) | A strait on a Japanese chart closed by one wide depth band, and what the surface gives there; for the navigation film | none | route appraisal, film stills |
+| [#313](new/313_route_in_straight_legs.md) | A route in straight legs with turn points and a least distance to refused water, as ships sail | none | routing |
 | [#304](new/304_teeth_in_narrow_side_channels.md) | Teeth in the narrow side channels, left over from #303 | none | channel beds |
 | [#260](new/260_delaunay_drops_a_thin_convex_quad.md) | `delaunay` drops a thin convex quadrilateral | none | `src/delaunay.*`, tests |
 | [#263](new/263_shore_without_a_line.md) | Shore without a coastline in the chart | none | ingest, `land_mask` |

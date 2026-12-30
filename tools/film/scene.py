@@ -72,8 +72,11 @@ if state=='before':
     sheet('refused',D['raw_t'][D['raw_s']==0],hatch(glass('red','#a8160f',.8,.10)),.03)
     sheet('open',D['raw_t'][D['raw_s']>0],glass('teal','#1d5f78',.84,.02),.02)
 else:
-    # route: moving average for display; checked against refused faces of the same run
-    W=D['W'][:,:2]; d=np.r_[0,np.cumsum(np.hypot(*np.diff(W,axis=0).T))]; g=np.arange(0,d[-1],20.); R=np.c_[np.interp(g,d,W[:,0]),np.interp(g,d,W[:,1])]; k=int((900 if name=='favorite' else 350)/20)|1; pad=np.r_[np.repeat(R[:1],k//2,0),R,np.repeat(R[-1:],k//2,0)]; R=np.c_[tuple(np.convolve(pad[:,i],np.ones(k)/k,'valid') for i in(0,1))]
+    # route: straight legs from legs.py, turns rounded for display; checked against refused faces of the same run
+    P=np.load(name+'.legs.npy'); TR={'favorite':.05,'rudyerd':.028}[name]; rad={'favorite':900.,'rudyerd':500.}[name]; q=[P[:1]]
+    for a_,b_,c_ in zip(P,P[1:],P[2:]):
+        u=(a_-b_); v=(c_-b_); lu,lv=np.hypot(*u),np.hypot(*v); u/=lu; v/=lv; th=math.acos(max(-1,min(1,-(u@v)))); cut=min(rad*math.tan(th/2),.48*lu,.48*lv); s_=np.linspace(0,1,40)[:,None]; q.append((1-s_)**2*(b_+u*cut)+2*s_*(1-s_)*b_+s_**2*(b_+v*cut))
+    W=np.concatenate(q+[P[-1:]]); d=np.r_[0,np.cumsum(np.hypot(*np.diff(W,axis=0).T))]; g=np.arange(0,d[-1],20.); R=np.c_[np.interp(g,d,W[:,0]),np.interp(g,d,W[:,1])]
     T=D['advisory_t'][D['advisory_s']==0]; bad=0
     for p in R[::3]:
         near=T[(np.abs(T[:,0]-p)).max(1)<600]; e=lambda a,b_:(b_[:,0]-a[:,0])*(p[1]-a[:,1])-(b_[:,1]-a[:,1])*(p[0]-a[:,0]); s1,s2,s3=e(near[:,0],near[:,1]),e(near[:,1],near[:,2]),e(near[:,2],near[:,0]); bad+=bool((((s1>=0)&(s2>=0)&(s3>=0))|((s1<=0)&(s2<=0)&(s3<=0))).any())
@@ -82,8 +85,11 @@ else:
     for p in R:
         a=pos([p[0],p[1],0.]); hit,loc,_,_=sea.ray_cast(Vector((a[0],a[1],1.)),Vector((0,0,-1))); miss+=not hit; r3.append(loc.z if hit else np.nan)
     z=np.array(r3); print('ROUTE points off the seabed:',miss,'of',len(z)); g_=np.isfinite(z); z=np.interp(np.arange(len(z)),np.flatnonzero(g_),z[g_])
-    e=np.pad(z,8,'edge'); z=np.array([e[i:i+17].max() for i in range(len(z))]); e=np.pad(z,8,'edge'); z=np.convolve(e,np.ones(17)/17,'valid')  # rides just above the bed
-    o=tubes('route',[np.c_[R,z/U/SEA]],0,.05,emis('gold','#ff6a00',.55),.03); o.visible_shadow=False
+    print('ROUTE shallowest bed under the line m',round(z.max()/U/SEA,1)); z=np.full(len(z),z.max())  # one level, the shallowest bed under the line: a straight leg stays straight on screen
+    o=tubes('route',[np.c_[R,z/U/SEA]],0,TR,emis('gold','#ff6a00',.55),.03); o.visible_shadow=False
+    wm=emis('wp','#ffffff',.9)
+    for p in P[1:-1]:
+        k_=int(np.hypot(*(R-p).T).argmin()); bpy.ops.mesh.primitive_uv_sphere_add(radius=1.7*TR,location=(*np.asarray(pos([R[k_][0],R[k_][1],0.]))[:2],z[k_]+.03)); o=bpy.context.object; o.data.materials.append(wm); o.visible_shadow=False
 # block sides and table
 m,t,b=mat('table'); b.inputs['Base Color'].default_value=lin('#16212b'); b.inputs['Roughness'].default_value=.7
 zmin=min(pos(V)[:,2].min(),-1)-.3; 
