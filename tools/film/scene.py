@@ -72,11 +72,12 @@ if state=='before':
     sheet('refused',D['raw_t'][D['raw_s']==0],hatch(glass('red','#a8160f',.8,.10)),.03)
     sheet('open',D['raw_t'][D['raw_s']>0],glass('teal','#1d5f78',.84,.02),.02)
 else:
-    # route: straight legs from legs.py, turns rounded for display; checked against refused faces of the same run
-    P=np.load(name+'.legs.npy'); TR={'favorite':.05,'rudyerd':.028}[name]; rad={'favorite':900.,'rudyerd':500.}[name]; q=[P[:1]]
-    for a_,b_,c_ in zip(P,P[1:],P[2:]):
-        u=(a_-b_); v=(c_-b_); lu,lv=np.hypot(*u),np.hypot(*v); u/=lu; v/=lv; th=math.acos(max(-1,min(1,-(u@v)))); cut=min(rad*math.tan(th/2),.48*lu,.48*lv); s_=np.linspace(0,1,40)[:,None]; q.append((1-s_)**2*(b_+u*cut)+2*s_*(1-s_)*b_+s_**2*(b_+v*cut))
-    W=np.concatenate(q+[P[-1:]]); d=np.r_[0,np.cumsum(np.hypot(*np.diff(W,axis=0).T))]; g=np.arange(0,d[-1],20.); R=np.c_[np.interp(g,d,W[:,0]),np.interp(g,d,W[:,1])]
+    # line: a real ship's AIS reports joined point to point, nothing smoothed or added; checked against refused faces
+    import csv
+    TR={'favorite':.05,'rudyerd':.028}[name]; tid={'favorite':'F0040','rudyerd':'R0012'}[name]
+    W=np.array([[float(r['x']),float(r['y'])] for r in csv.DictReader(open(f'ais/{name}_tracks.csv')) if r['track_id']==tid]); W=W[np.r_[True,np.hypot(*np.diff(W,axis=0).T)>1.]]
+    lo_,hi_=np.asarray(V)[:,:2].min(0),np.asarray(V)[:,:2].max(0); W=W[((W>=lo_)&(W<=hi_)).all(1)]; print('ROUTE',tid,'reports in the frame box:',len(W))
+    d=np.r_[0,np.cumsum(np.hypot(*np.diff(W,axis=0).T))]; print('ROUTE longest step m',round(np.diff(d).max())); g=np.arange(0,d[-1],20.); R=np.c_[np.interp(g,d,W[:,0]),np.interp(g,d,W[:,1])]
     T=D['advisory_t'][D['advisory_s']==0]; bad=0
     for p in R[::3]:
         near=T[(np.abs(T[:,0]-p)).max(1)<600]; e=lambda a,b_:(b_[:,0]-a[:,0])*(p[1]-a[:,1])-(b_[:,1]-a[:,1])*(p[0]-a[:,0]); s1,s2,s3=e(near[:,0],near[:,1]),e(near[:,1],near[:,2]),e(near[:,2],near[:,0]); bad+=bool((((s1>=0)&(s2>=0)&(s3>=0))|((s1<=0)&(s2<=0)&(s3<=0))).any())

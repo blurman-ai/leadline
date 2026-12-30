@@ -24,7 +24,7 @@ he can use.
   A second search, 2026-12-30, found practitioners' own words for problems 1, 3 and 5; they open those chapters.
   Problem 4 has weak first-hand support: see the limits there.
 - **Not in the film.** Route laying. The program rebuilds the seabed and its isobaths; it is not a route planner (author,
-  2026-12-31). A chapter that promised a route proposal was cut. A line in a frame only shows where the water is.
+  2026-12-31). A chapter that promised a route proposal was cut. A line in a frame is the AIS track of a real ship.
 - **Screenplay.** [NAVIGATION_SCREENPLAY.md](NAVIGATION_SCREENPLAY.md).
 
 ## Engineering film — "What Moves an Isobath", about 2:35, metres

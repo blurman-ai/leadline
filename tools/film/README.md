@@ -7,15 +7,16 @@ frame. Run them in one working directory (used: `data/film259_style/`, ignored b
    `leadline route`; cells, points and draught are in [#312](../../backlog/new/312_strait_closed_by_a_wide_band.md).
 2. Land: USGS 3DEP `exportImage` tiles as `dl/<name>_t*.tif`, EPSG:4326, at most about 1500 px a side.
 3. `geo.py favorite 30 27000 9000 33300`; `geo.py rudyerd 23500 35700 100 13500`.
-4. Legs, saved as `<name>.legs<CA>_<margin>.npy`, then copied to `<name>.legs.npy`:
-   `G=240 CA=3 legs.py favorite 1500 185`; `CA=3 legs.py rudyerd 300 60`.
+4. Real ship tracks: `ais_fetch.sh <zip>` for each file (2017 June to August zones 8 and 9; 2019-07-16 to 20), then
+   `ais_tracks.py` from `ais/`; `AIS_RAW` names the folder for raw rows. Source: MarineCadastre AIS, NOAA Office for
+   Coastal Management.
 5. `blender -b -P scene.py -- <name> before|after <out.png> 100 128`. Needs the official Blender 5.0.1 build: the
    distribution package has no GPU support.
 6. `label.py <name> before|after`.
 
 What is display only: land heights under water are lowered so that they do not pierce the seabed; the line is
-straight legs with rounded turns, drawn by `legs.py` over the program's faces to show where the water is. The program is
-not a route planner. 0 of its checked points are in refused faces. It is drawn at
+a real cruise ship's AIS track, F0040 of 2019-07-18 and R0012 of 2017-06-04, its reports joined point to point with
+nothing smoothed. None of it lies in refused faces. The program is not a route planner. It is drawn at
 one level, the shallowest bed under it, without a shadow: at water level it seemed to slide over the land, and on the
 bed itself a straight leg looked bent. The seabed is the program's TIN and the
 isobaths are cut from it. Sea and land have different vertical scales, printed on the frame.

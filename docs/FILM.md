@@ -58,7 +58,7 @@ A scene that shows only a fragment of the model or a number, with no problem and
 10. **Confidence is said as it is.** At the place that decides the answer, show the confidence number and the status.
     A Caution route is called a candidate with weak support. Nothing is called safe ([BRIEF §0.5](../BRIEF.md)).
 11. **Not a route planner.** The program rebuilds the seabed and its isobaths. A film never promises a route. A line
-    in a frame only shows where the water is.
+    in a frame is the recorded track of a real ship, with its source, never one we drew.
 
 ## 3. Picture
 

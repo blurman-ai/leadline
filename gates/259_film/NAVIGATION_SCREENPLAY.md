@@ -73,8 +73,8 @@ the red shrinks to the water shallower than 21 ft.
 and Saginaw Channel to the west. One depth area lies across both; its encoded range appears on it, 18 to 300 ft. The
 check trusts the shallow end and both channels turn red. Then the soundings inside the area light up with their
 numbers. Tilt to `OBLIQUE` with the island and the mainland in view and stop: the surface is built through those
-soundings. Back to the locked `PLAN`: the red retreats to the shores and Favorite Channel lies open. A plain line through
-it only shows where the water is; the program does not lay routes.
+soundings. Back to the locked `PLAN`: the red retreats to the shores and Favorite Channel lies open. The track of a real
+cruise ship, 18 July 2019, runs through it. The program does not lay routes.
 
 **Voice.**
 
@@ -83,8 +83,10 @@ it only shows where the water is; the program does not lay routes.
 > soundings inside the band are deep. We carry them into a surface. The channel opens where the chart itself shows deep
 > water.
 
-**On screen.** Favorite Channel, Alaska · NOAA ENC US4AK5RJ · area 18–300 ft (5.4–91.4 m) · 28 ft draught + 5 ft. On the
-line: least depth 57 ft (17.6 m), least confidence 0.33, Caution on 2.4 % of it. Run and limits:
+**On screen.** Favorite Channel, Alaska · NOAA ENC US4AK5RJ · area 18–300 ft (5.4–91.4 m) · 28 ft draught + 5 ft. Under
+the ship's track: least depth 64 ft (19.5 m), none of it refused, Caution on 4.6 % of it, least confidence 0. Traffic: 276
+northbound passages by ships of 100 m or more in 94 summer days of 2017 and 2019, against 44 by Saginaw Channel.
+AIS from MarineCadastre; its use wording is to be checked before the film is published. Run and limits:
 [#312](../../backlog/new/312_strait_closed_by_a_wide_band.md). Source of the Skagway line: Coast Pilot 8, ch. 9.
 
 **You get.** Depth inside a wide band, taken from its own soundings.
