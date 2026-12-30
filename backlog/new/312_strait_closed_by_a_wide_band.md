@@ -64,3 +64,57 @@ inside each. Corridors below are a grid search between soundings, not `leadline 
 Open: none of these is the picture the author described, a strait closed outright; that needs cells we do not hold.
 No free source of Japanese cells was found ([JHA](https://jha.or.jp/en/jha/purchase/enc.html) sells them, S-63
 encrypted). The repository does not record where the six cells came from: settle that before they appear in a film.
+
+## Second search, 2026-12-30: NOAA charts
+
+3,080 cells of usage bands 3 to 5 (Alaska, Washington, Maine, Hawaii, Puerto Rico and the Virgin Islands, Southeast US,
+Pacific islands) were scanned for one depth area that cuts the water in two at 8, 12 or 15 m needed. Not scanned:
+Oregon, California, the rest of the East and Gulf coasts, bands 1 and 2.
+
+**Chosen for the film: Favorite and Saginaw Channels round Shelter Island, north of Juneau, US4AK5RJ (edition 2,
+1:45,000).** One area encoded 5.4 to 91.4 m (18 to 300 ft), 101.5 km², holds 397 soundings, 6.0 / 38 / 91 m. It closes
+both channels. [Coast Pilot 8, ch. 9](https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp8/CPB8_C09_WEB.pdf)
+on Favorite Channel: "It is the channel used by vessels going from Stephens Passage to upper Lynn Canal points and
+Skagway."
+
+**Second: the mouth of Rudyerd Bay, Misty Fjords, US4AK5IP (edition 1, 1:45,000).** One area of 5.4 to 182.8 m spans the
+only entrance, 0.95 km wide; 10 soundings at the narrows, 24 / 55 / 135 m. A fjord mouth, not a strait between islands.
+
+`leadline route`, run twice independently, defaults, margin 1.5 m, water at chart datum:
+
+| Passage, draught | Raw band | Naive | Leadline surface |
+|---|---|---|---|
+| Favorite, 8.5 m | no route | 25.6 km, least depth 15.5 m | 24.6 km, least depth 18.2 m, least confidence 0.50, 1.2 % Caution |
+| Favorite, 11 m | no route | same | same |
+| Rudyerd, 8.5 m | no route | no route | 6.7 km, least depth 12.5 m, least confidence 0.53, 2.1 % Caution |
+| Rudyerd, 11 m | no route | no route | same, 0.03 m to spare |
+
+Limits:
+
+- At Favorite Channel flat triangles open the strait too. The chapter shows band against soundings, not Leadline against
+  naive; Rudyerd is the place for that.
+- US5AK1KU, KV and JV (1:12,000) cover part of the Favorite route, with the same wide band by the first scan. The route
+  was run on US4AK5RJ alone. Check the US5 cells before the shot: an ECDIS would show them.
+- The band crosses the strait in bars, with deep water between them. Do not say it fills the whole strait.
+- A way round Admiralty Island exists outside the chart. Say "closes these channels", not "closes the way to Skagway".
+- The 8.5 m draught is ours, chosen as plausible for a cruise ship; no ship was looked up.
+- Rejected: Searsport, Maine (the surface opens it at confidence 0.0); Tracy Arm (larger-scale cells keep it open).
+
+Reproduce: cells from `https://www.charts.noaa.gov/ENCs/<CELL>.zip`; convert with
+`OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON" python3 tools/enc_to_chart.py <CELL>.000 <CELL>.chart` (needs
+geopandas and pyogrio); then
+
+```sh
+leadline route US4AK5RJ.chart favorite --from 15771 15028 --to 6133 32617 --draft 8.5 --ukc 1.5
+leadline route US4AK5IP.chart rudyerd  --from 30067 5566  --to 35092 6178 --draft 8.5 --ukc 1.5
+```
+
+Pictures: [gallery](../../gates/312_wide_band_strait/GALLERY.md).
+
+## Charts with licence terms
+
+Japanese or UKHO-supplied cells do not go into the film without written permission, even if only a computed line is
+shown. The [UKHO licence 2.8](https://assets.admiralty.co.uk/public/documents/2024-12/End-User-Licence-Agreement-for-ADMIRALTY-digital-data-services.pdf),
+clause 6.4.4, forbids to "create derivative works based on the whole or any part of the Data". The Japan Coast Guard
+[asks for an application](https://www.kaiho.mlit.go.jp/ope/apply/hyd01.html) for paid publications and an
+acknowledgement for free ones; video and ENC are not named. This is a reading of the texts, not legal advice.

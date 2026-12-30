@@ -20,9 +20,9 @@ Sources, the practitioners' quotes used as chips and their limits:
 [the pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md#in-the-words-of-practitioners).
 
 **Place.** Cooper River above Charleston, NOAA ENC US5SC1LO, the bend at (2100, 5305) m: opening, chapters 1, 4, 5, 6
-and the close. Chapter 2 is a strait on a Japanese chart, to be found by
-[#312](../../backlog/new/312_strait_closed_by_a_wide_band.md). Chapter 3 leaves for the channel of US5LMOEE and the shore
-of Lituya Bay (US5AK1NB), unless #312 shows the seabed rules can be filmed on the Japanese chart.
+and the close. Chapter 2 is Favorite Channel, Alaska, US4AK5RJ
+([#312](../../backlog/new/312_strait_closed_by_a_wide_band.md)). Chapter 3 leaves for the channel of US5LMOEE and the shore
+of Lituya Bay (US5AK1NB).
 
 **Numbers.** Run `data/film259_cinematic/cooper_18ft` and [#309](../../backlog/completed/309_tide_window_appraisal.md);
 channel pair from [#303](../../backlog/completed/303_channel_surface_remaining_folds.md). Shot scripts read them.
@@ -70,21 +70,23 @@ the red shrinks to the water shallower than 21 ft.
 
 **Problem chip.** "conservative shallow-water portrayal in otherwise navigable waters" — Capt. Raghu Sharma, 2026.
 
-**Picture.** Labelled change of place: a strait between two islands on a Japanese chart. `PLAN`, locked. One depth
-area fills the strait from shore to shore; its encoded range appears on it. The check trusts the shallow end and the
-whole strait turns red. Then the soundings inside the area light up one by one with their numbers, all far deeper
-than the shallow end. Tilt to `OBLIQUE` with both islands in view and stop: the surface is built through those
-soundings. Back to the locked `PLAN`: the red retreats to the shores, the strait opens, and the confidence shows
-where soundings stand close and where they do not.
+**Picture.** Labelled change of place: Shelter Island, Alaska. `PLAN`, locked, Favorite Channel to the east of the island
+and Saginaw Channel to the west. One depth area lies across both; its encoded range appears on it, 18 to 300 ft. The
+check trusts the shallow end and both channels turn red. Then the soundings inside the area light up with their
+numbers. Tilt to `OBLIQUE` with the island and the mainland in view and stop: the surface is built through those
+soundings. Back to the locked `PLAN`: the red retreats to the shores, the route line runs through Favorite Channel, and
+its few amber stretches stay visible.
 
 **Voice.**
 
-> Problem two. Sometimes the band is enormous. This whole strait is one depth area, from shallow to very deep. A
-> check may trust only its shallow end. So the strait between the islands is closed. Yet the soundings inside it are
-> deep. We carry those soundings into a surface. The strait opens where the chart itself shows deep water.
+> Problem two. Sometimes the band is enormous. Here one depth area runs from eighteen to three hundred feet. The check
+> trusts the eighteen. So both channels round this island are closed. Yet ships use this one to reach Skagway. Most
+> soundings inside the band are deep. We carry them into a surface. The channel opens where the chart itself shows deep
+> water.
 
-**On screen.** The chart, the encoded range of the area, the soundings, the draught and margin: placeholders until
-[#312](../../backlog/new/312_strait_closed_by_a_wide_band.md) names the place. Metres as charted, feet small beside.
+**On screen.** Favorite Channel, Alaska · NOAA ENC US4AK5RJ · area 18–300 ft (5.4–91.4 m) · 28 ft draught + 5 ft. On the
+route: least depth 60 ft (18.2 m), least confidence 0.50, Caution on 1.2 % of it. Run and limits:
+[#312](../../backlog/new/312_strait_closed_by_a_wide_band.md). Source of the Skagway line: Coast Pilot 8, ch. 9.
 
 **You get.** Depth inside a wide band, taken from its own soundings.
 

@@ -21,7 +21,8 @@ several palettes written into each script, so none of them is a style frame.
 
 ## Open before gate 2
 
-- Chapter 2 of the navigation film has no place yet: [#312](../../backlog/new/312_strait_closed_by_a_wide_band.md).
+- Chapter 2 is Favorite Channel, US4AK5RJ. Before its still, check the US5 cells that cover part of the route:
+  [#312](../../backlog/new/312_strait_closed_by_a_wide_band.md).
 - The terminal shot (`data/film259_cinematic/port`, run `nexans`, own `track.json`) and the tide shot
   (run `cooper_18ft`) use different runs. One run must feed both. Check that the end of the `cooper_18ft` passage,
   (2613, 6368), is the terminal the label names; otherwise rerun to the terminal or change the label.

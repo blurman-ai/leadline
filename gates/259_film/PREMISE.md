@@ -19,7 +19,7 @@ he can use.
 | 6 | Automatic routing reads the same bands; routes there are laid by hand (ChartWorld; the author's observation) | A route proposal for a person to check |
 
 - **Place.** The bend of the Cooper River, US5SC1LO, for the opening, chapters 1, 4, 5, 6 and the close. Chapter 2
-  is a strait on a Japanese chart, to be found by [#312](../../backlog/new/312_strait_closed_by_a_wide_band.md). Chapter 3
+  is Favorite Channel by Shelter Island, Alaska, US4AK5RJ, closed by one area of 18 to 300 ft: [#312](../../backlog/new/312_strait_closed_by_a_wide_band.md). Chapter 3
   shows the seabed rules on the channel of US5LMOEE and the shore of Lituya Bay.
 - **Sources.** [The pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md), researched 2026-12-29 from the open web.
   A second search, 2026-12-30, found practitioners' own words for problems 1, 3 and 5; they open those chapters.
@@ -52,5 +52,5 @@ isobaths as curves (#231), the quay wall (#264), the slicing step.
 
 1. The navigation film is six problems and six answers, with the Cooper River bend as its place.
 2. The engineering film is 2:35, not 60 to 90 seconds: eleven controls do not fit into less.
-3. The film now has four places against the three of the rules, until #312 tells whether chapter 3 can move to the
-   Japanese chart.
+3. The film now has four places against the three of the rules, because chapter 2
+   gained Favorite Channel. Accept four, or drop Lituya Bay from chapter 3.

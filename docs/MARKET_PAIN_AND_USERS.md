@@ -58,7 +58,9 @@ complaining of guessing where the hand-drawn line goes; first-hand distrust of i
 found that few users understood CATZOC.
 
 The encoded range of a depth area is too broad. The author has seen it close whole straits between islands on
-Japanese charts and calls it a very large problem (2026-12-30); film chapter and place: #312. Soundings of 50 to 70 m are drawn as
+Japanese charts and calls it a very large problem (2026-12-30); film chapter and place: #312. One cause is the set of
+standard contours: the Japan Coast Guard [guide](https://www1.kaiho.mlit.go.jp/pic/zushitebiki_20260605.pdf) lists 2, 5,
+10, 20, 30 and 200 m, the 30 m one being added only as new surveys come in, so nothing stands between 20 or 30 and 200. Soundings of 50 to 70 m are drawn as
 shallow water because the area is encoded 20 to 200 m, and "repeated exposure to conservative shallow-water portrayal
 in otherwise navigable waters may gradually desensitise officers" (Capt. Raghu Sharma,
 [gCaptain 2026](https://forum.gcaptain.com/t/ecdis-depth-portrayal-how-often-do-we-check-the-underlying-enc-attributes/79014)).
