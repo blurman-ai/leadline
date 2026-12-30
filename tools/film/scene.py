@@ -71,14 +71,14 @@ if state=='before':
         t=m.node_tree; b=t.nodes['Principled BSDF']; c=t.nodes.new('ShaderNodeTexCoord'); w=t.nodes.new('ShaderNodeTexWave'); w.bands_direction='DIAGONAL'; w.inputs['Scale'].default_value=1.1/K; r=ramp(t,[(0,'#98170f'),(.42,'#98170f'),(.5,'#b01d15'),(1,'#b01d15')],w.outputs['Fac']); t.links.new(c.outputs['Object'],w.inputs['Vector']); t.links.new(r,b.inputs['Base Color']); t.links.new(r,b.inputs['Emission Color']); return m
     sheet('refused',D['raw_t'][D['raw_s']==0],hatch(glass('red','#a8160f',.8,.10)),.03)
     sheet('open',D['raw_t'][D['raw_s']>0],glass('teal','#1d5f78',.84,.02),.02)
-else:
+if True:
     # line: a real ship's AIS reports joined point to point, nothing smoothed or added; checked against refused faces
     import csv
     TR={'favorite':.05,'rudyerd':.028}[name]; tid={'favorite':'F0040','rudyerd':'R0012'}[name]
     W=np.array([[float(r['x']),float(r['y'])] for r in csv.DictReader(open(f'ais/{name}_tracks.csv')) if r['track_id']==tid]); W=W[np.r_[True,np.hypot(*np.diff(W,axis=0).T)>1.]]
     lo_,hi_=np.asarray(V)[:,:2].min(0),np.asarray(V)[:,:2].max(0); W=W[((W>=lo_)&(W<=hi_)).all(1)]; print('ROUTE',tid,'reports in the frame box:',len(W))
     d=np.r_[0,np.cumsum(np.hypot(*np.diff(W,axis=0).T))]; print('ROUTE longest step m',round(np.diff(d).max())); g=np.arange(0,d[-1],20.); R=np.c_[np.interp(g,d,W[:,0]),np.interp(g,d,W[:,1])]
-    T=D['advisory_t'][D['advisory_s']==0]; bad=0
+    md='raw' if state=='before' else 'advisory'; T=D[md+'_t'][D[md+'_s']==0]; bad=0
     for p in R[::3]:
         near=T[(np.abs(T[:,0]-p)).max(1)<600]; e=lambda a,b_:(b_[:,0]-a[:,0])*(p[1]-a[:,1])-(b_[:,1]-a[:,1])*(p[0]-a[:,0]); s1,s2,s3=e(near[:,0],near[:,1]),e(near[:,1],near[:,2]),e(near[:,2],near[:,0]); bad+=bool((((s1>=0)&(s2>=0)&(s3>=0))|((s1<=0)&(s2<=0)&(s3<=0))).any())
     print('ROUTE display points in refused faces:',bad,'of',len(R[::3]))
@@ -87,7 +87,8 @@ else:
         a=pos([p[0],p[1],0.]); hit,loc,_,_=sea.ray_cast(Vector((a[0],a[1],1.)),Vector((0,0,-1))); miss+=not hit; r3.append(loc.z if hit else np.nan)
     z=np.array(r3); print('ROUTE points off the seabed:',miss,'of',len(z)); g_=np.isfinite(z); z=np.interp(np.arange(len(z)),np.flatnonzero(g_),z[g_])
     print('ROUTE shallowest bed under the line m',round(z.max()/U/SEA,1)); z=np.full(len(z),z.max())  # one level, the shallowest bed under the line: a straight leg stays straight on screen
-    o=tubes('route',[np.c_[R,z/U/SEA]],0,TR,emis('gold','#ff6a00',.55),.03); o.visible_shadow=False
+    if state=='before': z[:]=0.  # on top of the red layer
+    o=tubes('route',[np.c_[R,z/U/SEA]],0,TR,emis('gold','#ffc400',.7),.03 if state=='after' else .03+TR*K); o.visible_shadow=False
 # block sides and table
 m,t,b=mat('table'); b.inputs['Base Color'].default_value=lin('#16212b'); b.inputs['Roughness'].default_value=.7
 zmin=min(pos(V)[:,2].min(),-1)-.3; 

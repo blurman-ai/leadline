@@ -71,10 +71,11 @@ the red shrinks to the water shallower than 21 ft.
 
 **Picture.** Labelled change of place: Shelter Island, Alaska. `PLAN`, locked, Favorite Channel to the east of the island
 and Saginaw Channel to the west. One depth area lies across both; its encoded range appears on it, 18 to 300 ft. The
-check trusts the shallow end and both channels turn red. Then the soundings inside the area light up with their
+check trusts the shallow end and both channels turn red. The track of a real cruise ship, 18 July 2019, draws itself in yellow
+straight across the red. Then the soundings inside the area light up with their
 numbers. Tilt to `OBLIQUE` with the island and the mainland in view and stop: the surface is built through those
-soundings. Back to the locked `PLAN`: the red retreats to the shores and Favorite Channel lies open. The track of a real
-cruise ship, 18 July 2019, runs through it. The program does not lay routes.
+soundings. Back to the locked `PLAN`: the red retreats to the shores and Favorite Channel lies open. The same yellow
+track now runs over open water. The program does not lay routes.
 
 **Voice.**
 
