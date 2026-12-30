@@ -4,8 +4,8 @@ Researched 2026-12-29 from public sources (English and Chinese web). It informs 
 (#309). Positioning stays as in [BRIEF §0.5](../BRIEF.md): an advisory layer for appraisal and simulation, never
 navigation depth.
 
-Limits of this research: open web only; the insides of commercial routing products are closed; no live forum thread
-(gCaptain, Reddit) was found. "No such product found" means none surfaced, not that none exists.
+Limits of this research: open web only; the insides of commercial routing products are closed. The first pass found no
+live forum thread; the second, 2026-12-30, found the quotes below. "No such product found" means none surfaced, not that none exists.
 
 ## The pain
 
@@ -30,6 +30,37 @@ as too shallow, although ships cross it daily.
   same: where the chart formally forbids a passage that ships use, routes were laid by hand, point to point.
   Generated routes can still contain unrealistic turns
   ([Maritime Executive](https://maritime-executive.com/features/astro-to-ai)).
+
+## In the words of practitioners
+
+Searched 2026-12-30 (English and Chinese; forums, LinkedIn, accident studies). The richest source is the joint
+[MAIB/DMAIB ECDIS study](https://assets.publishing.service.gov.uk/media/612e1535e90e07054107585f/ECDIS_Application_and_Usability.pdf) (2021; 155 users on 31 ships), which prints anonymised quotes by rank; "MAIB p." below is
+its printed page. Quotes are exact. "Unchecked" means the wording came through a page reader and was not compared with
+the raw page: check it before it goes on screen. Not covered: Reddit, Cruisers Forum, most accident reports.
+
+| Problem | Quote | Who, where |
+|---|---|---|
+| The contour jumps | "you cannot keep 15 m contour everything will be blue" | Second officer, LNG tanker, MAIB p.24 |
+| The contour jumps | "We need more contours, so we can fit in all kinds of drafts for all sizes of ships." | Chief officer, oil/chemical tanker, MAIB p.24 |
+| The contour jumps | "your otherwise useful alarm is now a nuisance." | David Burch, navigation instructor, [2021](https://davidburchnavigation.blogspot.com/2021/11/depths-contours-soundings-and.html) |
+| The contour jumps | "the ECDIS will select the next available contour, the 18.2 meters line, marking the entire area as non-navigable." | Emiliano Caroletti, [LinkedIn 2021](https://www.linkedin.com/pulse/ecdis-safely-navigating-within-safety-contour-emiliano-caroletti-) |
+| The line by hand | "the mariner has to draw more or less 50 NM of lines for the entire transit, from the Pilot boarding position to the berth." | Caroletti, same article |
+| The line by hand | "add a manual correction to make my safety contour 11 m." | Second officer, LNG tanker, MAIB p.24 |
+| The line by hand | "需要NO(Navigating Officer)将深色水深点用人工图画出不可航水域(NGA)" — the navigating officer must draw the no-go areas by hand | Capt. Liao Caiming, tanker master, [54seaman 2019](https://www.54seaman.com/mob/forum/postdetail/id/37985.html) |
+| Measured or guessed | "you should not rely on these chartered depths" | Master, product tanker, on CATZOC U charts, MAIB p.23 |
+| The tide | "The safety contour does not consider the tide." | Second officer, car carrier, MAIB p.34 |
+| The tide | "I am always working outside of what it defines as the safe waters especially in tidal ports" | Chief officer, cruise ship, MAIB p.24 |
+| Routes | "When you click on 150 warnings, of which 149 are all fine, you can miss something serious." | Chief officer, cruise ship, on the route check, MAIB p.37 |
+| Routes | "put in a series of extra waypoints to force the route to go the right way." | Leisure sailor on Navionics auto-routing, [YBW 2018](https://forums.ybw.com/threads/navionics-auto-routing.497669/); unchecked |
+
+What was not found: a commercial deck officer saying that ECDIS auto-routing is blocked by depth areas; anyone
+complaining of guessing where the hand-drawn line goes; first-hand distrust of interpolated depths. The study itself
+found that few users understood CATZOC.
+
+A problem the search added: the encoded range of a depth area is too broad. Soundings of 50 to 70 m are drawn as
+shallow water because the area is encoded 20 to 200 m, and "repeated exposure to conservative shallow-water portrayal
+in otherwise navigable waters may gradually desensitise officers" (Capt. Raghu Sharma,
+[gCaptain 2026](https://forum.gcaptain.com/t/ecdis-depth-portrayal-how-often-do-we-check-the-underlying-enc-attributes/79014)).
 
 ## What exists next to us
 

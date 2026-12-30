@@ -15,7 +15,8 @@ its source, the program's answer on the chart, and one line "You get".
 | 4 | In a tidal port the chart says no while the tide gives enough water | [Vraga Marine](https://vragamarine.com/ecdis-in-tidal-ports/) | Tidal windows for a draught, by the band and by the surface |
 | 5 | Automatic routes read the same bands, so routes there are laid by hand | [ChartWorld](https://www.chartworld.com/web/on-route/auto-routing/); the author's field observation | A route proposal for a person to check |
 
-Sources and their limits: [the pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md).
+Sources, the practitioners' quotes used as chips and their limits:
+[the pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md#in-the-words-of-practitioners).
 
 **Place.** Cooper River above Charleston, NOAA ENC US5SC1LO, the bend at (2100, 5305) m: opening, chapters 1, 3, 4, 5
 and the close. Chapter 2 leaves it twice, for the channel of US5LMOEE and the shore of Lituya Bay (US5AK1NB).
@@ -46,7 +47,8 @@ turns red. The marker drops on the bend.
 
 ## 1 · 00:15–00:45 · The safety contour jumps
 
-**Problem chip.** "ECDIS takes the next deeper charted contour." — Nautical Institute, AMSA.
+**Problem chip.** "you cannot keep 15 m contour everything will be blue" — second officer, LNG tanker; MAIB/DMAIB ECDIS
+study, 2021.
 
 **Picture.** `PLAN`, locked. The 18 ft and 30 ft contours light up; a 21 ft tick sits between them with no line to
 follow. The safety contour snaps to 30 ft and the whole band is red. Tilt to `OBLIQUE` and stop: the seabed rises
@@ -63,7 +65,7 @@ the red shrinks to the water shallower than 21 ft.
 
 ## 2 · 00:45–01:25 · The line drawn by hand
 
-**Problem chip.** "Draw a manual no-go line." — OCIMF, recommendations on ECDIS.
+**Problem chip.** "the mariner has to draw more or less 50 NM of lines" — E. Caroletti, 2021.
 
 **Picture.** `PLAN` of the bend: a hand draws a no-go line through the band, hesitating. Then three pairs, each
 without → with on a locked camera, ten seconds each, each labelled with its chart:
@@ -86,7 +88,7 @@ Return to the bend: the computed contour lies where the hand hesitated.
 
 ## 3 · 01:25–01:50 · What is measured and what is guessed
 
-**Problem chip.** "A smooth surface does not mean a known depth."
+**Problem chip.** "you should not rely on these chartered depths" — master, product tanker; MAIB/DMAIB ECDIS study, 2021.
 
 **Picture.** `OBLIQUE` of the bend, locked. The depth colours give way to the confidence colours, one class at a
 time with its legend line: green, amber, red with hatching. Then the marker: its depth and its confidence.
@@ -103,7 +105,8 @@ time with its legend line: green, amber, red with hatching. Then the marker: its
 
 ## 4 · 01:50–02:22 · The tide
 
-**Problem chip.** "Charted depth is below the safety contour; at the tide there is enough water." — tidal ports.
+**Problem chip.** "The safety contour does not consider the tide." — second officer, car carrier; MAIB/DMAIB ECDIS
+study, 2021.
 
 **Picture.** `SECTION` at the marker, locked, bottom fixed. Ship, keel, the 3 ft line. Two gauges under the keel:
 band and surface. Start at high water; water and ship go down together. Pause when the band gauge meets the line.
@@ -122,7 +125,8 @@ A small tide curve shows the band's window as a bar.
 
 ## 5 · 02:22–02:45 · The route laid by hand
 
-**Problem chip.** "Automatic routing runs on chart bands and a hand-kept route network."
+**Problem chip.** "put in a series of extra waypoints to force the route" — a sailor on chart auto-routing, 2018. Check
+the wording on the page before use; no commercial officer was found saying this, so the vendor line may replace it.
 
 **Picture.** The `PLAN` of scene 0, locked. On the band layer the route line stops at the bend and a hand places
 waypoints one by one. Switch the layer to the surface: the route check runs the line through to the terminal, with

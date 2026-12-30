@@ -20,7 +20,8 @@ he can use.
 - **Place.** The bend of the Cooper River, US5SC1LO, for the opening, chapters 1, 3, 4, 5 and the close. Chapter 2
   shows the seabed rules on the channel of US5LMOEE and the shore of Lituya Bay.
 - **Sources.** [The pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md), researched 2026-12-29 from the open web.
-  It found no live forum thread of navigators. Problem 3 has no outside source; it is the objection to our own work.
+  A second search, 2026-12-30, found practitioners' own words for problems 1, 2 and 4; they open those chapters.
+  Problems 3 and 5 have weak first-hand support: see the limits there.
 - **Screenplay.** [NAVIGATION_SCREENPLAY.md](NAVIGATION_SCREENPLAY.md).
 
 ## Engineering film — "What Moves an Isobath", about 2:35, metres
@@ -49,4 +50,4 @@ isobaths as curves (#231), the quay wall (#264), the slicing step.
 
 1. The navigation film is five problems and five answers, with the Cooper River bend as its place.
 2. The engineering film is 2:35, not 60 to 90 seconds: eleven controls do not fit into less.
-3. Whether to search again for navigators' own words (forums, incident reports) before gate 1 is closed.
+3. Whether to add a sixth problem the search found: a depth area whose encoded range is too broad.
