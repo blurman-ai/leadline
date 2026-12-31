@@ -54,6 +54,12 @@ def annotate(path):
         reserved += [(x+width/2, y+height/2)]
 
     for color, points in data['strokes']:
+        if color == 'shore':
+            (x, y), (u, v) = points
+            for i in range(0, 10, 2):
+                dash = [(x+(u-x)*t/10, y+(v-y)*t/10) for t in (i, i+1)]
+                line(dash, color, 6)
+            continue
         line(points, 'shade', 12)
         line(points, color, 6)
         for (x, y), (u, v) in [(points[0], points[1]), (points[-1], points[-2])]:
@@ -63,14 +69,16 @@ def annotate(path):
                 line([(x-dx, y-dy), (x+dx, y+dy)], 'shade', 12)
                 line([(x-dx, y-dy), (x+dx, y+dy)], color, 6)
     for value, color, x, y, side in data['notes']:
-        dx, dy, anchor = {'land': (0, -40, 'mm'), 'side': (24, 0, 'lm'),
-                          'right': (22, -22, 'lm'), 'below': (0, 32, 'mm')}[side]
+        dx, dy, anchor = {'land': (0, -40, 'mm'), 'side': (24, -24, 'lm'),
+                          'right': (22, -15, 'lm'), 'below': (0, 48, 'mm')}[side]
         text(x+dx, y+dy, value, color, 36, anchor)
 
     gap = PLACE['lituya']['label']
+    rulers = [point for _, points in data['strokes'] for point in points[::5]]
     def available(x, y):
-        return 166 < y < 1030 and 68 < x < 1790 and all(
-            abs(x-u) > gap*1.35 or abs(y-v) > gap*.65 for u, v in reserved)
+        return (166 < y < 1030 and 68 < x < 1790
+                and all(abs(x-u) > gap*1.35 or abs(y-v) > gap*.65 for u, v in reserved)
+                and all(abs(x-u) > 32 or abs(y-v) > 22 for u, v in rulers))
 
     for x, y, depth in data['soundings']:
         draw.ellipse((*point(x-6, y-6), *point(x+6, y+6)), fill=C['charted'],
