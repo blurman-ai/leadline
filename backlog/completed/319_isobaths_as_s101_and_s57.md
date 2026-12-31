@@ -6,6 +6,7 @@
 - Depends on: #243 (GEOREF and export)
 - Filed: 2027-01-01 (author request)
 - Started: 2026-12-31 (worktree clock)
+- Closed: 2027-01-01
 - Scope: S-101 delivery. Native S-57 continues in [#320](../new/320_advisory_s57_contour_export.md).
 
 ## Use
