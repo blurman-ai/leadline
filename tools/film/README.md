@@ -12,7 +12,7 @@ colour or font. Run them in one working directory (used: `data/film259_style/`, 
    Coastal Management.
 5. `cooper_track.py` for the cargo ship at the Cooper River bend.
 6. `storyboard.sh`: `shot.py` (Blender 5.0.1, the official build: the distribution package has no GPU support), `section.py` for the sections and
-   the tide, `elastic_mesh.py` and `elastic.py` for the four-point sheet, `card.py` for charted numbers, titles and the sheet.
+   the tide, `elastic_export.cpp`, `elastic_mesh.py` and `elastic.py` for the four-point sheet, `card.py` for charted numbers, titles and the sheet.
 7. `<name>.p1|p2|l6.surface.glb`, `lituyap8`: the same export by a scratch build with `rule_switch.patch` and
    `FILM_RULE_OFF=p1|p2|p8|l6`. `lmoeenaive`, `lituyanaive`: `leadline export --surface naive`.
 8. `must_have.py navigation|engineering SCREENPLAY.md` checks a screenplay against `gates/259_film/MUST_HAVE.md`; `card.py` runs the
@@ -26,3 +26,9 @@ one level, the shallowest bed under it, without a shadow: at water level it seem
 bed itself a straight leg looked bent. The seabed is the program's TIN and the
 isobaths are cut from it. Sea and land have different vertical scales, kept in `style.py`. Confidence is `_SUPPORT` of
 the export (#315), untouched.
+
+The four-point sheet: depths of 26 and 131 ft (8 and 40 m) at the corners of a square of 1 km. The engine solves it with
+24 cells to the spacing of the soundings instead of 6, because with 23 nodes the rim and the threads show corners. The
+middle of the fold lies at 8.0 m on the triangles and at 23.7 m on the sheet (6 cells: 22.2 m; 48 cells: 24.0 m).
+`move=0.5` on the command line of `elastic.py` draws the right model half way: heights go in a straight line from the
+first state to the second.
