@@ -6,8 +6,7 @@ author’s coherence direction of 2026-12-31 in [GATES.md](GATES.md).
 
 ## Navigation film — “The Chart Says No”, three to four minutes, feet
 
-**In one sentence.** Leadline takes the electronic chart you already have and builds the
-seabed between its lines.
+**In one sentence.** “we present a new chart layer that does not contradict the original chart but complements it with useful data built by the laws of geomorphology”
 
 **Audience.** The person ashore at a shipping company who plans or answers for a voyage.
 The electronic chart is the input. Every charted contour and sounding stays fixed. The

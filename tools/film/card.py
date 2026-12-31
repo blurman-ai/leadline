@@ -9,7 +9,7 @@ OWN={'f0','head','p8','wat','f5b','f6'}  # stills that carry their own marks and
 CARD=[ # id, place (None: a section, it carries its own numbers), title, line, quote, literature, covers
  ('f0','cooper','The chart says no','A loaded ship leaves the port. By the chart its way to the sea is cut twice.',None,None,'SHIP PORT STORY'),
  ('k1','cooper','What the chart knows','Gold is charted: a few contours, a few soundings. Nothing in between.',None,None,'G1 STORY'),
- ('lead','cooper','Leadline','Builds the seabed between the lines of your chart.',None,None,'PRODUCT DATA G1 STORY'),
+ ('lead','cooper','Leadline','A new layer for your chart, built by the laws of the seabed.',None,None,'PRODUCT DATA G1 STORY'),
  ('f2a','favorite','One band closes a strait','Favorite Channel, Alaska. One depth area: 18 to 300 ft.','“conservative shallow-water portrayal in otherwise navigable waters”   Capt. R. Sharma',None,'PB2 SHIP STORY'),
  ('f2b','favorite','Its own soundings open it','Same chart. The track of a real cruise ship, July 2019.',None,None,'PB2 SHIP STORY'),
  ('el','','Where does the seabed run?','Same four depths. Flat triangles fold; an elastic sheet bends.','“the mariner has to draw more or less 50 NM of lines”   E. Caroletti',SW,'PB3 S1 G1 STORY'),
@@ -29,7 +29,7 @@ CARD=[ # id, place (None: a section, it carries its own numbers), title, line, q
  ('f5b','cooper','Out of the port by hand','The officer hops from depth to depth.','“I am always working outside of what it defines as the safe waters especially in tidal ports”   Chief officer, cruise ship',None,'PORT PB3 PB5 STORY'),
  ('f5',None,'The same ship, the same tide','By the chart it is aground. By the seabed it floats.',None,None,'PB5 C3 STORY'),
  ('f6','cooper','The way out of the port',None,None,None,'FINE SHIP PORT GO STORY'),
- ('get','cooper','What leadline gives you',None,None,None,'PRODUCT DATA FINE C1 STORY'),
+ ('get','cooper','What the layer gives you',None,None,None,'PRODUCT DATA FINE C1 STORY'),
  ('cr','','Sources',None,None,None,'CRED STORY')]
 CREDITS=[('Charts','NOAA ENC US5SC1LO, US5SC1MO, US4AK5RJ, US5LMOEE, US5AK1NB'),('Tide','NOAA CO-OPS predictions, station 8664022'),('Ship tracks','AIS, MarineCadastre, NOAA Office for Coastal Management'),('Land','USGS 3D Elevation Program'),
  ('Elastic sheet','Smith & Wessel, Geophysics 55, 1990'),('No false trough','Fritsch & Carlson, SIAM J. Numer. Anal. 17, 1980'),('Shore profile','Dean, J. Coastal Research 7, 1991'),('Headland and bay','Munk & Traylor, J. Geology 55, 1947'),('Along the shore','Merwade, Maidment & Goff, J. Hydrology 331, 2006'),('Channel bed','Prasad, Image and Vision Computing 25, 2007'),('Deep axis','Favalli & Pareschi, J. Geophysical Research 109, 2004'),('No invented pit','Jacobson, Weinkauf & Sorkine, Computer Graphics Forum 31, 2012')]
@@ -72,7 +72,7 @@ def product_intro(title, line, plate):
         draw.text((70, 29), title, font=f(84), fill=C['text'])
         draw.text((74, 132), line, font=f(39, 'Regular'), fill=C['text2'])
         pill(draw, 70, H-98, 'The chart you have', C['shade'], C['text'])
-        pill(draw, W//2+44, H-98, 'What leadline adds', C['shade'], C['text'])
+        pill(draw, W//2+44, H-98, 'The layer leadline adds', C['shade'], C['text'])
     return im
 
 

@@ -10,7 +10,7 @@ stands here with its date.
 | 2 | Style frame | `favorite-*-titled.png`, `rudyerd-*-titled.png` (ignored by git), frame 2 of the storyboard | **Yes, 2026-12-31** ("Берем"): closed and open on one camera, a real ship's AIS track across both. |
 | 3 | Style module | [style.py](../../tools/film/style.py) | Made from the approved frames, 2026-12-31. No colour or font literal outside it. |
 | 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn that day. The third, 21 frames, was commented frame by frame. The fourth, 22 frames: **Yes, 2026-12-31** ("вроде все ок"). The author reopened the order and titles that day for story coherence. The 24-frame product revision is ready for review with gate 5. |
-| 5 | Animatic | [animatic_navigation.mp4](animatic_navigation.mp4), [motion plan](MOTION_PLAN.md) | **Made, waits for the author.** |
+| 5 | Animatic | [animatic_navigation.mp4](animatic_navigation.mp4), [motion plan](MOTION_PLAN.md) | **Passed, 2027-01-01.** The author answered the product question and cleared motion. |
 | 6 | Motion and final render | — | Not started. |
 
 ## The refusal of 2026-12-31, and what changed
@@ -92,7 +92,7 @@ The author watched `649e7be5` and asked, “I do not understand what we are pres
 What is the product?” The new opening names Leadline over a locked view of the chart
 and what it adds. Before the sources, four views of that same bend show the contours,
 seabed, confidence and water for the chosen ship at its tide. The intended viewer is
-the person planning or answering for a voyage ashore. Gate 5 waits for the author again.
+the person planning or answering for a voyage ashore. The revised animatic went back to the author.
 
 The revised edit runs 210.47 s, with 24 midpoint pictures and ten still-based bridges
 reviewed from the H.264/AAC file. The name is visible at 00:21.67 and is spoken in
@@ -101,6 +101,15 @@ of “lead”. The local focused Whisper readback spells it “Led Line”. The 
 retain the author’s voice files and pictures. The longest pause is 1.488 s at −42 dBFS,
 integrated loudness −18.0 LUFS, and true peak −2.9 dBTP. The navigation guard reports all
 30 entries.
+
+## Gate 5 approval, 2027-01-01
+
+Asked whether the product was clear before motion began, the author answered:
+
+> we present a new chart layer that does not contradict the original chart but complements it with useful data built by the laws of geomorphology
+
+This is the product sentence. Gate 5 passed with this answer. The screen wording and
+voice were revised to name the chart layer before the gate 6 render.
 
 ## What exists from before the gates
 

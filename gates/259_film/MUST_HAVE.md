@@ -16,7 +16,7 @@ Why the port was lost until 2026-12-31: the list was collected from the matrix o
 | PB4 | What is measured and what is guessed; a navigator's words | yes | |
 | PB5 | The chart ignores the tide; a navigator's words | yes | |
 | STORY | One question about one ship: can it leave, and how do we know? Each scene carries the answer or question forward. The closing map answers the opening map. | yes | |
-| PRODUCT | Leadline is named within 25 seconds. The film shows the electronic chart that goes in and the four outputs before the sources. | yes | |
+| PRODUCT | Leadline is named within 25 seconds as “a new layer for your chart”. The film shows the electronic chart that goes in and the four outputs before the sources. | yes | |
 | DATA | Charted isobaths and soundings in every view: plan, oblique, section (author, 2026-12-31) | yes | yes |
 | G1 | Charted points stay exact, the chart rises into relief with the gold data fixed | yes | yes |
 | S1 | The elastic sheet between four fixed points, the accepted shot | yes | yes |

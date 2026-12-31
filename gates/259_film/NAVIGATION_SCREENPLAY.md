@@ -40,15 +40,15 @@ is charted and where the comparison will be made.
 **Picture.** The Cooper River bend on the exact `k1` plan camera. The chart stays on
 the left. On the right, computed contours in white show what Leadline adds. The charted
 contours and soundings stay gold across the divider. The title names Leadline and the
-line says “Builds the seabed between the lines of your chart.” The labels identify the
-chart you have and what Leadline adds.
+line says “A new layer for your chart, built by the laws of the seabed.” The labels identify the
+chart you have and the layer Leadline adds.
 
 **Follows from / leads to.** The depths missing from the chart motivate the product. Alaska
 shows what filling that gap can change.
 
 **Voice.**
 
-> This is what leadline does. It takes the chart you already have. It builds the seabed between the lines. Every charted line and every sounding stays where it was.
+> This is leadline, a new layer for your chart. It never contradicts the chart. Every line and every sounding stays. It adds what lies between them, by the laws that shape the seabed.
 
 ## 04 · f2a · One band closes a strait
 
@@ -87,7 +87,7 @@ Smith & Wessel, 1990. Caroletti's excerpt names the work of drawing a line by ha
 
 **Voice.**
 
-> The simplest answer is flat triangles. They fold where nobody measured a fold. An elastic sheet bends smoothly through the same points. But the seabed is not a sheet. It has habits, and leadline knows them.
+> The simplest answer is flat triangles. They fold where nobody measured a fold. An elastic sheet bends smoothly through the same points. But the seabed is not a sheet. It has laws, and leadline follows them.
 
 ## 07 · p1 · No false trough
 
@@ -166,7 +166,7 @@ to a bank and a pit. Favalli & Pareschi, 2004.
 
 **Voice.**
 
-> Put the habits together, and the whole bay appears. Its deep axis, its bank, its pit.
+> Put the laws together, and the whole bay appears. Its deep axis, its bank, its pit.
 
 ## 13 · wat · Drop the water
 
@@ -302,7 +302,7 @@ recorded departure, with fine computed contours in the rebuilt go area.
 
 > And here is the way out again. By the chart, it is still cut twice. By the rebuilt seabed, both cuts are gone. And that is where the ship went.
 
-## 23 · get · What leadline gives you
+## 23 · get · What the layer gives you
 
 **Covers.** PRODUCT, DATA, FINE, C1, STORY
 
@@ -316,7 +316,7 @@ person ashore gets from one electronic chart before a voyage. The card leads to 
 
 **Voice.**
 
-> So that is leadline. From the chart you have, it gives contours at your depth. It gives the seabed, and shows how far to trust it. Before the voyage, you see where your ship has water.
+> So that is leadline, a new layer on the chart you have. It gives contours at your depth. It gives the seabed, and shows how far to trust it. Before the voyage, you see where your ship has water.
 
 ## 24 · cr · Sources
 
@@ -328,7 +328,7 @@ person ashore gets from one electronic chart before a voyage. The card leads to 
 
 **Voice.**
 
-> The chart is the same. We only filled in what lies between its lines.
+> The chart is the same. The layer fills in what lies between its lines.
 
 ## Run and picture references
 
