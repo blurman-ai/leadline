@@ -41,6 +41,7 @@ def main():
     p.add_argument("previous",type=Path)
     p.add_argument("phase",choices=("draft","final"))
     p.add_argument("--only",nargs="+")
+    p.add_argument("--copy-audio",action="store_true",help="Keep the reviewed audio packets from the source cut")
     args=p.parse_args()
     work=args.work.resolve()
     film=LayeredFilm(args.animatic.resolve(),work,args.phase)
@@ -64,9 +65,11 @@ def main():
                                 for path,frames in shot_files))
     target=work/f"{args.phase}.mp4"
     pending=target.with_suffix(".part.mp4")
+    audio = [str(args.previous),"-c:a","copy"] if args.copy_audio else [
+        str(work/"narration.wav"),"-c:a","aac","-b:a","128k"]
     subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-threads","1","-f","concat","-safe","0",
-                    "-i",str(sequence),"-i",str(work/"narration.wav"),"-map","0:v","-map","1:a",
-                    "-c:v","copy","-c:a","aac","-b:a","128k","-movie_timescale","30000",
+                    "-i",str(sequence),"-i",audio[0],"-map","0:v","-map","1:a",
+                    "-c:v","copy",*audio[1:],"-movie_timescale","30000",
                     "-movflags","+faststart",str(pending)],check=True)
     pending.replace(target)
     print(target,target.stat().st_size,flush=True)

@@ -1,5 +1,7 @@
 """Check the revised drawings at their endpoints before H.264 compression."""
 import argparse
+import subprocess
+from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
@@ -68,6 +70,8 @@ def named_endpoints(film):
         yield check("f0",f"{key.title()} closure sign",end("f0",key),layer)
 
     for name,tick in (("k1",end("k1","soundings")),("f1",start("f1")),("f4",start("f4"))):
+        if timeline[name][1]["retained"]:
+            continue
         layer = Image.new("RGBA",SIZE)
         bend_ring(ImageDraw.Draw(layer),*film.approved_data(name)["mark"]["bend"][:2])
         yield check(name,"Bend ring",tick,layer)
@@ -85,7 +89,7 @@ def named_endpoints(film):
         yield check("f6",label,tick,layer)
 
 
-def audit(film, tables, stills):
+def audit(film, tables, stills, reviewed_video=None):
     lines = [
         "# Navigation drawing endpoints", "",
         "All times are on the final timeline. The endpoint is the first frame at full",
@@ -100,6 +104,13 @@ def audit(film, tables, stills):
         endpoint = max((round(v[3]*FPS) for v in film.cues[name].values()),default=start)
         if row["retained"]:
             outcome, picture = "Reviewed video copied as H.264 packets", film.still[name]
+            if reviewed_video is not None:
+                time = (row["retained_start"]+row["retained_frames"]-2)/FPS
+                frame = subprocess.check_output(["ffmpeg","-v","error","-threads","1",
+                    "-ss",f"{time:.8f}","-i",str(reviewed_video),"-frames:v","1",
+                    "-an","-c:v","png","-threads","1","-f","image2pipe","-"])
+                with Image.open(BytesIO(frame)) as decoded:
+                    picture = decoded.convert("RGB")
         else:
             rest = film.frame(row,count-1,index)
             picture = film.frame(row,endpoint-start,index)
@@ -131,6 +142,13 @@ def audit(film, tables, stills):
             if pixel_difference(partial,comparison):
                 raise ValueError(f"{name}: track changed colour or width after drawing")
         lines.append(f"| {name} | {track_times[name]} | 25%, 50%, 75%, 98% | 0 |")
+    strait = [(i,row) for i,row in enumerate(film.timeline) if row["shot"] in {"f2a","f2b"}]
+    if not any(row["retained"] for _,row in strait):
+        (i,chart),(j,rebuilt) = strait
+        if pixel_difference(film.frame(chart,chart["frames"]-1,i),film.frame(rebuilt,0,j)):
+            raise ValueError("The chart, its values or the track changed at the strait cut")
+        lines += ["", "The last `f2a` frame and the first `f2b` frame match at every pixel",
+                  "before encoding, including the 18 ft and 300 ft labels."]
     tables.write_text("\n".join(lines)+"\n")
 
 
@@ -138,8 +156,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("animatic","working","table","storyboard"):
         parser.add_argument(arg,type=Path)
+    parser.add_argument("--reviewed-video",type=Path)
     args = parser.parse_args()
     film = LayeredFilm(args.animatic.resolve(),args.working.resolve(),"final")
     stills = args.working/"reviewed-rest"
-    audit(film,args.table,stills)
+    audit(film,args.table,stills,args.reviewed_video)
     storyboard_sheet(stills,args.storyboard)
