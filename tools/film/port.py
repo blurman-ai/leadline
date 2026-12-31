@@ -77,9 +77,30 @@ def bow(dr,x,wl,k,B,dr_):  # the ship from ahead, k pixels per metre both ways; 
     top=[(-u,v) for u,v in half[1:]][::-1]; dr.polygon([q(*p) for p in top+half]+[q(B/2+.1,3.4),q(0,5.2),q(-B/2-.1,3.4)],fill=C['hull']); boot=[p for p in half if p[1]<-1.1]; e=boot+[(B/2,-1.1)]; dr.polygon([q(-u,v) for u,v in e[::-1]]+[q(u,v) for u,v in e],fill=C['boot']); dr.line((*q(-B/2,-1.),*q(B/2,-1.)),fill=C['house'],width=9)
     dr.line((*q(0,5.2),*q(0,-dr_+.3)),fill=C['ink'],width=9); [dr.ellipse((*q(u-.5,2.4),*q(u+.5,1.4)),fill=C['ink']) for u in(-4,4)]
     return [q(-u,v) for u,v in arc[::-1]]+[q(u,v) for u,v in arc]
-def f5():
-    W,H=X.W,X.H; h=W//2; k=48.; g=J['ship']; P=np.array([2304.8,5295.9]); S,_=X.chart(N+'.chart'); i=np.hypot(*(S[:,:2]-P).T).argmin(); P,z=S[i,:2],S[i,2]; dd=[np.hypot(*(p-P)) for p in T]; a=np.argsort(dd)[:2]; v=T[a].ptp(0) if hasattr(T,'ptp') else np.ptp(T[a],0); s=T[max(a)]-T[min(a)]; s/=np.hypot(*s); n=np.array([-s[1],s[0]]); off=abs((P-T[min(a)])@n)
-    u=np.arange(-20.5,20.6,.5); bed=X.along(X.load(N+'.surface.glb'),P+u[:,None]*n); band=5.4; lv=J['level_m']; print('sounding ft',round(z/FT,1),'m from the track',round(off,1),'bed ft',(bed.min()/FT).round(1),(bed.max()/FT).round(1),'under the keel ft',round((z+lv-g['draught_m'])/FT,1),'chart short by ft',round((g['draught_m']-band)/FT,1),'and at this level',round((g['draught_m']-band-lv)/FT,1))
+def bow_profile():
+    reference = np.array([2304.8, 5295.9])
+    soundings, _ = X.chart(N+'.chart')
+    x, y, depth = soundings[np.linalg.norm(soundings[:, :2]-reference, axis=1).argmin()]
+    sounding = np.array([x, y])
+    a, b = sorted(np.argsort(np.linalg.norm(T-sounding, axis=1))[:2])
+    direction = T[b]-T[a]
+    direction /= np.linalg.norm(direction)
+    normal = np.array([-direction[1], direction[0]])
+    offset = abs((sounding-T[a]) @ normal)
+    distances = np.arange(-20.5, 20.6, .5)
+    bed = X.along(X.load(N+'.surface.glb'), sounding + distances[:, None]*normal)
+    band, level, draught = 5.4, J['level_m'], J['ship']['draught_m']
+    print('sounding ft', round(depth/FT, 1), 'm from the track', round(offset, 1),
+          'bed ft', round(bed.min()/FT, 1), round(bed.max()/FT, 1),
+          'under the keel ft', round((depth+level-draught)/FT, 1),
+          'chart short by ft', round((draught-band)/FT, 1),
+          'and at this level', round((draught-band-level)/FT, 1))
+    return distances, bed, depth, band
+
+
+def draw_bow(profile, level):
+    u, bed, z, band = profile
+    W,H=X.W,X.H; h=W//2; k=48.; g=J['ship']; lv=level
     d0=1200.; Y=lambda q_:d0+q_*k  # depth below chart datum; the seabed does not move, the water does
     out=Image.new('RGB',(W,H)); XS=lambda c,q_:c+q_*k; line=[(XS(h/2,q_),Y(b)) for q_,b in zip(u,bed)]
     R=X.scene(Y(-lv),line,H).crop((0,0,h,H)); dr=ImageDraw.Draw(R); bow(dr,h/2,Y(-lv),k,g['beam_m'],g['draught_m']); dr.line([(0,Y(-lv)),(h/2-g['beam_m']/2*k,Y(-lv))],fill=C['text'],width=8); dr.line([(h/2+g['beam_m']/2*k,Y(-lv)),(h,Y(-lv))],fill=C['text'],width=8); X.dash(dr,[(0,Y(0)),(h/2-g['beam_m']/2*k,Y(0))],C['text'],6); X.dash(dr,[(h/2+g['beam_m']/2*k,Y(0)),(h,Y(0))],C['text'],6); dr.line(line,fill=C['shore'],width=14)
@@ -87,6 +108,27 @@ def f5():
     out.paste(L,(0,0)); out.paste(R,(h,0)); dr=ImageDraw.Draw(out); dr.rectangle((h-8,0,h+8,H),fill=C['text'])
     for c in(h/2,h*1.5): X.datum(dr,c,Y(z),z,'spot',up=False)
     x=70; t=f'{band/FT:.0f} ft'; dr.text((x,Y(band)-84),t,font=f(64),fill=C['label'],stroke_width=6,stroke_fill=C['ink'])
-    t=f'Tide +{lv/FT:.1f} ft'; X.tag(dr,h-(dr.textlength(t,font=f(60))+60)/2,Y(-lv)-130,t,C['curve'],C['ink'])  # one water for both halves
-    X.tag(dr,70,H-400,'By the chart',C['shade'],z=72); X.tag(dr,h+70,H-400,'Rebuilt seabed',C['go'],z=72); out.resize((1920,1080),Image.LANCZOS).save('sb/f5.png')
-for q in sys.argv[1:]: globals()[q]()
+    t=f"Tide +{J['level_m']/FT:.1f} ft"; X.tag(dr,h-(dr.textlength(t,font=f(60))+60)/2,Y(-J['level_m'])-130,t,C['curve'],C['ink'])  # one water for both halves
+    X.tag(dr,70,H-400,'By the chart',C['shade'],z=72); X.tag(dr,h+70,H-400,'Rebuilt seabed',C['go'],z=72)
+    return out.resize((1920,1080),Image.LANCZOS)
+
+
+def f5():
+    draw_bow(bow_profile(), J['level_m']).save('sb/f5.png')
+
+
+if sys.argv[1:2] == ['f5-sequence']:
+    from pathlib import Path
+    profile = bow_profile()
+    for level, filename, size in json.loads(Path(sys.argv[2]).read_text()):
+        target = Path(filename)
+        if target.is_file():
+            continue
+        image = draw_bow(profile, level)
+        if size != 100:
+            image = image.resize((1920*size//100,1080*size//100),Image.LANCZOS)
+        temp = target.with_suffix('.part.png')
+        image.save(temp)
+        temp.replace(target)
+else:
+    for q in sys.argv[1:]: globals()[q]()

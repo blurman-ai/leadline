@@ -33,12 +33,13 @@ CARD=[ # id, place (None: a section, it carries its own numbers), title, line, q
  ('cr','','Sources',None,None,None,'CRED STORY')]
 CREDITS=[('Charts','NOAA ENC US5SC1LO, US5SC1MO, US4AK5RJ, US5LMOEE, US5AK1NB'),('Tide','NOAA CO-OPS predictions, station 8664022'),('Ship tracks','AIS, MarineCadastre, NOAA Office for Coastal Management'),('Land','USGS 3D Elevation Program'),
  ('Elastic sheet','Smith & Wessel, Geophysics 55, 1990'),('No false trough','Fritsch & Carlson, SIAM J. Numer. Anal. 17, 1980'),('Shore profile','Dean, J. Coastal Research 7, 1991'),('Headland and bay','Munk & Traylor, J. Geology 55, 1947'),('Along the shore','Merwade, Maidment & Goff, J. Hydrology 331, 2006'),('Channel bed','Prasad, Image and Vision Computing 25, 2007'),('Deep axis','Favalli & Pareschi, J. Geophysical Research 109, 2004'),('No invented pit','Jacobson, Weinkauf & Sorkine, Computer Graphics Forum 31, 2012')]
-W,H=1920,1080; hx=lambda h:tuple(int(h[i:i+2],16) for i in(1,3,5)); os.makedirs('out',exist_ok=True)
+W,H=1920,1080; hx=lambda h:tuple(int(h[i:i+2],16) for i in(1,3,5))
 def pill(d,x,y,t,c,ink): w=d.textlength(t,font=f(30)); d.rounded_rectangle((x,y,x+w+44,y+50),25,fill=c); d.text((x+22,y+6),t,font=f(30),fill=ink); return w+44
 def shade(im,y0,y1,a):  # a soft dark edge under the words
     m=Image.new('L',(1,H)); [m.putpixel((0,y),int(255*a*max(0,min(1,(y1-y)/(y1-y0))))) for y in range(H)]; im.paste(Image.new('RGB',(W,H),C['shade']),(0,0),m.resize((W,H)))
-def numbers(d,i,p):
-    J=json.load(open(f'sb/{i}.json')); used=[(x,y) for x,y,_ in J['mark'].values()]; gap=PLACE[p]['label']; bottom=H-110
+def numbers(d,i,p,metadata=None):
+    J=json.load(open(f'sb/{i}.json')) if metadata is None else metadata
+    used=[(x,y) for x,y,_ in J['mark'].values()]; gap=PLACE[p]['label']; bottom=H-110
     free=lambda x,y,g:170<y<bottom and 50<x<W-50 and all(abs(x-u)>g*1.5 or abs(y-v)>g*.8 for u,v in used)
     lev={}
     for x,y,z in J['labels']: lev.setdefault(round(z),[]).append((x,y))
@@ -56,6 +57,21 @@ def numbers(d,i,p):
     if not J['soundings'] or not lev: sys.exit(f'{i}: no charted soundings or isobaths in the picture')
     print(i,'soundings',len(S),'numbers',shown,'isobaths',sorted(lev))
     return J['mark']
+
+def bend_ring(draw,x,y):
+    draw.ellipse((x-29,y-29,x+29,y+29),outline=C['shade'],width=9)
+    draw.ellipse((x-27,y-27,x+27,y+27),outline=C['text'],width=5)
+
+def confidence_scale(draw):
+    for k in range(420):
+        q=k/419
+        a,b=next((u,v) for u,v in zip(CONF,CONF[1:]) if u[0]<=q<=v[0])
+        t=(q-a[0])/(b[0]-a[0])
+        color=tuple(round(m*(1-t)+n*t) for m,n in zip(hx(a[1]),hx(b[1])))
+        draw.line([(1400+k,70),(1400+k,96)],fill=color)
+    draw.text((1400,104),'guessed',font=f(28),fill=C['text'])
+    draw.text((1820-draw.textlength('measured',font=f(28)),104),'measured',font=f(28),fill=C['text'])
+
 def product_intro(title, line, plate):
     with Image.open('sb/k1.png') as chart, Image.open('sb/product-plan.png') as bed:
         im = chart.convert('RGB')
@@ -66,8 +82,7 @@ def product_intro(title, line, plate):
     draw = ImageDraw.Draw(im)
     marks = numbers(draw, 'k1', 'cooper')
     x, y, _ = marks['bend']
-    draw.ellipse((x-29,y-29,x+29,y+29),outline=C['shade'],width=9)
-    draw.ellipse((x-27,y-27,x+27,y+27),outline=C['text'],width=5)
+    bend_ring(draw,x,y)
     if not plate:
         draw.text((70, 29), title, font=f(84), fill=C['text'])
         draw.text((74, 132), line, font=f(39, 'Regular'), fill=C['text2'])
@@ -126,22 +141,24 @@ def one(i,p,title,line,quote,lit,cov,*,plate=False):
         if quote: d.text((72,H-72),quote,font=f(31,'Italic'),fill=C['text'],stroke_width=0 if p is not None else 2,stroke_fill=C['ink'])
         if lit: w=d.textlength(lit,font=f(27)); d.rounded_rectangle((W-w-108,50,W-64,98),24,fill=C['shade']); d.text((W-w-86,57),lit,font=f(27),fill=C['text2'])
     for n,(x,y,z) in mk.items():
-        if n=='bend': d.ellipse((x-29,y-29,x+29,y+29),outline=C['shade'],width=9); d.ellipse((x-27,y-27,x+27,y+27),outline=C['text'],width=5)
+        if n=='bend': bend_ring(d,x,y)
         else: a,b=dict(bank=(90,-150),pit=(-130,-110))[n]; d.line([(x,y),(x+a,y+b)],fill=C['text'],width=4); w=d.textlength(n.title(),font=f(30))+44; pill(d,x+a-w/2,y+b-25,n.title(),C['text'],C['ink'])
     if i=='bay': pill(d,300,560,'Deep axis',C['axis'],C['ink'])
     if i=='el': pill(d,552,890,'Flat triangles',C['closed'],C['text']); pill(d,1400,890,'Elastic sheet',C['text'],C['ink'])
     if i=='f4':
-        for k in range(420):
-            q=k/419; a,b=[(u,v) for u,v in zip(CONF,CONF[1:]) if u[0]<=q<=v[0]][0]; t=(q-a[0])/(b[0]-a[0]); d.line([(1400+k,70),(1400+k,96)],fill=tuple(round(m*(1-t)+n*t) for m,n in zip(hx(a[1]),hx(b[1]))))
-        d.text((1400,104),'guessed',font=f(28),fill=C['text']); d.text((1820-d.textlength('measured',font=f(28)),104),'measured',font=f(28),fill=C['text'])
+        confidence_scale(d)
     if i=='cr':
         for k,(a,b) in enumerate(CREDITS): d.text((72,160+k*70),a,font=f(34),fill=C['charted']); d.text((430,160+k*70),b,font=f(34,'Regular'),fill=C['text'])
     im.save(f'{folder}/{i}.png')
-got={'DATA'}|{q for c in CARD for q in c[6].split()}|({'LIT'} if all(c[5] for c in CARD if set(c[6].split())&{'S1','P1','L6','P2','P3','P8','L1'}) else set()); check('navigation',got)
-for c in CARD: one(*c)
-if '--plates' in sys.argv:
-    os.makedirs('plates',exist_ok=True)
-    for c in CARD: one(*c,plate=True)
-w,h,n=800,450,3; rows=-(-len(CARD)//n); o=Image.new('RGB',((w+10)*n+10,(h+10)*rows+10),C['table'])
-for k,c in enumerate(CARD): o.paste(Image.open(f'out/{c[0]}.png').resize((w,h),Image.LANCZOS),(10+k%n*(w+10),10+k//n*(h+10)))
-o.save('out/storyboard_navigation.jpg',quality=90); print(o.size)
+if __name__ == '__main__':
+    got={'DATA'}|{q for c in CARD for q in c[6].split()}|({'LIT'} if all(c[5] for c in CARD if set(c[6].split())&{'S1','P1','L6','P2','P3','P8','L1'}) else set())
+    check('navigation',got)
+    os.makedirs('out',exist_ok=True)
+    for c in CARD: one(*c)
+    if '--plates' in sys.argv:
+        os.makedirs('plates',exist_ok=True)
+        for c in CARD: one(*c,plate=True)
+    w,h,n=800,450,3; rows=-(-len(CARD)//n); o=Image.new('RGB',((w+10)*n+10,(h+10)*rows+10),C['table'])
+    for k,c in enumerate(CARD):
+        o.paste(Image.open(f'out/{c[0]}.png').resize((w,h),Image.LANCZOS),(10+k%n*(w+10),10+k//n*(h+10)))
+    o.save('out/storyboard_navigation.jpg',quality=90); print(o.size)

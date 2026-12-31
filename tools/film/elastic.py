@@ -2,7 +2,12 @@
 # blender -b -P elastic.py -- sheet.npz OUT PERCENT SAMPLES [key=value ...]   keys of SHEET in style.py, for trying cameras; move=0..1 draws the right model on its way
 import bpy,sys,os,math,json,ast,numpy as np; from mathutils import Vector; from bpy_extras.object_utils import world_to_camera_view as project
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from style import C as COL,DEPTH,SHEET,FT
-d,out,pct,spp,*more=sys.argv[sys.argv.index('--')+1:]; K={**SHEET,**{k:ast.literal_eval(v) for k,v in(m.split('=') for m in more)}}; D=np.load(d); XY,F,FX=D['xy'],D['F'],D['fix']; S=bpy.context.scene
+from pathlib import Path
+d,out,pct,spp,*more=sys.argv[sys.argv.index('--')+1:]
+options = dict(m.split('=',1) for m in more)
+sequence = options.pop('sequence', None)
+K={**SHEET,**{k:ast.literal_eval(v) for k,v in options.items()}}
+D=np.load(d); FX=D['fix']; S=bpy.context.scene
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 def lin(h): c=[int(h[i:i+2],16)/255 for i in(1,3,5)]; return tuple(((v+.055)/1.055)**2.4 if v>.04045 else v/12.92 for v in c)+(1,)
 def mat(n,h=None,e=0,r=.5):
@@ -21,17 +26,27 @@ def tube(paths,radius,m):
         s=cu.splines.new('POLY'); s.points.add(len(q)-1)
         for i,c in enumerate(q): s.points[i].co=(*c,1)
     cu.materials.append(m); S.collection.objects.link(bpy.data.objects.new('line',cu))
-def cross(P,v): # where the plane v=0 cuts the mesh, face by face
+def cross(P,F,v): # where the plane v=0 cuts the mesh, face by face
     for f,q in zip(F,v[F]+1e-7):
         c=[P[f[i]]+(P[f[j]]-P[f[i]])*q[i]/(q[i]-q[j]) for i,j in((0,1),(1,2),(2,0)) if (q[i]>0)!=(q[j]>0)]
         if len(c)==2: yield [p+[0,0,K['lift']] for p in c]
+def draw_sheet(data, side, k):
+    # A sequence supplies full solved meshes. The static two-state illustration also
+    # uses the flat depth field of the same film fixture.
+    before = set(S.objects)
+    XY, F = data['xy'], data['F']
+    z=(1-k)*data['flat']+k*data['sheet']; P=put(XY,z,side); me=bpy.data.meshes.new('sheet'); me.from_pydata(P.tolist(),[],F.tolist()); me.attributes.new('tone','FLOAT','POINT').data.foreach_set('value',(z/K['deep']).astype('f4'))
+    g=(1-k)*data['flat_slope'][:,None,:]+k*data['sheet_slope'][F]; n=np.concatenate([(g@T)*K['height']/K['plan'],np.ones(g.shape[:2]+(1,))],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True)
+    me.polygons.foreach_set('use_smooth',[True]*len(F)); me.normals_split_custom_set(n.reshape(-1,3).tolist()); me.materials.append(bed); o=bpy.data.objects.new('sheet',me); S.collection.objects.link(o)
+    if K['grid']: tube([q for i in(0,1) for l in np.linspace(XY[:,i].min(),XY[:,i].max(),K['grid']+1)[1:-1] for q in cross(P,F,XY[:,i]-l)],K['grid_width'],thread)
+    if K['ridge']: n=np.array([-fold[1],fold[0]])/np.hypot(*fold[:2]); tube(list(cross(P,F,(XY-data['fold'][0,:2])@n)),K['ridge'],white)
+    return set(S.objects) - before
+
+
 shown=[]
 for side,k in((-1,0.),(1,K['move'])):
-    z=(1-k)*D['flat']+k*D['sheet']; P=put(XY,z,side); me=bpy.data.meshes.new('sheet'); me.from_pydata(P.tolist(),[],F.tolist()); me.attributes.new('tone','FLOAT','POINT').data.foreach_set('value',(z/K['deep']).astype('f4'))
-    g=(1-k)*D['flat_slope'][:,None,:]+k*D['sheet_slope'][F]; n=np.concatenate([(g@T)*K['height']/K['plan'],np.ones(g.shape[:2]+(1,))],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True)
-    me.polygons.foreach_set('use_smooth',[True]*len(F)); me.normals_split_custom_set(n.reshape(-1,3).tolist()); me.materials.append(bed); o=bpy.data.objects.new('sheet',me); S.collection.objects.link(o)
-    if K['grid']: tube([q for i in(0,1) for l in np.linspace(XY[:,i].min(),XY[:,i].max(),K['grid']+1)[1:-1] for q in cross(P,XY[:,i]-l)],K['grid_width'],thread)
-    if K['ridge']: n=np.array([-fold[1],fold[0]])/np.hypot(*fold[:2]); tube(list(cross(P,(XY-D['fold'][0,:2])@n)),K['ridge'],white)
+    if side == -1 or sequence is None:
+        draw_sheet(D, side, k)
     G=put(FX[:,:2],FX[:,2],side)
     for p in G: bpy.ops.mesh.primitive_uv_sphere_add(radius=K['dot'],location=p,segments=48,ring_count=24); q=bpy.context.object; q.data.materials.append(gold); q.visible_shadow=False; bpy.ops.object.shade_smooth()
     if K['post']: tube([[p,(p[0],p[1],-K['floor'])] for p in G],K['post'],gold)
@@ -45,4 +60,27 @@ r=S.render; r.engine='CYCLES'; r.resolution_x,r.resolution_y,r.resolution_percen
 px=[(*project(S,o,Vector(p)),v) for p,v in shown]; json.dump(dict(soundings=[[round(x*1920,1),round((1-y)*1080,1),round(v,1)] for x,y,_,v in px],labels=[],mark={}),open(os.path.splitext(out)[0]+'.json','w'))
 p=bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type='OPTIX'; p.get_devices()
 for q in p.devices: q.use=q.type=='OPTIX'
-S.cycles.device='GPU'; S.cycles.samples=int(spp); S.cycles.use_denoising=True; S.cycles.denoiser='OPENIMAGEDENOISE'; S.view_settings.view_transform='AgX'; S.view_settings.look='AgX - Medium High Contrast'; S.view_settings.exposure=.15; bpy.ops.render.render(write_still=True)
+S.cycles.device='GPU'; S.cycles.samples=int(spp); S.cycles.use_denoising=True; S.cycles.denoiser='OPENIMAGEDENOISE'; S.view_settings.view_transform='AgX'; S.view_settings.look='AgX - Medium High Contrast'; S.view_settings.exposure=.15
+if sequence is None:
+    bpy.ops.render.render(write_still=True)
+else:
+    assert K['move'] == 1.0, 'The sequence uses the solved surfaces'
+    for filename, image in json.loads(Path(sequence).read_text()):
+        target = Path(image)
+        if target.is_file():
+            continue
+        with np.load(filename) as state:
+            if not np.array_equal(state['fix'], FX):
+                raise ValueError(f'Changed fixture soundings in {filename}')
+            moving = draw_sheet(state, 1, 1.0)
+        temp = target.with_suffix('.part.png')
+        r.filepath = str(temp)
+        bpy.ops.render.render(write_still=True)
+        temp.replace(target)
+        for old in moving:
+            data = old.data
+            bpy.data.objects.remove(old, do_unlink=True)
+            if isinstance(data, bpy.types.Mesh):
+                bpy.data.meshes.remove(data)
+            else:
+                bpy.data.curves.remove(data)

@@ -46,10 +46,11 @@ if layer=='go':  # enough water in one piece; the lighter the tone, the weaker t
     GO=np.load(name+'.go.npz'); J_=json.load(open(name+'.go.json')); nd=J_['ship']['draught_m']+J_['margin_m']-J_['low_m' if 'low' in opt else 'level_m']; w_=t.nodes.new('ShaderNodeMath'); w_.operation='MULTIPLY'; t.links.new(attr(t,'cls'),w_.inputs[0]); inv=t.nodes.new('ShaderNodeMath'); inv.operation='GREATER_THAN'; inv.inputs[1].default_value=nd; t.links.new(attr(t,'depth'),inv.inputs[0]); t.links.new(inv.outputs[0],w_.inputs[1])
     c=mixc(t,w_.outputs[0],ramp(t,[(0,COL['nogo']),(1,COL['nogo'])],attr(t,'tone')),ramp(t,[(0,COL['go_light']),(1,COL['go'])],attr(t,'cs')))
 if layer in('chart','gochart'): c=ramp(t,[(0,COL['blank']),(1,COL['blank'])],attr(t,'tone'))
-if 'drop' in opt:  # what the water left: pale and dry at the old shore, dark and wet at the new one
+if 'drop' in opt:  # pale and dry at the old shore, dark and wet at the new one
     water_depth = int(opt['drop']) * FT
-    if water_depth > 0:
-        x=t.nodes.new('ShaderNodeMath'); x.operation='DIVIDE'; x.inputs[1].default_value=water_depth; t.links.new(attr(t,'depth'),x.inputs[0]); c=mixc(t,less(t,attr(t,'depth'),water_depth),c,ramp(t,[(0,COL['mud0']),(1,COL['mud1'])],x.outputs[0]))
+    x=t.nodes.new('ShaderNodeMath'); x.operation='DIVIDE'; x.inputs[1].default_value=water_depth; t.links.new(attr(t,'depth'),x.inputs[0])
+    exposed=t.nodes.new('ShaderNodeMath'); exposed.operation='LESS_THAN'; exposed.inputs[1].default_value=water_depth; t.links.new(attr(t,'depth'),exposed.inputs[0])
+    c=mixc(t,exposed.outputs[0],c,ramp(t,[(0,COL['mud0']),(1,COL['mud1'])],x.outputs[0]))
 t.links.new(c,b.inputs['Base Color']); b.inputs['Roughness'].default_value=.55; b.inputs['Specular IOR Level'].default_value=.08
 V=D['V']; dep=-V[:,2]; tone=np.clip(np.sqrt(np.maximum(dep,0)/CFG['deep']),0,1)
 F=D['F']; q=V[F]; inside=lambda q:(q[...,0].min(1)>=x0)&(q[...,0].max(1)<=x1)&(q[...,1].min(1)>=y0)&(q[...,1].max(1)<=y1)
@@ -155,13 +156,10 @@ if 'track' in opt:
 if 'water' in opt:
     lv=float(opt['water']); w_=dep>lv; fw=F[ins_]; fw=fw[w_[fw].any(1)]; v=V.copy(); v[:,2]=-lv; g3=glass('water',COL['water'],.62,.05); g3.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.08; obj('water',pos(v),fw,g3,False)
     s=D['ft%d'%round(lv/FT)] if 'ft%d'%round(lv/FT) in D else D['iso%g'%lv]; s=s[inside(s)]; tubes('waterline',chain(s[...,:2]),-lv,.022,emis('waterline',COL['iso'],1.2),.006*K)
-if 'drop' in opt:
+def water_pool(lv, material):
     # Clip the wet side of the TIN at this depth before flattening it to the water plane.
-    lv = water_depth
     wet_faces = F[ins_ & (dep[F] > lv).any(1)]
-    g3 = glass('water', COL['water'], .76, .05)
-    g3.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .08
-    pool = trim(obj('water', pos(V), wet_faces, g3, False))
+    pool = trim(obj('water', pos(V), wet_faces, material, False))
     import bmesh
     mesh = bmesh.new()
     mesh.from_mesh(pool.data)
@@ -173,13 +171,35 @@ if 'drop' in opt:
     mesh.to_mesh(pool.data)
     mesh.free()
     pool.visible_shadow = False
+    return pool
+
+
+def film_slice(level):
+    """Display intersections of the original TIN edges with a water plane."""
+    cuts = []
+    crossing = V[F[ins_ & (dep[F] > level).any(1) & (dep[F] <= level).any(1)]]
+    for tri in crossing:
+        points = []
+        for a, b in zip(tri, np.roll(tri, 1, axis=0)):
+            if (a[2] < -level) != (b[2] < -level):
+                points.append(a[:2] + (-level-a[2])/(b[2]-a[2])*(b[:2]-a[:2]))
+        cuts.append(points)
+    return np.asarray(cuts)
+
+
+if 'drop' in opt:
+    lv = water_depth
+    g3 = glass('water', COL['water'], .76, .05)
+    g3.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .08
+    pool = water_pool(lv, g3)
     if lv == 0:
         shore = D['C'][D['C'][:, 4] == 0, :4].reshape(-1, 2, 2)
         segments = np.concatenate((shore, np.zeros((*shore.shape[:2], 1))), axis=2)
     else:
         segments = D['ft' + opt['drop']]
-    tubes('waterline', chain(segments[inside(segments), :, :2]), -lv, .022,
-          emis('waterline', COL['iso'], 1.2), .006 * K)
+    line_material = emis('waterline', COL['iso'], 1.2)
+    waterline_obj = tubes('waterline', chain(segments[inside(segments), :, :2]), -lv, .022,
+                         line_material, .006 * K)
 if 'axis' in opt:
     for kind,al in((0,'axis'),(2,'axis')):
         L_=[np.array(q) for q in json.load(open(opt['axis']+'.axis.json'))[str(kind)] if len(q)>1]; out_=[]
@@ -333,5 +353,28 @@ json.dump(dict(mark=mk, soundings=sd, labels=lb, notes=nt, profiles=profiles, me
 print('MEASUREMENTS', measurements, [(p['name'], p['depth_ft'][-1]) for p in profiles])
 for q_ in hidden_for_labels:
     q_.hide_viewport = False
-if 'project-only' not in opt:
+if 'water-sequence' in opt:
+    # The inputs are level and output name for each frame. Keep the camera, gold data,
+    # and scene lighting fixed. Commit each image after its render completes.
+    from pathlib import Path
+    for level, filename in json.loads(Path(opt['water-sequence']).read_text()):
+        target = Path(filename)
+        if target.is_file():
+            continue
+        for old in (pool, waterline_obj):
+            data = old.data
+            bpy.data.objects.remove(old, do_unlink=True)
+            if isinstance(data, bpy.types.Mesh):
+                bpy.data.meshes.remove(data)
+            else:
+                bpy.data.curves.remove(data)
+        lv = level * FT
+        x.inputs[1].default_value = exposed.inputs[1].default_value = lv
+        pool = water_pool(lv, g3)
+        waterline_obj = tubes('waterline', chain(film_slice(lv)), -lv, .022, line_material, .006 * K)
+        temp = target.with_suffix('.part.png')
+        r.filepath = str(temp)
+        bpy.ops.render.render(write_still=True)
+        temp.replace(target)
+elif 'project-only' not in opt:
     bpy.ops.render.render(write_still=True)

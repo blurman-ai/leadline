@@ -7,10 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 from style import C, FONT, PLACE
 
 
-def annotate(path):
-    data = json.loads(path.with_suffix('.json').read_text())
-    with Image.open(path) as source:
-        image = source.convert('RGB')
+def draw_notes(image, data, *, ruler=True):
     scale = image.width / 1920
     draw = ImageDraw.Draw(image)
 
@@ -59,7 +56,7 @@ def annotate(path):
         text(middle, datum, f"{data['measurements']['distance_ft']:,.0f} ft", 'text', 25)
         reserved += [(x+width/2, y+height/2)]
 
-    for color, points in data['strokes']:
+    for color, points in data['strokes'] if ruler else ():
         if color == 'shore':
             (x, y), (u, v) = points
             for i in range(0, 10, 2):
@@ -75,7 +72,7 @@ def annotate(path):
                 dx, dy = (v-y)*11/length, (x-u)*11/length
                 line([(x-dx, y-dy), (x+dx, y+dy)], 'shade', edge)
                 line([(x-dx, y-dy), (x+dx, y+dy)], color, core)
-    for value, color, x, y, side in data['notes']:
+    for value, color, x, y, side in data['notes'] if ruler else ():
         dx, dy, anchor = {'land': (0, -40, 'mm'), 'side': (24, -24, 'lm'),
                           'left': (-24, -9, 'rm'), 'below': (28, 54, 'lm'), 'cut-end': (18, 22, 'lm')}[side]
         text(x+dx, y+dy, value, color, 36, anchor)
@@ -106,8 +103,15 @@ def annotate(path):
             text(x+12, y, f'{depth:.0f}', 'label', 22, 'lm')
             reserved.append((x+20, y))
             printed += 1
-    image.save(path)
+    return image
 
 
-for argument in sys.argv[1:]:
-    annotate(Path(argument))
+def annotate(path):
+    data = json.loads(path.with_suffix('.json').read_text())
+    with Image.open(path) as source:
+        draw_notes(source.convert('RGB'), data).save(path)
+
+
+if __name__ == '__main__':
+    for argument in sys.argv[1:]:
+        annotate(Path(argument))

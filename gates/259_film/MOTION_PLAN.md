@@ -1,9 +1,9 @@
 # #259 — motion plan for the navigation film
 
 Gate 6 plan for the reordered [screenplay](NAVIGATION_SCREENPLAY.md). The durations in
-“Animatic” come from the delivered voice and edit. The motion times are proposals within
+“Animatic” come from the delivered voice and edit. The motion times below mark the actions within
 those shots. Use the gold chart data, fixed camera comparisons and recorded track throughout.
-Gate 5 used individual timing stills and still-based bridges.
+Gate 5 used individual timing stills and still-based bridges. Gate 6 uses the same 24 rest images.
 
 ## Render measurements
 
@@ -35,41 +35,40 @@ use the CPU. The times in the right column are per GPU still where a new plate o
 
 | # / still | Animatic (s) | Gate 6 action and duration | Script and inputs | GPU basis |
 |---|---:|---|---|---|
-| 01 `f0` | 10.17 | Over 3 s, reveal the departure track in time order up to the two breaks and show the no-entry signs. Hold the map. | `shot.py` port PLAN, `port.py f0`, tracked-point mask in edit | Port plate. Cooper proxy 22.41 s |
-| 02 `k1` | 10.43 | Finish the 1.07 s push at the bend ring. Hold gold soundings and contours with the chart flat. | `shot.py cooper chart PLAN`, `card.py`, `animatic.py` crop | Cooper proxy 22.41 s |
-| 03 `lead` | 11.03 | Wipe the added contours in from the right to the center in 1.07 s. Hold the product name and the side-by-side chart and output on the same camera. | `shot.py cooper plan-bed PLAN lines`, `card.py`, `animatic.py` | 27.65 s for the added plan |
-| 04 `f2a` | 11.03 | Over 2 s, reveal the cruise ship track through the conservative red area on the fixed camera. Hold the crossed band. | `shot.py favorite band OBLIQUE`, AIS-track mask in edit | Favorite proxy 33.38 s |
-| 05 `f2b` | 11.67 | Over 1.07 s, switch from the band to the rebuilt relief with the same track, then hold. | `shot.py favorite bed OBLIQUE`, `card.py`, fixed-camera dissolve | 33.38 s |
-| 06 `el` | 13.37 | In 3 s, bend the right sheet from the folded state to its solved state. Keep the left sheet and all four corner depths fixed. | `elastic_export.cpp`, `elastic_mesh.py`, `elastic.py move=0…1` | 22.68 s |
-| 07 `p1` | 10.20 | In 2 s, bring the corrected profile into view over the red trough. Hold both states and the fixed depth marks. | `section.py rule`, Lituya P1 pair; split red/white layers | CPU |
-| 08 `l6` | 4.97 | In 2 s, reveal the corrected bottom over the unsupported deeper pit, between the same gold depths. | `section.py rule`, Lituya L6 pair; split layers | CPU |
-| 09 `p2` | 4.77 | Over 2 s, draw the white profile from the steep shore into its gentler offshore part. Leave the straight joins visible. | `section.py rule`, naive and rebuilt Lituya TIN cuts | CPU |
-| 10 `head` | 6.73 | Trace the two equal rulers and their profiles together over 2 s, stopping at the two measured depths. | `shot.py lituya bed SHORE cut=…`, `notes.py` overlays | 22.51 s |
-| 11 `p8` | 6.40 | Over 2 s, emphasize the unsupported loop on the left and the corresponding alongshore reach on the right. Hold the two halves. | `shot.py`, `strike_pair.py`, cropped contour masks | Lituya proxy 22.51 s per plate |
-| 12 `bay` | 6.10 | Reveal the deep axis from one end to the other in 2 s. Then hold the bank and pit callouts. | `shot.py lituya bed BAY axis=lituya`, `card.py`, projected path mask | Lituya proxy 22.51 s |
-| 13 `wat` | 10.83 | At the locked DROP camera, lower the plane from chart datum to 120 ft below it in 2 s. The exposed bed and the shoreline follow the TIN. | `shot.py` depth-parameterized TIN clip and `notes.py` depth ruler | 21.02–57.88 s at the measured endpoints |
-| 14 `f3a` | 7.57 | Hold the flat-triangle break. Over 1 s, emphasize the shallow join between the banks, then clear the emphasis. | `shot.py lmoeenaive bed OBLIQUE` and edit mask | Louisiana proxy 21.94 s |
-| 15 `f3b` | 4.40 | Over 1.07 s, switch to the rebuilt channel on the locked camera. Hold its continuous bed. | `shot.py lmoee bed OBLIQUE`, locked dissolve | 21.94 s |
-| 16 `cut` | 6.37 | Reveal the real cross-section trace over 1.07 s before the cut. On the section, uncover the white bed over 2 s, keeping the two charted crossings in view. | `shot.py project-only`, `section.py rule`, `animatic.py` | CPU section; 5.53 s one-time projection |
-| 17 `met` | 8.27 | Reveal the fifteen method tiles in 5.32 s, then hold the sources and deterministic-methods title. | `methods.py frames`; `methods.sh` prepares its inputs | CPU |
-| 18 `f1` | 13.73 | Restore the bend ring with the gold marks. Over 2 s, reveal the computed contours and the smaller red patch. | `shot.py cooper nogo OBLIQUE need=7.4824 lines`, masked plates | Cooper proxy 22.41 s per plate |
-| 19 `f4` | 10.50 | Over 1.07 s, dissolve from depth and no-go colours to the continuous support field. Hold the bend ring. | `shot.py cooper confidence OBLIQUE`, `card.py`, fixed-camera dissolve | 22.41 s |
-| 20 `f5b` | 7.33 | In 2 s, mark the shallow soundings, then highlight deeper soundings one at a time to show the hand check. | `shot.py cooperport chart BEND`, `port.py` with timed mark layers | Port plate. Cooper proxy 22.41 s |
-| 21 `f5` | 8.77 | Over 2 s, raise water and bow together on both sides from datum to the departure tide. Hold the cross-section and tide at the measured comparison. | `port.py f5`, section and same-scale bow from one water-level argument | CPU |
-| 22 `f6` | 9.50 | Over 2 s, show the chart strip and then the matched rebuilt strip. Hold both so each chart break can be compared at the same location. | `shot.py` port PAIR, `go_area.py` masks, `port.py f6` | Two port plates. Cooper proxy 22.41 s each |
-| 23 `get` | 11.17 | Hold the four views of the bend while the voice names their outputs. | `card.py` composes four `shot.py` plates | Added relief 25.39 s. Other plates reused |
-| 24 `cr` | 5.17 | Hold the complete sources card while the closing line is read. | `card.py` over the cached bay plate | Cached plate |
+| 01 `f0` | 10.17 | Over 4.25 s, follow the AIS departure from the berth to the start of the first break. The moving marker stops beside the first sign. | `motion_navigation.py`, Cooper PLAN, AIS and chart break coordinates | Port plate. Cooper proxy 22.41 s |
+| 02 `k1` | 10.13 | Over 1.07 s, push toward the marked bend and settle on its plan. Hold the charted soundings and contours. | `motion_navigation.py`, Cooper PLAN and the accepted bend card | Cooper proxy 22.41 s |
+| 03 `lead` | 12.87 | On “layer”, wipe the computed half in from the right over 1.25 s. Hold the original chart, the gold data across the divider and both fixed labels. | `shot.py cooper plan-bed PLAN lines`, `card.py`, `motion_navigation.py` | 27.65 s for the added plan |
+| 04 `f2a` | 11.03 | Over 1.85 s, highlight the recorded cruise ship track across the red band on the fixed camera. | `motion_navigation.py`, Favorite Channel OBLIQUE and AIS reports | Favorite proxy 33.38 s |
+| 05 `f2b` | 11.67 | When the voice names the deep water, dissolve to the rebuilt relief in 1.07 s, on the same camera and track. | `shot.py favorite bed OBLIQUE`, `motion_navigation.py` | 33.38 s |
+| 06 `el` | 14.27 | In 2.32 s, switch from the flat fixture to the first solved sheet, then bend through the independently solved tension states. The corner depths and left sheet stay fixed. | `elastic_export.cpp`, `elastic_mesh.py`, `elastic.py sequence=…` | 22.68 s |
+| 07 `p1` | 10.20 | Trace the white profile for 1.80 s as the bed keeps going down. Hold both profiles and the charted depths. | `section.py rule` and `motion_navigation.py` | CPU |
+| 08 `l6` | 4.97 | In 2.30 s, trace the bottom over the unsupported red pit, between the same gold depths. | `section.py rule` and `motion_navigation.py` | CPU |
+| 09 `p2` | 4.77 | Over 3.60 s, trace the computed profile from the steep shore into its gentler offshore part. | `section.py rule`, Lituya TIN cuts and `motion_navigation.py` | CPU |
+| 10 `head` | 6.73 | Over 3.50 s, trace each equal-length transect in turn, from shore to the measured depth. | `shot.py lituya bed SHORE cut=…` and `motion_navigation.py` | 22.51 s |
+| 11 `p8` | 6.40 | Over 2.20 s, emphasize the unsupported loop as the voice names it. Hold both halves for the comparison. | `shot.py`, `strike_pair.py` and `motion_navigation.py` | Lituya proxy 22.51 s per plate |
+| 12 `bay` | 5.90 | Trace the deep axis for 1.75 s. The callouts for the bank and pit stay in place. | `shot.py lituya bed BAY axis=lituya`, `card.py` and `motion_navigation.py` | Lituya proxy 22.51 s |
+| 13 `wat` | 10.83 | On “lower”, drop the water plane from chart datum to 120 ft below it over 2 s. The new shoreline is the TIN intersection. Hold the measured endpoint and ruler. | `shot.py water-sequence=…`, `notes.py` and `motion_navigation.py` | 21.02–57.88 s at the measured endpoints |
+| 14 `f3a` | 7.57 | Hold the flat-triangle break. Over 1.35 s, emphasize the shallow join between the banks. | `shot.py lmoeenaive bed OBLIQUE` and `motion_navigation.py` | Louisiana proxy 21.94 s |
+| 15 `f3b` | 4.40 | Dissolve in 1.07 s to the rebuilt channel as the voice names the deep water. The camera stays locked. | `shot.py lmoee bed OBLIQUE` and `motion_navigation.py` | 21.94 s |
+| 16 `cut` | 6.37 | Introduce the actual cross-section trace on the channel plan before cutting to the section. Trace the deeper bed for 2.07 s between the charted crossings. | `shot.py project-only`, `section.py rule`, `motion_navigation.py` | CPU section; 5.53 s one-time projection |
+| 17 `met` | 8.27 | Reveal the fifteen method tiles in order over 4.35 s. Hold the title, method names and sources. | `methods.py frames`, `methods.sh` and `motion_navigation.py` | CPU |
+| 18 `f1` | 13.73 | Return to the Cooper bend. Over 2.10 s, reveal the computed contours and the smaller red area, with charted marks fixed. | `shot.py cooper nogo OBLIQUE need=7.4824 lines`, `motion_navigation.py` | Cooper proxy 22.41 s per plate |
+| 19 `f4` | 10.50 | On “trust”, dissolve over 1.07 s to the continuous support field. Hold the bend ring and confidence scale. | `shot.py cooper confidence OBLIQUE`, `card.py` and `motion_navigation.py` | 22.41 s |
+| 20 `f5b` | 7.33 | Over 4.10 s, emphasize the red crosses as the officer crosses out the shallows, then emphasize the deeper hops on the same plan. | `shot.py cooperport chart BEND`, `port.py` and `motion_navigation.py` | Port plate. Cooper proxy 22.41 s |
+| 21 `f5` | 8.77 | Over 2 s, raise both waterlines and both bows together on one scale from chart datum to the departure tide. Hold the seabed, band and chart datum in place. | `port.py f5-sequence` and `motion_navigation.py` | CPU |
+| 22 `f6` | 9.50 | Over 3 s, trace the same recorded departure through both chart breaks on the rebuilt half. Hold both at the same scale and tide. | `go_area.py`, `port.py f6`, AIS and `motion_navigation.py` | Two port plates. Cooper proxy 22.41 s each |
+| 23 `get` | 12.57 | Reveal the four same-bend pictures individually in 0.34 s each, on “contours”, “seabed”, “how far” and “where”. The caption for each holds in place. | `card.py` and `motion_navigation.py` | Added relief 25.39 s. Other plates reused |
+| 24 `cr` | 5.20 | Hold the sources while the closing sentence is read. | `card.py` over the cached bay plate | Cached plate |
 
 ## Transitions
 
-Durations are for the animatic. The two Lituya pictures of the whole bay and the water
-use different cameras. The bridge cuts to the old waterline on DROP, then dissolves to
-the lower waterline on that exact camera. A moving TIN cut belongs to gate 6.
+The two views of Lituya Bay use different cameras. The cut into `wat` lands at datum
+on the locked DROP camera. The water starts down when the voice names the movement.
 
 | From → to | Edit / seconds | What carries through |
 |---|---|---|
 | 01 → 02 | Push into the bend, then blend to its plan / 1.07 | The Cooper River bend becomes the marked place where the first question is tested. |
-| 02 → 03 | Locked wipe from the right / 1.07 | The bend and the charted marks stay fixed as the computed contours enter the right half. |
+| 02 → 03 | Locked wipe from the right / 1.25 | The bend and the charted marks stay fixed as the computed contours enter the right half. |
 | 03 → 04 | Dissolve / 1.07 | The added contours raise the question of why depth between charted lines matters. The wide Alaska band provides the case. |
 | 04 → 05 | Locked dissolve / 1.07 | The island, soundings and recorded cruise ship track stay fixed in the chart. The red gives way to the rebuilt depths. |
 | 05 → 06 | Cut / 0 | The deep soundings that open the band become the fixed points that the surface has to pass through. |
@@ -79,7 +78,7 @@ the lower waterline on that exact camera. A moving TIN cut belongs to gate 6.
 | 09 → 10 | Cut / 0 | The shore-to-offshore profile becomes two equal-distance profiles. |
 | 10 → 11 | Cut / 0 | The Lituya shore and its white contours carry into the alongshore comparison. |
 | 11 → 12 | Cut / 0 | Those contours go from the close comparison to the same bay and its deep axis. |
-| 12 → 13 | Cut to datum on DROP, then locked dissolve / 1.07 | The bay’s shore becomes the fixed reference while the waterline changes. |
+| 12 → 13 | Cut to datum on DROP, then moving TIN cut / 2.00 | The bay’s shore becomes the fixed reference while the waterline changes. |
 | 13 → 14 | Cut / 0 | The line that describes one depth leads to where a channel loses depth between charted marks. |
 | 14 → 15 | Locked dissolve / 1.07 | Both banks, the charted marks and the same Louisiana camera locate the change in the middle. |
 | 15 → 16 | Reveal the trace, then cut to section / 1.07 | The trace uses easting 3600 m, northings 4500–5350 m, from the actual section command and projected onto that TIN. |
@@ -92,33 +91,23 @@ the lower waterline on that exact camera. A moving TIN cut belongs to gate 6.
 | 22 → 23 | Cut / 0 | The tide and ship clearance lead into the four views of the same bend. |
 | 23 → 24 | Cut / 0 | The four outputs lead to the charts, tide, tracks and literature that support them. |
 
-## Inputs still needed for motion
+## Calculated states and resumption
 
-- `shot.py` writes one image per call. It already clips the water plane to the TIN and
-  can draw the datum and 120 ft endpoints. A smooth drop needs a floating water-level input
-  and a fresh TIN slice at each level rather than a lookup in pre-exported integer-foot
-  contours. Reproject the ruler at that level. The animatic uses a matched-camera dissolve.
-- The four-point fixture already supports `move`. The rule pairs for full chart TINs may have
-  different triangulations. Their plate reveals and section-line overlays can be composited
-  now. A continuous intermediate surface would require a correspondence on chart-preserving
-  geometry and intermediate isobath extraction. The plan uses the tested plate comparisons.
-- `shot.py` currently draws the full AIS path and axis. For time reveals, export the visible
-  projected paths or render separate masks. Use AIS report order for the track. `port.py`
-  currently flattens symbols, labels and arrows into the plate. Expose each as an overlay so
-  the hand check can highlight its real sounding positions without implying a ship track.
-- `port.py f5` currently reads one tide from the run. To raise the water, pass one level
-  into both hull and water drawings and keep seabed and chart band fixed. The approved bow
-  uses measured beam and draught with schematic upper works. Actual hull details would need
-  the ship’s lines plan or another authorized scale drawing. A whole-reach comparison beyond
-  the tested limits would need bathymetric coverage of the berth approach and dredged reach.
-- `card.py` and `notes.py` flatten text with the picture. Expose their overlays for the
-  motion shots so the legend and depths remain legible during reveals. Frames 01, 19 and 21
-  paint gold data in `port.py` but leave the selected depth labels as metadata. Frame 18
-  needs the depth, support and status of its marker from the same run for the final picture.
+- The sheet sequence uses the same four chart points and the 24-cell fixture. The flat
+  triangles and the first solved surface are two finished states, joined on the fixed camera.
+  The bending then uses a fresh solve at each tension setting, through the original rest
+  solution at scale 2. The geometry stays fixed during the blend into each resting plate.
+- The water mesh is clipped to the original Lituya TIN. At each level the renderer intersects
+  the TIN faces with the plane to draw the new shoreline. The endpoint uses the approved
+  120 ft card, including its measured ruler and charted numbers.
+- The bow diagram reads the measured tide, draught and beam used for the departure.
+  One vertical scale applies to the vessel, water, chart band and measured section.
+  The superstructure is schematic. Detailed upper works would require a ship drawing.
+- Rule comparisons for real charts use finished TINs or section traces. A continuous
+  surface change through a rule toggle would need independently solved states on those
+  charts. Separate overlays and a fixed camera keep those comparisons readable.
 
-The proposed continuous Blender work is 90 sheet frames and 60 water frames at 30 fps.
-At the measured rates that is about 55–92 minutes of serial GPU work. Allow roughly 7–17
-minutes for 20–30 regenerated endpoint plates, using the measured 21–34 s range as a proxy
-for plate preparation. The current plan therefore budgets about **1 h 05 min to 1 h 50 min**
-for GPU rendering, plus CPU assembly and review. Profile a few water levels after gate 5
-approval to narrow the range.
+The draft samples each calculated path at 50% size and six Cycles samples. The final samples
+each moving path at 60 levels or solved states, with full-size Blender renders at 24 samples.
+The full-size rest frames come from the cards. `motion_assets.py` and `motion_navigation.py`
+resume by completed image and shot, respectively. See [the build commands](../../tools/film/README.md).

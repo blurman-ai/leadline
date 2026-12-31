@@ -41,8 +41,8 @@ the export (#315), untouched.
 The four-point sheet: depths of 26 and 131 ft (8 and 40 m) at the corners of a square of 1 km. The engine solves it with
 24 cells to the spacing of the soundings instead of 6, because with 23 nodes the rim and the threads show corners. The
 middle of the fold lies at 8.0 m on the triangles and at 23.7 m on the sheet (6 cells: 22.2 m; 48 cells: 24.0 m).
-`move=0.5` on the command line of `elastic.py` draws the right model half way: heights go in a straight line from the
-first state to the second.
+`elastic.py sequence=…` reads independently solved meshes and checks the four corner depths
+against the approved fixture before drawing each state.
 
 The animatic: `voice.py gates/259_film/NAVIGATION_SCREENPLAY.md data/film259_style/animatic/voice 1.0` (Python 3.12, `kokoro`,
 `torch==2.11.0` for CPU; torch 2.16 breaks `curated_transformers`), then `animatic.py`. `VOICE_SHOTS="f0 k1"` voices only those shots.
@@ -52,3 +52,29 @@ shows the computed isobaths on the same plane and camera as the original chart. 
 oblique shares the no-go and confidence camera. Run `card.py --plates` to make the
 24-frame sheet and the untitled transition plates. `voice.py` renders the product
 name with the metal pronunciation of “lead” while the screenplay keeps its spelling.
+
+### Motion edit
+
+Use the completed animatic work directory with its `titled` cards and plates, `bridges`,
+`timeline.json` and `narration.wav`. The three calculated shots share the accepted run
+inputs in `data/film259_style/`. The sheet exporter links the film run's
+`build/film259/libleadline_product.a`. Start with a fresh output directory under
+`/tmp/claude-1000/`.
+
+```sh
+animatic=data/film259_style/animatic
+motion=$(mktemp -d /tmp/claude-1000/leadline-motion.XXXXXX)
+for shot in wat el f5; do
+  nice -n 12 uv run -q --no-project --with numpy --with pillow \
+    python tools/film/motion_assets.py "$motion" draft "$shot" || exit
+done
+nice -n 12 uv run -q --no-project --with numpy --with pillow \
+  python tools/film/motion_navigation.py "$animatic" "$motion" draft "$motion/draft.mp4"
+```
+
+Review the draft strips before rendering. Repeat with `final` and `$motion/film_navigation.mp4`
+for the master. The Blender processes use the shared `v317/gpu.lock` and four threads.
+Each finished image and video part is saved atomically. `--ready` encodes any shots
+with their inputs on disk, and `--only wat`, for example, encodes one shot. Delete a
+part to rebuild it after a cue or card change. After reviewing the assembled video,
+remove the transient PNGs.
