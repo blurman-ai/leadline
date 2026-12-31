@@ -24,7 +24,7 @@ constexpr Command kProductCommands[] = {
      "[--water-level 0.0] [--tide <curve> --chart-datum <name>]",
      cmdRoute},
     {"export",
-     "export <chart> <out_prefix> [interval] [maxDepth] [--format all|geojson|fgb|glb|s101] [--surface <name>]",
+     "export <chart> <out_prefix> [interval] [maxDepth] [--format all|geojson|fgb|glb|s101|s57] [--surface <name>]",
      cmdExport},
     {"report", "report <outdir> <chart> [chart...] [--truth <chart.grid>] [interval] [maxDepth] [--timings]",
      cmdReport},
