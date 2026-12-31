@@ -34,4 +34,21 @@ compares them by place. All 1023 pass.
 Better on two charts, level on the other two. A limit of a whole cell instead of a third gave fewer turns on US5SC1LO (1510) and
 US5AK1NB (277), but put finer cells where there is room, so it was not taken.
 
-**Not run.** The hold-out gate #161 (`crossband_bench`); by rule J5 it does not decide here.
+**Hold-out gate #161**, run on 2026-12-31 with #316: 12 frozen pairs, master with the sources of this ticket taken back against master
+(`backlog/claude/316/holdout/314_against_before.md`). Level: shape 1.0009 (interval 0.9963 to 1.0052, 4 charts better, 3 worse, worst 1.0087), way
+back 1.0018, depth 0.9983 (worst pair 1.0084). The rebuilt isobath turns less on all 7 charts.
+
+| coarse chart | hidden isobath, m | rebuilt to true, m | true to rebuilt, m |
+|---|---:|---:|---:|
+| NO3B1208 | 100 | 55.4 -> 55.9 | 145.6 -> 145.5 |
+| JP44MONC | 5 | 112.3 -> 112.1 | 91.1 -> 90.8 |
+| JP34NC8G | 20 | 355.2 -> 357.3 | 376.7 -> 383.4 |
+| GR3CFQQK | 10 | 146.8 -> 146.4 | 76.3 -> 75.6 |
+| GR4APP12 | 100 | 100.3 -> 100.9 | 109.9 -> 110.7 |
+| AU439145 | 5 | 159.8 -> 158.2 | 107.3 -> 107.3 |
+| US3EC08M | 9 | 198.5 -> 198.4 | 299.9 -> 300.0 |
+
+The one larger number, JP34NC8G on the way back, is one place: the bed around (31700, 24100) is flat within a few centimetres of 20 m, the level of the
+hidden isobath. The finer cells moved it by 3 cm (19.97 -> 20.00 m), so a rebuilt ring of 430 by 270 m is gone, and the true line beside it is now some
+1000 m from the next rebuilt one. Four squares of 2 km hold 5.4 of the 6.5 m. A level through a flat bed, not a worse bed.
+On GR4APP12 the 0.8 m are spread over the chart, no place has more than 0.13 m of them.

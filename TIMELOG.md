@@ -1268,3 +1268,11 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - The independent readback covered 197,451 noncollapsed edges, with depths
   and WGS84 coordinates equal at the transport precision. The S-158 report
   identified the requirements that apply to a full navigation chart.
+
+## 2027-01-01 — #316 the headland rule reads a shape, hold-out of #314 and #316
+- Time: about 5 hours, most of it the hold-out on a busy machine
+- Iterations: one reading of the bend, one gate of five variants, one repeat on the newer master
+- What was done: the rule now measures the turn of an isobath one strip width along the line. The gate of #161 was run for it and, late, for #314.
+- Where we got stuck / what was unexpected: every solve starts eight threads, so eight cells at once stood in each other's way; held to two cores
+  each they ran several times faster. #314 is level; the two charts that look worse since #280 were so before it (#321).
+- Main takeaway in plain words: the rule helps a little, and it helps more when it looks at the headland and not at a corner.

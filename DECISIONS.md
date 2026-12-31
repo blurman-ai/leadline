@@ -3,6 +3,44 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2027-01-01 — The headland rule reads the bend over the width of the strip; hold-out of #314 (#316)
+
+**Decision.** In the product by default. The headland rule P3 (`planCurvGain`, still -0.5) reads the turn of an isobath between the places one strip
+width away along the line on either side, not between the two chart sides at the vertex (`line_bend.*`). The width is the median way from the
+line to the next chart object, by length of line. No number is new. Charted points do not move. The mesh change of #314 stays.
+
+**Why.** The turn at one vertex gets smaller the finer a line is digitised, and more so since the mesh puts vertices of its own on charted lines
+(#301), where the turn is nothing. The same headland got a weaker rule on a better chart.
+
+**Hold-out gate (#161).** 12 frozen pairs, 7 coarse charts, `backlog/claude/316/holdout/`. Mean distance of the rebuilt hidden isobath to the
+true one, and back; below 1 is better. Depth is the RMSE at the soundings of the detailed charts, ten pairs.
+
+| change | shape, 95 % interval | charts better / worse | worst chart | way back | depth, worst pair |
+|---|---|---|---|---|---|
+| #314, finer cells at tight gaps | 1.0009 (0.9963 to 1.0052) | 4 / 3 | 1.0087 | 1.0018 | 0.9983, 1.0084 |
+| P3 read wide against P3 as it was | 0.9976 (0.9942 to 1.0002) | 5 / 2 | 1.0021 | 0.9962 | 0.9985, 1.0010 |
+| no P3 against P3 as it was | 1.0012 (0.9984 to 1.0050) | 3 / 4 | 1.0112 | 1.0030 | 1.0012, 1.0059 |
+| P3 read wide against no P3 | 0.9964 (0.9894 to 1.0016) | 5 / 2 | 1.0066 | 0.9932 | 0.9974, 1.0020 |
+
+By the strict rule (upper end of the interval below 1) none is MET. P3 read wide misses it by 0.0002, with no chart worse by more than 0.7 % and
+no depth cell over the tripwire. It is taken because it is not worse and gains on both ways and in depth; on the way back it beats no rule on all
+7 charts. The gain is small, and two thirds of it is GR4APP12 (100.9 -> 99.8 m). One reading was tried, the one of the ticket; nothing was chosen by the gate.
+
+**#314 is level.** Its worst way back, JP34NC8G (+1.8 %), is one place: the bed around (31700, 24100) is flat within a few centimetres of 20 m, the level of the
+hidden isobath. The finer cells moved it by 3 cm (19.97 -> 20.00 m), so a rebuilt ring of 430 by 270 m is gone, and the true line beside it is now some
+1000 m from the next rebuilt one. Four squares of 2 km hold 5.4 of the 6.5 m. A level through a flat bed, not a worse bed.
+The turns of the rebuilt isobath fall on all 7 charts (1.7 % in the mean).
+
+**Against the plain TIN** all variants are NOT MET, the state before #314 too (0.923, interval to 1.016, GR3CFQQK at +12 %); #280 had 0.918 and MET.
+By rule J1 that is no bar, but the loss since #280 is real on GR3CFQQK (127.8 -> 146.8 m) and AU439145 (149.1 -> 159.8 m): #321.
+
+**On the master of today** (with #317, which bends the faces and moves no vertex): GR4APP12 100.927 -> 99.787 m and back 110.699 -> 109.605 m, the same to the last digit as before it, depth RMSE 7.357 -> 7.287 m; JP34NC8G 357.320 -> 357.136 m.
+
+**Go back if** a survey or a detailed chart shows that beds off headlands get worse with it.
+
+**Public source.** The turn of a coast over a window along the line: Swirad & Rees (2015), as in #119. The rule itself is as in #159. The width of the strip as
+the window is our own choice.
+
 ## 2026-12-31 — The bed bends at a charted isobath and does not break (#317)
 
 **Decision.** In the product by default. (1) A vertex of a charted isobath with water on both sides has one slope across the line, not one for
