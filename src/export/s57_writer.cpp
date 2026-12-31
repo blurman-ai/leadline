@@ -228,5 +228,47 @@ std::vector<Point> boundary(const std::vector<EncContour> &contours)
   return {low, {low.x, high.y}, high, {high.x, low.y}, low};
 }
 
+void writeNodes(Cell &cell, Nodes &nodes)
+{
+  std::size_t id = 0;
+  for (auto &[xy, nodeId] : nodes)
+  {
+    nodeId = ++id;
+    node(cell, {xy.first, xy.second}, id);
+  }
+}
+
+void writeFeatures(Cell &cell, const std::vector<Stretch> &lines)
+{
+  feature(cell, 1, kCoverage, attr(18, "1") + attr(102, kAdvisory), 1);
+  feature(cell, 2, kQuality,
+          attr(72, "6") + attr(102, "Model confidence only. Hydrographic survey quality unassessed."), 1);
+  feature(cell, 3, kMarks, attr(109, "") + attr(102, "Buoyage unknown in this overlay. Refer to the source chart."), 1);
+  for (std::size_t i = 0; i < lines.size(); ++i)
+    feature(cell, i + kMetaCount + 1, kDepthContour,
+            attr(174, depthValue(lines[i].depth)) + attr(102, information(lines[i])), i + 2);
+}
 } // namespace
+
+std::string encode(const std::vector<EncContour> &contours, std::string_view filename)
+{
+  if (contours.empty())
+    throw std::invalid_argument("S-57 export: no contours");
+  const auto lines = split(contours);
+  const auto box = boundary(contours);
+  Nodes nodes{{key(box.front()), 0}};
+  for (const auto &line : lines)
+  {
+    nodes.try_emplace(key(*line.curve.first), 0);
+    nodes.try_emplace(key(*line.curve.last), 0);
+  }
+  Cell cell;
+  metadata(cell, filename, nodes.size(), lines.size() + 1);
+  writeNodes(cell, nodes);
+  edge(cell, {box.begin(), box.end() - 1}, nodes, 1, false);
+  for (std::size_t i = 0; i < lines.size(); ++i)
+    edge(cell, lines[i].curve, nodes, i + 2, true);
+  writeFeatures(cell, lines);
+  return std::move(cell.bytes);
+}
 } // namespace leadline::s57
