@@ -48,6 +48,7 @@ struct PlaceConfidence
 {
   double value = 0.0;
   EvidenceClass evidence = EvidenceClass::Assumed;
+  double support = 0.0; // see ConfidenceField::support
 };
 
 // The whole surface, index-aligned with its vertices and triangles. A face has the value of its centroid. A vertex has
@@ -106,6 +107,11 @@ public:
   {
     return at(tin, face, qGrid, depth).value;
   }
+
+  // How near the charted data are, from 1 on them down to 0: a Gaussian of the distance to the nearest charted sounding
+  // or isobath of the same water, on the one scale of the chart. It has no classes and so no step where one class ends
+  // and the next begins; it is what a map of confidence is coloured by (#315). The coast is no charted depth.
+  [[nodiscard]] double support(double nearestM) const;
 
   // Land is where the centroid of a face lies in `land`. landFaceMask is too wide here: it also takes every water face
   // that touches the shore, and narrow bays consist of nothing else.

@@ -3,6 +3,19 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-31 — A confidence number without classes for continuous maps (#315)
+
+**Decision (author: no sharp border between the zones).** The export carries `_SUPPORT = exp(-(d / W)^2)` beside the classed number of #257: d the
+distance to the nearest charted sounding or isobath of the same water, W the reference width of the chart. A continuous map is coloured by it.
+
+**Reason.** The number of #257 has a third of the scale for each class and so jumps at every border; averaging the picture only hid that. The classes
+stay: they say what a depth rests on, and no route or depth depends on the new number.
+
+**Public source.** Amante & Eakins (2016): uncertainty of interpolated bathymetry grows with the distance to the nearest depth. The Gaussian is the one
+already used for "how far the data hold" in #171.
+
+**Rollback condition.** If hidden soundings show no larger error at low support than at high support, call it distance and not confidence.
+
 ## 2026-12-30 — #264 closes; isobaths at real quays go to #311
 
 **Decision (author).** #264 is closed with six of its seven acceptance boxes met and its work integrated into `master`.

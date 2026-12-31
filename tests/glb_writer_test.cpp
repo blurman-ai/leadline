@@ -92,6 +92,7 @@ GlbMesh tinMesh()
   }
   mesh.depth = {12.5, 15.25, 18.75, 10.5};
   mesh.confidence = {1.0, 0.75, 0.5, 0.25};
+  mesh.support = {1.0, 0.6, 0.3, 0.0};
   mesh.provenance = {GlbProvenance::Original, GlbProvenance::Original, GlbProvenance::Inserted,
                      GlbProvenance::Restored};
   mesh.evidence = {EvidenceClass::Measured, EvidenceClass::Bounded, EvidenceClass::Assumed, EvidenceClass::Land};
@@ -127,7 +128,7 @@ LL_TEST(glb_roundtrip_equals_tin)
   const ParsedGlb glb = parseGlb(bytes);
   const JsonValue root = leadline::params::parseJson(glb.json);
   const JsonValue &attrs = member(member(member(root, "meshes").array[0], "primitives").array[0], "attributes");
-  for (const char *key : {"POSITION", "_DEPTH", "_CONFIDENCE", "_PROVENANCE", "_EVIDENCE"})
+  for (const char *key : {"POSITION", "_DEPTH", "_CONFIDENCE", "_PROVENANCE", "_EVIDENCE", "_SUPPORT"})
   {
     CHECK(attrs.object.count(key) == 1);
   }
@@ -147,6 +148,9 @@ LL_TEST(glb_roundtrip_equals_tin)
     CHECK(near(readF32(glb.bin, confAt + i * 4), mesh.confidence[i]));
     CHECK(static_cast<unsigned char>(glb.bin[provAt + i]) == static_cast<unsigned char>(mesh.provenance[i]));
   }
+  const std::size_t supportAt = accessorOffset(root, static_cast<std::size_t>(member(attrs, "_SUPPORT").number));
+  for (std::size_t i = 0; i < mesh.xy.size(); ++i)
+    CHECK(near(readF32(glb.bin, supportAt + i * 4), mesh.support[i]));
   const std::size_t indicesAt = accessorOffset(root, 4);
   for (std::size_t i = 0; i < mesh.triangles.size(); ++i)
   {

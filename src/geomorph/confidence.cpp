@@ -194,7 +194,7 @@ double zoneOfConfidenceB(double depth) { return 1.0 + 0.02 * std::abs(depth); }
 
 PlaceConfidence least(const PlaceConfidence &a, const PlaceConfidence &b)
 {
-  return {std::min(a.value, b.value), std::min(a.evidence, b.evidence)};
+  return {std::min(a.value, b.value), std::min(a.evidence, b.evidence), std::max(a.support, b.support)};
 }
 
 // The greatest spacing of registered depths that a survey may have, 3 depths or 25 m (IHO S-44 Ed. 6.1.0, 3.5.2; Ed. 5,
@@ -246,6 +246,11 @@ double ConfidenceField::hold(const DepthEvidence &e, double nearestM, std::array
   return std::max(lines, atSounding ? sounding : 0.0);
 }
 
+double ConfidenceField::support(double nearestM) const
+{
+  return std::isfinite(nearestM) ? gaussian(nearestM, referenceWidthM_) : 0.0;
+}
+
 PlaceConfidence ConfidenceField::between(EvidenceClass evidence, double nearestM, int chartFace) const
 {
   const double gap = chartFace < 0 ? 0.0 : triangles_.gapM(chartFace);
@@ -253,7 +258,7 @@ PlaceConfidence ConfidenceField::between(EvidenceClass evidence, double nearestM
   const bool bounded = evidence == EvidenceClass::Bounded;
   const double bottom = bounded ? kLeastBounded : kLeast;
   const double top = bounded ? kMostBounded : kMostAssumed;
-  return {bottom + closeness * (top - bottom), evidence};
+  return {bottom + closeness * (top - bottom), evidence, support(nearestM)};
 }
 
 namespace
@@ -291,7 +296,7 @@ PlaceConfidence ConfidenceField::at(const TinField &tin, int face, std::array<do
   const double here = std::min(hold(e, nearest, inside, cursor) / (1.0 + miss * miss), spacing / (spacing + nearest));
   if (here >= kSureConfidence)
   {
-    return {here, EvidenceClass::Measured};
+    return {here, EvidenceClass::Measured, support(nearest)};
   }
   // A surface more than a whole step off the chart's own depth is outside the two isobaths (#208).
   const bool betweenLines =
@@ -388,7 +393,7 @@ ConfidenceLayer gather(const TinField &tin, const std::vector<std::array<PlaceCo
                        const PlaceConfidence &land)
 {
   ConfidenceLayer out;
-  out.vertices.assign(tin.ct.mesh.vertices.size(), {1.0, EvidenceClass::Land});
+  out.vertices.assign(tin.ct.mesh.vertices.size(), {1.0, EvidenceClass::Land, 0.0});
   for (std::size_t f = 0; f < ofFace.size(); ++f)
   {
     out.faces.push_back(ofFace[f][3]);

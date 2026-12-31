@@ -129,6 +129,7 @@ void setGlbConfidence(GlbMesh &mesh, const ConfidenceLayer &layer)
   for (const PlaceConfidence &v : layer.vertices)
   {
     mesh.confidence.push_back(v.value);
+    mesh.support.push_back(v.support);
     mesh.evidence.push_back(v.evidence);
   }
   for (const PlaceConfidence &f : layer.faces)

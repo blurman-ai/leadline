@@ -499,6 +499,31 @@ LL_TEST(confidence_beside_a_line_on_a_steep_slope_is_not_sure)
   CHECK(beside(400) == EvidenceClass::Measured);
 }
 
+// #315: the classes jump by a third of the scale where one ends; the support has no step anywhere and is 1 on the data,
+// on a steep slope too, where the class of the same place is not "measured".
+LL_TEST(confidence_support_is_one_on_charted_data_and_has_no_step)
+{
+  SparseChart chart = frame();
+  for (int i = 0; i < 4; ++i)
+    chart.contours.push_back(isobath(20.0 + 10.0 * i, dense({at(0, 60.0 * i), at(3000, 60.0 * i)}, 25)));
+  chart.contours.push_back(isobath(60.0, dense({at(0, 900), at(3000, 900)}, 25)));
+  const Built built(chart);
+  CHECK(std::abs(built.at(at(1500, 60)).support - 1.0) < 1e-9);
+  CHECK(built.at(at(1500, 60)).evidence != EvidenceClass::Measured);
+  double before = 1.0;
+  double greatestStep = 0.0;
+  double least = 1.0;
+  for (double y = 62.0; y < 900.0; y += 2.0)
+  {
+    const double s = built.at(at(1500, y)).support;
+    greatestStep = std::max(greatestStep, std::abs(s - before));
+    least = std::min(least, s);
+    before = s;
+  }
+  CHECK(greatestStep < 0.08);
+  CHECK(least < 0.2);
+}
+
 // #267 moves the surface where the chart says nothing: the place is assumed, a charted depth stays what it is.
 LL_TEST(confidence_ground_taken_out_of_an_uncharted_extremum_is_assumed)
 {
