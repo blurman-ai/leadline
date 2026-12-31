@@ -35,7 +35,7 @@ import {
 | `tokens.color.s52Day` | advisory day-mode four-shade bands plus intertidal |
 | `tokens.typography` | sans UI type, serif sounding numerals, monospace/tabular numerals in panels, font sizes and weights |
 | `tokens.relief` | six illumination azimuths, weights, altitude, ambient term, and relief strength |
-| `tokens.confidence` | low-confidence threshold, screen-space hatch spacing, maximum hatch opacity |
+| `tokens.confidence` | colour ramp of the confidence map, low-confidence threshold, screen-space hatch spacing, maximum hatch opacity |
 | `tokens.s52` | default draft, under-keel clearance, shallow/deep contour defaults, contour line widths |
 
 `npm run build` in `web/tokens` regenerates `styles/tokens.css` from `src/tokens.js`. A unit test fails if the generated file on disk drifts from the tokens.
@@ -68,15 +68,19 @@ The contract attribute is uppercase `_CONFIDENCE`, one scalar per surface vertex
 
 ## Confidence map (green to red)
 
-`confidenceColor01(confidence, evidence)` colours a face by confidence instead of depth (#257): the class sets the hue, the number the lightness inside it. Without a class the third of the number decides. Each evidence class has a third of the scale: red below `tokens.confidence.amberFrom` (1/3), amber below `greenFrom` (2/3), green from there.
-The ramp jumps at both limits, so no colour looks like that of another class, and its luminance grows with confidence, so the map also reads without hue. Faces below `lowThreshold`, the assumed ones, are
-hatched. Land is drawn in the land colour and is never on the scale.
+The map is coloured by `_SUPPORT` (#315), which falls evenly from 1 on a charted depth to 0 far from any, and has no classes. `supportColor01(support)` gives
+the colour, one ramp (`tokens.confidence.supportRamp`) without a step; its luminance grows with the support, so the map also reads without hue. `supportColorGlsl()`
+is the same ramp for a shader. No border between zones may show: the author's rule is that there is none.
 
-- Colour a face by `_FACE_CONFIDENCE`, never by the mean of its corners: a corner can sit on a sounding while the face is a guess.
-- `_EVIDENCE` / `_FACE_EVIDENCE` give the class: 0 assumed, 1 bounded, 2 measured, 3 land.
+- Interpolate the support between the vertices and make the colour from it at the pixel. Never colour a face as a whole, and never interpolate colours: between two
+  vertices the ramp is not a straight line, and the colour would leave the legend.
+- Cut the surface at `_SUPPORT_MIDPOINTS` first ([CONFIDENCE_FORMATS.md](CONFIDENCE_FORMATS.md)). The transparency of the depth view and the halo of the section use the same values.
+- The class (`_FACE_EVIDENCE`: 0 assumed, 1 bounded, 2 measured, 3 land) decides what is hatched and what the tooltip says. Assumed faces are hatched, in the shader and at one distance on the screen: lines drawn in each
+  triangle merge into a dark patch on a fine mesh, and the patch ends like a border. Land is drawn in the land
+  colour and is never on the scale.
 - `synthetic/assumed` holds the isobaths whose course is assumed; they are drawn dashed.
-- The legend says what the colour means: green "charted data right here", amber "limited from both sides by charted data", red "assumed". No metres and no promise of accuracy: green and amber did not differ in
-  error relative to the contour interval.
+- The legend is one bar from "far from charted depths" to "on a charted depth". No metres and no promise of accuracy.
+- A run without `_SUPPORT` shows depth colours and the legend says why.
 
 ## S-52-like advisory mode
 

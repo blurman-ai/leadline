@@ -1183,3 +1183,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   side of every charted line; now it has one. The frame moved to a line where the trough is a trough, and every charted point it meets is marked.
 - Where we got stuck / what was unexpected: the smoothest variant brought the false trough back. An old test had passed by luck at the end of a line.
 - Main takeaway in plain words: a mark left out for neatness hid the cause.
+
+## 2026-12-31 — #315 the web client colours without steps
+- Time: ~1.5 hours
+- Iterations: three versions of the midpoints
+- What was done: support in the scene JSON, colour at the pixel in the client, one legend bar, midpoints between far vertices.
+- Where we got stuck / what was unexpected: halving the edge that is off never ended on a flat triangle whose longest edge happened to fit; halving the longest edge does end.
+- Main takeaway in plain words: values at the vertices are not enough when every vertex is a charted depth. Look at the picture at full size: the last border was in the hatching.

@@ -51,6 +51,10 @@ stay: they say what a depth rests on, and no route or depth depends on the new n
 **Public source.** Amante & Eakins (2016): uncertainty of interpolated bathymetry grows with the distance to the nearest depth. The Gaussian is the one
 already used for "how far the data hold" in #171.
 
+**Between the vertices.** The scenes for the web client add midpoints of edges where the straight line between two vertices is off by more than 0.05. The longest
+edge of a triangle is halved, which ends for any triangle: Rivara (1984), *Algorithms for refining triangular grids suitable for adaptive and multigrid techniques*,
+Int. J. Numer. Methods Eng. 20, 745–756. Only the colour uses them; the surface and its depths stay as they are.
+
 **Rollback condition.** If hidden soundings show no larger error at low support than at high support, call it distance and not confidence.
 
 ## 2026-12-30 — #264 closes; isobaths at real quays go to #311
