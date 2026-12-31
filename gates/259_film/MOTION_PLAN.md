@@ -2,8 +2,8 @@
 
 Gate 6 plan for the reordered [screenplay](NAVIGATION_SCREENPLAY.md). The narration fixes the order and the timing. The [motion cue sheet](MOTION_CUES.md) gives the measured
 words, drawing times and final shot lengths. Gold chart data, fixed comparison cameras and
-recorded tracks carry the story. Each approved card is the last state of its shot and holds for
-at least 0.7 s.
+recorded tracks carry the story. Each finished composition holds for at least 0.7 s. The track and labels use the same raster
+during the reveal and the hold. See the [endpoint measurements](MOTION_MATCH.md).
 
 ## Render measurements
 
@@ -46,24 +46,25 @@ single-frame benchmarks. Only the four-point sheet needs new Blender motion in t
 | 04 `f2a` | Chart colours → depth band in red → cruise ship draws its recorded track across the strait. | `shot.py` Favorite Channel and `navigation_takes.py` with AIS |
 | 05 `f2b` | Same chart band and track → charted soundings and values along it → bed wiped along the strait. | Same Favorite Channel camera and `navigation_takes.py` |
 | 06 `el` | Flat joins on both panels → the right-hand vertices ease toward their solved heights; the same chart corners stay pinned. | `elastic.py move`, approved four-point fixture, `navigation_plates.py` |
-| 07 `p1` | Water, shore and gold points → white bed from shore → unsupported red trough and its fill. | `section.py`, `navigation_sections.py`, same Lituya rule pair |
+| 07 `p1` | Gold depths → shore and shelf to the 60 ft chart crossing → the continuing white bed → unsupported red trough and its fill. | `section.py`, `navigation_sections.py`, same Lituya rule pair |
 | 08 `l6` | Red pit between gold marks → white closes the pit between the same marks. | Same section pipeline and the no-pit pair |
 | 09 `p2` | Straight red joins → steep white bed at the shore → white profile levels offshore. | Same section pipeline and the shore-slope pair |
 | 10 `head` | Relief → headland transect and steep inset curve → bay transect and gentler inset curve. | `shot.py` SHORE and `notes.py`, same measured sections |
 | 11 `p8` | Both halves show the rule-off loop → the right half dissolves to the solved contour with the rule. | `shot.py` rule-off and rule-on plates; `navigation_takes.py` |
 | 12 `bay` | Bay relief → contours → deep axis from end to end → Bank and Pit labels. | `shot.py` BAY; the axis is projected from the Lituya TIN |
 | 13 `wat` | Datum surface → plane drops 120 ft along true cuts of the TIN → hold the new shoreline. | Preserved `shot.py water-sequence` and `notes.py` take |
-| 14 `f3a` | Flat bed → channel contours → three TIN joins drawn across the channel. | `shot.py` naive Louisiana TIN; `navigation_takes.py` |
+| 14 `f3a` | Flat bed → channel contours → bright bank-to-bank TIN joins across the flat reach, held until the next wipe. | `shot.py` naive Louisiana TIN; `navigation_takes.py` |
 | 15 `f3b` | Flat bed → continuous bed wiped along the channel on the same camera. | `shot.py` rebuilt Louisiana TIN; `navigation_takes.py` |
-| 16 `cut` | Mark the true section on the plan → red bed and gold 12 ft marks → white bed and the 7 ft ruler. | Projected section trace; `section.py` and `navigation_sections.py` |
-| 17 `met` | Section → fifteen published methods and sources in order. | Preserved `methods.py` take |
+| 16 `cut` | Mark the true section on the plan → red bed and gold 12 ft marks → white bed → vertical ruler → 7 ft label, both held. | Projected section trace; `section.py` and `navigation_sections.py` |
+| 17 `met` | Section → fifteen published methods and sources in order. | Same fifteen `methods.py` cards revealed from the section hold |
 | 18 `f1` | Bend closed on its oblique camera → tide and 18/30 ft chart boundaries → white contours → red retreats and blue opens through the bend. | `shot.py` OBLIQUE plates; computed contours from the v317 Cooper export |
 | 19 `f4` | Bend depth view → support colours → chart marks and confidence scale. | `shot.py` continuous support plate and `card.py` layers |
 | 20 `f5b` | Chart → crosses on the checked shallows in order → each hand-drawn hop between deeper soundings. | `shot.py` BEND, source sounding positions and `port.py` |
 | 21 `f5` | Same two bows at datum → tide and both bows rise → mark the chart-side contact and then the right-hand clearance. | `port.py` true bow scale and measured bed, `navigation_takes.py` |
-| 22 `f6` | Chart breaks above, closed strip below → rebuilt go area connects below → same AIS ship draws the track through both breaks. | `shot.py` two PAIR plates and `port.py` AIS |
-| 23 `get` | Four identical bare charts → each chart wipes to one layer with its caption as named. | `card.py` same-bend product views and `navigation_takes.py` |
-| 24 `cr` | Hold the source card. | Preserved `card.py` take |
+| 22 `f6` | Chart breaks above, closed strip below → rebuilt go area connects below → same AIS ship draws the track through both breaks. The common tide sits above both panels. | `shot.py` two PAIR plates and `port.py` AIS |
+| 23 `open` | NOAA chart alone → open native S-57 cell → switch off → restore after the sentence. The OpenCPN camera and controls hold. | OpenCPN 5.12.4, matching NOAA and master-exported cell captures; `card.py` |
+| 24 `get` | Four identical bare charts → each chart wipes to one layer with its caption as named. | `card.py` same-bend product views and `navigation_takes.py` |
+| 25 `cr` | Hold the source card. | Preserved `card.py` take |
 
 ## Transitions
 
@@ -72,7 +73,7 @@ on the locked DROP camera. The water starts down when the voice names the moveme
 
 | From → to | Edit / seconds | What carries through |
 |---|---|---|
-| 01 → 02 | Push into the bend, then blend to its plan / 1.07 | The Cooper River bend becomes the marked place where the first question is tested. |
+| 01 → 02 | Push into the bend, then blend to its plan / 1.07 | The opening title stays through the push. The bend and its title appear together. |
 | 02 → 03 | Locked wipe from the right / 1.25 | The bend and the charted marks stay fixed as the computed contours enter the right half. |
 | 03 → 04 | Cut / 0 | The added contours raise the question of why depth between charted lines matters. The wide Alaska band provides the case. |
 | 04 → 05 | Locked cut, then longitudinal wipe in 05 | The island, soundings and recorded cruise ship track stay fixed in the chart. The red gives way to the rebuilt depths. |
@@ -87,14 +88,15 @@ on the locked DROP camera. The water starts down when the voice names the moveme
 | 13 → 14 | Cut / 0 | The line that describes one depth leads to where a channel loses depth between charted marks. |
 | 14 → 15 | Locked cut, then longitudinal wipe in 15 | Both banks, the charted marks and the same Louisiana camera locate the change in the middle. |
 | 15 → 16 | Reveal the trace, then cut to section / 0.80 | The trace uses easting 3600 m, northings 4500–5350 m, from the actual section command and projected onto that TIN. |
-| 16 → 17 | Dissolve / 1.07 | The channel bed and red/white comparisons reappear among the published methods. |
+| 16 → 17 | Cut at the first tile | The channel bed and its measurement hold until the published methods enter together with their title. |
 | 17 → 18 | Cut / 0 | The methods return to the bend ring from frame 02. |
 | 18 → 19 | Locked dissolve / 1.07 within 19 | The ring, chart points and contour geometry stay while the question changes from depth to support. |
 | 19 → 20 | Cut / 0 | The nearby charted depths become the points an officer checks individually at the same bend. |
 | 20 → 21 | Cut / 0 | The hand check’s tide-adjusted depth test becomes visible as clearance under one hull. |
 | 21 → 22 | Cut / 0 | The chart/rebuilt split and one tide carry into the opening river reach and the two chart breaks. The close uses two strips of the PAIR camera. |
-| 22 → 23 | Cut / 0 | The tide and ship clearance lead into the four views of the same bend. |
-| 23 → 24 | Cut / 0 | The four outputs lead to the charts, tide, tracks and literature that support them. |
+| 22 → 23 | Cut / 0 | The same Cooper River bend moves from the departure comparison into a real chart program. |
+| 23 → 24 | Cut / 0 | The layer returns in OpenCPN, then the same bend shows its four outputs. |
+| 24 → 25 | Cut / 0 | The four outputs lead to the charts, tide, tracks and literature that support them. |
 
 ## Calculated states and resumption
 

@@ -133,6 +133,20 @@ gap between visible changes during speech was 3.50 s outside the specified excep
 All 30 navigation requirements passed. See the [motion measurements](MOTION_CUES.md)
 for the words, drawings and holds. The revised film awaits the author's gate 6 review.
 
+### Gate 6 — review cut with OpenCPN
+
+The departure and cruise tracks retain the same cream stroke throughout the draw.
+Titles change with their pictures. The new OpenCPN shot shows the 3 ft S-57 layer
+over the NOAA chart, then switches it off and back on at the same camera.
+
+The 3:43 film has 25 shots and 24 transitions. The half-size drafts and the
+finished cut were reviewed on strips at four frames per second. The endpoint
+comparison found zero changed pixels in the completed drawing layers before
+encoding. The narration was checked with a local recogniser. Its longest pause
+was 1.486 s and its true peak was −2.8 dBTP. All 31 navigation requirements passed.
+See the [motion cues](MOTION_CUES.md) and [endpoint measurements](MOTION_MATCH.md).
+The film awaits the author's gate 6 review.
+
 ## What exists from before the gates
 
 Renders and scripts in `data/film259_*` and the stills in `gates/259_navigation_cut/` are material. The cut of

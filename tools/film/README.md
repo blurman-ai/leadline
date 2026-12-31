@@ -50,7 +50,7 @@ The animatic: `voice.py gates/259_film/NAVIGATION_SCREENPLAY.md data/film259_sty
 For the product cards, run `storyboard.sh product` from the render directory. The plan
 shows the computed isobaths on the same plane and camera as the original chart. The
 oblique shares the no-go and confidence camera. Run `card.py --plates` to make the
-24-frame sheet and the untitled transition plates. `voice.py` renders the product
+25-frame sheet and the untitled transition plates. `voice.py` renders the product
 name with the metal pronunciation of “lead” while the screenplay keeps its spelling.
 
 ### Motion edit
@@ -62,28 +62,57 @@ this revision. If a surface or the fixture library needs rebuilding, archive tha
 revision into the render scratch directory and build there. Pass its source and
 build directories to `motion_assets.py --engine-source … --engine-build …`.
 
-Use the completed animatic work directory with its cards, untitled plates,
-bridges, timeline and narration. The layer plates read the same v317 run inputs.
-The sheet uses the approved four-point fixture and interpolates its vertex heights
-with the `move` parameter. The cuts for the water drop and the methods sequence
-use the retained takes from the previous edit, along with the sources card.
+Copy the completed animatic work directory with its cards, untitled plates,
+bridges, timeline and narration into a render scratch directory. The layer plates read the same v317 run inputs.
+The sheet uses the approved four-point fixture and interpolates its vertex heights with
+`move`. The water drop is retained as encoded video. Each port and strait track uses a
+single cream raster, revealed along the AIS positions. The directional white symbol
+is a separate overlay.
+
+For the viewer shot, the native Inland S-57 cell comes from the **master** engine at
+`233e5d0ed5efa7c3a5fe0dbd4960c5e4d177f481`. The other shots use v317.
+NOAA US5SC1LO, through update 003, is the chart used in both captures. Run
+`tools/enc_to_chart.py` on its original base file with those updates beside it, then
+`leadline export US5SC1LO.chart SC1LO 0.9144 --format s57`. The engine uses the requested
+3 ft interval within the charted brackets. The direct cell is `0TASC1LO.000` and its
+SHA-256 is `912717fedfa82400173b8838b82e7b05b3a02d5ee94f75ddcc3e6775a334f0e5`.
+
+OpenCPN 5.12.4 shows both states at 32.972° N, 79.925° W, 0.48 pixels per
+projected metre (1:6,600 in OpenCPN), with quilted ENC and feet enabled.
+Use a 1,920 × 900 display for the full chart window and reserve the upper 180 pixels
+of the film for the editorial title. Use the same ENC category, camera and scale with
+both registered cell sets. The film uses those two [native captures](../../gates/259_film/opencpn/).
+S-101 is also an export format. The viewer shot demonstrates S-57.
+See [the OpenCPN controls](../../gates/320_s57_GALLERY.md) for the viewer setup.
 
 ```sh
-animatic=data/film259_style/animatic
+repo=$(git rev-parse --show-toplevel)
+animatic="$repo/data/film259_style/animatic"
 motion=$(mktemp -d /tmp/claude-1000/leadline-motion.XXXXXX)
-git show c35814aa:gates/259_film/film_navigation.mp4 > "$motion/previous.mp4"
-ffmpeg -nostdin -i "$motion/previous.mp4" -vn -ac 1 -ar 16000 "$motion/voice.wav"
-whisper-cli -ng -t 2 -l en -m /path/to/ggml-small.bin -f "$motion/voice.wav" -ojf -of "$motion/words"
-python3 tools/film/navigation_cues.py "$motion/words.json" "$animatic" "$motion"
-nice -n 12 uv run -q --no-project --with numpy --with pillow \
-  python tools/film/navigation_plates.py "$motion" draft
-nice -n 12 uv run -q --no-project --with numpy --with pillow \
-  python tools/film/navigation_edit.py "$animatic" "$motion" "$motion/previous.mp4" draft
+cp -a "$animatic" "$motion/animatic"
+git show 233e5d0e:gates/259_film/film_navigation.mp4 > "$motion/previous.mp4"
+git show 233e5d0e:gates/259_film/MOTION_CUES.md > "$motion/previous-cues.md"
+cp "$repo/gates/259_film/opencpn/off.png" "$motion/animatic/titled/sb/open-off.png"
+cp "$repo/gates/259_film/opencpn/on.png" "$motion/animatic/titled/sb/open-on.png"
+(cd "$motion/animatic/titled" && uv run -q --no-project --with pillow   python "$repo/tools/film/card.py" --plates)
 ```
 
-Review the half-size strips before repeating the two render commands with `final`.
-Compare the stakes and the edges in the sheet throughout its bend. Check each
-shot in frame strips sampled at 4 fps and 800 px wide. The Blender processes use
-`v317/gpu.lock` and four threads. Completed plates and shot files are saved
-atomically. Remove a shot file before rebuilding it after a cue or layer change.
-The edit is in `$motion/final.mp4`. Remove the transient PNGs after review.
+Generate only `open.wav` with `VOICE_SHOTS=open` and the animatic voice command.
+Use local Whisper with JSON token output on `open.wav` and the original `p1.wav`,
+`f3a.wav` and `cut.wav`. Put the readbacks in `$motion/voice` as `<shot>-asr.json`,
+alongside `open.wav`. Keep the original animatic PCM for the other shots.
+
+```sh
+uv run -q --no-project --with pillow python tools/film/navigation_revision.py   "$motion" "$animatic" "$motion/previous-cues.md" "$motion/voice"
+nice -n 12 uv run -q --no-project --with numpy --with pillow python tools/film/navigation_plates.py   "$motion" draft port-before port-breaks pair-breaks pair-open bend-plain strait-chart   strait-band strait-open delta-flat bend-closed hand-chart el
+nice -n 12 uv run -q --no-project --with numpy --with pillow python tools/film/navigation_edit.py   "$motion/animatic" "$motion" "$motion/previous.mp4" draft
+```
+
+Check the half-size strips before substituting `final` in the two render commands.
+The resulting film is `$motion/final.mp4`. Review the cuts and the ending states in
+4 fps strips, with images 800 px wide. Blender uses the shared `v317/gpu.lock` and
+four threads. The edit resumes from complete plates and encoded takes.
+
+```sh
+uv run -q --no-project --with numpy --with pillow python tools/film/navigation_audit.py   "$motion/animatic" "$motion" gates/259_film/MOTION_MATCH.md   gates/259_film/storyboard_navigation.jpg
+```

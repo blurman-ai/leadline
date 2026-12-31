@@ -1305,3 +1305,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: separated chart data, fills, profiles, tracks and labels. Bound their appearances to the words and kept the accepted cards at the end of each shot.
 - Where we got stuck / what was unexpected: some shots had too little time to hold their last picture. Adjusting the silence at the joins kept every spoken sample and brought the longest pause below 1.5 s.
 - Main takeaway in plain words: the scene reads with the sound off when the thing being described is built in view.
+
+## 2026-12-31 — #259 gate 6 review cut with OpenCPN
+
+- Time: about 35 minutes through the final edit and checks, plus integration.
+- Iterations: half-size revisions, 4 fps strips, native OpenCPN switches, final encode and pixel readback.
+- What was done: tied moving marks to their final layers and added a live chart viewer comparison from the 3 ft export.
+- Main takeaway in plain words: the same mark is revealed in place and held there through the cut.

@@ -302,7 +302,25 @@ recorded departure, with fine computed contours in the rebuilt go area.
 
 > And here is the way out again. By the chart, it is still cut twice. By the rebuilt seabed, both cuts are gone. And that is where the ship went.
 
-## 23 · get · What the layer gives you
+## 23 · open · It opens on top of your chart
+
+**Covers.** LAYER, DATA, PRODUCT, STORY
+
+**Picture.** The Cooper River bend in OpenCPN 5.12.4 at one fixed view.
+NOAA chart US5SC1LO appears first. The separate Inland S-57 cell adds contours
+with a 3 ft interval setting. Switch the cell off to show NOAA alone again, then
+switch it back on. The line reads “NOAA chart and the leadline layer in OpenCPN.
+Exports in S-57 and S-101.” The shot shows S-57. The export and view use the
+[native S-57 workflow](../320_s57_GALLERY.md).
+
+**Follows from / leads to.** The connected departure is the example. The chart
+program shows how its added contours reach the viewer, before the four outputs.
+
+**Voice.**
+
+> The layer is saved as an ordinary chart file. It opens on top of your chart. Switch it off, and your chart is as it was.
+
+## 24 · get · What the layer gives you
 
 **Covers.** PRODUCT, DATA, FINE, C1, STORY
 
@@ -311,14 +329,14 @@ Three matching obliques show the seabed, continuous confidence and the depth tes
 same draught and tide. The panels read “Contours at the depth you need”, “The seabed
 between them”, “How far to trust each place” and “Where your ship has water, at your tide”.
 
-**Follows from / leads to.** The departure is the example. The four views show what the
+**Follows from / leads to.** The chart program shows how the layer opens. The four views show what the
 person ashore gets from one electronic chart before a voyage. The card leads to the sources.
 
 **Voice.**
 
 > So that is leadline, a new layer on the chart you have. It gives contours at your depth. It gives the seabed, and shows how far to trust it. Before the voyage, you see where your ship has water.
 
-## 24 · cr · Sources
+## 25 · cr · Sources
 
 **Covers.** CRED, STORY
 
