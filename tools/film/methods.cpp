@@ -1,9 +1,7 @@
 // What the squares of tools/film/methods.py are drawn from: runs of the product library, in metres, as JSON on stdout.
 // methods mesh CHART x0 y0 x1 y1    the triangles of the chart and the solved mesh in a box
 // methods axis CHART x0 y0 x1 y1    the triangles of the chart and the middle of every channel in a box
-// methods scene RULE X:DEPTH ..     a straight slope with these isobaths (X:DEPTH:s a row of soundings): depth across
 // it
-//                                   with one rule off (power, fc) and on
 #include <algorithm>
 #include <cstdio>
 #include <string>
@@ -14,6 +12,7 @@
 #include "densify.h"
 #include "geomorph/channel_middle.h"
 #include "geomorph/chart_forms.h"
+#include "geomorph/skeleton.h"
 #include "interpolate/sample.h"
 
 using namespace leadline;
@@ -86,56 +85,19 @@ void axis(const SparseChart &chart, const TinField &base, const Box &b)
   std::printf("]");
 }
 
-int scene(int argc, char **argv)
+void deepAxis(const SparseChart &chart)
 {
-  const long s = 100; // grid steps to a metre
-  SparseChart chart;
-  chart.scaleX = chart.scaleY = static_cast<double>(s);
-  long last = 0;
-  std::printf("{\"given\":[");
-  for (int i = 3; i < argc; ++i)
+  const auto segments = pruneSkeletonComponents(thalwegFromChart(chart), 20.0 * chart.scaleX);
+  const auto lines = skeletonPolylines(segments, 2.0 * chart.scaleX);
+  std::printf(",\n\"thalwegs\":[");
+  const char *separator = "";
+  for (const auto &line : lines)
   {
-    const std::string a(argv[i]);
-    const long x = std::stol(a);
-    const double depth = std::stod(a.substr(a.find(':') + 1));
-    last = x;
-    std::printf("%s[%ld,%.4f]", i == 3 ? "" : ",", x, depth);
-    if (a.back() == 's')
-    {
-      for (long y = 100; y < 2000; y += 300)
-        chart.soundings.push_back({{x * s, y * s}, depth});
-      continue;
-    }
-    std::vector<Segment> line;
-    for (long y = 0; y < 2000; y += 50)
-      line.push_back({{x * s, y * s}, {x * s, (y + 50) * s}});
-    chart.contours.push_back({depth, line});
+    std::printf("%s", separator);
+    putLine(line, chart);
+    separator = ",\n";
   }
-  const std::string rule(argv[2]);
   std::printf("]");
-  for (const bool on : {false, true})
-  {
-    SurfaceParams params;
-    if (rule == "power")
-      params.tension.adaptiveDepthPower = on;
-    if (rule == "fc" && !on)
-      params.tension.fcNormalWeight = 0.0;
-    const SurfaceBuild r = buildSurface(chart, surface::SurfaceMethod::Tension, params);
-    const Dcel dcel = buildDcel(r.tin.ct);
-    std::printf("%s\"%s\":[", ",\n", on ? "on" : "off");
-    int hint = 0;
-    for (long k = 0; k <= 400; ++k)
-    {
-      const Point p{last * s * k / 400, 1000 * s};
-      hint = locateFace(dcel, p, std::max(hint, 0));
-      std::printf("%s[%.3f,%.4f]", k == 0 ? "" : ",", static_cast<double>(p.x) / s, baryDepth(r.tin, hint, p));
-    }
-    std::printf("]");
-    if (on)
-      std::printf(",\n\"power\":%.4f", r.tensionStats.usedDepthPower);
-  }
-  std::printf("}\n");
-  return 0;
 }
 
 } // namespace
@@ -143,8 +105,6 @@ int scene(int argc, char **argv)
 int main(int argc, char **argv)
 {
   const std::string mode = argc > 1 ? argv[1] : "";
-  if (mode == "scene")
-    return argc >= 5 && (std::string(argv[2]) == "fc" || std::string(argv[2]) == "power") ? scene(argc, argv) : 2;
   if (argc != 7 || (mode != "mesh" && mode != "axis"))
     return 2;
   const SparseChart chart = readChart(argv[2]);
@@ -156,7 +116,10 @@ int main(int argc, char **argv)
   std::printf("{");
   putTin("chart", base.tin, chart, b);
   if (mode == "axis")
+  {
     axis(chart, base.tin, b);
+    deepAxis(chart);
+  }
   else
   {
     const SurfaceBuild solved = buildSurface(chart, surface::SurfaceMethod::Tension, {});
