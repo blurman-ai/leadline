@@ -54,17 +54,21 @@ def numbers(d,i,p):
     if not J['soundings'] or not lev: sys.exit(f'{i}: no charted soundings or isobaths in the picture')
     print(i,'soundings',len(S),'numbers',shown,'isobaths',sorted(lev))
     return J['mark']
-def one(i,p,title,line,quote,lit,cov):
+def one(i,p,title,line,quote,lit,cov,*,plate=False):
     im=Image.open(f'sb/{"bay" if i=="cr" else i}.png').convert('RGB'); assert im.size==(W,H),i
+    folder='plates' if plate else 'out'
     if i=='cr': im=Image.blend(im,Image.new('RGB',(W,H),C['shade']),.8)
     if i=='f5': sky=im.crop((0,0,W,1)).resize((W,110)); low=im.crop((0,0,W,H-110)); im.paste(low,(0,110)); im.paste(sky,(0,0))  # room for the title above the mast
     d=ImageDraw.Draw(im); mk=numbers(d,i,p) if p and i not in OWN else {}
-    if not title: im.save(f'out/{i}.png'); return
+    if not title:
+        if plate and i=='met': im.paste(C['table'],(0,0,W,116))  # the methods title sits on a plain background
+        im.save(f'{folder}/{i}.png'); return
     if p is not None and i!='cr': shade(im,*((20,130) if i=='f6' else (40,230)),.72); d=ImageDraw.Draw(im)
     if quote: im=im.transpose(Image.FLIP_TOP_BOTTOM); shade(im,30,170,.75); im=im.transpose(Image.FLIP_TOP_BOTTOM); d=ImageDraw.Draw(im)
-    d.text((70,40),title,font=f(54),fill=C['text']); line and d.text((72,112),line,font=f(33,'Regular'),fill=C['text2'])
-    if quote: d.text((72,H-72),quote,font=f(31,'Italic'),fill=C['text'],stroke_width=0 if p is not None else 2,stroke_fill=C['ink'])
-    if lit: w=d.textlength(lit,font=f(27)); d.rounded_rectangle((W-w-108,50,W-64,98),24,fill=C['shade']); d.text((W-w-86,57),lit,font=f(27),fill=C['text2'])
+    if not plate:
+        d.text((70,40),title,font=f(54),fill=C['text']); line and d.text((72,112),line,font=f(33,'Regular'),fill=C['text2'])
+        if quote: d.text((72,H-72),quote,font=f(31,'Italic'),fill=C['text'],stroke_width=0 if p is not None else 2,stroke_fill=C['ink'])
+        if lit: w=d.textlength(lit,font=f(27)); d.rounded_rectangle((W-w-108,50,W-64,98),24,fill=C['shade']); d.text((W-w-86,57),lit,font=f(27),fill=C['text2'])
     for n,(x,y,z) in mk.items():
         if n=='bend': d.ellipse((x-29,y-29,x+29,y+29),outline=C['shade'],width=9); d.ellipse((x-27,y-27,x+27,y+27),outline=C['text'],width=5)
         else: a,b=dict(bank=(90,-150),pit=(-130,-110))[n]; d.line([(x,y),(x+a,y+b)],fill=C['text'],width=4); w=d.textlength(n.title(),font=f(30))+44; pill(d,x+a-w/2,y+b-25,n.title(),C['text'],C['ink'])
@@ -76,9 +80,12 @@ def one(i,p,title,line,quote,lit,cov):
         d.text((1400,104),'guessed',font=f(28),fill=C['text']); d.text((1820-d.textlength('measured',font=f(28)),104),'measured',font=f(28),fill=C['text'])
     if i=='cr':
         for k,(a,b) in enumerate(CREDITS): d.text((72,160+k*70),a,font=f(34),fill=C['charted']); d.text((430,160+k*70),b,font=f(34,'Regular'),fill=C['text'])
-    im.save(f'out/{i}.png')
+    im.save(f'{folder}/{i}.png')
 got={'DATA'}|{q for c in CARD for q in c[6].split()}|({'LIT'} if all(c[5] for c in CARD if set(c[6].split())&{'S1','P1','L6','P2','P3','P8','L1'}) else set()); check('navigation',got)
 for c in CARD: one(*c)
+if '--plates' in sys.argv:
+    os.makedirs('plates',exist_ok=True)
+    for c in CARD: one(*c,plate=True)
 w,h,n=800,450,3; rows=-(-len(CARD)//n); o=Image.new('RGB',((w+10)*n+10,(h+10)*rows+10),C['table'])
 for k,c in enumerate(CARD): o.paste(Image.open(f'out/{c[0]}.png').resize((w,h),Image.LANCZOS),(10+k%n*(w+10),10+k//n*(h+10)))
 o.save('out/storyboard_navigation.jpg',quality=90); print(o.size)

@@ -9,8 +9,8 @@ stands here with its date.
 | 1 | Screenplay | [Navigation](NAVIGATION_SCREENPLAY.md), [Engineering](ENGINEERING_SCREENPLAY.md) | Revised 2026-12-30. Waits for gate 0, then for the author. |
 | 2 | Style frame | `favorite-*-titled.png`, `rudyerd-*-titled.png` (ignored by git), frame 2 of the storyboard | **Yes, 2026-12-31** ("Берем"): closed and open on one camera, a real ship's AIS track across both. |
 | 3 | Style module | [style.py](../../tools/film/style.py) | Made from the approved frames, 2026-12-31. No colour or font literal outside it. |
-| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn the same day: it was shown with four known weaknesses. The third, 21 frames, was commented frame by frame the same day. The fourth, 22 frames: **Yes, 2026-12-31** ("вроде все ок"). |
-| 5 | Animatic | `animatic_navigation.mp4` | Being made. |
+| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn that day. The third, 21 frames, was commented frame by frame. The fourth, 22 frames: **Yes, 2026-12-31** ("вроде все ок"). The author reopened the order and titles that day for story coherence. The reordered sheet is ready for review with gate 5. |
+| 5 | Animatic | [animatic_navigation.mp4](animatic_navigation.mp4), [motion plan](MOTION_PLAN.md) | **Made, waits for the author.** |
 | 6 | Motion and final render | — | Not started. |
 
 ## The refusal of 2026-12-31, and what changed
@@ -49,6 +49,53 @@ stands here with its date.
 | — | No port entered or left | 1, 19, 20, 21 | A real departure from a berth, one ship through the film |
 | — | The squares with methods and sources are gone | 17 | Fifteen methods with their sources |
 | — | Say that there is no AI inside | 17 | The title of the sheet |
+
+## Coherence direction, 2026-12-31
+
+Before the animatic review the author asked for one connected story about one ship and one
+question about whether it can leave the port and how we know. The answer at the Cooper River bend now
+comes after the evidence and methods. Favorite Channel introduces the wide-band problem,
+the Lituya shots stay together, and the Louisiana cut leads to the methods sheet. The opening
+departure returns at the end with the modelled go area. The author asked for new titles,
+the revised order and still-based bridges in this gate. The earlier approval is for the
+fourth storyboard's stills. The new edit awaits the author's review.
+
+The existing picture has these limits. Frame numbers below are in the new order.
+
+| Frame | What the accepted picture shows | Cause and handling |
+|---|---|---|
+| 01, 19, 21 | Gold contours and soundings without their depth labels. The dashed arrows in 19 illustrate a check by hand. | `port.py` paints the gold marks and records the selected label positions in JSON. `card.py` skips these self-annotated frames, so the labels are absent. The arrows are manually drawn between selected soundings in `port.py`. The voice describes a sounding check. |
+| 17 | The subtitle assigns all three-foot steps to the white contours. | `style.py` omits levels already represented by the gold chart contours from the white contour list. The voice says the white lines fill the chart’s gaps. |
+| 18 | The confidence gradient is present. The marker has no numerical support, depth or status. | The `confidence` still exports the continuous support field through `shot.py`, while `card.py` draws the ring and legend without a marker readout. The voice describes support and gives no unshown point value. |
+| 20 | “Aground” on the card can read as a real event. | The left sketch compares the keel to the shallow edge of the chart band at the same tide. It is a calculation for this section. The voice says exactly what overlaps. |
+| 21 | The map reads as the whole departure to sea. | The connected-area check starts 187 m off the berth and stops before the dredged reach at Range F. The voice confines the result to the two bends that the run checks. |
+
+### Gate 5 build
+
+The edit reads 22 PCM voice files and computes their time on the 30 fps timeline.
+Kokoro 82M (`af_heart`) generated the draft on this machine. The accepted renders
+were copied to `data/film259_style/animatic/` and retitled with `card.py --plates`. Pixel comparison
+against the accepted exports found changes only in the title or subtitle on 17 stills.
+The bridges use plates without overlapping headings. The section bridge projects the actual cut
+from the Louisiana run. The water bridge uses the datum and lowered views on one camera.
+
+```sh
+uv run -q --no-project --with pillow python tools/film/animatic.py
+python3 tools/film/must_have.py navigation gates/259_film/NAVIGATION_SCREENPLAY.md
+```
+
+Local inputs and review evidence live in `data/film259_style/animatic/`. The linked
+[screenplay credits](NAVIGATION_SCREENPLAY.md#credits-and-quotation-sources) give NOAA’s
+AIS use wording and the attribution and reuse conditions for the excerpts.
+
+The delivered edit is 205.20 s, 6,156 frames and 17.23 MB, with 1920×1080 H.264 at
+30 fps and AAC narration. All 22 extracted midpoint frames matched the expected pictures.
+The narration and the images were also checked separately for the departure, the obstruction,
+the evidence and the answer. Whisper ran locally on the encoded audio. The retakes clarify
+the published methods, weak support and the recorded track. Integrated loudness is −18.1 LUFS
+with a true peak of −2.9 dBTP. At a −42 dB silence threshold the longest pause is 1.34 s.
+`must_have.py` reports all 29 navigation entries, and the colour and font literal scan is
+clear outside the style module.
 
 ## What exists from before the gates
 

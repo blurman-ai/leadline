@@ -45,13 +45,19 @@ def normalized_voice(path, samples):
         "-f", "null", "-", capture=True, level="info",
     ).stderr.decode()
     measures, _ = json.JSONDecoder().raw_decode(report[report.rindex("{"):])
-    integrated, peak = float(measures["input_i"]), float(measures["input_tp"])
-    if integrated == float("-inf"):
+    integrated = float(measures["input_i"])
+    if not math.isfinite(integrated):
         raise ValueError(f"No audible narration in {path}")
 
-    gain = min(-18 - integrated, -2 - peak)
+    gain = -18 - integrated
+    # Oversample the limiter to catch intersample peaks and leave AAC headroom.
+    level = (
+        f"aresample=96000,volume={gain}dB,"
+        "alimiter=limit=0.70795:attack=3:release=40:level=false:latency=true,"
+        f"aresample={RATE}"
+    )
     pcm = ffmpeg(
-        "-threads", 1, "-i", path, "-filter_threads", 1, "-af", f"volume={gain}dB",
+        "-threads", 1, "-i", path, "-filter_threads", 1, "-af", level,
         "-f", "s16le", "-", capture=True,
     ).stdout
     if len(pcm) != samples * 2:
@@ -116,15 +122,12 @@ def edit_filters(timeline):
             filters.append(f"{source}trim=end_frame={frames}{result}")
             continue
 
-        outgoing, target, hold = f"[prev{index}]", f"[in{index}]", f"[hold{index}]"
+        outgoing, target = f"[prev{index}]", f"[in{index}]"
         fade = BRIDGE
         offset = 0
         if kind == "section":
             target = "[section]"
-            hold = source
             fade = 10
-        else:
-            filters.append(f"{source}split{target}{hold}")
         if kind == "water":
             outgoing = "[datum]"
         elif kind == "push":
@@ -136,7 +139,7 @@ def edit_filters(timeline):
             f"{outgoing}{target}xfade=duration={fade / FPS}:offset={offset / FPS},"
             f"trim=end_frame={BRIDGE},setpts=PTS-STARTPTS[bridge{index}]"
         )
-        filters.append(f"{hold}trim=end_frame={frames - BRIDGE}[still{index}]")
+        filters.append(f"{source}trim=end_frame={frames - BRIDGE}[still{index}]")
         filters.append(f"[bridge{index}][still{index}]concat=n=2:v=1:a=0{result}")
 
     shots = "".join(f"[shot{i}]" for i in range(len(timeline)))
@@ -178,9 +181,19 @@ def encode(work, narration, timeline, output, marked):
     inputs, prepare = [], []
     for index, row in enumerate(timeline):
         labels = [f"image{index}"]
-        if index + 1 < len(timeline) and timeline[index + 1]["bridge"] not in (None, "water"):
+        if index + 1 < len(timeline) and timeline[index + 1]["bridge"] == "section":
             labels.append(f"prev{index + 1}")
         add_image(inputs, prepare, work / "titled/out" / f"{row['shot']}.png", *labels)
+
+    # Dissolve picture plates before showing the incoming title and quote.
+    plates = work / "titled/plates"
+    for index, row in enumerate(timeline):
+        if row["bridge"] in (None, "section"):
+            continue
+        add_image(inputs, prepare, plates / f"{row['shot']}.png", f"in{index}")
+        if row["bridge"] != "water":
+            previous = timeline[index - 1]["shot"]
+            add_image(inputs, prepare, plates / f"{previous}.png", f"prev{index}")
 
     add_image(inputs, prepare, work / "bridges/water-at-datum.png", "datum")
     add_image(inputs, prepare, marked, "section")

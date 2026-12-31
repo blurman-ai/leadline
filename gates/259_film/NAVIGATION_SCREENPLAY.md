@@ -57,7 +57,7 @@ The soundings inside the band are still gold. See [#312](../../backlog/new/312_s
 
 **Voice.**
 
-> The soundings inside that band already show deep water. The rebuilt bottom carries those depths beneath the track. How do we join the soundings in between them?
+> The soundings inside that band already show deep water. The rebuilt bottom carries those depths beneath the track. How do we fill the gaps between the soundings?
 
 ## 05 · el · Where does the seabed run?
 
@@ -214,7 +214,7 @@ methods only. No AI inside.” This describes the C++ program.
 
 **Voice.**
 
-> The rules on this sheet come from published work. The program uses deterministic methods only, with no AI. The same chart and settings give the same bed.
+> These rules and methods come from published work. The program uses deterministic methods only, with no AI. The same chart and settings give the same bed.
 
 ## 17 · f1 · Back at the bend
 
@@ -227,7 +227,7 @@ that remains too shallow. The quote is the LNG tanker officer in the MAIB/DMAIB 
 
 **Voice.**
 
-> Back at the bend, the ship needs about twenty-five feet. The chart jumps from eighteen feet to thirty feet. The white lines give steps between the charted depths. The shallow water now shows as a smaller patch.
+> Here the ship needs about twenty-five feet below datum. The chart jumps from eighteen feet to thirty feet. The white lines give steps between the charted depths. The shallow water now shows as a smaller patch.
 
 ## 18 · f4 · What is measured, what is guessed
 
@@ -241,7 +241,7 @@ discussing an unassessed survey category in the MAIB/DMAIB study.
 
 **Voice.**
 
-> How much of that bottom can we actually check? Green marks the places where the chart gives depths directly. The colour fades where the chart gives less support. Where support is weak, we treat the depth with caution.
+> How much of that bottom can we actually check? Green marks the places where the chart gives depths directly. The color fades where the chart gives less support. With weak support, we treat the depth with caution.
 
 ## 19 · f5b · Out of the port by hand
 
@@ -283,7 +283,7 @@ recorded departure, with fine computed contours in the rebuilt go area.
 
 **Voice.**
 
-> Here is that same departure, all in one view. The chart breaks the go area in those same places. The rebuilt area joins through both bends at this tide. The gold line shows where the ship actually went.
+> Here is that same departure, all in one view. The chart breaks the go area in those same places. The rebuilt area joins through both bends at this tide. The recorded track shows where the ship actually went.
 
 ## 22 · cr · Sources
 

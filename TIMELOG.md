@@ -1237,3 +1237,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: one real departure from a berth carries the film; the chart and the rebuilt seabed answer the same ship at the same tide.
 - What was unexpected: the port shot had been lost because the list of obligatory shots was made from the methods, not from the author's words.
 - Main takeaway in plain words: every wish of the author gets a row in MUST_HAVE.md the day it is said.
+
+## 2026-12-31 — #259: navigation animatic and motion plan
+- Time: ~30 min through the gate checks.
+- Iterations: voice and timing against the accepted 22 stills, a reordered edit on the author's coherence direction, then sound and transition checks.
+- What was done: retitled the storyboard and followed one Cooper River departure through the evidence. Recorded the draft locally, built the 30 fps edit and measured individual GPU stills for the motion plan.
+- What was unexpected: the datum water render took 57.88 s under load, against 21.02 s at the 120 ft cut. A locked bridge between those stills gives a readable draft before the intermediate TIN slices are built.
+- Main takeaway in plain words: the film can keep one question alive through a change of coast by carrying a chart mark, section line or depth test into the next scene.
