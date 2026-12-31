@@ -127,5 +127,40 @@ struct Stretch
 
 std::pair<std::int64_t, std::int64_t> key(Point p) { return {p.x, p.y}; }
 
+std::string tuple(Point p)
+{
+  return pack({{static_cast<std::uint32_t>(p.y), 4}, {static_cast<std::uint32_t>(p.x), 4}});
+}
+
+std::string attr(unsigned code, std::string_view value)
+{
+  std::string result = pack({{code, 2}});
+  appendText(result, value);
+  return result;
+}
+
+void node(Cell &cell, Point p, std::size_t id)
+{
+  cell.add({{"VRID", reference(120, id) + pack({{1, 2}, {1, 1}})}, {"SG2D", tuple(p)}});
+}
+
+void edge(Cell &cell, Curve curve, const Nodes &nodes, std::size_t id, bool computed)
+{
+  std::string pointers = reference(120, nodes.at(key(*curve.first))) + "\xff\xff\1\xff" +
+                         reference(120, nodes.at(key(*curve.last))) + "\xff\xff\2\xff";
+  Fields fields{{"VRID", reference(130, id) + pack({{1, 2}, {1, 1}})}};
+  if (computed)
+    fields.emplace_back("ATTV", attr(402, "4")); // QUAPOS approximate, on the edge.
+  fields.emplace_back("VRPT", std::move(pointers));
+  if (curve.last - curve.first > 1)
+  {
+    std::string coordinates;
+    for (auto p = curve.first + 1; p < curve.last; ++p)
+      coordinates += tuple(*p); // Referenced nodes carry both endpoints.
+    fields.emplace_back("SG2D", std::move(coordinates));
+  }
+  cell.add(std::move(fields));
+}
+
 } // namespace
 } // namespace leadline::s57
