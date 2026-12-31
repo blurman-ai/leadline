@@ -241,3 +241,20 @@ LL_TEST(s57_cli_refuses_a_chart_without_georef)
   CHECK(cli::runExport(chart, root + "/slope", options) != 0);
   CHECK(!std::ifstream(root + "/0T5SLOPE.000").good());
 }
+
+LL_TEST(s57_enforces_cell_size_with_maximum_width_confidence_text)
+{
+  EncContour input{7, {}, {}};
+  for (int x = 0; x <= 220000; ++x)
+    input.vertices.push_back({-799200000 + x, 329300000});
+  input.confidence.resize(input.vertices.size() - 1, {1.0, 1.0, EvidenceClass::Measured});
+  try
+  {
+    static_cast<void>(s57::encode({input}, "0T5LIMIT.000"));
+    CHECK(false);
+  }
+  catch (const std::invalid_argument &e)
+  {
+    CHECK(std::string_view(e.what()).find("base cell exceeds 5 MB") != std::string_view::npos);
+  }
+}
