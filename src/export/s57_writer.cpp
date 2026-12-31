@@ -25,10 +25,12 @@ using iso8211::Fields;
 constexpr std::size_t kMaxCellBytes = 5000000;
 constexpr std::size_t kTextEdges = 24; // Keeps even the longest confidence rows within 300 ASCII bytes.
 constexpr unsigned kCoverage = 302;
-constexpr unsigned kMarks = 306;
+constexpr unsigned kMarks = 17018; // Inland m_nsys.
 constexpr unsigned kQuality = 308;
 constexpr unsigned kDepthContour = 43;
 constexpr unsigned kMetaCount = 3;
+constexpr unsigned kOverlayUsage = 128 + 4 * 10 + 6; // IEHG 2.5 §5.6.3: overlay for usages 4 through 6.
+constexpr unsigned kInlandProduct = 10;
 constexpr const char *kAdvisory = "Computed isobaths for simulation and appraisal. Not for navigation.";
 
 std::string pack(std::initializer_list<std::pair<std::uint64_t, unsigned>> fields)
@@ -78,18 +80,18 @@ private:
 
 void metadata(Cell &cell, const std::string_view name, std::size_t nodes, std::size_t edges)
 {
-  std::string id = reference(10, 1) + "\1\5";
+  std::string id = reference(10, 1) + pack({{1, 1}, {kOverlayUsage, 1}});
   appendText(id, name);
   appendText(id, "1");
   appendText(id, "0");
   id += "202701012027010103.1";
-  id += '\1'; // ENC product.
+  appendInteger(id, kInlandProduct, 1);
   appendText(id, "");
-  appendText(id, "2.0");
+  appendText(id, "2.5");
   id += pack({{1, 1}, {0, 2}}); // New cell; no registered producer claim.
   appendText(id, kAdvisory);
   const std::string counts = pack({{2, 1},
-                                   {0, 1},
+                                   {1, 1},
                                    {0, 1},
                                    {kMetaCount, 4},
                                    {0, 4},
@@ -243,7 +245,7 @@ void writeFeatures(Cell &cell, const std::vector<Stretch> &lines)
   feature(cell, 1, kCoverage, attr(18, "1") + attr(102, kAdvisory), 1);
   feature(cell, 2, kQuality,
           attr(72, "6") + attr(102, "Model confidence only. Hydrographic survey quality unassessed."), 1);
-  feature(cell, 3, kMarks, attr(109, "") + attr(102, "Buoyage unknown in this overlay. Refer to the source chart."), 1);
+  feature(cell, 3, kMarks, attr(17009, ""), 1); // Inland marsys, unknown.
   for (std::size_t i = 0; i < lines.size(); ++i)
     feature(cell, i + kMetaCount + 1, kDepthContour,
             attr(174, depthValue(lines[i].depth)) + attr(102, information(lines[i])), i + 2);

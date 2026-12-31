@@ -172,14 +172,15 @@ LL_TEST(s57_round_trips_connected_geometry_and_spatial_quality)
   for (int x = 0; x <= 53; ++x)
     input.vertices.push_back({-799200000 + x, 329300000 + x * x});
   input.confidence.resize(input.vertices.size() - 1, {0.66, 0.25, EvidenceClass::Bounded});
-  const std::string bytes = s57::encode({input}, "0T5TEST1.000");
-  CHECK(bytes == s57::encode({input}, "0T5TEST1.000"));
+  const std::string bytes = s57::encode({input}, "0TATEST1.000");
+  CHECK(bytes == s57::encode({input}, "0TATEST1.000"));
 
   std::map<std::uint32_t, Point> nodes;
   std::map<std::uint32_t, std::vector<Point>> edges;
   std::vector<Point> unfolded;
   std::size_t sequences = 0;
   std::size_t meta = 0;
+  bool inlandMarks = false;
   const std::string_view view(bytes);
   for (std::size_t pos = natural(view.substr(0, 5)); pos < view.size();)
   {
@@ -210,6 +211,7 @@ LL_TEST(s57_round_trips_connected_geometry_and_spatial_quality)
     }
     if (fields.count("FRID"))
     {
+      CHECK(binary(fields.at("FRID"), 6, 1) == 2);
       if (binary(fields.at("FRID"), 7, 2) == 43)
       {
         const auto attributes = fields.at("ATTF");
@@ -223,23 +225,46 @@ LL_TEST(s57_round_trips_connected_geometry_and_spatial_quality)
         unfolded.insert(unfolded.end(), vertices.begin() + 1, vertices.end());
       }
       else
+      {
         ++meta;
+        if (binary(fields.at("FRID"), 7, 2) == 17018)
+        {
+          inlandMarks = true;
+          CHECK(binary(fields.at("ATTF"), 0, 2) == 17009);
+          CHECK(fields.at("ATTF").substr(2) == "\x1f");
+        }
+      }
     }
     pos += size;
   }
   CHECK(edges.size() >= 2);
   CHECK(meta == 3);
+  CHECK(inlandMarks);
   CHECK(unfolded == input.vertices);
 }
 
-LL_TEST(s57_cli_refuses_a_chart_without_georef)
+LL_TEST(s57_cli_writes_an_inland_overlay_with_a_matching_dsid)
 {
   cli::ExportOptions options;
   options.format = cli::ExportFormat::S57;
-  const SparseChart chart = readChart(kFixture);
+  SparseChart chart = readChart(kFixture);
   const std::string root = lltest::scratchDir("s57");
+  const std::string cell = root + "/0TASLOPE.000";
   CHECK(cli::runExport(chart, root + "/slope", options) != 0);
-  CHECK(!std::ifstream(root + "/0T5SLOPE.000").good());
+  CHECK(!std::ifstream(cell).good());
+  chart.georef = {true, -799000000, 330000000, 93000, 111320};
+  CHECK(cli::runExport(chart, root + "/slop", options) != 0);
+  REQUIRE(cli::runExport(chart, root + "/slope", options) == 0);
+  std::ifstream file(cell, std::ios::binary);
+  const std::string bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  const std::string_view view(bytes);
+  const auto offset = natural(view.substr(0, 5));
+  const auto fields = directory(view.substr(offset, natural(view.substr(offset, 5))));
+  const auto id = fields.at("DSID");
+  CHECK(binary(id, 6, 1) == 174);
+  CHECK(id.substr(7, 12) == "0TASLOPE.000");
+  CHECK(id.substr(44, 6) == "\x0a\x1f"
+                            "2.5\x1f");
 }
 
 LL_TEST(s57_enforces_cell_size_with_maximum_width_confidence_text)
@@ -250,7 +275,7 @@ LL_TEST(s57_enforces_cell_size_with_maximum_width_confidence_text)
   input.confidence.resize(input.vertices.size() - 1, {1.0, 1.0, EvidenceClass::Measured});
   try
   {
-    static_cast<void>(s57::encode({input}, "0T5LIMIT.000"));
+    static_cast<void>(s57::encode({input}, "0TALIMIT.000"));
     CHECK(false);
   }
   catch (const std::invalid_argument &e)
