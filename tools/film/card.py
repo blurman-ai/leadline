@@ -29,6 +29,7 @@ CARD=[ # id, place (None: a section, it carries its own numbers), title, line, q
  ('f5b','cooper','Out of the port by hand','The officer hops from depth to depth.','“I am always working outside of what it defines as the safe waters especially in tidal ports”   Chief officer, cruise ship',None,'PORT PB3 PB5 STORY'),
  ('f5',None,'The same ship, the same tide','By the chart it is aground. By the seabed it floats.',None,None,'PB5 C3 STORY'),
  ('f6','cooper','The way out of the port',None,None,None,'FINE SHIP PORT GO STORY'),
+ ('open',None,'It opens on top of your chart','NOAA chart and the leadline layer in OpenCPN. Exports in S-57 and S-101.',None,None,'LAYER DATA PRODUCT STORY'),
  ('get','cooper','What the layer gives you',None,None,None,'PRODUCT DATA FINE C1 STORY'),
  ('cr','','Sources',None,None,None,'CRED STORY')]
 CREDITS=[('Charts','NOAA ENC US5SC1LO, US5SC1MO, US4AK5RJ, US5LMOEE, US5AK1NB'),('Tide','NOAA CO-OPS predictions, station 8664022'),('Ship tracks','AIS, MarineCadastre, NOAA Office for Coastal Management'),('Land','USGS 3D Elevation Program'),
@@ -119,6 +120,19 @@ def product_summary(title):
     return im
 
 
+def viewer_card(state,title,line):
+    with Image.open(f'sb/open-{state}.png') as screenshot:
+        if screenshot.width>W or screenshot.height>H-180:
+            raise ValueError("The native chart window must fit below the title")
+        image = Image.new('RGB',(W,H),C['table'])
+        image.paste(screenshot,((W-screenshot.width)//2,H-screenshot.height))
+    if title:
+        draw = ImageDraw.Draw(image)
+        draw.text((70,36),title,font=f(54),fill=C['text'])
+        draw.text((72,108),line,font=f(33,'Regular'),fill=C['text2'])
+    return image
+
+
 def one(i,p,title,line,quote,lit,cov,*,plate=False):
     folder='plates' if plate else 'out'
     if i == 'lead':
@@ -126,6 +140,11 @@ def one(i,p,title,line,quote,lit,cov,*,plate=False):
         return
     if i == 'get':
         product_summary(title).save(f'{folder}/{i}.png')
+        return
+    if i == 'open':
+        viewer_card('on', None if plate else title, line).save(f'{folder}/{i}.png')
+        if not plate:
+            viewer_card('off',title,line).save('out/open-off.png')
         return
     im=Image.open(f'sb/{"bay" if i=="cr" else i}.png').convert('RGB'); assert im.size==(W,H),i
     if i=='cr': im=Image.blend(im,Image.new('RGB',(W,H),C['shade']),.8)
@@ -150,6 +169,15 @@ def one(i,p,title,line,quote,lit,cov,*,plate=False):
     if i=='cr':
         for k,(a,b) in enumerate(CREDITS): d.text((72,160+k*70),a,font=f(34),fill=C['charted']); d.text((430,160+k*70),b,font=f(34,'Regular'),fill=C['text'])
     im.save(f'{folder}/{i}.png')
+def storyboard_sheet(directory,output):
+    w,h,n=800,450,3; rows=-(-len(CARD)//n); o=Image.new('RGB',((w+10)*n+10,(h+10)*rows+10),C['table'])
+    for k,c in enumerate(CARD):
+        with Image.open(os.path.join(directory,f'{c[0]}.png')) as still:
+            o.paste(still.resize((w,h),Image.LANCZOS),(10+k%n*(w+10),10+k//n*(h+10)))
+    o.save(output,quality=90)
+    print(o.size)
+
+
 if __name__ == '__main__':
     got={'DATA'}|{q for c in CARD for q in c[6].split()}|({'LIT'} if all(c[5] for c in CARD if set(c[6].split())&{'S1','P1','L6','P2','P3','P8','L1'}) else set())
     check('navigation',got)
@@ -158,7 +186,4 @@ if __name__ == '__main__':
     if '--plates' in sys.argv:
         os.makedirs('plates',exist_ok=True)
         for c in CARD: one(*c,plate=True)
-    w,h,n=800,450,3; rows=-(-len(CARD)//n); o=Image.new('RGB',((w+10)*n+10,(h+10)*rows+10),C['table'])
-    for k,c in enumerate(CARD):
-        o.paste(Image.open(f'out/{c[0]}.png').resize((w,h),Image.LANCZOS),(10+k%n*(w+10),10+k//n*(h+10)))
-    o.save('out/storyboard_navigation.jpg',quality=90); print(o.size)
+    storyboard_sheet('out','out/storyboard_navigation.jpg')

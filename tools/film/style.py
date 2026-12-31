@@ -1,7 +1,7 @@
 """The look of the films (#259). Approved by the author on the frames of Favorite Channel and Rudyerd Bay, 2026-12-31.
 Every colour, font, camera and vertical scale lives here; shot scripts hold none of their own."""
 FONT = '/usr/share/fonts/truetype/lato/Lato-{}.ttf'
-C = dict(red='#a8160f', red_dark='#98170f', red_light='#b01d15', open='#1d5f78', track='#ffc400', iso='#ffffff', charted='#ffc94d',
+C = dict(red='#a8160f', red_dark='#98170f', red_light='#b01d15', open='#1d5f78', track='#ffc400', track_cream='#f3d7a9', iso='#ffffff', charted='#ffc94d',
          shore='#fff6dd', table='#16212b', side='#2a3640', rock='#7f7a70',
          green='#3f9d5a', amber='#e0a63a', assumed='#c4473a',
          text='#ffffff', text2='#dfe9ec', text3='#c9d6da', closed='#e5483c', ink='#1b1206', shade='#07121b',
