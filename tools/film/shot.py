@@ -1,4 +1,4 @@
-# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..]
+# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [transects=x:y:x:y:x:y] [mark=name:x:y,..]
 # The charted isobaths and soundings are in every shot; `lines` adds the computed isobaths.
 import bpy,sys,math,numpy as np
 from mathutils import Vector
@@ -160,6 +160,30 @@ if 'axis' in opt:
             r3=np.c_[r_,z]
             out_+=[r3] if kind==0 else [r3[i:i+5] for i in range(0,len(r3)-1,9) if len(r3[i:i+5])>1]  # dashes: told by the shape of the water only
         if out_: tubes('axis%d'%kind,out_,0,.02,emis('axis%d'%kind,COL[al],.8),.012*K)
+def bed_at(points):
+    bpy.context.view_layer.update()
+    depth = []
+    for x, y in points:
+        a = pos([x, y, 0.])
+        hit, loc, _, _ = sea.ray_cast(Vector((a[0], a[1], 1.)), Vector((0, 0, -1)))
+        depth.append(-loc.z / U / SEA if hit else np.nan)
+    return np.array(depth)
+
+notes, profiles, strokes, measurements = [], [], [], {}
+if 'transects' in opt:
+    start, along, across = np.array(opt['transects'].split(':'), float).reshape(3, 2)
+    length = min(np.linalg.norm(end-start) for end in (along, across))
+    measurements['distance_ft'] = length / FT
+    for title, color, end in [('Along shore', 'gentle', along), ('Across shore', 'steep', across)]:
+        direction = (end-start)/np.linalg.norm(end-start)
+        points = start + direction*np.linspace(0, length, 161)[:, None]
+        depth = bed_at(points)
+        if not np.isfinite(depth).all():
+            raise ValueError(f'{title} transect leaves the seabed')
+        measurements[title] = float(np.ptp(depth)/FT)
+        strokes.append([color, np.c_[points, -depth]])
+        notes.append([f'{title}  {np.ptp(depth)/FT:.0f} ft', color, *points[-1], -depth[-1],
+                      'right' if title == 'Along shore' else 'below'])
 # block sides and table
 m,t,b=mat('table'); b.inputs['Base Color'].default_value=lin(COL['table']); b.inputs['Roughness'].default_value=.7
 zmin=min(pos(V)[:,2].min(),-1*min(1,K*3))-.3*K; 
@@ -173,6 +197,9 @@ wd=bpy.data.worlds.new('w'); S.world=wd; wd.use_nodes=True; wd.node_tree.nodes['
 # camera
 lx,ly,dist,az_,el_=CFG['cam'][camera]; a,e=math.radians(az_),math.radians(el_); lk=Vector(((lx-cx)*U,(ly-cy)*U,0)); back=Vector((-math.sin(a)*math.cos(e),-math.cos(a)*math.cos(e),math.sin(e)))
 cam=bpy.data.cameras.new('c'); cam.lens=50; cam.clip_start=.01; cam.clip_end=500; o=bpy.data.objects.new('c',cam); S.collection.objects.link(o); o.location=lk+back*dist; o.rotation_euler=back.to_track_quat('Z','Y').to_euler(); S.camera=o
+if camera in CFG.get('orthographic', ()):
+    cam.type = 'ORTHO'
+    cam.ortho_scale = dist * cam.sensor_width / cam.lens
 r=S.render; r.engine='CYCLES'; r.resolution_x,r.resolution_y,r.resolution_percentage=1920,1080,pct; r.filepath=out; r.image_settings.file_format='PNG'
 p=bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type='OPTIX'; p.get_devices(); 
 for d in p.devices: d.use=d.type=='OPTIX'
@@ -198,5 +225,14 @@ for l in CFG['charted']:
     for k_ in range(0,len(c),max(1,len(c)//60)):
         v_=seen((c[k_][:2]+c[k_][2:4])/2,0. if flat else -l); 
         if v_: lb.append(v_+[l/FT])
-print('SOUNDINGS in the picture',len(sd),'of',len(D['S'])); json.dump(dict(mark=mk,soundings=sd,labels=lb),open(out.replace('.png','.json'),'w')); print('MARK',mk)
+print('SOUNDINGS in the picture',len(sd),'of',len(D['S'])); nt=[]
+for t_,ck,x_,y_,z_,h_ in notes: v_=w2c(S,o,Vector(pos([x_,y_,z_]))); nt.append([t_,ck,v_.x*1920,(1-v_.y)*1080,h_])
+def project(point):
+    v = w2c(S, o, Vector(pos(point)))
+    return [v.x*1920, (1-v.y)*1080]
+
+json.dump(dict(mark=mk, soundings=sd, labels=lb, notes=nt, profiles=profiles, measurements=measurements,
+               strokes=[[color, [project(p) for p in points]] for color, points in strokes]),
+          open(out.replace('.png','.json'), 'w'))
+print('MEASUREMENTS', measurements, [(p['name'], p['depth_ft'][-1]) for p in profiles])
 bpy.ops.render.render(write_still=True)
