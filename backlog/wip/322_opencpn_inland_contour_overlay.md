@@ -5,6 +5,7 @@
 - Complexity: medium
 - Depends on: [#320](../completed/320_advisory_s57_contour_export.md)
 - Filed: 2026-12-31
+- Started: 2026-12-31
 
 Make the computed isobaths visible and distinguishable over NOAA charts in stock
 OpenCPN. Identify the Inland ENC overlay profile from the public specification
