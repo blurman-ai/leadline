@@ -11,6 +11,6 @@ flat(){ L="lituya.chart"; Z=lituya.surface.glb
  s p2 $L lituyanaive.surface.glb $Z 4228,4803 4580,4991 4437,5445 4483,5952 4500,6150 off=Straight_between_charted_depths on=Rebuilt with=.35 &
  s cut lmoee.chart lmoeenaive.surface.glb lmoee.surface.glb 3600,4500 3600,5350 off=Flat_triangles on=Channel_bed & $PY section.py tide sb/f5.png &
  $PY section.py pair sb/pair.png $L $Z Headland:7256,6938:7293,6713:7230,6397:7180,6100 Bay:5927,7104:5670,6940:5428,6846:4966,6788:4800,6770 & wait; }
-port(){ r chart cooperport gochart PLAN track & r bed cooperport go PLAN lines track & r hops cooperport chart BEND thin=.55 & wait; $PY port.py f0 f5 f5b f6; }  # the way out of the port; first README, step 9
+port(){ r chart cooperport gochart PLAN track & r pairchart cooperport gochart PAIR track & r pairbed cooperport go PAIR lines track & r hops cooperport chart BEND thin=.55 & wait; $PY port.py f0 f5 f5b f6; }  # the way out of the port; first README, step 9
 card(){ $PY card.py; }
 for q in ${@:-flat a b c card}; do $q; done
