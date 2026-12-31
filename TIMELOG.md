@@ -1195,3 +1195,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Iterations: three compositions. The last uses exact geometry for the edge flip, predicate, cubic patch, and strike diagrams.
 - What was done: checked the twelve displayed methods against the product code and public sources, regenerated the product probes,
   and verified that all twelve cards light in sequence and finish on the published still.
+
+## 2026-12-31 — #259 expanded methods sheet
+- Time: ~10 minutes before the branch checks.
+- Iterations: compared six P8 crops and replayed the two Lituya sections from their run files.
+- What was done: expanded to fifteen cards, separated the contour skeleton from the channel middle,
+  and used the measured P1 and P2 comparisons and the matched P8 contour ablation.
