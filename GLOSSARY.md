@@ -297,3 +297,9 @@ VALDCO and references an edge. The edge holds interior vertices, points to
 connected nodes at both ends and carries QUAPOS = 4 for approximate position.
 See [IHO S-57 3.1 Part 3](https://iho.int/uploads/user/pubs/standards/s-57/31Main.pdf)
 and [Appendix B.1](https://iho.int/uploads/user/pubs/standards/s-57/20ApB1.pdf).
+
+**Inland ENC overlay (#322).** An S-57-based Inland ENC 2.5 group 2
+cell with A in the usage position of the filename. The range encoded in
+DSID.INTU identifies the usages of the underlying chart cells. The
+overlay carries computed contours and their spatial quality.
+[ES-RIS Annex 1, §§2.1 and 5.6.3](https://www.cesni.eu/wp-content/uploads/2024/12/ES_RIS_en_annexes_1_to_4.pdf).

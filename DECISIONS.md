@@ -5008,3 +5008,31 @@ Sources: [S-57 3.1 Part 3](https://iho.int/uploads/user/pubs/standards/s-57/31Ma
 [Use of the Object Catalogue, §5.2](https://iho.int/uploads/user/pubs/standards/s-57/S-57%20Appendix%20B.1%20Annex%20A_Ed%204.4.0_FINAL.pdf),
 and [OpenCPN 5.12.4 overlay selection](https://github.com/OpenCPN/OpenCPN/blob/Release_5.12.4/gui/src/s57chart.cpp#L2496)
 and [contour styling](https://github.com/OpenCPN/OpenCPN/blob/Release_5.12.4/libs/s52plib/src/s52cnsy.cpp#L809).
+
+## 2026-12-31 — #322: standard Inland ENC overlay naming for S-57 export
+
+Use the S-57-based Inland ENC 2.5 overlay profile by default for
+`--format s57`. The third filename character changes from marine usage 5
+to Inland overlay A. The five-character stem is alphanumeric, and the
+eight-character identifier and extension match DSID.DSNM. DSID.INTU = 174
+declares the range 4–6 for the nominal 1:12,000 detail cell. PRSP = 10 and
+PRED = 2.5 identify Inland ENC. Use group 2, ATTF lexical level 1 and
+`m_nsys` with unknown `marsys`. Keep the advisory test identity. The
+historical Inland 2.1 overlay used L. Bathymetric Inland ENC has a separate
+B filename profile and product code 200.
+
+Stock OpenCPN 5.12.4 quilts the A cell together with NOAA, while the
+numeric marine cell obscured its underlying chart in #320. GDAL verifies
+all contour geometry at the transport precision and the spatial QUAPOS.
+If the Inland profile regresses chart coverage or independent readback,
+restore the #320 marine profile until the receiver issue is resolved.
+
+Keep QUAPOS = 4 on the vector edge. S-52's contour procedure uses spatial
+quality, and OpenCPN's SENC writer forwards it only for points. Its
+contour rule checks object attributes and draws the exported curves solid.
+The stock portrayal and the two controls are recorded in #322.
+
+Sources: [Inland ENC 2.1 §5.6.3](https://www.danubecommission.org/uploads/doc/publication/STANDARD/Inland%20ECDIS%202008/Inland%20ECDIS%202008%20FR.pdf#page=100),
+[ES-RIS Annex 1 §§2.1, 5.6.3, 6.3.2 and Annex 3](https://www.cesni.eu/wp-content/uploads/2024/12/ES_RIS_en_annexes_1_to_4.pdf),
+[Inland ENC encoding guide §B and §C.1.3](https://ienccloud.us/ienc/products/files/documents/Inland%20ENC%20Encoding%20Guide%20-%20Edition%202.4.1.pdf),
+and [IHO S-52 Presentation Library, contour procedure](https://docs.iho.int/iho_pubs/draft_pubs/PresLib_e4.0.0/Part_I/S-52_PresLib_e4.0.0_Part%20I_Redline.pdf#page=148).
