@@ -79,7 +79,7 @@ def write_narration(voice, output):
                 samples = source.getnframes()
             spoken = (samples + SAMPLES_PER_FRAME - 1) // SAMPLES_PER_FRAME
             bridge = BRIDGE_KIND.get(shot)
-            lead = BRIDGE + 1 if bridge else LEAD
+            lead = BRIDGE - 14 if bridge else LEAD  # the voice enters half way through a bridge
             next_shot = SHOTS[index + 1] if index + 1 < len(SHOTS) else None
             tail = 2 if next_shot in BRIDGE_KIND else TAIL
             frames = lead + spoken + tail

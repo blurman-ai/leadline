@@ -54,7 +54,8 @@ through what it helps answer.
    stand small beside it on screen. The voice uses one.
 8. **Every capability hangs on a problem or a control.** A capability enters a film as the answer to a named problem
    or as a named control. One that fits neither becomes a separate clip of 15 to 25 seconds in the same style.
-9. **Voice.** Sentences of eight to ten words. At most two numbers in a sentence. A colour or a term is on screen
+9. **Voice.** Short spoken sentences of uneven length, thirteen words at most. Each shot's text
+   answers the one before or raises the next; a text that only describes the picture is rewritten. At most two numbers in a sentence. A colour or a term is on screen
    before the voice names it. The voice never mentions what the picture direction calls optional.
 10. **Confidence is said as it is.** At the place that decides the answer, show the confidence number and the status.
     A Caution route is called a candidate with weak support. Nothing is called safe ([BRIEF §0.5](../BRIEF.md)).

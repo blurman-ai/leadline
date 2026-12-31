@@ -1244,3 +1244,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: retitled the storyboard and followed one Cooper River departure through the evidence. Recorded the draft locally, built the 30 fps edit and measured individual GPU stills for the motion plan.
 - What was unexpected: the datum water render took 57.88 s under load, against 21.02 s at the 120 ft cut. A locked bridge between those stills gives a readable draft before the intermediate TIN slices are built.
 - Main takeaway in plain words: the film can keep one question alive through a change of coast by carrying a chart mark, section line or depth test into the next scene.
+
+## 2026-12-31 — #259: the animatic told as one story
+- Time: ~1 h after the first edit.
+- Iterations: two texts of the voice.
+- What was done: one question about one ship from the first frame to the last; the answer at the bend comes after the methods.
+- What was unexpected: a rule on sentence length, meant to help the ear, turned the story into captions.
+- Main takeaway in plain words: read the voice alone, without the pictures; if it is not a story there, it is not a story.

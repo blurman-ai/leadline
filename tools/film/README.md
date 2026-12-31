@@ -43,3 +43,6 @@ The four-point sheet: depths of 26 and 131 ft (8 and 40 m) at the corners of a s
 middle of the fold lies at 8.0 m on the triangles and at 23.7 m on the sheet (6 cells: 22.2 m; 48 cells: 24.0 m).
 `move=0.5` on the command line of `elastic.py` draws the right model half way: heights go in a straight line from the
 first state to the second.
+
+The animatic: `voice.py gates/259_film/NAVIGATION_SCREENPLAY.md data/film259_style/animatic/voice 1.0` (Python 3.12, `kokoro`,
+`torch==2.11.0` for CPU; torch 2.16 breaks `curated_transformers`), then `animatic.py`. `VOICE_SHOTS="f0 k1"` voices only those shots.

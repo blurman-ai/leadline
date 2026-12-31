@@ -18,7 +18,7 @@ The chart rejects these bands for the ship's reported draught, under-keel margin
 
 **Voice.**
 
-> This cargo ship was at the berth before departure. The chart cuts its way to the sea twice. Yet the ship passed through both breaks that day. What lies beneath the track where the chart stops it?
+> This ship is loaded and ready to leave. The chart cuts its way to the sea in two places. Yet that day the ship went through both. So how deep is it there?
 
 ## 02 · k1 · What the chart knows
 
@@ -31,7 +31,7 @@ is charted and where the comparison will be made.
 
 **Voice.**
 
-> At this bend, the chart gives lines and soundings. It leaves some of the depths between them unknown. The check takes the shallow end of each band. How much deep water might that rule leave out?
+> Stop at one of them, this bend. The chart gives a few lines and a few soundings. Between them it says nothing. So a check against the chart takes the shallow edge.
 
 ## 03 · f2a · One band closes a strait
 
@@ -44,7 +44,7 @@ the broad depth area. Capt. Raghu Sharma's source chip and the gold cruise ship 
 
 **Voice.**
 
-> In Alaska the same kind of band spans both channels. Its shallow edge is eighteen feet below chart datum. That is why parts of both channels turn red. A cruise ship passed through the red on this track.
+> It is not only this river. Here, in Alaska, the red closes a whole strait. One band begins at eighteen feet, so the check stops there. And still, a cruise ship went straight through.
 
 ## 04 · f2b · Its own soundings open it
 
@@ -57,7 +57,7 @@ The soundings inside the band are still gold. See [#312](../../backlog/new/312_s
 
 **Voice.**
 
-> The soundings inside that band already show deep water. The rebuilt bottom carries those depths beneath the track. How do we fill the gaps between the soundings?
+> Look at the soundings inside the band. They show deep water where the ship went. Build the bottom through them, and the strait opens. But what does the bottom do between two soundings?
 
 ## 05 · el · Where does the seabed run?
 
@@ -70,7 +70,7 @@ Smith & Wessel, 1990. Caroletti's excerpt names the work of drawing a line by ha
 
 **Voice.**
 
-> Flat triangles put a fold between four fixed depths. An elastic sheet bends through those same charted points. What shape should that bend take on the seabed?
+> The simplest answer is flat triangles. They fold where nobody measured a fold. An elastic sheet bends smoothly through the same points. But the seabed is not a sheet. It has habits.
 
 ## 06 · p1 · No false trough
 
@@ -83,7 +83,7 @@ after the shelf break and retains the gold chart data. Fritsch & Carlson, 1980.
 
 **Voice.**
 
-> Lituya Bay shows how the bottom leaves a shelf. Beyond the break, it keeps sloping down between soundings. The red trough goes down and then climbs back.
+> This bay in Alaska shows them. Past the edge of a shelf, the bottom keeps going down. The red line dives and climbs back. Nobody measured that.
 
 ## 07 · l6 · No invented pit
 
@@ -96,7 +96,7 @@ Jacobson, Weinkauf & Sorkine, 2012.
 
 **Voice.**
 
-> In this cut the red line invents a pit. The white line keeps the depth the chart gives.
+> The same with a pit. No sounding shows it, so we do not draw it.
 
 ## 08 · p2 · Steep near the shore, gentle offshore
 
@@ -109,7 +109,7 @@ At the widest gap it is 29 feet deeper than the straight joins. Dean, 1991.
 
 **Voice.**
 
-> Now watch how the slope changes as we move offshore. The white bottom starts steep and then levels off.
+> Near the shore, the bottom is steep. Farther out, it levels off.
 
 ## 09 · head · Headland and bay
 
@@ -123,7 +123,7 @@ surface. Munk & Traylor, 1947.
 
 **Voice.**
 
-> Off the headland, the bottom drops much more quickly. The bay is shallower at the same distance offshore.
+> And the shore gives a hint. Off a headland, the bottom drops fast. In a bay, it stays shallow.
 
 ## 10 · p8 · Along the shore
 
@@ -136,7 +136,7 @@ on the left. The same level runs alongshore on the right. Merwade, Maidment & Go
 
 **Voice.**
 
-> The white contours on the right follow the shore. The loop on the left encloses no charted sounding.
+> The bottom also runs along the shore. So this loop, which nobody measured, goes away.
 
 ## 11 · bay · The landforms
 
@@ -149,7 +149,7 @@ to a bank and a pit. Favalli & Pareschi, 2004.
 
 **Voice.**
 
-> Put those shapes together and the bay comes into view. The deep axis runs beside a bank and a pit.
+> Put the habits together, and the whole bay appears. Its deep axis, its bank, its pit.
 
 ## 12 · wat · Drop the water
 
@@ -162,7 +162,7 @@ lowered water. The 120-foot offset comes from the TIN slice in `shot.py`.
 
 **Voice.**
 
-> Lower the water by one hundred and twenty feet. The new shoreline marks one depth across the whole bay. We need that same depth detail along our river.
+> Lower the water by a hundred and twenty feet. The new shoreline is the line for that depth. We can draw such a line at any depth. That is what our ship needs.
 
 ## 13 · f3a · Flat triangles cut a channel off
 
@@ -175,7 +175,7 @@ joins the banks and gives a shallow break in the channel.
 
 **Voice.**
 
-> This channel on the Louisiana coast makes the problem plain. Flat triangles run across the channel and cut it off.
+> But our ship is in a river. A river has a channel, like this one in Louisiana. Flat triangles cut it off.
 
 ## 14 · f3b · A channel keeps its bed
 
@@ -188,7 +188,7 @@ Prasad, 2007.
 
 **Voice.**
 
-> Here the deep water runs through between the banks. We can see how much changed by cutting across.
+> A channel keeps its bed. The deep water runs through.
 
 ## 15 · cut · Across the channel
 
@@ -201,7 +201,7 @@ the 12-foot contours. The white bed reaches about 19 feet. Prasad, 2007.
 
 **Voice.**
 
-> Both profiles meet the same charted lines at the sides. The rebuilt channel gives us seven more feet between them.
+> Cut it across. Between the same two charted lines, the bottom is seven feet deeper.
 
 ## 16 · met · The methods
 
@@ -214,7 +214,7 @@ methods only. No AI inside.” This describes the C++ program.
 
 **Voice.**
 
-> These rules and methods come from published work. The program uses deterministic methods only, with no AI. The same chart and settings give the same bed.
+> Every one of these rules is published, with an author. No AI guesses anything here. The same chart always gives the same seabed.
 
 ## 17 · f1 · Back at the bend
 
@@ -227,7 +227,7 @@ that remains too shallow. The quote is the LNG tanker officer in the MAIB/DMAIB 
 
 **Voice.**
 
-> Here the ship needs about twenty-five feet below datum. The chart jumps from eighteen feet to thirty feet. The white lines give steps between the charted depths. The shallow water now shows as a smaller patch.
+> Now, back to our bend. With this tide, the ship needs about twenty-five feet. The chart has a line at eighteen, and the next at thirty. We draw the lines between them. And a blue channel opens through the red.
 
 ## 18 · f4 · What is measured, what is guessed
 
@@ -241,7 +241,7 @@ discussing an unassessed survey category in the MAIB/DMAIB study.
 
 **Voice.**
 
-> How much of that bottom can we actually check? Green marks the places where the chart gives depths directly. The color fades where the chart gives less support. With weak support, we treat the depth with caution.
+> But can we trust it? Green lies where the chart has data. Farther away the color fades, and so does our confidence. There, the program says caution.
 
 ## 19 · f5b · Out of the port by hand
 
@@ -255,7 +255,7 @@ chief officer in the MAIB/DMAIB study.
 
 **Voice.**
 
-> An officer can allow for tide at each sounding. Cross out the shallow ones and check the deeper ones.
+> Today, an officer does this by hand. Cross out the shallows. Then hop from one deep sounding to the next.
 
 ## 20 · f5 · The same ship, the same tide
 
@@ -269,7 +269,7 @@ at the modelled cross-section. Beam and draught share one horizontal and vertica
 
 **Voice.**
 
-> Both sides show one ship at the same tide. The chart limit reaches up into the ship’s hull. The rebuilt cut leaves water below the keel here.
+> Now the same ship, on the same tide, twice. By the chart, it is aground. By the rebuilt seabed, there is water under the keel.
 
 ## 21 · f6 · The way out of the port
 
@@ -283,7 +283,7 @@ recorded departure, with fine computed contours in the rebuilt go area.
 
 **Voice.**
 
-> Here is that same departure, all in one view. The chart breaks the go area in those same places. The rebuilt area joins through both bends at this tide. The recorded track shows where the ship actually went.
+> And here is the way out again. By the chart, it is still cut twice. By the rebuilt seabed, both cuts are gone. And that is where the ship went.
 
 ## 22 · cr · Sources
 
@@ -295,7 +295,7 @@ recorded departure, with fine computed contours in the rebuilt go area.
 
 **Voice.**
 
-> The chart is still the one we started with. We filled in the depths between its lines and soundings.
+> The chart is the same. We only filled in what lies between its lines.
 
 ## Run and picture references
 
