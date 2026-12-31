@@ -230,5 +230,45 @@ std::vector<Point> bounds(const std::vector<EncContour> &contours)
   return {low, {low.x, high.y}, high, {high.x, low.y}, low};
 }
 
+struct FeatureCurve
+{
+  Curve vertices;
+  ConfidenceIterator confidence;
+  double depth;
+};
+
+std::vector<FeatureCurve> split(const std::vector<EncContour> &contours)
+{
+  std::vector<FeatureCurve> out;
+  for (const auto &line : contours)
+  {
+    for (std::size_t i = 0; i < line.confidence.size(); i += kMaxCurveEdges)
+    {
+      const std::size_t end = std::min(i + kMaxCurveEdges, line.confidence.size());
+      const auto first = line.vertices.begin();
+      out.push_back({{first + i, first + end}, line.confidence.begin() + i, line.depth});
+    }
+  }
+  return out;
+}
+
+void writePoints(std::string &data, PointIds &points)
+{
+  std::uint32_t id = 0;
+  for (auto &[xy, pointId] : points)
+  {
+    pointId = ++id;
+    data += pointRecord({xy.first, xy.second}, id);
+  }
+}
+
+void writeCurves(std::string &data, const std::vector<FeatureCurve> &curves, Curve coverage, const PointIds &points)
+{
+  std::uint32_t id = 1;
+  data += curveRecord(coverage, points, id, false);
+  for (const auto &curve : curves)
+    data += curveRecord(curve.vertices, points, ++id, true);
+}
+
 } // namespace
 } // namespace leadline::s101
