@@ -18,24 +18,26 @@ def tag(dr,x,y,t,c,ink=C['text'],z=60,left=False):
 def dash(dr,p,c,w_,on=46,off=30):
     p=np.array(p); d=np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))]
     for a in np.arange(0,d[-1],on+off): g=np.linspace(a,min(a+on,d[-1]),8); dr.line([(np.interp(q,d,p[:,0]),np.interp(q,d,p[:,1])) for q in g],fill=c,width=w_)
-def datum(dr,x,y,z,kind,up=True):  # a charted depth: diamond for an isobath, disc for a sounding
+def datum(dr,x,y,z,kind,up=True,number=True,lean=0):  # a charted depth: diamond for an isobath, disc for a sounding
     r=22; dr.polygon([(x,y-r-6),(x+r+6,y),(x,y+r+6),(x-r-6,y)],fill=C['charted'],outline=C['ink'],width=5) if kind=='line' else dr.ellipse((x-r,y-r,x+r,y+r),fill=C['charted'],outline=C['ink'],width=5)
-    t=f'{z/FT:.0f} ft'; w_=dr.textlength(t,font=f(58)); dr.text((x-w_/2,y-r-88 if up else y+r+14),t,font=f(58),fill=C['label'],stroke_width=5,stroke_fill=C['ink'])
+    if not number: return
+    t=f'{z/FT:.0f} ft'; w_=dr.textlength(t,font=f(58)); dr.text((x-w_/2+lean*w_*.45,y-r-88 if up else y+r+14),t,font=f(58),fill=C['label'],stroke_width=5,stroke_fill=C['ink'])
 def path(S,pts,ends=False):  # the way through the soundings; returns points, distance, and the soundings on it as (distance, depth)
     X=S[:,:2]; q=[np.array(p,float) for p in pts]; inner=range(len(q)) if ends else range(1,len(q)-1); on=[]
     for i in inner: k=np.hypot(*(X-q[i]).T).argmin(); assert np.hypot(*(X[k]-q[i]))<40,('no sounding at',pts[i]); q[i]=X[k]; on.append((i,S[k,2]))
     legs=[line(u,v,3.) for u,v in zip(q,q[1:])]; off=np.r_[0,np.cumsum([l[1][-1] for l in legs])]; return np.concatenate([l[0] for l in legs]),np.concatenate([l[1]+o for l,o in zip(legs,off)]),[(off[i],z) for i,z in on],q,off
-def marks(dr,I,q,off,on,X,Y,gap=150,up=True):
-    used=[]
-    for d_,z,kind in [(d_,z,'spot') for d_,z in on]+[(o+t_,l,'line') for u,v,o in zip(q,q[1:],off) for t_,l in crossings(I,u,v) if l>0]:
-        if 70<X(d_)<W-70 and all(abs(X(d_)-u)>gap for u in used): used.append(X(d_)); datum(dr,X(d_),Y(z),z,kind,up)
-    return len(used)
+def marks(dr,I,q,off,on,X,Y,gap=150,up=True,bed=None):  # every charted point the line meets gets its mark; a number only where it has room, on the side of the open water
+    P=[(d_,z,'spot') for d_,z in on]+[(o+t_,l,'line') for u,v,o in zip(q,q[1:],off) for t_,l in crossings(I,u,v) if l>0]; named=[]; seen=[]
+    for d_,z,kind in P:
+        if not 0<=X(d_)<=W or any(abs(X(d_)-x)<50 and z==w for x,w in seen): continue
+        seen.append((X(d_),z)); room=70<X(d_)<W-70 and all(abs(X(d_)-u)>gap for u in named); g=bed(d_) if bed else 0; datum(dr,X(d_),Y(z),z,kind,up,room,0 if abs(g)<.25 else np.sign(g)); named+=[X(d_)] if room else []
+    return len(seen)
 def rule(out,ch,off_,on_glb,pts,opt):
     S,I=chart(ch); P,s,spots,q,off=path(S,pts); a,b=along(load(off_),P),along(load(on_glb),P); ok=np.isfinite(a)&np.isfinite(b); a,b,s=a[ok],b[ok],s[ok]; L=off[-1]
     top=520.; mx=max(a.max(),b.max()); k=(H*.86-top)/mx; X=lambda v:v/L*W; Y=lambda z:top+z*k
     on_=[(X(u),Y(v)) for u,v in zip(s,b)]; of=[(X(u),Y(v)) for u,v in zip(s,a)]; im=scene(top,on_,H)
     d_=Image.new('L',(W,H)); ImageDraw.Draw(d_).polygon(of+on_[::-1],fill=110); im.paste(Image.new('RGB',(W,H),C['closed']),(0,0),d_)
-    dr=ImageDraw.Draw(im); dr.line([(0,top),(W,top)],fill=C['text'],width=6); dash(dr,of,C['without'],13); dr.line(on_,fill=C['text'],width=15,joint='curve'); n=marks(dr,I,q,off,spots,X,Y)
+    dr=ImageDraw.Draw(im); dr.line([(0,top),(W,top)],fill=C['text'],width=6); dash(dr,of,C['without'],13); dr.line(on_,fill=C['text'],width=15,joint='curve'); e=60*L/W; n=marks(dr,I,q,off,spots,X,Y,220,bed=lambda d_:(Y(np.interp(d_+e,s,b))-Y(np.interp(d_-e,s,b)))/120)
     for d0,z in spots: print('  sounding',round(z/FT),'ft, bed there',round(np.interp(d0,s,b)/FT,1),'ft')
     j=np.abs(a-b).argmax(); print(out,'largest difference ft',round((a-b)[j]/FT,1),'at depth',round(b[j]/FT),'ft; without',round(a[j]/FT),'ft; line m',round(L),'vertical x',round(k/(W/L),1),'charted',n)
     tag(dr,X(s[j])+70,Y(a[j])+(60 if a[j]>b[j] else -130),opt.get('off','Without the rule').replace('_',' '),C['closed']); jx=int(len(s)*float(opt.get('with',.2))); tag(dr,X(s[jx])+float(opt.get('dx',40)),Y(b[jx])+float(opt.get('dy',-170)),opt.get('on','With the rule').replace('_',' '),C['text'],C['ink'])
