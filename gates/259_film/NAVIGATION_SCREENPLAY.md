@@ -100,7 +100,7 @@ after the shelf break and retains the gold chart data. Fritsch & Carlson, 1980.
 
 **Voice.**
 
-> This bay in Alaska shows them. Past the edge of a shelf, the bottom keeps going down. The red line dives and climbs back. Nobody measured that.
+> This bay in Alaska shows them. Past the edge of a shelf, the bottom keeps going down. The red line drops and climbs back. Nobody measured that.
 
 ## 08 · l6 · No invented pit
 

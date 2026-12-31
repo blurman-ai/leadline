@@ -1258,3 +1258,4 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: introduced Leadline before the Alaska example and closed with its four outputs at the home bend. Preserved the author’s takes outside the seven changed or added scenes.
 - What was unexpected: staying on the chart camera let the gold sounding and contour coordinates agree across the product divider.
 - Main takeaway in plain words: the departure gives the viewer a reason to care, and the two new cards show what comes in and what they can use.
+- Follow-up (~2 min before hooks): rerecorded the Lituya shelf take with “drops” and verified that sentence on the encoded soundtrack with local Whisper. The video stream and shot timings were preserved.
