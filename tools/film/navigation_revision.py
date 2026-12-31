@@ -19,23 +19,24 @@ REMOVED = {
 }
 
 
-def previous_takes(text):
+def previous_takes(text, definitions=CUES):
     takes = {}
     for line in text.splitlines():
         cells = [part.strip() for part in line.split("|")[1:-1]]
-        if len(cells) != 7:
+        if len(cells) not in (6,7):
             continue
         header = re.fullmatch(r"\d+ `(\w+)`", cells[0])
         if header:
             name = header[1]
             takes[name] = (round(float(cells[1])*FPS), {})
-        if not header and (cells[0] or not cells[3]):
+        phrase, word, start, end = cells[-4:]
+        if not header and (cells[0] or not phrase):
             continue
-        if not cells[4].replace(".", "", 1).isdigit():
+        if not word.replace(".", "", 1).isdigit():
             continue
-        key = next(key for key, phrase, *_ in CUES[name] if phrase == cells[3])
-        takes[name][1][key] = [cells[3], *map(float, cells[4:])]
-    if list(takes) != list(CUES):
+        key = next(key for key, cue, *_ in definitions[name] if cue == phrase)
+        takes[name][1][key] = [phrase, *map(float, (word,start,end))]
+    if list(takes) != list(definitions):
         raise ValueError("The cue sheet and reviewed cut have different shots")
     return takes
 
@@ -134,8 +135,47 @@ def build(working, animatic, baseline, words):
     (working/"cues.json").write_text(json.dumps(cues,indent=2)+"\n")
 
 
+def review(working, baseline):
+    definitions = dict(CUES)
+    definitions["p1"] = [*CUES["p1"], ("shelf", "past the edge")]
+    definitions["f3a"] = [*CUES["f3a"], ("joins", "flat triangles")]
+    definitions["cut"] = [CUES["cut"][0], ("bed", "bottom is seven"),
+                          ("ruler", "seven feet deeper"), ("measurement", "deeper")]
+    definitions = {name:entries for name,entries in definitions.items() if name not in {"get","cr"}}
+    definitions.update(open=[("on", "opens on top"), ("off", "switch it off"),
+                             ("restore", "after the sentence")], get=CUES["get"], cr=[])
+    changed = {"f0", "k1", "f2a", "f2b", "p1", "f5", "f6", "open", "get"}
+    timeline, cues = [], {}
+    start = 0
+    for name,(count, marks) in previous_takes(baseline.read_text(),definitions).items():
+        end = start+count
+        if name == "p1":
+            del marks["shelf"]
+        if name == "f5":
+            phrase,word,*_ = marks["keel"]
+            marks["keel"] = event(phrase,word,end/FPS-2,.8)
+        if name == "get":
+            phrase,word,*_ = marks["title"]
+            marks["contours"] = event(phrase,word,word,.8667)
+            phrase,word,*_ = marks["clearance"]
+            marks["clearance"] = event(phrase,word,end/FPS-2.3,.8)
+        cues[name] = marks
+        timeline.append(dict(shot=name,start_frame=start,frames=count,retained=name not in changed,
+                             retained_start=start,retained_frames=count))
+        start = end
+    (working/"timeline.json").write_text(json.dumps(timeline,indent=2)+"\n")
+    (working/"cues.json").write_text(json.dumps(cues,indent=2)+"\n")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("working","animatic","baseline","words"):
-        parser.add_argument(arg,type=Path)
-    build(**vars(parser.parse_args()))
+        parser.add_argument(arg,type=Path,nargs=None if arg == "working" else "?")
+    parser.add_argument("--review",type=Path,metavar="BASELINE")
+    args = parser.parse_args()
+    if args.review is not None:
+        review(args.working,args.review)
+    elif args.words is None:
+        parser.error("the animatic, baseline and words are required for the first cut")
+    else:
+        build(args.working,args.animatic,args.baseline,args.words)
