@@ -32,5 +32,37 @@ bool validConfidence(const IsoSeg &s)
   return s.hasConfidence && s.minConfidence >= 0 && s.meanConfidence >= s.minConfidence && s.meanConfidence <= 1;
 }
 
+struct LevelEdges
+{
+  std::vector<std::size_t> source;
+  std::vector<Ends> ends;
+  Junctions junctions;
+  std::vector<bool> used;
+};
+
+LevelEdges prepare(const SparseChart &chart, const IsoLevel &level, std::size_t &collapsed)
+{
+  LevelEdges edges;
+  for (std::size_t i = 0; i < level.segs.size(); ++i)
+  {
+    const IsoSeg &s = level.segs[i];
+    if (!validConfidence(s))
+      throw std::invalid_argument("ENC export: missing or invalid contour confidence");
+    const Point a = project(chart, s.ax, s.ay);
+    const Point b = project(chart, s.bx, s.by);
+    if (a == b)
+    {
+      ++collapsed;
+      continue;
+    }
+    edges.junctions[key(a)].push_back(edges.ends.size());
+    edges.junctions[key(b)].push_back(edges.ends.size());
+    edges.source.push_back(i);
+    edges.ends.emplace_back(a, b);
+  }
+  edges.used.resize(edges.ends.size());
+  return edges;
+}
+
 } // namespace
 } // namespace leadline
