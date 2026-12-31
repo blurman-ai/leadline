@@ -243,15 +243,15 @@ class LayeredFilm(Film):
             x=WIDTH-width
             ImageDraw.Draw(image).line((x,205,x,HEIGHT), fill=C["text2"],width=2)
         shade(image,40,260,.72)
-        labels=self.chart("k1","k1")
+        paste(image,self.chart("k1","k1"))
+        bend_ring(ImageDraw.Draw(image),*self.approved_data("k1")["mark"]["bend"][:2])
+        mask = self.type_masks["lead"]
+        header = (0,0,WIDTH,205)
+        image.paste(self.still["lead"].crop(header),header[:2],mask.crop(header))
         if p["constraints"]:
-            reveal(image,labels,p["constraints"])
-        if p["layer"]>=.85:
-            image=self.titles("lead",image)
-        else:
-            crop=(0,0,WIDTH,205)
-            mask=self.type_masks["lead"].crop(crop)
-            image.paste(self.still["lead"].crop(crop),(0,0),mask)
+            caption = (0,HEIGHT-101,WIDTH,HEIGHT)
+            alpha = mask.crop(caption).point(lambda v: round(v*p["constraints"]))
+            image.paste(self.still["lead"].crop(caption),caption[:2],alpha)
         return image
 
     def strait(self,name,p):
@@ -485,28 +485,53 @@ class LayeredFilm(Film):
         sections=sections[((sections >= bounds[[0,2]]) & (sections <= bounds[[1,3]])).all((1,2))]
         return project(sections.reshape(-1,2),"cooper","OBLIQUE",.011).reshape(-1,2,2)
 
+    @cached_property
+    def bend_chart_dots(self):
+        layer = Image.new("RGBA", SIZE)
+        draw = ImageDraw.Draw(layer)
+        for x,y,_ in self.metadata("bend-closed")["soundings"]:
+            draw.ellipse((x-6,y-6,x+6,y+6),fill=C["charted"],outline=C["ink"],width=2)
+        return layer
+
     def f1(self,p):
         image=self.plate("bend-closed").copy()
         draw=ImageDraw.Draw(image)
+        callouts = Image.new("RGBA", SIZE)
+        leader = ImageDraw.Draw(callouts)
         if p["bend"]:
             bend_ring(draw,*self.approved_data("f1")["mark"]["bend"][:2])
         if p["tide"] and p["channel"]<1:
             tag=Image.new("RGBA",SIZE)
             wash_tag(tag,f"Tide +{self.port.J['level_m']/FT:.1f} ft",(74,186),"curve")
             width=round(250*p["tide"])
-            paste(image,tag.crop((70,180,70+width,244)),(70,180))
+            paste(callouts,tag.crop((70,180,70+width,244)),(70,180))
         for name,key in (("18","eighteen"),("30","thirty")):
             if p[key]:
                 self.contour(draw,self.metadata("bend-closed")["contours"][name],p[key],5)
                 positions=[(x,y) for x,y,d in self.metadata("bend-closed")["labels"] if round(d)==int(name)]
                 if positions:
                     x,y=min(positions,key=lambda pt:(pt[0]-1060)**2+(pt[1]-580)**2)
-                    wash_tag(image,f"{name} ft",(x,y),"charted")
+                    label_x = 1155 if key == "eighteen" else 790
+                    leader.line((x,y,label_x+54,748),fill=C["ink"],width=5)
+                    leader.line((x,y,label_x+54,748),fill=C["charted"],width=2)
+                    wash_tag(callouts,f"{name} ft",(label_x,748),"charted")
         self.contour(draw,self.bend_computed,p["white"],3,"text")
+        gold=self.chart("f1","bend-closed",True)
+        if p["eighteen"]:
+            muted = gold.copy()
+            muted.putalpha(gold.getchannel("A").point(lambda a: round(a*(1-.8*p["eighteen"]))))
+            gold = muted
+        paste(image,gold)
+        paste(image,self.bend_chart_dots)
         if p["channel"]:
-            reveal(image,self.raw("f1"),p["channel"])
-        gold=self.chart("f1","f1") if p["channel"]>=1 else self.chart("f1","bend-closed",True)
-        return self.finish("f1",image,gold=gold)
+            opened = self.raw("f1").copy()
+            paste(opened,self.chart("f1","f1"))
+            reveal(image,opened,p["channel"])
+        opacity = max(0., 1-4*p["channel"])
+        if opacity:
+            callouts.putalpha(callouts.getchannel("A").point(lambda a: round(a*opacity)))
+            paste(image,callouts)
+        return self.finish("f1",image)
 
     def confidence(self,p):
         image=blend(self.raw("f1"),self.raw("f4"),p["support"])
@@ -618,10 +643,13 @@ class LayeredFilm(Film):
     def flat_bend(self, view):
         if view == "plan":
             image = self.raw("k1").copy()
-            paste(image,self.chart("k1","k1"))
+            data = self.approved_data("k1")
         else:
             image = self.plate("bend-chart").copy()
-            paste(image,self.chart("f1","bend-chart",True))
+            data = self.metadata("bend-chart")
+        dots = ImageDraw.Draw(image)
+        for x,y,_ in data["soundings"]:
+            dots.ellipse((x-5,y-5,x+5,y+5),fill=C["charted"],outline=C["ink"],width=2)
         return ImageOps.fit(image,(872,394),Image.Resampling.LANCZOS)
 
     def outputs(self,p):

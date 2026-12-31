@@ -9,7 +9,6 @@ from motion_navigation import ROOT, ease
 PLATES = {
     "port-before": ("cooperport", "gochart", "PLAN", "before-breaks"),
     "port-breaks": ("cooperport", "gochart", "PLAN"),
-    "pair-before": ("cooperport", "gochart", "PAIR", "before-breaks"),
     "pair-breaks": ("cooperport", "gochart", "PAIR"),
     "pair-open": ("cooperport", "go", "PAIR", "lines"),
     "hand-chart": ("cooperport", "chart", "BEND", "thin=.55"),
@@ -24,7 +23,6 @@ PLATES = {
     "head-plain": ("lituya", "bed", "SHORE", "lines"),
     "delta-flat": ("lmoeenaive", "bed", "OBLIQUE"),
     "bend-closed": ("cooper", "band", "OBLIQUE", "layers"),
-    "bend-open": ("cooper", "nogo", "OBLIQUE", "need=7.4824"),
 }
 
 
