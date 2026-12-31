@@ -1,5 +1,5 @@
-# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..] [cut=name:x:y:x:y,..] [post=x:y] [transects=x:y:x:y:x:y]
-# cut: a line from the charted shore to a charted sounding, with the water that stands over it. post: how far the water of `water` fell. The overlay is drawn by notes.py.
+# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..] [cut=name:x:y:x:y,..] [post=x:y] [transects=x:y:x:y:x:y:x:y:x:y]
+# cut: equal-distance profiles from the charted shore. post: how far the water of `water` fell. The overlay is drawn by notes.py.
 # The charted isobaths and soundings are in every shot; `lines` adds the computed isobaths.
 import bpy,sys,math,numpy as np
 from mathutils import Vector
@@ -192,34 +192,41 @@ if 'cut' in opt:
         depth[0] = 0.  # the charted shore is the start of each transect
         if not np.isfinite(depth).all():
             raise ValueError(f'{title} transect leaves the seabed')
-        upper = np.c_[points, np.zeros(len(points))]
-        lower = np.c_[points, -depth]
-        i = np.arange(len(points)-1)
-        n = len(points)
-        curtain = glass('cut '+title, COL[color], .42, .18)
-        slab = obj('cut '+title, pos(np.r_[upper, lower]), np.c_[i, i+1, i+1+n, i+n], curtain, False)
-        slab.visible_shadow = False
-        edge = emis('cut edge '+title, COL[color], 1.1)
-        for line in (upper[[0,-1]], np.array([upper[-1], lower[-1]]), lower):
-            tubes('cut '+title, [line], 0, .022, edge, .008*K).visible_shadow = False
-        notes.append([title, color, *upper[0], 'land'])
+        strokes.append([color, np.c_[points, -depth]])
+        notes.append([title, color, *points[0], 0., 'land'])
+        notes.append([f'{depth[-1]/FT:.0f} ft', color, *points[-1], -depth[-1], 'cut-end'])
         charted = [[x/FT, z/FT] for x, z in crossings(D['C'], start, points[-1]) if z > 0]
         pinned_end = np.linalg.norm(points[-1]-sounding[:2]) < .01
         profiles.append(dict(name=title, color=color, depth_ft=(depth/FT).tolist(),
                              charted=charted, sounding_ft=sounding[2]/FT if pinned_end else None))
 if 'transects' in opt:
-    start, along, across = np.array(opt['transects'].split(':'), float).reshape(3, 2)
-    length = min(np.linalg.norm(end-start) for end in (along, across))
+    targets = np.array(opt['transects'].split(':'), float).reshape(5, 2)
+    soundings = D['S'][:, :2]
+    start, along, across = [soundings[np.linalg.norm(soundings-target, axis=1).argmin()]
+                            for target in targets[:3]]
+    along_bend, across_pole = targets[3:]
+    length = np.linalg.norm(along_bend-start) + np.linalg.norm(along-along_bend)
+    # The matching across-shore bend lies on the ellipse with both charted endpoints as foci.
+    chord = across-start
+    midpoint = (start+across)/2
+    offset = across_pole-midpoint
+    fraction = np.dot(offset, chord)/np.dot(chord, chord)
+    normal = offset-fraction*chord
+    if length <= np.linalg.norm(chord) or abs(fraction) >= .5 or not np.any(normal):
+        raise ValueError('Across-shore bend needs room between the charted endpoints')
+    rise = np.sqrt((length**2-np.dot(chord, chord))*(.25-fraction**2))
+    across_bend = midpoint + fraction*chord + normal*rise/np.linalg.norm(normal)
     measurements['distance_ft'] = length / FT
-    for title, color, end in [('Along shore', 'gentle', along), ('Across shore', 'steep', across)]:
-        direction = (end-start)/np.linalg.norm(end-start)
-        points = start + direction*np.linspace(0, length, 161)[:, None]
+    paths = [np.r_[np.linspace(start, bend, 81), np.linspace(bend, end, 81)[1:]]
+             for bend, end in ((along_bend, along), (across_bend, across))]
+    for title, label, color, points in zip(('Along shore', 'Across shore'), ('Along the shore', 'Across it'),
+                                          ('gentle', 'steep'), paths, strict=True):
         depth = bed_at(points)
         if not np.isfinite(depth).all():
             raise ValueError(f'{title} transect leaves the seabed')
         measurements[title] = float(np.ptp(depth)/FT)
         strokes.append([color, np.c_[points, -depth]])
-        notes.append([f'{title.split()[0]}  {np.ptp(depth)/FT:.0f} ft range', color, *points[-1], -depth[-1],
+        notes.append([f'{label}: {np.ptp(depth)/FT:.0f} ft', color, *points[-1], -depth[-1],
                       'right' if title == 'Along shore' else 'below'])
 if 'post' in opt:
     x, y = map(float, opt['post'].split(':'))

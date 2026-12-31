@@ -30,27 +30,33 @@ def annotate(path):
     reserved = [(x, y) for _, _, x, y, _ in data['notes']]
     if data['profiles']:
         # Both cuts share their origin, horizontal distance and vertical scale.
-        x, y, width, height = 640, 198, 547, 207
+        x, y, width, height = 400, 164, 744, 262
         draw.rounded_rectangle((*point(x, y), *point(x+width, y+height)),
                                radius=round(18*scale), fill=C['shade'])
-        left, right, top = x+30, x+width-106, y+45
+        left, right, top = x+30, x+width-106, y+43
         max_depth = max(max(p['depth_ft']) for p in data['profiles'])
         line([(left, top), (right, top)], 'iso', 2)
         for profile in data['profiles']:
             depths = profile['depth_ft']
-            points = [(left+(right-left)*i/(len(depths)-1), top+123*z/max_depth)
+            points = [(left+(right-left)*i/(len(depths)-1), top+153*z/max_depth)
                       for i, z in enumerate(depths)]
             line(points, profile['color'], 6)
             for distance, depth in profile['charted']:
                 u = left+(right-left)*distance/data['measurements']['distance_ft']
-                v = top+123*depth/max_depth
+                v = top+153*depth/max_depth
                 draw.polygon([point(u-5, v), point(u, v-5), point(u+5, v), point(u, v+5)],
                              fill=C['charted'])
             if profile['sounding_ft'] is not None:
                 _, v = points[-1]
                 draw.ellipse((*point(right-6, v-6), *point(right+6, v+6)), fill=C['charted'])
             text(right+13, points[-1][1], f"{depths[-1]:.0f} ft", profile['color'], 27, 'lm')
-        text((left+right)/2, y+185, f"{data['measurements']['distance_ft']:,.0f} ft", 'text', 25)
+        middle = (left+right)/2
+        datum = y+232
+        for a, b in ((left, middle-61), (middle+61, right)):
+            line([(a, datum), (b, datum)], 'text', 2)
+        for u in (left, right):
+            line([(u, datum-5), (u, datum+5)], 'text', 2)
+        text(middle, datum, f"{data['measurements']['distance_ft']:,.0f} ft", 'text', 25)
         reserved += [(x+width/2, y+height/2)]
 
     for color, points in data['strokes']:
@@ -60,17 +66,18 @@ def annotate(path):
                 dash = [(x+(u-x)*t/10, y+(v-y)*t/10) for t in (i, i+1)]
                 line(dash, color, 6)
             continue
-        line(points, 'shade', 12)
-        line(points, color, 6)
+        edge, core = (12, 6) if color == 'iso' else (8, 4)
+        line(points, 'shade', edge)
+        line(points, color, core)
         for (x, y), (u, v) in [(points[0], points[1]), (points[-1], points[-2])]:
             length = ((u-x)**2+(v-y)**2)**.5
             if length:
                 dx, dy = (v-y)*11/length, (x-u)*11/length
-                line([(x-dx, y-dy), (x+dx, y+dy)], 'shade', 12)
-                line([(x-dx, y-dy), (x+dx, y+dy)], color, 6)
+                line([(x-dx, y-dy), (x+dx, y+dy)], 'shade', edge)
+                line([(x-dx, y-dy), (x+dx, y+dy)], color, core)
     for value, color, x, y, side in data['notes']:
         dx, dy, anchor = {'land': (0, -40, 'mm'), 'side': (24, -24, 'lm'),
-                          'right': (22, -15, 'lm'), 'below': (0, 48, 'mm')}[side]
+                          'right': (23, 0, 'lm'), 'below': (28, 37, 'lm'), 'cut-end': (18, 22, 'lm')}[side]
         text(x+dx, y+dy, value, color, 36, anchor)
 
     gap = PLACE['lituya']['label']
