@@ -7,7 +7,7 @@ import { chartGrid, chartPlateStyle } from './basemap';
 import { advisoryCaveat, composePlanPng, downloadBlob, downloadText, encodeGlbSurface, isobathsGeoJson } from './exporters';
 import { presetById, chartPresets } from './presets';
 import { buildDeckLayers, buildCatalog, type CatalogEntry } from './rendering';
-import { defaultLayerVisible, displaySurfaces, finiteScene, hasConfidence, makeChartProjection, sceneDepthRange, sceneFocusBounds, sceneMeanDepth, sceneSpan, type ChartProjection } from './scene';
+import { defaultLayerVisible, displaySurfaces, finiteScene, hasSupport, makeChartProjection, sceneDepthRange, sceneFocusBounds, sceneMeanDepth, sceneSpan, type ChartProjection } from './scene';
 import { defaultMethod, methodFromLink } from './methods';
 import { canonicalParams, normalizeParams, schemaDefaults } from './schema';
 import { buildSectionProfile } from './section';
@@ -354,7 +354,7 @@ export class WorkspaceApp {
       wireframe: this.wireframe,
       confidenceEncoding: this.confidenceEncoding,
       confidenceMap: this.confidenceMap,
-      confidenceAvailable: scene ? displaySurfaces(scene).some(hasConfidence) : false,
+      confidenceAvailable: scene ? displaySurfaces(scene).some(hasSupport) : false,
       sectionMode: this.sectionMode,
       depthRange,
       sliceLevel: this.sliceLevel ?? (depthRange[0] + depthRange[1]) / 2,
@@ -604,7 +604,9 @@ export class WorkspaceApp {
 
   private tooltip(info: PickingInfo): { text: string } | null {
     const object = info.object as { label?: string } | undefined;
-    return object?.label ? { text: object.label } : null;
+    const { describe } = (info.layer?.props ?? {}) as { describe?: (object: unknown) => string };
+    const text = object && describe ? describe(object) : object?.label;
+    return text ? { text } : null;
   }
 
   private onPlanClick(info: PickingInfo): void {

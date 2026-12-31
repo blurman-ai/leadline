@@ -82,7 +82,7 @@ export function renderSectionDrawer(container: HTMLElement, state: SectionDrawer
       const a = surface.samples[i];
       const b = surface.samples[i + 1];
       if (!a || !b || a.depth === null || b.depth === null) continue;
-      const uncertainty = Math.max(0, 1 - (a.confidence + b.confidence) / 2);
+      const uncertainty = Math.max(0, 1 - (a.support + b.support) / 2);
       if (uncertainty > 0.03) {
         svgParts.push(
           `<line x1="${x(a.s)}" y1="${y(a.depth)}" x2="${x(b.s)}" y2="${y(b.depth)}" class="confidence-halo" style="stroke:${color};opacity:${(uncertainty * 0.55).toFixed(3)}"/>`,
@@ -100,6 +100,6 @@ export function renderSectionDrawer(container: HTMLElement, state: SectionDrawer
   const legend = document.createElement('div');
   legend.className = 'section-legend';
   legend.textContent =
-    'Depth positive down. Source contour crossings are vertical ticks. The translucent halo is confidence shading (unitless), not a ±m error bar.';
+    'Depth positive down. Source contour crossings are vertical ticks. The translucent halo grows with the distance to charted depths. It has no unit and is not a ±m error bar.';
   container.appendChild(legend);
 }

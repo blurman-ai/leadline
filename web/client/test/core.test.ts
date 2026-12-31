@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { encodeGlbSurface, isobathsGeoJson } from '../src/exporters';
 import { methodFromLink, surfaceMethods } from '../src/methods';
 import { contourCrossings, interpolateSurface, sampleSurfaceLine } from '../src/section';
-import { buildDeckLayers, stitchSegments } from '../src/rendering';
-import { confidenceRgba, gridToSurface, makeChartProjection } from '../src/scene';
+import { buildDeckLayers, stitchSegments, type SurfaceAccessors } from '../src/rendering';
+import { gridToSurface, makeChartProjection, sceneFocusBounds, supportMesh, type SurfacePart } from '../src/scene';
+import { noSupport, SupportExtension } from '../src/support-extension';
 import type { ProbeScene, ProbeSurface } from '../src/types';
 import { readWorkspaceHash, writeWorkspaceHash } from '../src/url-state';
 
@@ -18,13 +19,14 @@ const surface: ProbeSurface = {
   triangles: [[0, 1, 2]],
   z: [10, 20, 30],
   _CONFIDENCE: [1, 0.5, 0],
+  _SUPPORT: [1, 0.5, 0],
 };
 
 describe('section sampling', () => {
-  it('interpolates depth and confidence inside a triangle', () => {
+  it('interpolates depth and support inside a triangle', () => {
     const hit = interpolateSurface(surface, 25, 25);
     expect(hit?.depth).toBeCloseTo(17.5);
-    expect(hit?.confidence).toBeCloseTo(0.625);
+    expect(hit?.support).toBeCloseTo(0.625);
   });
 
   it('samples null outside the surface', () => {
@@ -110,7 +112,7 @@ describe('GeoJSON export', () => {
 
 
 describe('surface rendering parity helpers', () => {
-  it('adds confidence hatching and a depth-slice layer for uncertain surfaces', () => {
+  it('adds a depth-slice layer', () => {
     const scene: ProbeScene = { bbox: [0, 0, 100, 100, 0, 30], surfaces: [surface] };
     const layers = buildDeckLayers(scene, {
       mode: 'plan',
@@ -124,7 +126,6 @@ describe('surface rendering parity helpers', () => {
     });
     const ids = layers.map((layer) => String((layer as { id?: string }).id));
     expect(ids).toContain('test:surface:surface/test');
-    expect(ids).toContain('test:surface-confidence:surface/test');
     expect(ids).toContain('test:depth-slice');
   });
 });
@@ -142,6 +143,7 @@ describe('confidence map', () => {
         _EVIDENCE: [0, 0, 0, 0, 0],
         _FACE_CONFIDENCE: [0.1, 0.9, 1],
         _FACE_EVIDENCE: [0, 2, 3],
+        _SUPPORT: [1, 0.6, 0.3, 0.1, 0],
       },
     ],
     layers: [
@@ -164,34 +166,96 @@ describe('confidence map', () => {
     return ((layer as { props?: { data?: Record<string, unknown>[] } } | undefined)?.props?.data ?? []) as Record<string, unknown>[];
   };
 
-  it('colours each face by its own value, not by its corners, and leaves land out of the scale', () => {
-    const faces = layerData('test:surface:surface/test');
-    expect(faces[0]?.fillColor).toEqual(confidenceRgba(0.1));
-    expect(faces[1]?.fillColor).toEqual(confidenceRgba(0.9));
-    expect(faces[2]?.fillColor).toEqual([229, 220, 195, 255]);
-    expect(String(faces[0]?.label)).toContain('confidence 0.10 (assumed)');
+  type Face = { polygon: [number, number][]; support: number[]; hatch: number; fillColor: number[]; label: string };
+  const faces = (over = {}): Face[] => {
+    const layer = buildDeckLayers(scene, { ...options, ...over })[0] as unknown as { props: SurfaceAccessors & { data: SurfacePart[] } };
+    const { data, getPolygon, getFillColor, getSupport, getHatch, describe: label } = layer.props;
+    return data.map((part) => ({ polygon: getPolygon(part) as [number, number][], support: getSupport(part), hatch: getHatch(part), fillColor: getFillColor(part), label: label(part) }));
+  };
+
+  it('gives every vertex its support, the same in faces of different classes, and leaves land out of the scale', () => {
+    const [assumed, measured, land] = faces();
+    const at = (face: Face) => new Map(face.polygon.map((p, i) => [p.slice(0, 2).join(), face.support[i]]));
+    const [left, right] = [at(assumed!), at(measured!)];
+    const common = [...left.keys()].filter((p) => right.has(p));
+    expect(common).toHaveLength(2);
+    common.forEach((p) => expect(right.get(p)).toBe(left.get(p)));
+    expect([...left.values()].sort()).toEqual([0.3, 0.6, 1]);
+    expect(land!.support).toEqual([noSupport, noSupport, noSupport, noSupport]);
+    expect(land!.fillColor).toEqual([229, 220, 195, 255]);
+    expect(assumed!.fillColor[3]).toBe(255); // else the paper shines through and no colour is that of the legend
+    expect(assumed!.label).toContain('confidence 0.10 (assumed)');
   });
 
-  it('takes the hue from the evidence class where number and class disagree', () => {
-    const face = scene.surfaces![0]!;
-    const odd: ProbeScene = { ...scene, surfaces: [{ ...face, _FACE_CONFIDENCE: [0.9, 0.1, 1] }] };
-    const layers = buildDeckLayers(odd, options);
-    const data = (id: string) =>
-      (layers.find((item) => (item as { id?: string }).id === id) as unknown as { props: { data: { fillColor: number[] }[] } }).props.data;
-    const faces = data('test:surface:surface/test');
-    expect(faces[0]?.fillColor).toEqual(confidenceRgba(0.33333, 0));
-    expect(faces[1]?.fillColor).toEqual(confidenceRgba(2 / 3, 2));
+  it('hands polygons over closed and clockwise, as deck.gl keeps them, so that values stay with their vertices', () => {
+    for (const { polygon: ring, support } of faces()) {
+      expect(ring).toHaveLength(4);
+      expect(support).toHaveLength(4);
+      expect(ring[3]).toEqual(ring[0]);
+      const [a, b, c] = ring as [[number, number], [number, number], [number, number]];
+      expect((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).toBeLessThan(0);
+    }
   });
 
-  it('hatches low faces only', () => {
-    const hatches = layerData('test:surface-confidence:surface/test');
-    expect(hatches).toHaveLength(3);
-    expect(hatches.every((hatch) => String(hatch.label).endsWith('0.10'))).toBe(true);
+  it('uses the support for the transparency too and keeps the hatching of a run without it', () => {
+    const extensions = (over: object, from = scene) => {
+      const layer = buildDeckLayers(from, { ...options, ...over })[0] as unknown as { props: { extensions: SupportExtension[] } };
+      return layer.props.extensions.map((extension) => extension.opts.use);
+    };
+    expect(extensions({})).toEqual(['colour']);
+    expect(extensions({ confidenceMap: false, confidenceEncoding: true })).toEqual(['opacity']);
+    expect(extensions({ confidenceMap: false })).toEqual([]);
+    const old: ProbeScene = { ...scene, surfaces: [{ ...scene.surfaces![0]!, _SUPPORT: undefined }] };
+    expect(extensions({}, old)).toEqual(['hatch only']);
+  });
+
+  it('cuts both faces of an edge at the same midpoints and keeps the shape', () => {
+    const cut = supportMesh({
+      ...surface,
+      vertices: [[0, 0], [100, 0], [0, 100], [100, 100]],
+      triangles: [[0, 1, 2], [1, 3, 2]],
+      z: [10, 20, 30, 40],
+      _SUPPORT: [1, 1, 1, 1],
+      _SUPPORT_MIDPOINTS: [[1, 2, 0.2], [1, 4, 0.5]],
+    });
+    expect(cut.vertices.slice(4)).toEqual([[50, 50], [75, 25]]);
+    expect(cut.z.slice(4)).toEqual([25, 22.5]);
+    expect(cut.support.slice(4)).toEqual([0.2, 0.5]);
+    expect(cut.parts.map((part) => part.face)).toEqual([0, 0, 0, 1, 1, 1]);
+    const area = cut.parts.reduce((sum, { corners }) => {
+      const [a, b, c] = corners.map((i) => cut.vertices[i]!) as [[number, number], [number, number], [number, number]];
+      return sum + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+    }, 0);
+    expect(area).toBeCloseTo(10000);
+    const uses = new Map<string, number>();
+    for (const { corners } of cut.parts)
+      corners.forEach((a, k) => {
+        const edge = [a, corners[(k + 1) % 3]!].sort((x, y) => x - y).join();
+        uses.set(edge, (uses.get(edge) ?? 0) + 1);
+      });
+    expect([...uses.values()].filter((n) => n === 1)).toHaveLength(4); // the outline only: the parts fit together
+  });
+
+  it('hatches assumed faces only', () => {
+    const [assumed, measured, land] = faces();
+    expect(assumed!.hatch).toBeGreaterThan(0);
+    expect([measured!.hatch, land!.hatch]).toEqual([0, 0]);
   });
 
   it('keeps the depth colours when switched off', () => {
-    const faces = layerData('test:surface:surface/test', { confidenceMap: false });
-    expect(faces[0]?.fillColor).not.toEqual(confidenceRgba(0.1));
+    const land = [229, 220, 195, 255];
+    const [assumed, measured, shore] = faces({ confidenceMap: false });
+    expect(assumed!.fillColor).not.toEqual(measured!.fillColor);
+    expect(shore!.fillColor).not.toEqual(land);
+  });
+
+  it('goes through the vertices for the bounds of the scene once, not at every vertex of the 3D view', () => {
+    let reads = 0;
+    const counted: ProbeScene = { ...scene, get surfaces() { reads += 1; return scene.surfaces!; } };
+    sceneFocusBounds(counted);
+    const once = reads;
+    for (let i = 0; i < 5; i += 1) sceneFocusBounds(counted);
+    expect(reads).toBe(once);
   });
 
   it('draws assumed isobaths as one dashed path and says so in the export', () => {
@@ -278,6 +342,7 @@ describe('confidence round trip', () => {
     z: [10, 20, 30, 40],
     _CONFIDENCE: [1, 0.5, 0.25, 0.001],
     _EVIDENCE: [2, 1, 0, 3],
+    _SUPPORT: [1, 0.625, 0.125, 0],
     _FACE_CONFIDENCE: [0.75, 0.125],
     _FACE_EVIDENCE: [1, 0],
   };
@@ -314,6 +379,7 @@ describe('confidence round trip', () => {
     close(read(primitive.attributes._DEPTH), quad.z);
     close(read(primitive.attributes._CONFIDENCE), quad._CONFIDENCE!);
     close(read(primitive.attributes._EVIDENCE), quad._EVIDENCE!);
+    close(read(primitive.attributes._SUPPORT), quad._SUPPORT!);
     close(read(primitive.extras.faceConfidence), quad._FACE_CONFIDENCE!);
     close(read(primitive.extras.faceEvidence), quad._FACE_EVIDENCE!);
     expect(read(primitive.indices)).toEqual(quad.triangles.flat());
@@ -322,6 +388,7 @@ describe('confidence round trip', () => {
 
   it('GLB leaves the classes out when the run has none', () => {
     const { primitive, read } = readGlb(encodeGlbSurface(surface));
+    expect(read(primitive.attributes._SUPPORT)).toEqual([1, 0.5, 0]);
     expect(primitive.attributes._EVIDENCE).toBeUndefined();
     expect(primitive.extras).toBeUndefined();
     expect(read(primitive.attributes._CONFIDENCE)).toEqual([1, 0.5, 0]);

@@ -16,9 +16,13 @@ export interface ProbeSurface {
   z: number[];
   _CONFIDENCE?: number[] | undefined;
   confidence?: number[] | undefined;
+  /** How near the charted depths are, per vertex, from 1 on them down to 0; no classes, no steps. The map is coloured by it. */
+  _SUPPORT?: number[] | undefined;
+  /** Vertices a and b and the support halfway between them; the k-th one is vertex `vertices.length + k` for those after it. */
+  _SUPPORT_MIDPOINTS?: [number, number, number][] | undefined;
   /** Evidence class per vertex: 0 assumed, 1 bounded, 2 measured, 3 land. */
   _EVIDENCE?: number[] | undefined;
-  /** Confidence and evidence class per triangle; the map draws these, not a mean of the corners. */
+  /** Confidence and evidence class per triangle, for the tooltip and the hatching. */
   _FACE_CONFIDENCE?: number[] | undefined;
   _FACE_EVIDENCE?: number[] | undefined;
   color?: string | undefined;

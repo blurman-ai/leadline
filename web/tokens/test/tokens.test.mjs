@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   confidenceAt,
-  confidenceColor01,
   confidenceHatchOpacity,
   contourLabelPlacements,
   contourLineWidthPx,
@@ -22,6 +21,8 @@ import {
   srgbToLinear01,
   surfaceFragmentShader,
   tokens,
+  supportColor01,
+  supportColorGlsl,
   withMockConfidence,
 } from '../src/index.js';
 import { renderTokensCss } from '../scripts/build-css.mjs';
@@ -119,31 +120,37 @@ test('generated CSS contract on disk matches tokens.js', () => {
   assert.equal(readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8'), renderTokensCss());
 });
 
-test('confidence map reads by lightness alone and keeps the colour of each class in its third', () => {
-  const luminance = (c) => {
-    const [r, g, b] = srgbToLinear01(confidenceColor01(c));
+test('confidence map is one scale without a step and reads by lightness alone', () => {
+  const luminance = (rgb) => {
+    const [r, g, b] = srgbToLinear01(rgb);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  const green = ([r, g]) => g > r;
-  const red = ([r, g, b]) => g - b < 0.1 && r > g;
-  let previous = -1;
-  for (let i = 0; i <= 300; i += 1) {
-    const c = i / 300;
-    const now = luminance(c);
-    assert.ok(now > previous, `lightness falls at ${c}`);
-    assert.equal(green(confidenceColor01(c)), c >= tokens.confidence.greenFrom, `hue at ${c}`);
-    assert.equal(red(confidenceColor01(c)), c < tokens.confidence.amberFrom, `hue at ${c}`);
-    previous = now;
+  let before = supportColor01(0);
+  for (let i = 1; i <= 300; i += 1) {
+    const now = supportColor01(i / 300);
+    assert.ok(luminance(now) > luminance(before), `lightness falls at ${i / 300}`);
+    now.forEach((value, k) => assert.ok(Math.abs(value - before[k]) < 0.01, `step at ${i / 300}`));
+    before = now;
   }
 });
 
-test('the evidence class sets the hue of the confidence map and the hatch, the number the lightness only', () => {
-  const hue = ([r, g, b]) => (g > r ? 2 : g - b < 0.1 ? 0 : 1);
-  for (const evidence of [0, 1, 2]) {
-    for (const c of [0, 0.2, 1 / 3, 0.5, 2 / 3, 0.9, 1]) {
-      assert.equal(hue(confidenceColor01(c, evidence)), evidence, `class ${evidence} at ${c}`);
-      if (evidence > 0) assert.equal(confidenceHatchOpacity(c, evidence), 0);
-    }
+test('the shader has the same colours as the legend', () => {
+  const vec3 = /vec3\(([^)]*)\)/g;
+  const glsl = supportColorGlsl();
+  const colours = [...glsl.matchAll(vec3)].map((m) => m[1].split(',').map(Number));
+  const from = [...glsl.matchAll(/support - ([\d.]+)\) \/ ([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const mix = (s) => from.reduce((c, [at, width], i) => {
+    const k = Math.min(1, Math.max(0, (s - at) / width));
+    return c.map((value, channel) => value + (colours[i + 1][channel] - value) * k);
+  }, colours[0]);
+  for (let i = 0; i <= 100; i += 1) {
+    const want = supportColor01(i / 100);
+    mix(i / 100).forEach((value, k) => assert.ok(Math.abs(value - want[k]) < 1e-4, `at ${i / 100}`));
   }
+});
+
+test('only the assumed class is hatched, whatever the number', () => {
+  for (const c of [0, 0.2, 1 / 3, 0.9]) for (const evidence of [1, 2]) assert.equal(confidenceHatchOpacity(c, evidence), 0);
+  assert.ok(confidenceHatchOpacity(0.1, 0) > 0);
   assert.doesNotMatch(surfaceFragmentShader, /smoothstep\(uLowConfidence/);
 });

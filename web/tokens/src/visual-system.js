@@ -89,17 +89,20 @@ export function confidenceHatchOpacity(confidence, evidence) {
   return tokens.confidence.hatchOpacity * x;
 }
 
-// Colour of the confidence map: the hue from the evidence class, 0 assumed, 1 bounded, 2 measured; the number sets the
-// lightness inside it. Without a class the third of the number decides; `amberFrom` itself is amber, `greenFrom` green.
-export function confidenceColor01(confidence, evidence) {
-  const { ramp, amberFrom, greenFrom } = tokens.confidence;
-  const known = evidence === 0 || evidence === 1 || evidence === 2;
-  const from = 2 * (known ? evidence : confidence >= greenFrom ? 2 : confidence >= amberFrom ? 1 : 0);
-  const x = Math.min(ramp[from + 1][0], Math.max(ramp[from][0], confidence));
-  const a = ramp[from];
-  const b = ramp[from + 1];
-  const k = (x - a[0]) / (b[0] - a[0]);
-  return [1, 2, 3].map((channel) => a[channel] + (b[channel] - a[channel]) * k);
+// Colour of the confidence map at a support from 0, far from charted depths, to 1, on one.
+export function supportColor01(support) {
+  return sampleDepthRamp(support, tokens.confidence.supportRamp);
+}
+
+// The same in GLSL, for a colour from the support at the pixel: between two vertices the ramp is not a straight line.
+export function supportColorGlsl() {
+  const stops = tokens.confidence.supportRamp;
+  const f = (value) => value.toFixed(6);
+  const rgb = (stop) => `vec3(${stop.slice(1).map(f).join(', ')})`;
+  const steps = stops.slice(1).map(
+    (stop, i) => `  c = mix(c, ${rgb(stop)}, clamp((support - ${f(stops[i][0])}) / ${f(stop[0] - stops[i][0])}, 0.0, 1.0));`,
+  );
+  return `vec3 leadlineSupportColor(float support) {\n  vec3 c = ${rgb(stops[0])};\n${steps.join('\n')}\n  return c;\n}\n`;
 }
 
 export function mockConfidence01(nx, ny) {

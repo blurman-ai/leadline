@@ -5,20 +5,22 @@ import { LineLayer, PathLayer, ScatterplotLayer, SolidPolygonLayer, TextLayer } 
 import { confidenceHatchOpacity, tokens } from '@leadline/visual-tokens';
 
 import {
-  confidenceRgba,
   depthRgba,
   displaySurfaces,
   evidenceNames,
   faceConfidence,
   hasConfidence,
+  hasSupport,
   isAssumedIsobathLayer,
   isLandFace,
   layerGroup,
   rgba,
   sceneDepthRange,
   sceneFocusBounds,
+  supportMesh,
 } from './scene';
-import type { ChartProjection } from './scene';
+import type { ChartProjection, SurfacePart } from './scene';
+import { noSupport, SupportExtension, type SupportExtensionProps, type SupportUse } from './support-extension';
 import type { ProbeLayer, ProbePrimitive, ProbeScene, ProbeSurface, Rgba, SectionPoints, Vec2, Vec3 } from './types';
 
 export type RenderMode = 'plan' | 'orbit';
@@ -29,7 +31,7 @@ export interface RenderOptions {
   visible: Readonly<Record<string, boolean>>;
   wireframe: boolean;
   confidenceEncoding: boolean;
-  /** Colour the surface by confidence instead of depth. */
+  /** Colour the surface by its support instead of depth. */
   confidenceMap?: boolean;
   verticalExaggeration: number;
   section?: SectionPoints | null;
@@ -89,12 +91,17 @@ function displayPosition(
   return [lon, lat, 0];
 }
 
-function faceColor(surface: ProbeSurface, face: number, meanDepth: number, range: [number, number], options: RenderOptions): Rgba {
+/** What the confidence of this surface sets on the map, if anything. A run without support still has its hatching. */
+function supportUse(surface: ProbeSurface, options: RenderOptions): SupportUse | null {
+  if (!hasConfidence(surface) || (!options.confidenceMap && !options.confidenceEncoding)) return null;
+  if (!hasSupport(surface)) return 'hatch only';
+  return options.confidenceMap ? 'colour' : 'opacity';
+}
+
+function faceColor(surface: ProbeSurface, face: number, meanDepth: number, range: [number, number], use: SupportUse | null): Rgba {
   const land = isLandFace(surface, face);
-  if (options.confidenceMap && hasConfidence(surface)) {
-    return land ? rgba(tokens.color.light.land, 255) : confidenceRgba(faceConfidence(surface, face), surface._FACE_EVIDENCE?.[face]);
-  }
-  const alpha = options.confidenceEncoding && !land ? 70 + Math.round(165 * faceConfidence(surface, face)) : 225;
+  if (use === 'colour' && land) return rgba(tokens.color.light.land, 255);
+  const alpha = land || use === null || use === 'hatch only' ? 225 : 255; // the support sets how opaque it is, or it is the map itself
   return surface.color ? rgba(surface.color, alpha) : depthRgba(meanDepth, range[0], range[1], alpha);
 }
 
@@ -105,55 +112,39 @@ function faceLabel(surface: ProbeSurface, face: number, meanDepth: number): stri
   return `${depth}, confidence ${faceConfidence(surface, face).toFixed(2)}${evidence ? ` (${evidence})` : ''}`;
 }
 
-function surfaceTriangles(surface: ProbeSurface, scene: ProbeScene, options: RenderOptions): TriangleDatum[] {
-  const range = sceneDepthRange(scene);
-  return surface.triangles.map((triangle, face) => {
-    const polygon = triangle.map((index) => {
-      const xy = surface.vertices[index] ?? [0, 0];
-      const depth = surface.z[index] ?? 0;
-      return displayPosition(options.mode, scene, options.projection, xy, depth, options.verticalExaggeration);
-    });
-    const meanDepth = triangle.reduce((sum, index) => sum + (surface.z[index] ?? 0), 0) / triangle.length;
-    return {
-      polygon,
-      fillColor: faceColor(surface, face, meanDepth, range, options),
-      lineColor: [23, 40, 50, options.wireframe ? 90 : 0],
-      label: faceLabel(surface, face, meanDepth),
-    };
-  });
+/** The corners as deck.gl stores a polygon, closed and clockwise: values per vertex have to come in its order. */
+function clockwiseRing(corners: readonly [number, number, number], vertices: readonly Vec2[]): number[] {
+  const [a, b, c] = corners;
+  const [pa, pb, pc] = [vertices[a]!, vertices[b]!, vertices[c]!];
+  const area = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
+  return area > 0 ? [a, c, b, a] : [a, b, c, a];
 }
 
+/** A surface can have a million parts: deck.gl gets the parts themselves and reads what it needs of each through these. */
+export interface SurfaceAccessors {
+  getPolygon(part: SurfacePart): Position[];
+  getFillColor(part: SurfacePart): Rgba;
+  getSupport(part: SurfacePart): number[];
+  getHatch(part: SurfacePart): number;
+  /** For the tooltip. */
+  describe(part: SurfacePart): string;
+}
 
-function surfaceConfidenceHatches(surface: ProbeSurface, scene: ProbeScene, options: RenderOptions): LineDatum[] {
-  if (!hasConfidence(surface) || (!options.confidenceEncoding && !options.confidenceMap)) return [];
-  const out: LineDatum[] = [];
-  for (const [face, triangle] of surface.triangles.entries()) {
-    const confidence = faceConfidence(surface, face);
-    const opacity = confidenceHatchOpacity(confidence, surface._FACE_EVIDENCE?.[face]);
-    if (opacity <= 0 || isLandFace(surface, face)) continue;
-    const [ia, ib, ic] = triangle;
-    const a = surface.vertices[ia];
-    const b = surface.vertices[ib];
-    const c = surface.vertices[ic];
-    const za = surface.z[ia];
-    const zb = surface.z[ib];
-    const zc = surface.z[ic];
-    if (!a || !b || !c || za === undefined || zb === undefined || zc === undefined) continue;
-    for (const fraction of [0.25, 0.5, 0.75]) {
-      const p0: Vec2 = [a[0] + (b[0] - a[0]) * fraction, a[1] + (b[1] - a[1]) * fraction];
-      const p1: Vec2 = [a[0] + (c[0] - a[0]) * fraction, a[1] + (c[1] - a[1]) * fraction];
-      const z0 = za + (zb - za) * fraction;
-      const z1 = za + (zc - za) * fraction;
-      out.push({
-        sourcePosition: displayPosition(options.mode, scene, options.projection, p0, z0, options.verticalExaggeration),
-        targetPosition: displayPosition(options.mode, scene, options.projection, p1, z1, options.verticalExaggeration),
-        color: rgba(tokens.color.light.hatch, Math.round(opacity * 255)),
-        width: 0.8,
-        label: `${surface.name}: confidence ${confidence.toFixed(2)}`,
-      });
-    }
-  }
-  return out;
+function surfaceAccessors(surface: ProbeSurface, scene: ProbeScene, options: RenderOptions, use: SupportUse | null): SurfaceAccessors {
+  const range = sceneDepthRange(scene);
+  const mesh = supportMesh(surface);
+  const meanDepth = (face: number) => surface.triangles[face]!.reduce((sum, index) => sum + (surface.z[index] ?? 0), 0) / 3;
+  return {
+    getPolygon: ({ corners }) =>
+      clockwiseRing(corners, mesh.vertices).map((index) =>
+        displayPosition(options.mode, scene, options.projection, mesh.vertices[index]!, mesh.z[index] ?? 0, options.verticalExaggeration),
+      ),
+    getFillColor: ({ face }) => faceColor(surface, face, meanDepth(face), range, use),
+    getSupport: ({ corners, face }) =>
+      clockwiseRing(corners, mesh.vertices).map((index) => (isLandFace(surface, face) || !hasSupport(surface) ? noSupport : mesh.support[index]!)),
+    getHatch: ({ face }) => (isLandFace(surface, face) ? 0 : confidenceHatchOpacity(faceConfidence(surface, face), surface._FACE_EVIDENCE?.[face])),
+    describe: ({ face }) => faceLabel(surface, face, meanDepth(face)),
+  };
 }
 
 function primitiveColor(primitive: ProbePrimitive, alpha = 235): Rgba {
@@ -483,38 +474,27 @@ export function buildDeckLayers(scene: ProbeScene, options: RenderOptions): Laye
   const layers: LayersList = [];
   for (const surface of displaySurfaces(scene)) {
     if (options.visible[surface.name] === false) continue;
+    const use = supportUse(surface, options);
     layers.push(
-      new SolidPolygonLayer<TriangleDatum>({
+      new SolidPolygonLayer<SurfacePart, SupportExtensionProps<SurfacePart> & Pick<SurfaceAccessors, 'describe'>>({
         id: `${options.idPrefix}:surface:${surface.name}`,
-        data: surfaceTriangles(surface, scene, options),
-        getPolygon: (d) => d.polygon,
-        getFillColor: (d) => d.fillColor,
-        getLineColor: (d) => d.lineColor,
+        data: supportMesh(surface).parts,
+        ...surfaceAccessors(surface, scene, options, use),
+        // The parts stay the same array, so these tell when to read them again.
+        updateTriggers: {
+          getPolygon: [options.mode, options.verticalExaggeration, options.projection.originX, options.projection.originY],
+          getFillColor: use,
+        },
+        getLineColor: [23, 40, 50, options.wireframe ? 90 : 0],
         wireframe: options.wireframe,
         filled: true,
         extruded: false,
         pickable: true,
         autoHighlight: true,
+        extensions: use ? [new SupportExtension({ use })] : [],
         coordinateSystem: options.mode === 'orbit' ? COORDINATE_SYSTEM.CARTESIAN : COORDINATE_SYSTEM.LNGLAT,
       }),
     );
-    const hatches = surfaceConfidenceHatches(surface, scene, options);
-    if (hatches.length) {
-      layers.push(
-        new LineLayer<LineDatum>({
-          id: `${options.idPrefix}:surface-confidence:${surface.name}`,
-          data: hatches,
-          getSourcePosition: (d) => d.sourcePosition,
-          getTargetPosition: (d) => d.targetPosition,
-          getColor: (d) => d.color,
-          getWidth: (d) => d.width,
-          widthUnits: 'pixels',
-          widthMinPixels: 0.5,
-          pickable: false,
-          coordinateSystem: options.mode === 'orbit' ? COORDINATE_SYSTEM.CARTESIAN : COORDINATE_SYSTEM.LNGLAT,
-        }),
-      );
-    }
   }
   for (const layer of scene.layers ?? []) {
     if (options.visible[layer.name] === false) continue;

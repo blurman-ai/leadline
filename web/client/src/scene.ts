@@ -1,4 +1,4 @@
-import { confidenceColor01, depthColor01, hexToRgb01 } from '@leadline/visual-tokens';
+import { depthColor01, hexToRgb01 } from '@leadline/visual-tokens';
 
 import type { ProbeGrid, ProbeScene, ProbeSurface, Rgba, Vec2 } from './types';
 
@@ -11,7 +11,16 @@ export interface ChartProjection {
 }
 
 
+const focusBounds = new WeakMap<ProbeScene, [number, number, number, number]>();
+
+/** Asked for at every vertex of the 3D view, so it goes through the scene once only. */
 export function sceneFocusBounds(scene: ProbeScene): [number, number, number, number] {
+  const known = focusBounds.get(scene) ?? findFocusBounds(scene);
+  focusBounds.set(scene, known);
+  return known;
+}
+
+function findFocusBounds(scene: ProbeScene): [number, number, number, number] {
   let xmin = Number.POSITIVE_INFINITY;
   let ymin = Number.POSITIVE_INFINITY;
   let xmax = Number.NEGATIVE_INFINITY;
@@ -135,10 +144,66 @@ export function hasConfidence(surface: ProbeSurface): boolean {
   return (surface._CONFIDENCE ?? surface.confidence) !== undefined;
 }
 
-/** The colour of the evidence class where it is known; the number sets the lightness only. */
-export function confidenceRgba(confidence: number, evidence?: number): Rgba {
-  const [r, g, b] = confidenceColor01(confidence, evidence);
-  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), 255];
+export function hasSupport(surface: ProbeSurface): boolean {
+  return surface._SUPPORT !== undefined && surface._SUPPORT.length === surface.vertices.length;
+}
+
+/** Three vertices of a support mesh and the triangle of the surface they belong to. */
+export interface SurfacePart {
+  corners: [number, number, number];
+  face: number;
+}
+
+/** The surface cut at its support midpoints. The shape is the same: a midpoint lies on its edge. */
+export interface SupportMesh {
+  vertices: Vec2[];
+  z: number[];
+  support: number[];
+  parts: SurfacePart[];
+}
+
+const supportMeshes = new WeakMap<ProbeSurface, SupportMesh>();
+
+/** Cuts as src/export/support_midpoints.h says: at the edge with the first midpoint, then the same with both halves. */
+export function supportMesh(surface: ProbeSurface): SupportMesh {
+  const known = supportMeshes.get(surface);
+  if (known) return known;
+  const count = surface.vertices.length;
+  const midpoints = surface._SUPPORT_MIDPOINTS ?? [];
+  const mesh: SupportMesh = {
+    vertices: [...surface.vertices],
+    z: [...surface.z],
+    support: hasSupport(surface) ? [...surface._SUPPORT!] : new Array<number>(count).fill(1),
+    parts: [],
+  };
+  const total = count + midpoints.length;
+  const key = (a: number, b: number) => Math.min(a, b) * total + Math.max(a, b);
+  const middle = new Map<number, number>();
+  for (const [a, b, support] of midpoints) {
+    const [pa, pb] = [mesh.vertices[a]!, mesh.vertices[b]!];
+    middle.set(key(a, b), mesh.vertices.length);
+    mesh.vertices.push([(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2]);
+    mesh.z.push((mesh.z[a]! + mesh.z[b]!) / 2);
+    mesh.support.push(support);
+  }
+  const cut = (corners: [number, number, number], face: number): void => {
+    let first = total;
+    let side = 0;
+    for (let k = 0; k < 3 && middle.size > 0; k += 1) {
+      const at = middle.get(key(corners[k]!, corners[(k + 1) % 3]!)) ?? total;
+      if (at < first) [first, side] = [at, k];
+    }
+    if (first === total) {
+      mesh.parts.push({ corners, face });
+      return;
+    }
+    const opposite = corners[(side + 2) % 3]!;
+    cut([corners[side]!, first, opposite], face);
+    cut([first, corners[(side + 1) % 3]!, opposite], face);
+  };
+  surface.triangles.forEach((triangle, face) => cut(triangle, face));
+  supportMeshes.set(surface, mesh);
+  return mesh;
 }
 
 export function gridToSurface(grid: ProbeGrid): ProbeSurface {

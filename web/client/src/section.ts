@@ -1,4 +1,4 @@
-import { displaySurfaces, surfaceConfidence } from './scene';
+import { displaySurfaces, supportMesh } from './scene';
 import type { ProbeGrid, ProbeScene, ProbeSurface, SectionPoints, Vec2, Vec3 } from './types';
 
 export interface SurfaceSectionSample {
@@ -6,7 +6,8 @@ export interface SurfaceSectionSample {
   x: number;
   y: number;
   depth: number | null;
-  confidence: number;
+  /** How near the charted depths are, 1 on them. */
+  support: number;
 }
 
 export interface SurfaceSection {
@@ -35,11 +36,11 @@ function pointAt(line: SectionPoints, t: number): Vec2 {
   return [lerp(line.a[0], line.b[0], t), lerp(line.a[1], line.b[1], t)];
 }
 
-function barycentric(surface: ProbeSurface, triangle: [number, number, number], x: number, y: number): Vec3 | null {
+function barycentric(vertices: readonly Vec2[], triangle: [number, number, number], x: number, y: number): Vec3 | null {
   const [ia, ib, ic] = triangle;
-  const a = surface.vertices[ia];
-  const b = surface.vertices[ib];
-  const c = surface.vertices[ic];
+  const a = vertices[ia];
+  const b = vertices[ib];
+  const c = vertices[ic];
   if (!a || !b || !c) return null;
   const v0x = c[0] - a[0];
   const v0y = c[1] - a[1];
@@ -54,24 +55,24 @@ function barycentric(surface: ProbeSurface, triangle: [number, number, number], 
   return [u, v, 1 - u - v];
 }
 
-export function interpolateSurface(surface: ProbeSurface, x: number, y: number): { depth: number; confidence: number } | null {
+export function interpolateSurface(surface: ProbeSurface, x: number, y: number): { depth: number; support: number } | null {
   const tolerance = 1e-8;
-  for (const triangle of surface.triangles) {
-    const weights = barycentric(surface, triangle, x, y);
+  const mesh = supportMesh(surface);
+  for (const { corners: triangle } of mesh.parts) {
+    const weights = barycentric(mesh.vertices, triangle, x, y);
     if (!weights) continue;
     const [wc, wb, wa] = weights;
     if (wa < -tolerance || wb < -tolerance || wc < -tolerance) continue;
     const [ia, ib, ic] = triangle;
-    const za = surface.z[ia];
-    const zb = surface.z[ib];
-    const zc = surface.z[ic];
+    const za = mesh.z[ia];
+    const zb = mesh.z[ib];
+    const zc = mesh.z[ic];
     if (za === undefined || zb === undefined || zc === undefined) continue;
     if (!Number.isFinite(za) || !Number.isFinite(zb) || !Number.isFinite(zc)) continue;
     if (wa === undefined || wb === undefined || wc === undefined) continue;
     const depth = wa * za + wb * zb + wc * zc;
-    const confidence =
-      wa * surfaceConfidence(surface, ia) + wb * surfaceConfidence(surface, ib) + wc * surfaceConfidence(surface, ic);
-    return { depth, confidence };
+    const support = wa * mesh.support[ia]! + wb * mesh.support[ib]! + wc * mesh.support[ic]!;
+    return { depth, support };
   }
   return null;
 }
@@ -106,7 +107,7 @@ export function sampleSurfaceLine(surface: ProbeSurface, line: SectionPoints, co
       x,
       y,
       depth: hit?.depth ?? null,
-      confidence: hit?.confidence ?? 1,
+      support: hit?.support ?? 1,
     });
   }
   return samples;

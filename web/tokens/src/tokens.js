@@ -96,19 +96,13 @@ export const tokens = Object.freeze({
     lowThreshold: 1 / 3,
     hatchSpacingPx: 7,
     hatchOpacity: 0.34,
-    // The third of each class on the confidence map (#257): kBoundedConfidence and kSureConfidence in
-    // src/evidence_class.h.
-    amberFrom: 1 / 3,
-    greenFrom: 2 / 3,
-    // [confidence, r, g, b]. Lightness grows with confidence, so the map reads without hue; the steps at
-    // amberFrom and greenFrom are deliberate: no colour may look like that of another class.
-    ramp: Object.freeze([
+    // The confidence map (#315): [support, r, g, b], from far off the charted depths to on them. One scale without a
+    // step, whatever class a place has; lightness grows with the support, so the map reads without hue.
+    supportRamp: Object.freeze([
       Object.freeze([0.0, 0.498, 0.114, 0.114]),
-      Object.freeze([1 / 3, 0.784, 0.325, 0.275]),
-      Object.freeze([1 / 3, 0.8, 0.502, 0.11]),
-      Object.freeze([2 / 3, 0.925, 0.722, 0.314]),
-      Object.freeze([2 / 3, 0.576, 0.851, 0.545]),
-      Object.freeze([1.0, 0.741, 0.933, 0.698]),
+      Object.freeze([0.3, 0.8, 0.4, 0.2]),
+      Object.freeze([0.6, 0.925, 0.722, 0.314]),
+      Object.freeze([1.0, 0.63, 0.9, 0.59]),
     ]),
   }),
   s52: Object.freeze({

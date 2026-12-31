@@ -1,4 +1,4 @@
-import { confidenceColor01, rgb01ToHex, tokens } from '@leadline/visual-tokens';
+import { rgb01ToHex, tokens } from '@leadline/visual-tokens';
 
 import type { CatalogEntry } from '../rendering';
 import type { ProbeLandmark } from '../types';
@@ -60,18 +60,20 @@ function legendRow(style: string, text: string): HTMLDivElement {
 }
 
 export function confidenceLegend(available: boolean): HTMLElement {
-  if (!available) return el('p', 'legend-note', 'This run carries no confidence values: depth colours are shown.');
-  const { amberFrom, greenFrom } = tokens.confidence;
-  const band = (from: number, to: number) =>
-    `linear-gradient(90deg, ${rgb01ToHex(confidenceColor01(from))}, ${rgb01ToHex(confidenceColor01(to))})`;
+  if (!available) return el('p', 'legend-note', 'This run carries no support values: depth colours are shown.');
+  const stops = tokens.confidence.supportRamp.map(([at, ...rgb]) => `${rgb01ToHex(rgb)} ${100 * at}%`);
   const box = el('div', 'confidence-legend');
+  const scale = el('div', 'legend-scale');
+  scale.style.background = `linear-gradient(90deg, ${stops.join(', ')})`;
+  const ends = el('div', 'legend-ends');
+  ends.append(el('span', '', 'far from charted depths'), el('span', '', 'on a charted depth'));
   box.append(
-    legendRow(band(greenFrom, 1), 'Green: charted data right here'),
-    legendRow(band(amberFrom, greenFrom - 1e-6), 'Amber: limited from both sides by charted data'),
-    legendRow(band(0, amberFrom - 1e-6), 'Red, hatched: assumed'),
+    scale,
+    ends,
+    legendRow('repeating-linear-gradient(135deg, #213a4a 0 1px, transparent 1px 5px)', 'Hatched: the depth is assumed'),
     legendRow(tokens.color.light.land ?? '', 'Land'),
     legendRow('repeating-linear-gradient(90deg, #16778e 0 6px, transparent 6px 11px)', 'Dashed isobath: its course is assumed'),
-    el('p', 'legend-note', 'Within a colour, lighter is closer to charted data. The colours tell what the depth rests on. They promise no accuracy: green and amber did not differ in error relative to the contour interval.'),
+    el('p', 'legend-note', 'The colour follows the distance to the nearest charted sounding or isobath and has no borders. It promises no accuracy. Point at a place to read what its depth rests on.'),
   );
   return box;
 }

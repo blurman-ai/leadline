@@ -51,6 +51,7 @@ export function encodeGlbSurface(surface: ProbeSurface, provenance?: SceneProven
     }
   }
   const evidence = surface._EVIDENCE?.length === vertexCount ? new Float32Array(surface._EVIDENCE) : null;
+  const support = surface._SUPPORT?.length === vertexCount ? new Float32Array(surface._SUPPORT) : null;
   const faces = surface.triangles.length;
   const perFace = (values: number[] | undefined): Float32Array<ArrayBuffer> | null => (evidence && values?.length === faces ? new Float32Array(values) : null);
   const faceConfidence = perFace(surface._FACE_CONFIDENCE);
@@ -58,7 +59,7 @@ export function encodeGlbSurface(surface: ProbeSurface, provenance?: SceneProven
   const indices = new Uint32Array(faces * 3);
   surface.triangles.forEach((tri, i) => indices.set(tri, i * 3));
 
-  const binLength = align4(positions.byteLength) + align4(depths.byteLength) + align4(confidence.byteLength) + align4(indices.byteLength) + (evidence?.byteLength ?? 0) + (faceConfidence?.byteLength ?? 0) + (faceEvidence?.byteLength ?? 0);
+  const binLength = align4(positions.byteLength) + align4(depths.byteLength) + align4(confidence.byteLength) + align4(indices.byteLength) + (evidence?.byteLength ?? 0) + (faceConfidence?.byteLength ?? 0) + (faceEvidence?.byteLength ?? 0) + (support?.byteLength ?? 0);
   const bin = new Uint8Array(binLength);
   const posOffset = appendPadded(bin, positions.buffer, 0);
   const depthOffset = appendPadded(bin, depths.buffer, posOffset);
@@ -66,7 +67,8 @@ export function encodeGlbSurface(surface: ProbeSurface, provenance?: SceneProven
   const indexOffset = appendPadded(bin, indices.buffer, confOffset);
   const evidenceOffset = evidence ? appendPadded(bin, evidence.buffer, indexOffset) : indexOffset;
   const faceOffset = faceConfidence ? appendPadded(bin, faceConfidence.buffer, evidenceOffset) : evidenceOffset;
-  if (faceEvidence) appendPadded(bin, faceEvidence.buffer, faceOffset);
+  const supportOffset = faceEvidence ? appendPadded(bin, faceEvidence.buffer, faceOffset) : faceOffset;
+  if (support) appendPadded(bin, support.buffer, supportOffset);
 
   const bufferViews: { buffer: number; byteOffset: number; byteLength: number; target?: number }[] = [
     { buffer: 0, byteOffset: 0, byteLength: positions.byteLength, target: 34962 },
@@ -94,6 +96,11 @@ export function encodeGlbSurface(surface: ProbeSurface, provenance?: SceneProven
     accessors.push({ bufferView: 5, componentType: 5126, count: faces, type: 'SCALAR' });
     accessors.push({ bufferView: 6, componentType: 5126, count: faces, type: 'SCALAR' });
     extras = { faceConfidence: 5, faceEvidence: 6, evidenceClasses: [...evidenceNames] };
+  }
+  if (support) {
+    attributes._SUPPORT = accessors.length;
+    accessors.push({ bufferView: bufferViews.length, componentType: 5126, count: vertexCount, type: 'SCALAR' });
+    bufferViews.push({ buffer: 0, byteOffset: supportOffset, byteLength: support.byteLength, target: 34962 });
   }
   const gltf = {
     asset: {
