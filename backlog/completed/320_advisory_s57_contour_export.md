@@ -6,6 +6,7 @@
 - Depends on: #319
 - Filed: 2027-01-01 (split from #319)
 - Started: 2026-12-31 (worktree clock)
+- Closed: 2027-01-01
 
 ## Export
 
