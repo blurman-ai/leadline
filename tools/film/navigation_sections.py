@@ -35,6 +35,14 @@ class Section:
         self.data = sec.profile_data(*files, points)
 
     @cached_property
+    def shelf_mark(self):
+        isobaths, _, points, offsets, *_, x, y, _, _ = self.data
+        distance, depth = min((offset+distance, depth)
+                              for a,b,offset in zip(points,points[1:],offsets)
+                              for distance,depth in sec.crossings(isobaths,a,b) if depth > 0)
+        return x(distance)/2, y(0)/2, y(depth)/2
+
+    @cached_property
     def layers(self):
         I, spots, q, off, s, a, b, length, X, Y, on, red = self.data
         blank = sec.grad(0, Y(0), C["sky0"], C["sky1"])

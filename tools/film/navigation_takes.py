@@ -4,7 +4,7 @@ import json
 from functools import cached_property, lru_cache
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 import section as sec
 from card import CARD, bend_ring, confidence_scale, numbers, pill, shade
@@ -140,7 +140,12 @@ class LayeredFilm(Film):
         from motion_navigation import ease
         result = {}
         for key, (_, _, start, end) in self.cues[shot].items():
-            result[key] = ease((time-start)/(end-start)) if end > start else float(time >= start)
+            if end == start:
+                result[key] = float(time >= start)
+            else:
+                progress = min(1., max(0., (time-start)/(end-start)))
+                # The Blender manifest already eases each of the sheet's 64 poses.
+                result[key] = progress if (shot,key) == ("el","sheet") else ease(progress)
         return result
 
     @lru_cache
@@ -209,7 +214,7 @@ class LayeredFilm(Film):
             position=np.asarray(self.port.at((2100,5305)))
             bend=np.asarray(self.approved_data("k1")["mark"]["bend"][:2])
             u,v=position-((1-p["camera"])*position+p["camera"]*bend)/scale
-            crop=self.port_base("port-breaks","PLAN").transform(
+            crop=self.raw("f0").transform(
                 SIZE,Image.Transform.AFFINE,(1/scale,0,u,0,1/scale,v),Image.Resampling.BICUBIC)
             base=blend(crop,base,max(0,(p["camera"]-.54)/.46))
         if p["lines"]:
@@ -378,7 +383,8 @@ class LayeredFilm(Film):
         else:
             image=self.sections[name].frame(1,p["bed"],p["bed"])
         if name=="p1" and p["shelf"] and not p["white"]:
-            self.question_marks(ImageDraw.Draw(image),[(340,436)],p["shelf"])
+            x,datum,charted = self.sections[name].shelf_mark
+            dimension(image,(x-30,datum,charted),p["shelf"],cap=16)
         if name=="p1" and not p["place"]:
             return image
         return self.finish(name,image)
@@ -608,11 +614,15 @@ class LayeredFilm(Film):
             self.question_marks(ImageDraw.Draw(image),[(x,y-216)],p["way"])
         return image
 
-    @cached_property
-    def flat_bend(self):
-        image=self.raw("k1").copy()
-        paste(image,self.chart("k1","k1"))
-        return image.resize((872,394),Image.Resampling.LANCZOS)
+    @lru_cache
+    def flat_bend(self, view):
+        if view == "plan":
+            image = self.raw("k1").copy()
+            paste(image,self.chart("k1","k1"))
+        else:
+            image = self.plate("bend-chart").copy()
+            paste(image,self.chart("f1","bend-chart",True))
+        return ImageOps.fit(image,(872,394),Image.Resampling.LANCZOS)
 
     def outputs(self,p):
         still=self.still["get"]
@@ -622,7 +632,7 @@ class LayeredFilm(Film):
             image.paste(blend(Image.new("RGB",title.size,C["table"]),title,p["title"]),(0,0))
         for i,key in enumerate(("contours","seabed","trust","clearance")):
             x,y=70+i%2*908,125+i//2*466
-            tile=self.flat_bend.copy()
+            tile=self.flat_bend("plan" if i == 0 else "oblique").copy()
             reveal(tile,still.crop((x,y,x+872,y+394)),p[key])
             image.paste(tile,(x,y))
             if not p[key]:

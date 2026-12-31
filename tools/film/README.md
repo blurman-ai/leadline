@@ -66,7 +66,7 @@ Use the completed animatic work directory with its cards, untitled plates,
 bridges, timeline and narration. The layer plates read the same v317 run inputs.
 The sheet uses the approved four-point fixture and interpolates its vertex heights
 with the `move` parameter. The cuts for the water drop and the methods sequence
-come from the previous accepted takes, along with the sources card.
+use the retained takes from the previous edit, along with the sources card.
 
 ```sh
 animatic=data/film259_style/animatic

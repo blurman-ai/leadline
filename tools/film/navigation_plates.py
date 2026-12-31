@@ -14,6 +14,7 @@ PLATES = {
     "pair-open": ("cooperport", "go", "PAIR", "lines"),
     "hand-chart": ("cooperport", "chart", "BEND", "thin=.55"),
     "bend-plain": ("cooper", "chart", "PLAN", "no-chart-lines", "layers"),
+    "bend-chart": ("cooper", "chart", "OBLIQUE"),
     "product-no-lines": ("cooper", "plan-bed", "PLAN"),
     "strait-chart": ("favorite", "chart", "OBLIQUE"),
     "strait-band": ("favorite", "band", "OBLIQUE"),
