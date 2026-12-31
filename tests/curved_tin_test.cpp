@@ -220,6 +220,45 @@ std::vector<P2> bentLine()
 
 double acrossBentLine(double x, double y) { return 30.0 + 6.0 * (y / kStep - 12.4) / 5.0 + 0.4 * std::sin(x / kStep); }
 
+// #317: steep above a charted isobath and gentle below it. The bed bends there and does not break.
+std::vector<P2> straightLine()
+{
+  std::vector<P2> out;
+  for (int i = 0; i <= 18; ++i)
+  {
+    out.push_back({(3.0 + i) * kStep, 12.0 * kStep});
+  }
+  return out;
+}
+
+double shelfBreak(double, double y)
+{
+  const double off = y / kStep - 12.0;
+  return 30.0 + (off < 0.0 ? 4.0 : 0.5) * off;
+}
+
+// The slope square to the line on either side of the middle of its sides, away from the ends: steeper, gentler.
+std::vector<P2> slopesBeside(const TinField &curved)
+{
+  const Dcel d = buildDcel(curved.ct);
+  std::vector<P2> out;
+  for (const HalfEdge &e : d.halfEdges)
+  {
+    const Point a = curved.ct.mesh.vertices[static_cast<std::size_t>(e.origin)];
+    const Point b =
+        curved.ct.mesh.vertices[static_cast<std::size_t>(d.halfEdges[static_cast<std::size_t>(e.next)].origin)];
+    if (e.constrained && a.x < b.x && a.x > 4 * kStep && b.x < 20 * kStep)
+    {
+      const Point q = {(a.x + b.x) / 2, a.y};
+      const int other = d.halfEdges[static_cast<std::size_t>(e.twin)].face;
+      const double u = cloughTocherPatchGradAt(curved, curved.slope, e.face, q)[1] * kStep;
+      const double v = cloughTocherPatchGradAt(curved, curved.slope, other, q)[1] * kStep;
+      out.push_back({std::max(u, v), std::min(u, v)});
+    }
+  }
+  return out;
+}
+
 } // namespace
 
 LL_TEST(curved_tin_isobaths_of_a_smooth_ridge_turn_no_sharper_than_the_ridge)
@@ -290,6 +329,39 @@ LL_TEST(curved_tin_stays_between_the_charted_levels_and_adds_no_top_or_bottom)
     worst = std::max(worst, lo >= 30.0 ? 30.0 - z : (hi <= 30.0 ? z - 30.0 : 0.0));
   }
   CHECK(worst <= 1e-6);
+}
+
+LL_TEST(curved_tin_does_not_break_at_a_charted_isobath)
+{
+  const std::vector<P2> beside = slopesBeside(curvedOf(sceneOf(shelfBreak, straightLine(), 30.0)));
+  REQUIRE(beside.size() > 10);
+  double worst = 0.0;
+  for (const P2 &s : beside)
+  {
+    worst = std::max(worst, s[0] - s[1]);
+    CHECK(s[1] >= 0.0);
+    CHECK(s[0] <= 1.5 + 1e-6); // three times the gentle side: a monotone cubic goes no steeper
+  }
+  std::printf("    largest break of slope at the isobath: %.4f m over a cell\n", worst);
+  CHECK(worst < 0.01); // 3.5 with a slope of its own on each side
+}
+
+// Behind a shore there is no bottom that could share a slope.
+LL_TEST(curved_tin_leaves_the_slope_at_a_shore_to_the_water)
+{
+  Scene s = sceneOf(shelfBreak, straightLine(), 30.0);
+  for (std::size_t f = 0; f < s.land.size(); ++f)
+  {
+    const Triangle &t = s.tin.ct.mesh.triangles[f];
+    const auto y = [&s](int v) { return s.tin.ct.mesh.vertices[static_cast<std::size_t>(v)].y; };
+    s.land[f] = std::min({y(t.a), y(t.b), y(t.c)}) < 12 * kStep;
+  }
+  const std::vector<P2> beside = slopesBeside(curvedOf(s));
+  REQUIRE(beside.size() > 10);
+  for (const P2 &b : beside)
+  {
+    CHECK(std::abs(b[1] - 0.5) < 0.01);
+  }
 }
 
 // #065: folds on edges that nothing charted parts.

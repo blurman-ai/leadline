@@ -101,6 +101,7 @@ add_library(leadline_product
   src/interpolate/aniso_estimator.cpp
   src/interpolate/clough_tocher.cpp
   src/interpolate/curved_tin.cpp
+  src/interpolate/level_line_slope.cpp
   src/interpolate/local_quad.cpp
   src/interpolate/refine.cpp
   src/interpolate/depare_index.cpp

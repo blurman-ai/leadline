@@ -3,6 +3,43 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-31 — The bed bends at a charted isobath and does not break (#317)
+
+**Decision.** In the product by default. (1) A vertex of a charted isobath with water on both sides has one slope across the line, not one for
+each side: that of a monotone cubic through it, from the slopes and the lengths of both sides. (2) Where a charted line ends, its level
+bounds the faces beside it too. The vertices and their depths are what they were. This replaces "one for each side of a charted line" of #288.
+
+**Why.** The author saw the corner in a section of Lituya Bay. A charted line says how deep it is, and nothing about a break.
+
+**Measured**, before -> after. Break: share of places on charted isobaths where the slopes 1 m to either side differ by more than half of the
+larger one. Turns: 1 m isobaths down to 60 m, 10 m chords. Change: of the depth on a grid of 1500 cells; the median is 0 everywhere.
+
+| chart | break | turns > 30 / 60 / 90 | change, 99 % / largest, m | pits | humps |
+|---|---|---|---|---|---|
+| US5AK1NB | 40 -> 18 % | 600/78/20 -> 623/71/19 | 0.26 / 3.46 | 1 -> 1 | 5 -> 5 |
+| US5LMOEE | 74 -> 56 % | 133/21/11 -> 129/22/9 | 0.20 / 0.90 | 1 -> 1 | 0 -> 0 |
+| US5SC1LO | 52 -> 27 % | 1555/321/110 -> 1568/319/108 | 0.16 / 0.76 | 7 -> 7 | 1 -> 1 |
+| US4AK5IP | 54 -> 28 % | 3657/414/91 -> 4025/378/78 | 2.91 / 15.92 | 34 -> 34 | 33 -> 32 |
+| US4AK5RJ | 55 -> 29 % | 5135/594/130 -> 5558/585/129 | 1.39 / 16.00 | 79 -> 79 | 99 -> 90 |
+
+The largest changes lie on steep banks between two charted isobaths: a straight ramp is now an S between the same two levels.
+
+**Hold-out (#161), two pairs of twelve.** GR4APP12 against 1794 soundings of GR5V6K03: RMSE 7.350 -> 7.357 m. JP44MONC, hidden 5 m isobath: the
+same to the last digit. Processor time of an export: mean of two runs on a busy
+machine: US5AK1NB 34.5 -> 37.7 s, US5LMOEE 27.4 -> 26.9 s, US5SC1LO 59.3 -> 60.0 s.
+
+**The price.** Turns of 30 to 60 degrees grow by 12 % on US4AK5IP, most of them 10 to 40 m from charted lines, and by 10 % on US4AK5RJ;
+those over 90 fall by 14 and 1 %.
+
+**Tried and not taken.** No hinge at the charted lines in the solve (#195 asked the same): it brings half of the false trough behind the
+shelf break back and moves half of all depths.
+
+**Not done.** The other ten hold-out pairs.
+
+**Go back if** a chart shows a pit, a hump or a depth past a charted level beside an isobath that it did not show before.
+
+**Public source.** Fritsch & Butland (1984), *SIAM J. Sci. Stat. Comput.* 5(2):300-304: end slopes of a monotone cubic from uneven intervals.
+
 ## 2026-12-31 — A confidence number without classes for continuous maps (#315)
 
 **Decision (author: no sharp border between the zones).** The export carries `_SUPPORT = exp(-(d / W)^2)` beside the classed number of #257: d the

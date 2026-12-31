@@ -15,6 +15,7 @@
 #include "dcel.h"
 #include "interpolate/clough_tocher.h"
 #include "interpolate/face_data.h"
+#include "interpolate/level_line_slope.h"
 #include "log.h"
 #include "predicates.h"
 
@@ -78,7 +79,8 @@ public:
     markHardEdges();
     findSectors();
     meanSlopes();
-    findStrips();
+    findStrips(); // a charted line parts these, so before its sides are joined
+    joinAcrossLines();
   }
 
   [[nodiscard]] bool flat(int face) const { return flat_[at(face)] != 0; }
@@ -260,6 +262,37 @@ private:
     return {least, most};
   }
 
+  // By vertex: how many ways out along charted level lines.
+  [[nodiscard]] std::vector<int> levelWays() const
+  {
+    std::vector<int> out(pts_.size(), 0);
+    for (const ConstraintSegment &c : tin_.ct.constrained)
+    {
+      const int one = !c.wall && rise(c.u, c.v) == 0.0 ? 1 : 0;
+      out[at(c.u)] += one;
+      out[at(c.v)] += one;
+    }
+    return out;
+  }
+
+  // #317: where a charted line ends nothing parts the bottom around it, but a face at the end that lies on one side of
+  // its level stays there.
+  [[nodiscard]] Bounds beyondLineEnds(const Triangle &t, const std::vector<int> &ways) const
+  {
+    const Bounds own = rangeOf(t);
+    Bounds out;
+    for (const int v : cornersOf(t))
+    {
+      const double level = tin_.depth[at(v)];
+      if (ways[at(v)] == 1)
+      {
+        out.least = own.least == level ? level : out.least;
+        out.most = own.most == level ? level : out.most;
+      }
+    }
+    return out;
+  }
+
   // The charted levels around the face. A level bounds it only if all the bottom around its corners, as far as the
   // charted lines, is on one side: a vertex may lie on a level that the chart does not draw there. Shallower than the
   // first level there is nothing but that bottom itself; deeper than the last the chart sets no bound.
@@ -276,6 +309,7 @@ private:
       widen(around[at(sector_[c])], rangeOf(faces_[c / 3]));
     }
     const std::vector<double> &l = *in_.levels;
+    const std::vector<int> ways = levelWays();
     for (std::size_t f = 0; f < faces_.size(); ++f)
     {
       Bounds own = rangeOf(faces_[f]);
@@ -285,8 +319,16 @@ private:
       }
       const auto above = std::upper_bound(l.begin(), l.end(), own.least);
       const auto below = std::lower_bound(l.begin(), l.end(), own.most);
-      bounds_[f] = {above == l.begin() ? own.least : *(above - 1), below == l.end() ? kInf : *below};
+      const Bounds end = beyondLineEnds(faces_[f], ways);
+      bounds_[f] = {std::max(end.least, above == l.begin() ? own.least : *(above - 1)),
+                    std::min(end.most, below == l.end() ? kInf : *below)};
     }
+  }
+
+  void joinAcrossLines()
+  {
+    const std::vector<int> same = joinSlopesAcrossLevelLines({&tin_, &dcel_, &flat_, &hard_, &sector_}, slope_);
+    std::transform(sector_.begin(), sector_.end(), sector_.begin(), [&same](int s) { return same[at(s)]; });
   }
 
   // Slopes at the corners of a face with every sector slope times its factor times `share`. Along a hard edge the
