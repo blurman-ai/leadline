@@ -1,4 +1,4 @@
-# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m] [without=NAME] [axis] [mark=name:x:y,..]
+# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..]
 # The charted isobaths and soundings are in every shot; `lines` adds the computed isobaths.
 import bpy,sys,math,numpy as np
 from mathutils import Vector
@@ -22,6 +22,11 @@ def ramp(t,stops,src):
     while len(e)<len(stops): e.new(.5)
     for q,(p,c) in zip(e,stops): q.position=p; q.color=lin(c)
     t.links.new(src,r.inputs[0]); return r.outputs[0]
+def trim(o): # cut a surface square at the sides of the box, instead of leaving whole triangles as teeth
+    import bmesh
+    g=bmesh.new(); g.from_mesh(o.data); (a0,b0,_),(a1,b1,_)=pos([[x0,y0,0.],[x1,y1,0.]])
+    for co,no in (((a0,0,0),(-1,0,0)),((a1,0,0),(1,0,0)),((0,b0,0),(0,-1,0)),((0,b1,0),(0,1,0))): bmesh.ops.bisect_plane(g,geom=g.verts[:]+g.edges[:]+g.faces[:],plane_co=co,plane_no=no,clear_outer=True)
+    g.to_mesh(o.data); g.free(); return o
 # seabed
 m,t,b=mat('seabed'); a=t.nodes.new('ShaderNodeAttribute'); a.attribute_name='tone'
 c=ramp(t,DEPTH,a.outputs['Fac'])
@@ -35,10 +40,15 @@ def less(t,f,v): x=t.nodes.new('ShaderNodeMath'); x.operation='LESS_THAN'; x.inp
 if layer=='nogo': c=mixc(t,tint(t,less(t,attr(t,'depth'),float(opt['need'])),.82),c,hatch(t,None,COL['red_dark'],COL['red_light'],1.1))
 if layer=='confidence': c=ramp(t,CONF,attr(t,'cs'))
 if layer=='chart': c=ramp(t,[(0,COL['blank']),(1,COL['blank'])],attr(t,'tone'))
+if 'drop' in opt:  # what the water left: pale and dry at the old shore, dark and wet at the new one
+    water_depth = int(opt['drop']) * FT
+    x=t.nodes.new('ShaderNodeMath'); x.operation='DIVIDE'; x.inputs[1].default_value=water_depth; t.links.new(attr(t,'depth'),x.inputs[0]); c=mixc(t,less(t,attr(t,'depth'),water_depth),c,ramp(t,[(0,COL['mud0']),(1,COL['mud1'])],x.outputs[0]))
 t.links.new(c,b.inputs['Base Color']); b.inputs['Roughness'].default_value=.55; b.inputs['Specular IOR Level'].default_value=.08
 V=D['V']; dep=-V[:,2]; tone=np.clip(np.sqrt(np.maximum(dep,0)/CFG['deep']),0,1)
 F=D['F']; q=V[F]; inside=lambda q:(q[...,0].min(1)>=x0)&(q[...,0].max(1)<=x1)&(q[...,1].min(1)>=y0)&(q[...,1].max(1)<=y1)
 ins_=inside(q); Vs=V.copy(); Vs[:,2]*=0 if layer=='chart' else 1; sea=obj('sea',pos(Vs),F[ins_],m,face=D['fe'][ins_] if 'fe' in D else None,tone=tone,depth=dep,cs=D['cs'])
+if 'drop' in opt:
+    ins_ = (q[...,0].max(1)>=x0)&(q[...,0].min(1)<=x1)&(q[...,1].max(1)>=y0)&(q[...,1].min(1)<=y1)
 # land
 X,Y,Z=D['X'],D['Y'],D['Z']; G=np.stack([*np.meshgrid(X,Y),Z],-1); ok=(X>=x0)&(X<=x1); oy=(Y>=y0)&(Y<=y1); G=G[oy][:,ok]; h,w=G.shape[:2]; i=np.arange(h*w).reshape(h,w)
 m,t,b=mat('land'); geo=t.nodes.new('ShaderNodeNewGeometry'); sep=t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(geo.outputs['Normal'],sep.inputs[0]); a=t.nodes.new('ShaderNodeAttribute'); a.attribute_name='h'
@@ -117,6 +127,27 @@ if 'track' in opt:
 if 'water' in opt:
     lv=float(opt['water']); w_=dep>lv; fw=F[ins_]; fw=fw[w_[fw].any(1)]; v=V.copy(); v[:,2]=-lv; g3=glass('water',COL['water'],.62,.05); g3.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.08; obj('water',pos(v),fw,g3,False)
     s=D['ft%d'%round(lv/FT)] if 'ft%d'%round(lv/FT) in D else D['iso%g'%lv]; s=s[inside(s)]; tubes('waterline',chain(s[...,:2]),-lv,.022,emis('waterline',COL['iso'],1.2),.006*K)
+if 'drop' in opt:
+    # Clip the wet side of the TIN at this depth before flattening it to the water plane.
+    lv = water_depth
+    wet_faces = F[ins_ & (dep[F] > lv).any(1)]
+    g3 = glass('water', COL['water'], .76, .05)
+    g3.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .08
+    pool = trim(obj('water', pos(V), wet_faces, g3, False))
+    import bmesh
+    mesh = bmesh.new()
+    mesh.from_mesh(pool.data)
+    level_z = -lv * U * SEA
+    bmesh.ops.bisect_plane(mesh, geom=mesh.verts[:]+mesh.edges[:]+mesh.faces[:],
+                          plane_co=(0, 0, level_z), plane_no=(0, 0, 1), clear_outer=True)
+    for vertex in mesh.verts:
+        vertex.co.z = level_z
+    mesh.to_mesh(pool.data)
+    mesh.free()
+    pool.visible_shadow = False
+    segments = D['ft' + opt['drop']]
+    tubes('waterline', chain(segments[inside(segments), :, :2]), -lv, .022,
+          emis('waterline', COL['iso'], 1.2), .006 * K)
 if 'axis' in opt:
     for kind,al in((0,'axis'),(2,'axis')):
         L_=[np.array(q) for q in json.load(open(opt['axis']+'.axis.json'))[str(kind)] if len(q)>1]; out_=[]

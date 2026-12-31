@@ -30,3 +30,7 @@ PLACE['coopernaive'] = PLACE['cooper']
 # The four-point sheet, two models under one camera: azimuth from the fold, elevation; plan and height: scene units per metre; ridge: radius of the line across the fold, grid: threads across; deep: metres at the dark end; sun: azimuth, elevation, strength
 SHEET = dict(azimuth=66, elevation=27, lens=165, distance=62, aim=.75, apart=2.9, plan=.0042, height=.06, floor=.55, deep=46, dot=.12, post=.03,
              ridge=.028, grid=8, grid_width=.007, lift=.006, sun=(-42, 32, 4.6), sky=.45, move=1.)
+
+# Lowered water in Lituya Bay.
+C.update(mud0='#b9a483', mud1='#514039')
+PLACE['lituya']['cam']['DROP'] = (5230, 6600, 4.6, -10, 52)
