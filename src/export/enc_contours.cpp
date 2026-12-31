@@ -98,5 +98,31 @@ void appendLevel(const IsoLevel &level, LevelEdges &edges, std::vector<EncContou
       lines.push_back(walk(level, edges, edges.ends[i].first, i));
 }
 
+void checkCrossings(const std::vector<Ends> &segments)
+{
+  SegmentIndex index;
+  index.build(segments);
+  for (const auto &[a, b] : segments)
+    if (index.crossesInteger(a, b))
+      throw std::invalid_argument("ENC export: contours cross on the WGS84 coordinate grid");
+}
 } // namespace
+
+EncContours encContours(const SparseChart &chart, const std::vector<IsoLevel> &levels)
+{
+  if (!chart.georef.present)
+    throw std::invalid_argument("ENC export: chart has no GEOREF; convert the source ENC with enc_to_chart.py");
+  EncContours contours{{}, 0};
+  std::vector<Ends> segments;
+  for (const IsoLevel &level : levels)
+  {
+    LevelEdges edges = prepare(chart, level, contours.collapsed);
+    segments.insert(segments.end(), edges.ends.begin(), edges.ends.end());
+    appendLevel(level, edges, contours.lines);
+  }
+  if (segments.empty())
+    throw std::invalid_argument("ENC export: no computed contour stretches on the WGS84 coordinate grid");
+  checkCrossings(segments);
+  return contours;
+}
 } // namespace leadline
