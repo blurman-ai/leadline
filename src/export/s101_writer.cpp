@@ -81,5 +81,44 @@ std::string identification(std::string_view filename)
   return result + pack({{14, 1}, {18, 1}});
 }
 
+std::string general(std::string_view name, std::size_t nodes, std::size_t contours)
+{
+  std::string structure(24, '\0'); // IEEE 754 positive zero for all three coordinate origins.
+  for (const std::size_t count : {std::size_t{kEncFactor}, std::size_t{kEncFactor}, std::size_t{10}, std::size_t{1},
+                                  nodes, std::size_t{0}, contours + 1, std::size_t{0}, std::size_t{1}, contours + 1})
+    appendInteger(structure, count, 4);
+  return record(
+      {{"DSID", identification(name)},
+       {"DSSI", structure},
+       {"ATCS", dictionary({"valueOfDepthContour", "information", "language", "text", "qualityOfHorizontalMeasurement",
+                            "maximumDisplayScale", "minimumDisplayScale", "optimumDisplayScale"})},
+       {"ITCS", dictionary({"SpatialQuality"})},
+       {"FTCS", dictionary({"DepthContour", "DataCoverage"})},
+       {"IACS", dictionary({"SpatialAssociation"})},
+       {"ARCS", dictionary({"theQualityInformation"})}});
+}
+
+std::string horizontalCrs()
+{
+  std::string header(3, '\1'); // CRS index, geographic 2D, ellipsoidal CS.
+  appendText(header, "WGS84");
+  appendText(header, "4326");
+  header += '\2'; // EPSG.
+  appendText(header, "");
+  return record({{"CSID", reference(15, 1) + '\1'}, {"CRSH", header}});
+}
+
+std::string attribute(unsigned code, std::string_view value, unsigned parent = 0, unsigned index = 1)
+{
+  std::string result = pack({{code, 2}, {index, 2}, {parent, 2}, {1, 1}});
+  appendText(result, value);
+  return result;
+}
+
+std::string approximate()
+{
+  return record({{"IRID", reference(150, 1) + pack({{1, 2}}) + version()}, {"ATTR", attribute(5, "4")}});
+}
+
 } // namespace
 } // namespace leadline::s101
