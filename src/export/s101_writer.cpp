@@ -120,5 +120,46 @@ std::string approximate()
   return record({{"IRID", reference(150, 1) + pack({{1, 2}}) + version()}, {"ATTR", attribute(5, "4")}});
 }
 
+using PointIds = std::map<std::pair<std::int64_t, std::int64_t>, std::uint32_t>;
+using VertexIterator = std::vector<Point>::const_iterator;
+using ConfidenceIterator = std::vector<EncConfidence>::const_iterator;
+
+struct Curve
+{
+  VertexIterator first;
+  VertexIterator last; // Inclusive, so consecutive chunks share the boundary coordinate.
+};
+
+std::pair<std::int64_t, std::int64_t> key(Point p) { return {p.x, p.y}; }
+
+std::string tuple(Point p)
+{
+  return pack({{static_cast<std::uint32_t>(p.y), 4}, {static_cast<std::uint32_t>(p.x), 4}});
+}
+
+std::string pointRecord(Point p, std::uint32_t id)
+{
+  return record({{"PRID", reference(110, id) + version()}, {"C2IT", tuple(p)}});
+}
+
+std::string curveRecord(Curve curve, const PointIds &points, std::uint32_t id, bool computed)
+{
+  const auto start = points.at(key(*curve.first));
+  const auto end = points.at(key(*curve.last));
+  const std::string nodes =
+      start == end ? reference(110, start) + '\3' : reference(110, start) + '\1' + reference(110, end) + '\2';
+  std::string coords;
+  // PTAS identifies the nodes; C2IL also carries the endpoint coordinates.
+  for (auto p = curve.first; p <= curve.last; ++p)
+    coords += tuple(*p);
+  Fields fields{{"CRID", reference(120, id) + version()}};
+  if (computed)
+    fields.emplace_back("INAS", reference(150, 1) + pack({{1, 2}, {1, 2}, {1, 1}}));
+  fields.emplace_back("PTAS", nodes);
+  fields.emplace_back("SEGH", "\4"); // S-101 Annex B.5: loxodromic.
+  fields.emplace_back("C2IL", std::move(coords));
+  return record(fields);
+}
+
 } // namespace
 } // namespace leadline::s101
