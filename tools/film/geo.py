@@ -41,15 +41,8 @@ def iso(l):
 iso_={f'ft{l}':iso(l*FT) for l in PLACE[n]['ft']}; iso_.update({f'iso{l:g}':iso(l) for l in PLACE[n]['charted']+[1]})
 # the chart itself: every sounding and every charted isobath in the box
 S_,C_=chart(n+'.chart'); inb=lambda x,y:(x>x0)&(x<x1)&(y>y0)&(y<y1); S_=S_[inb(S_[:,0],S_[:,1])]; C_=C_[inb(C_[:,0],C_[:,1])&inb(C_[:,2],C_[:,3])]; iso_.update(S=S_,C=C_); print('soundings',len(S_),'charted sides',len(C_))
-# confidence for display: the same numbers, evened out over neighbouring vertices, so that the classes run into one another
-from scipy.sparse import coo_matrix
-e=np.r_[F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]; A_=coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),(len(V),len(V))).tocsr(); A_=((A_+A_.T)>0).astype(float); dg=np.asarray(A_.sum(1)).ravel().clip(1); cs=cf.astype(float).copy()
-# at the charted points themselves the program's own number is kept
-from scipy.spatial import cKDTree
-g_=np.concatenate([S_[:,:2]]+[C_[:,:2]*(1-t_)+C_[:,2:4]*t_ for t_ in np.linspace(0,1,9)]) if len(C_) else S_[:,:2]; pin=cKDTree(g_).query(np.asarray(V)[:,:2])[0]<1.5; print('confidence at charted points',np.percentile(cf[pin],[5,50,95]).round(2),'elsewhere',np.percentile(cf[~pin],[5,50,95]).round(2),'pinned',pin.sum())
-for _ in range(40): cs=np.where(pin,cf,.5*cs+.5*(A_@cs)/dg)
-for _ in range(4): cs=.5*cs+.5*(A_@cs)/dg
-iso_['cs']=cs
+# confidence for display: the program's number without classes (#315), 1 on every charted depth; nothing is evened out here
+su=acc(A['_SUPPORT']) if '_SUPPORT' in A else np.zeros(len(P)); iso_['cs']=su[first][use]
 import os; W=np.zeros((0,2)); has=os.path.isdir(n+'.route')
 fr={}
 for md in('raw','advisory') if has else():

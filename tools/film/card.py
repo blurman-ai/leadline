@@ -14,16 +14,17 @@ CARD=[ # id, place (None: a section, it carries its own numbers), title, line, q
  ('el','','3   Where does the seabed run?','Four charted depths. Flat triangles fold; an elastic sheet settles.','“the mariner has to draw more or less 50 NM of lines”   E. Caroletti',SW,'PB3 S1 G1'),
  ('p1',None,'3   No false trough','Behind a shelf break the bottom keeps going down.',None,FC,'P1'),
  ('l6',None,'3   No invented pit','No charted depth, no hollow.',None,SW,'L6'),
- ('p2',None,'3   Steep near the shore, gentle offshore','The slope eases with depth.',None,DE,'P2'),
+ ('p2',None,'3   Steep near the shore, gentle offshore','The bottom levels off: 29 ft deeper than straight lines.',None,DE,'P2'),
  ('head','lituya','3   Steep off a headland, gentle in a bay','Lituya Bay, Alaska. Waves cut the point and fill the bay.',None,MT,'P3'),
+ ('pair',None,'3   Two shores, one scale','900 ft off the headland: 287 ft of water. In the bay: 63 ft.',None,MT,'P3'),
  ('p8','lituya','3   Smooth along the shore, not across it','Red: without the rule. White: with it.',None,ME,'P8'),
  ('f3a','lmoeenaive','3   A channel cut off by flat triangles','Louisiana coast. Triangles join bank to bank.',None,None,'P6'),
  ('f3b','lmoee','3   A channel keeps its bed','Same chart, same soundings.',None,TG,'P6'),
  ('cut',None,'3   The same channel, cut across','Flat triangles lose 7 ft of depth.',None,TG,'P6'),
  ('bay','lituya','3   The landforms','Lituya Bay: the deep axis, a bank, a pit.',None,TG,'L1 L5 P5'),
  ('wat','lituya','3   Drop the water 120 ft','The new shoreline is the 120 ft contour.',None,None,'S4'),
- ('f4','cooper','4   What is measured, what is guessed','Confidence fades with distance from the charted data.','“you should not rely on these chartered depths”   Master, product tanker',None,'PB4 C1'),
- ('f5',None,'5   The tide','The band lies too high. The tide lifts the ship over it.','“The safety contour does not consider the tide.”   Second officer, car carrier',None,'PB5 C3'),
+ ('f4','cooper','4   What is measured, what is guessed','Green on the charted data. It fades with distance from it.','“you should not rely on these chartered depths”   Master, product tanker',None,'PB4 C1'),
+ ('f5',None,'5   The tide','The band says 18 ft. The soundings inside it say 23 and more.','“The safety contour does not consider the tide.”   Second officer, car carrier',None,'PB5 C3'),
  ('f6','cooper','The chart you already have','Contours at your depth, and the water between them.',None,None,'FINE SHIP'),
  ('cr','','Sources',None,None,None,'CRED')]
 CREDITS=[('Charts','NOAA ENC US5SC1LO, US4AK5RJ, US5LMOEE, US5AK1NB'),('Tide','NOAA CO-OPS predictions, station 8664022'),('Ship tracks','AIS, MarineCadastre, NOAA Office for Coastal Management'),('Land','USGS 3D Elevation Program'),
@@ -74,6 +75,6 @@ def one(i,p,title,line,quote,lit,cov):
     im.save(f'out/{i}.png')
 got={'DATA'}|{q for c in CARD for q in c[6].split()}|({'LIT'} if all(c[5] for c in CARD if set(c[6].split())&{'S1','P1','L6','P2','P3','P8','L1'}) else set()); check('navigation',got)
 for c in CARD: one(*c)
-w,h,n=640,360,4; rows=-(-len(CARD)//n); o=Image.new('RGB',((w+10)*n+10,(h+10)*rows+10),C['table'])
+w,h,n=800,450,3; rows=-(-len(CARD)//n); o=Image.new('RGB',((w+10)*n+10,(h+10)*rows+10),C['table'])
 for k,c in enumerate(CARD): o.paste(Image.open(f'out/{c[0]}.png').resize((w,h),Image.LANCZOS),(10+k%n*(w+10),10+k//n*(h+10)))
 o.save('out/storyboard_navigation.jpg',quality=90); print(o.size)

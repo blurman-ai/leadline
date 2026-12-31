@@ -113,15 +113,17 @@ gold data never moves; red is the surface without the rule. The literature behin
 | Elastic sheet | Four charted points | Two flat triangles fold; the sheet between the same points settles | Smith & Wessel 1990 |
 | No false trough, P1 | Lituya Bay, `SECTION` | Behind the shelf break a trough 27 ft too deep closes | Fritsch & Carlson 1980 |
 | No invented pit, L6 | Lituya Bay, `SECTION` | A pit 71 ft deeper than anything beside it disappears | Smith & Wessel 1990 |
-| Shore profile, P2 | Lituya Bay, `SECTION` | The slope eases with depth; the rule moves it up to 7 ft | Dean 1991 |
+| Shore profile, P2 | Lituya Bay, `SECTION` | The bottom levels off, up to 29 ft deeper than straight lines between the same soundings | Dean 1991 |
 | Headland and bay, P3 | Lituya Bay, `OBLIQUE` with the land | Contours crowd off the headland and spread in the bay | Munk & Traylor 1947 |
+| Two shores, one scale, P3 | Lituya Bay, two `SECTION`s from the shore | 900 ft off the headland 287 ft of water, in the bay 63 ft | Munk & Traylor 1947 |
 | Along the shore, P8 | Lituya Bay, `CLOSE` | Red and white contours: the line moves by up to 32 m | Merwade, Maidment & Goff 2006 |
 | Channel bed, P6 | US5LMOEE, `OBLIQUE`, two states | Flat triangles cut the channel off; the bed follows it | Thibault & Gold 2000 |
 | The cut | US5LMOEE, `SECTION` across | 12 ft becomes 19 ft between the same two charted contours | Thibault & Gold 2000 |
 | Landforms, L1, L5, P5 | Lituya Bay, `OBLIQUE` | The deep axis draws itself; a bank and a pit get their names | Thibault & Gold 2000 |
 | Water drop, S4 | Lituya Bay, same camera | The water falls 120 ft; its new shoreline is the 120 ft contour | — |
 
-The headland rule changes this bay by only 1 to 2 ft, so the shot shows the landform and not an on-off pair.
+The steepness of a headland is already in the spacing of the charted contours, so the shot shows the shape and its numbers
+and not a rule switched off and on ([#316](../../backlog/new/316_headland_rule_reads_one_vertex.md)). Every section runs through the soundings it shows.
 
 **Voice.**
 
@@ -145,9 +147,9 @@ each zone flowing into the next. Charted isobaths and soundings stay in gold. Th
 
 **Voice.**
 
-> Problem four. How much of this is guessed? We show it on the surface itself. Close to the charted data the colour
-> is warm gold. Away from it the colour turns red. Nothing jumps; confidence fades. At this bend our depth is an
-> assumption. So the program says caution, never go.
+> Problem four. How much of this is guessed? We show it on the surface itself. Green lies on the charted data. Away from
+> it the colour fades to red. Nothing jumps; confidence fades. The side creeks are mostly guessed. So the program
+> says caution there, never go.
 
 **On screen.** At the marker: 26.0 ft · confidence 0.16 · Caution.
 
@@ -160,9 +162,9 @@ each zone flowing into the next. Charted isobaths and soundings stay in gold. Th
 **Problem chip.** "The safety contour does not consider the tide." — second officer, car carrier; MAIB/DMAIB ECDIS
 study, 2021.
 
-**Picture.** `SECTION` along the ship's track at the marker, locked, bottom fixed. The ship is the real one, 119 m, in true length against the
-seabed. Gold soundings beside the track. Start at high water; water and ship go down together. Pause when the needed 21 ft meet the
-charted band. A small tide curve shows the band's windows as bars.
+**Picture.** `SECTION` through the charted soundings on the shoal side of the ship's track, 23, 24 and 27 ft, up to 37 m from it; locked, bottom
+fixed. The ship is the real one, 119 m, in true length against the seabed. Start at high water; water and ship go down together. Pause when
+the needed 21 ft meet the charted band of 18 ft. A small tide curve shows the band's windows as bars.
 
 **Voice.**
 

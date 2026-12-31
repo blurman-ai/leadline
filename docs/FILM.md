@@ -85,7 +85,8 @@ A scene that shows only a fragment of the model or a number, with no problem and
 9. **Confidence has no edge** (author, 2026-12-31). One unbroken colour scale, each zone flowing into the next.
 10. **No filler text** (author, 2026-12-31). A title, one line, the quote or the literature behind the rule. No footers,
     no "not for navigation" plate: a film is not a chart. What is weak is said through the confidence layer.
-11. **True proportions.** A ship in a section has its real length and draught against the same scales as the seabed.
+11. **Sections run through the soundings they show.** A dot beside the drawn bed reads as an error.
+12. **True proportions.** A ship in a section has its real length and draught against the same scales as the seabed.
 
 ## 4. Before asking for a review
 
@@ -99,6 +100,8 @@ Run these and put the answers into the message that asks for the review.
 - [ ] The voice was read against the stills: nothing is named before it is shown.
 - [ ] `tools/film/must_have.py` passes for the film; its output is in the message.
 - [ ] Every frame was opened at full size: no pit, spike, torn edge or label over a label.
+- [ ] The message lists no weakness of the frames. One that is known is traced to its cause and removed first (author,
+      2026-12-31).
 
 ## 5. Where things live
 

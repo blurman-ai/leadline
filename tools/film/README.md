@@ -14,7 +14,7 @@ colour or font. Run them in one working directory (used: `data/film259_style/`, 
 6. `storyboard.sh`: `shot.py` (Blender 5.0.1, the official build: the distribution package has no GPU support), `section.py` for the sections and
    the tide, `elastic_mesh.py` and `elastic.py` for the four-point sheet, `card.py` for charted numbers, titles and the sheet.
 7. `<name>.p1|p2|l6.surface.glb`, `lituyap8`: the same export by a scratch build with `rule_switch.patch` and
-   `FILM_RULE_OFF=p1|p2|p8|l6`. `lmoeenaive`: `leadline export --surface naive`.
+   `FILM_RULE_OFF=p1|p2|p8|l6`. `lmoeenaive`, `lituyanaive`: `leadline export --surface naive`.
 8. `must_have.py navigation|engineering SCREENPLAY.md` checks a screenplay against `gates/259_film/MUST_HAVE.md`; `card.py` runs the
    same check before it builds the sheet.
 
@@ -24,5 +24,5 @@ nothing smoothed. None of it lies in refused faces of the
 rebuilt surface; on the closed frame 128 of 466 and 52 of 304 of its points do, and there it is drawn on top of the red. The program is not a route planner. It is drawn at
 one level, the shallowest bed under it, without a shadow: at water level it seemed to slide over the land, and on the
 bed itself a straight leg looked bent. The seabed is the program's TIN and the
-isobaths are cut from it. Sea and land have different vertical scales, kept in `style.py`. Confidence is evened
-out between the charted points, where the program's own number stays.
+isobaths are cut from it. Sea and land have different vertical scales, kept in `style.py`. Confidence is `_SUPPORT` of
+the export (#315), untouched.

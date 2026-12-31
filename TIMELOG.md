@@ -1167,3 +1167,11 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Where we got stuck / what was unexpected: rules had dropped out of the script twice during rewrites. One rule, headland and
   bay, moves the depth of Lituya Bay by only 1 to 2 ft, so it is shown as a landform and not as a before/after pair.
 - Main takeaway in plain words: a list that a script checks keeps promises better than memory.
+
+## 2026-12-31 — #259 third storyboard, #315 confidence without steps, #316 filed
+- Time: ~half a day
+- Iterations: one refused message, four causes traced, one trial of a new rule not taken
+- What was done: the second storyboard was shown with a list of its weaknesses, and the author would not look at it. Each was traced to its cause: thirds of the
+  scale in the confidence number, a section drawn past the soundings, and a question the chart had already answered (headland and shore).
+- Where we got stuck / what was unexpected: a wider reading of the headland made the rule 2.5 times stronger and still hardly moved the bed.
+- Main takeaway in plain words: do not hand over a known fault with an explanation; find what makes it and remove that.
