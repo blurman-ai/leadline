@@ -4983,3 +4983,28 @@ Sources: [S-101 2.0, §§4–5, 10–11 and Annex B](https://metanorma.github.io
 and [IHO Producer Code Register](https://registry.iho.int/producercode/list2.do).
 The IHO's [2.0 test cell DS0001](https://github.com/iho-ohi/S-101-Test-Datasets/tree/main/S-101_Test_DataSets/cells/101AA00DS0001/10)
 was used to check that C2IL includes the coordinates of the nodes referenced by PTAS.
+
+## 2027-01-01 — #320: native advisory S-57 cells and chart portrayal
+
+The S-57 export reuses the S-101 transfer through GEOREF and the same ISO 8211
+record framing. Edition 3.1 Part 3 defines the binary chain-node representation.
+Encode DEPCNT with VALDCO in metres and QUAPOS = 4 on each edge. A repeated
+endpoint is stored once as a connected node. Use INFORM to retain each edge's
+mean and minimum confidence rounded to percentage points and its evidence
+class. Split into stretches of at most 24 edges to keep INFORM within 300 bytes.
+Refuse base cells exceeding 5 MB. M_COVR describes extent, M_QUAL carries
+unassessed CATZOC, and M_NSYS explicitly leaves MARSYS unknown. Uniform areas
+of authoritative depth or buoyage would misrepresent the data.
+
+OpenCPN 5.12.4 selects a regular numbered-usage base cell in an overlapping
+quilt. Its overlay path expects a third filename character of L or A, which
+is outside the marine ENC filename rule. Its DEPCNT portrayal consumes
+feature-level QUAPOS, while S-57 assigns that attribute to the vector edge.
+Retain the marine name and spatial quality. For the S-101 proof, convert NOAA
+to S-101 first so EncDotNet.S100 composites both through the same Part 9 path.
+
+Sources: [S-57 3.1 Part 3](https://iho.int/uploads/user/pubs/standards/s-57/31Main.pdf),
+[Appendix B.1](https://iho.int/uploads/user/pubs/standards/s-57/20ApB1.pdf),
+[Use of the Object Catalogue, §5.2](https://iho.int/uploads/user/pubs/standards/s-57/S-57%20Appendix%20B.1%20Annex%20A_Ed%204.4.0_FINAL.pdf),
+and [OpenCPN 5.12.4 overlay selection](https://github.com/OpenCPN/OpenCPN/blob/Release_5.12.4/gui/src/s57chart.cpp#L2496)
+and [contour styling](https://github.com/OpenCPN/OpenCPN/blob/Release_5.12.4/libs/s52plib/src/s52cnsy.cpp#L809).

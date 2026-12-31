@@ -291,3 +291,9 @@ DepthContour refers to a curve with WGS84 vertices and an approximate Spatial
 Quality, while Information carries the model confidence. See
 [IHO S-100 Part 10a](https://iho.int/uploads/user/pubs/standards/s-100/S-100_5.2.0_Final_Clean.pdf)
 and [IHO S-101 Annex B](https://metanorma.github.io/iho-s-101/documents/2.0.0/main/document.html).
+
+**S-57 chain-node contour (#320).** A DEPCNT feature carries its depth in
+VALDCO and references an edge. The edge holds interior vertices, points to
+connected nodes at both ends and carries QUAPOS = 4 for approximate position.
+See [IHO S-57 3.1 Part 3](https://iho.int/uploads/user/pubs/standards/s-57/31Main.pdf)
+and [Appendix B.1](https://iho.int/uploads/user/pubs/standards/s-57/20ApB1.pdf).
