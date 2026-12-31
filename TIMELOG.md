@@ -1201,3 +1201,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Iterations: compared six P8 crops and replayed the two Lituya sections from their run files.
 - What was done: expanded to fifteen cards, separated the contour skeleton from the channel middle,
   and used the measured P1 and P2 comparisons and the matched P8 contour ablation.
+## 2026-12-31 — #259 the way out of the port: opening, tide, close
+- Time: ~1 hour of one agent
+- Iterations: six renders of the plan, two of the section
+- What was done: two ENC cells joined, the go area of a real loaded ship measured by the chart and by the rebuilt seabed, four stills made from it.
+- Where we got stuck / what was unexpected: the chart shuts the way in two places, not one. At low water the rebuilt bend is shut too; the tide of the
+  departure opens it. In dredged areas the rebuilt bed lies above the maintained depth, and the raw mode of `leadline route` refuses some of their faces.
+- Main takeaway in plain words: draw the whole area with enough water, not a line, and the answer is seen without words.

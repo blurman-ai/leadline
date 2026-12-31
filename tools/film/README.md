@@ -17,6 +17,15 @@ colour or font. Run them in one working directory (used: `data/film259_style/`, 
    `FILM_RULE_OFF=p1|p2|p8|l6`. Make them again whenever the engine changes, `<name>.surface.glb` with them. `lmoeenaive`, `lituyanaive`: `leadline export --surface naive`.
 8. `must_have.py navigation|engineering SCREENPLAY.md` checks a screenplay against `gates/259_film/MUST_HAVE.md`; `card.py` runs the
    same check before it builds the sheet.
+9. The way out of the port (`cooperport`, rows PORT and GO): `join_cells.py cooperport.chart US5SC1LO.000 US5SC1MO.000` joins the cell
+   of the berth; `leadline export cooperport.chart cooperport.surface --format glb`; `geo.py cooperport -2700 6900 -1200 11200`; the tide of
+   2024-07-16 from CO-OPS station 8664022 (predictions, MLLW, metric, json) as `cooperport_tide.json`;
+   `go_area.py cooperport 7.6 .9144 cooperport_tide.json 19:40`; then `storyboard.sh port`. `shot.py` needs `cooperport.route/` from
+   `leadline route` for its check of the track.
+   `go_area.py` joins, measures and writes every number to `cooperport.go.json`: by the chart the go area is the whole depth areas (DEPARE, DRGARE)
+   deep enough, by the rebuilt seabed the TIN cut exactly at the depth needed; the lane is tested by shrinking the area by half its width.
+   The chart side does not use `faces_raw.csv`: `leadline route` marks faces of dredged areas on this chart as refused with depth 0.
+   The go area starts 187 m off the berth: the berth itself lies in a charted 12 to 18 ft area (3.6 to 5.4 m) and the ship lay there at 24.9 ft.
 
 What is display only: land heights under water are lowered so that they do not pierce the seabed; the line is
 a real cruise ship's AIS track, F0040 of 2019-07-18 and R0012 of 2017-06-04 (the way in only), the reports joined point to point with
