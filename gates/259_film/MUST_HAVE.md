@@ -15,6 +15,7 @@ Why the port was lost until 2026-12-31: the list was collected from the matrix o
 | PB3 | The no-go line drawn by hand; a navigator's words | yes | |
 | PB4 | What is measured and what is guessed; a navigator's words | yes | |
 | PB5 | The chart ignores the tide; a navigator's words | yes | |
+| STORY | One question about one ship: can it leave, and how do we know? Each scene carries the answer or question forward. The closing map answers the opening map. | yes | |
 | DATA | Charted isobaths and soundings in every view: plan, oblique, section (author, 2026-12-31) | yes | yes |
 | G1 | Charted points stay exact, the chart rises into relief with the gold data fixed | yes | yes |
 | S1 | The elastic sheet between four fixed points, the accepted shot | yes | yes |

@@ -32,11 +32,12 @@ that line exists.
 
 ## 2. Story
 
-**Start from the viewer's problem.** Before any scene is written, the premise answers in plain words what the film
-shows and what the viewer can do after it. A film for users is built from their real problems: each chapter names
-one problem in the user's words with a public source, shows what the program gives for it, and ends with one line
-"You get". A film for engineers is built from controls: each scene switches one control and shows what it moves.
-A scene that shows only a fragment of the model or a number, with no problem and no control behind it, is cut.
+**Start from the viewer’s problem.** The premise gives the film one question about a real situation. In the navigation
+film, one ship’s departure carries that question from the opening map to the closing comparison. Each scene answers
+something the preceding scene raised, then gives the viewer a reason to see the next. Use cited practitioners’ words
+where they help explain the same question. The closing map answers the opening in the same place. In an engineering
+film, each scene switches one control and shows what it moves. A fragment of the model or a number earns its place
+through what it helps answer.
 
 1. **One opening picture.** The first 20 seconds show the problem as a picture. The last scene returns to that frame
    with the answers on it.
@@ -94,7 +95,7 @@ Run these and put the answers into the message that asks for the review.
 
 - [ ] `GATES.md` has the author's yes for every earlier gate.
 - [ ] `grep -nE "#[0-9a-fA-F]{6}|\.ttf" <shot scripts>` finds nothing outside `tools/film/style.py`.
-- [ ] Every chapter names its problem and source, or its control and parameter; every place is listed in the premise.
+- [ ] Every scene carries the film’s question forward or shows the effect of a named control; each place and source is identified.
 - [ ] Every number in the voice and on screen is found in a run file or a ticket, named in the screenplay.
 - [ ] The contact sheet was looked at as one image: same background, same water colour, same type in every frame.
 - [ ] The voice was read against the stills: nothing is named before it is shown.

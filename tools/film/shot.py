@@ -1,6 +1,7 @@
 # One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence|gochart|go) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..] [low] [thin=f] [cut=name:x:y:x:y,..] [post=x:y] [transects=x:y:x:y:x:y:x:y:x:y] [strike=off|on]
 # gochart, go: the go area of one ship by the chart and by the rebuilt seabed (go_area.py); `low` shows the seabed at low water.
-# cut: equal-distance profiles from the charted shore. post: how far the water of `water` fell. The overlay is drawn by notes.py.
+# cut: equal-distance profiles from the charted shore. post: how far the water fell. The overlay is drawn by notes.py.
+# drop=0: the water at chart datum. project-only: write the projected chart marks without a still.
 # The charted isobaths and soundings are in every shot; `lines` adds the computed isobaths.
 import bpy,sys,math,numpy as np
 from mathutils import Vector
@@ -47,7 +48,8 @@ if layer=='go':  # enough water in one piece; the lighter the tone, the weaker t
 if layer in('chart','gochart'): c=ramp(t,[(0,COL['blank']),(1,COL['blank'])],attr(t,'tone'))
 if 'drop' in opt:  # what the water left: pale and dry at the old shore, dark and wet at the new one
     water_depth = int(opt['drop']) * FT
-    x=t.nodes.new('ShaderNodeMath'); x.operation='DIVIDE'; x.inputs[1].default_value=water_depth; t.links.new(attr(t,'depth'),x.inputs[0]); c=mixc(t,less(t,attr(t,'depth'),water_depth),c,ramp(t,[(0,COL['mud0']),(1,COL['mud1'])],x.outputs[0]))
+    if water_depth > 0:
+        x=t.nodes.new('ShaderNodeMath'); x.operation='DIVIDE'; x.inputs[1].default_value=water_depth; t.links.new(attr(t,'depth'),x.inputs[0]); c=mixc(t,less(t,attr(t,'depth'),water_depth),c,ramp(t,[(0,COL['mud0']),(1,COL['mud1'])],x.outputs[0]))
 t.links.new(c,b.inputs['Base Color']); b.inputs['Roughness'].default_value=.55; b.inputs['Specular IOR Level'].default_value=.08
 V=D['V']; dep=-V[:,2]; tone=np.clip(np.sqrt(np.maximum(dep,0)/CFG['deep']),0,1)
 F=D['F']; q=V[F]; inside=lambda q:(q[...,0].min(1)>=x0)&(q[...,0].max(1)<=x1)&(q[...,1].min(1)>=y0)&(q[...,1].max(1)<=y1)
@@ -170,7 +172,11 @@ if 'drop' in opt:
     mesh.to_mesh(pool.data)
     mesh.free()
     pool.visible_shadow = False
-    segments = D['ft' + opt['drop']]
+    if lv == 0:
+        shore = D['C'][D['C'][:, 4] == 0, :4].reshape(-1, 2, 2)
+        segments = np.concatenate((shore, np.zeros((*shore.shape[:2], 1))), axis=2)
+    else:
+        segments = D['ft' + opt['drop']]
     tubes('waterline', chain(segments[inside(segments), :, :2]), -lv, .022,
           emis('waterline', COL['iso'], 1.2), .006 * K)
 if 'axis' in opt:
@@ -326,4 +332,5 @@ json.dump(dict(mark=mk, soundings=sd, labels=lb, notes=nt, profiles=profiles, me
 print('MEASUREMENTS', measurements, [(p['name'], p['depth_ft'][-1]) for p in profiles])
 for q_ in hidden_for_labels:
     q_.hide_viewport = False
-bpy.ops.render.render(write_still=True)
+if 'project-only' not in opt:
+    bpy.ops.render.render(write_still=True)
