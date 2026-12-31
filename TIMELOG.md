@@ -1190,3 +1190,8 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: support in the scene JSON, colour at the pixel in the client, one legend bar, midpoints between far vertices.
 - Where we got stuck / what was unexpected: halving the edge that is off never ended on a flat triangle whose longest edge happened to fit; halving the longest edge does end.
 - Main takeaway in plain words: values at the vertices are not enough when every vertex is a charted depth. Look at the picture at full size: the last border was in the hatching.
+## 2026-12-31 — #259 methods sheet for the fourth storyboard
+- Time: ~12 minutes after handoff, plus the branch checks.
+- Iterations: three compositions. The last uses exact geometry for the edge flip, predicate, cubic patch, and strike diagrams.
+- What was done: checked the twelve displayed methods against the product code and public sources, regenerated the product probes,
+  and verified that all twelve cards light in sequence and finish on the published still.
