@@ -19,5 +19,5 @@ render() {
     uv run -q --no-project --with pillow python notes.py "out/$frame.png"
 }
 render head SHORE lines cut=Headland:3605:5013:3700:5341,Bay:4700:4497:4690:4838
-render p8 ALONG lines transects=1857:5278:2077:4383:2772:5277
+render p8 ALONG lines transects=1857:5278:2077:4383:2772:5277:1856.94:5136.31:1994.24:5225.62
 render wat DROP drop=120 post=4450:6540

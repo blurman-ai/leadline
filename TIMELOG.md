@@ -1190,6 +1190,7 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: support in the scene JSON, colour at the pixel in the client, one legend bar, midpoints between far vertices.
 - Where we got stuck / what was unexpected: halving the edge that is off never ended on a flat triangle whose longest edge happened to fit; halving the longest edge does end.
 - Main takeaway in plain words: values at the vertices are not enough when every vertex is a charted depth. Look at the picture at full size: the last border was in the hatching.
+
 ## 2026-12-31 — #259: read the shore in one still
 - Time: ~45 min including the inherited investigation.
 - Iterations: contour overlays, matched rule-on/off surfaces, shared-scale cuts, shoreline and level marks.
@@ -1200,3 +1201,8 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   These figures use wet vertices matched within 0.05 m in XY. The directional comparison uses the
   resulting surface to explain the geometry. Switching P8 off at the shown transects changes depth by
   at most 0.85 ft on the 161 TIN samples per leg.
+
+- Follow-up on #317: paired seabed rulers replaced the curtains. Both shore transects snap to NOAA
+  soundings and follow equal-length polylines. The byte-identical P8-on export confirms that the
+  supplied Lituya v317 input matches the scratch build. Disabling P8 in that build restores the
+  360 ft loop in the methods-sheet crop at easting 3800 m and northing 5490 m.
