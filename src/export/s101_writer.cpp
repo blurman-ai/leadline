@@ -270,5 +270,40 @@ void writeCurves(std::string &data, const std::vector<FeatureCurve> &curves, Cur
     data += curveRecord(curve.vertices, points, ++id, true);
 }
 
+void writeFeatures(std::string &data, const std::vector<FeatureCurve> &curves)
+{
+  data += record({{"SRID", reference(130, 1) + version()}, {"RIAS", reference(120, 1) + "\1\1\1"}});
+  const std::string scales = attribute(6, "12000") + attribute(7, "45000") + attribute(8, "22000");
+  data += feature(2, 1, scales + information(kWarning, 4), reference(130, 1));
+  std::uint32_t id = 1;
+  for (const auto &curve : curves)
+  {
+    ++id;
+    const auto edges = curve.vertices.last - curve.vertices.first;
+    const auto attributes = contourAttributes(curve.depth, curve.confidence, curve.confidence + edges);
+    data += feature(1, id, attributes, reference(120, id));
+  }
+}
 } // namespace
+
+std::string encode(const std::vector<EncContour> &contours, std::string_view filename)
+{
+  if (contours.empty())
+    throw std::invalid_argument("S-101 export: no contours");
+  const std::vector<Point> box = bounds(contours);
+  const auto curves = split(contours);
+  PointIds points{{key(box.front()), 0}};
+  for (const auto &curve : curves)
+  {
+    points.try_emplace(key(*curve.vertices.first), 0);
+    points.try_emplace(key(*curve.vertices.last), 0);
+  }
+  std::string data = descriptor() + general(filename, points.size(), curves.size()) + horizontalCrs() + approximate();
+  writePoints(data, points);
+  writeCurves(data, curves, {box.begin(), box.end() - 1}, points);
+  writeFeatures(data, curves);
+  if (data.size() > kMaxCellBytes)
+    throw std::invalid_argument("S-101 export: base cell exceeds 10 MB; use a larger contour interval");
+  return data;
+}
 } // namespace leadline::s101
