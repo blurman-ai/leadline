@@ -93,9 +93,10 @@ def annotate(path):
     labelled = set()
     for x, y, depth in data['labels']:
         level = round(depth)
-        if level not in labelled and available(x, y):
+        key = (level, x >= 960) if data.get('paired') else level
+        if key not in labelled and available(x, y):
             text(x, y, f'{level} ft', 'charted', 23)
-            labelled.add(level)
+            labelled.add(key)
             reserved.append((x, y))
     printed = 0
     for x, y, depth in sorted(data['soundings'], key=lambda sounding: sounding[2]):
