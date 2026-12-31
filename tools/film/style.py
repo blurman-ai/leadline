@@ -27,3 +27,6 @@ PLACE = {
 for n_ in ('lituyap8', 'lituyaall'): PLACE[n_] = PLACE['lituya']
 PLACE['lmoeenaive'] = PLACE['lmoee']
 PLACE['coopernaive'] = PLACE['cooper']
+
+# Methods sheet: azimuth, elevation and depth exaggeration for the four-point example.
+METHODS_CAMERA = (38, 36, 9)
