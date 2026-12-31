@@ -14,7 +14,7 @@ colour or font. Run them in one working directory (used: `data/film259_style/`, 
 6. `storyboard.sh`: `shot.py` (Blender 5.0.1, the official build: the distribution package has no GPU support), `section.py` for the sections and
    the tide, `elastic_mesh.py` and `elastic.py` for the four-point sheet, `card.py` for charted numbers, titles and the sheet.
 7. `<name>.p1|p2|l6.surface.glb`, `lituyap8`: the same export by a scratch build with `rule_switch.patch` and
-   `FILM_RULE_OFF=p1|p2|p8|l6`. `lmoeenaive`, `lituyanaive`: `leadline export --surface naive`.
+   `FILM_RULE_OFF=p1|p2|p8|l6`. Make them again whenever the engine changes, `<name>.surface.glb` with them. `lmoeenaive`, `lituyanaive`: `leadline export --surface naive`.
 8. `must_have.py navigation|engineering SCREENPLAY.md` checks a screenplay against `gates/259_film/MUST_HAVE.md`; `card.py` runs the
    same check before it builds the sheet.
 
