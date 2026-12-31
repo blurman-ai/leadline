@@ -30,7 +30,8 @@ def bed(need):  # the part of every face at least so deep, exact on the TIN
     for m in(1,2):
         s=m_==m; Q,Z,K=q[s],z[s],k[s]; i=(K if m==1 else ~K).argmax(1); r=np.arange(len(Q)); a,b,c=Q[r,i],Q[r,(i+1)%3],Q[r,(i+2)%3]; za,zb,zc=Z[r,i],Z[r,(i+1)%3],Z[r,(i+2)%3]
         u=a+(b-a)*((need-za)/(zb-za))[:,None]; v=a+(c-a)*((need-za)/(zc-za))[:,None]; out.append(shapely.polygons(np.stack([a,u,v] if m==1 else [u,b,c,v],1)[...,:2]))
-    return shapely.union_all(np.concatenate(out),grid_size=.001)
+    g=shapely.union_all(np.concatenate(out),grid_size=.001); low=shapely.STRtree(shapely.polygons(q[(z<need).any(1)][...,:2])); real=lambda h:not h.is_empty and len(low.query(h,predicate='intersects'))>0
+    return shapely.union_all([shapely.Polygon(p.exterior,[r for r in p.interiors if real(shapely.Polygon(r).buffer(-.001))]) for p in parts(g)])  # a hole with no shallow face in it is a slit between rounded faces, not a shoal
 A=areas(); chart=lambda need:shapely.union_all([p for z_,p in A if z_>=need],grid_size=.001)
 def ends(g,w):  # the pieces a lane of width w can lie in, at the berth and at the sea end of the track
     e=parts(g.buffer(-w/2) if w else g); s=[min(range(len(e)),key=lambda k:e[k].distance(p)) for p in(OFF,SEA)]; return s[0]==s[1],e[s[0]],e[s[1]]
@@ -54,7 +55,7 @@ def tri(g):
     t=[t_ for p in parts(g) for t_ in shapely.constrained_delaunay_triangles(p).geoms]; return np.array([np.array(t_.exterior.coords)[:3,:2] for t_ in t]) if t else np.zeros((0,3,2))
 line=lambda p:np.concatenate([np.r_[np.array(r.coords)[:,:2],[[np.nan,np.nan]]] for r in [p.exterior,*p.interiors]])
 np.savez_compressed(n+'.go.npz',water=tri(water),chart_go=tri(pieces),chart_no=tri(rest.difference(gap).union(gc.difference(pieces))),chart_gap=tri(gap),reach=deep(b1),reach_low=deep(b2)|deep(s2),edge=line(b1),need=need)
-fr=shapely.box(-10560,-3000,-1650,2200); turn=lambda g:shapely.transform(g,lambda p:np.c_[-.3907*p[:,0]-.9205*p[:,1],.9205*p[:,0]-.3907*p[:,1]]); print('chart go, seabed no-go inside the frame, m2',[(round(p.area),[round(v) for v in p.bounds]) for p in parts(turn(gc.difference(gb)).intersection(fr)) if p.area>3000])
+cx,cy,cd,ca,_=PLACE[n]['cam']['PLAN']; ca=np.radians(ca); fr=shapely.box(-cd*360,-cd*202.5,cd*360,cd*202.5); turn=lambda g:shapely.transform(g,lambda p:np.c_[(p[:,0]-cx)*np.cos(ca)-(p[:,1]-cy)*np.sin(ca),(p[:,0]-cx)*np.sin(ca)+(p[:,1]-cy)*np.cos(ca)]); print('chart go, seabed no-go inside the frame, m2',[(round(p.area),[round(v) for v in p.bounds]) for p in parts(turn(gc.difference(gb)).intersection(fr)) if p.area>3000])
 J=dict(ship=dict(length_m=float(R[0]['Length']),beam_m=beam,draught_m=draught,source='AIS 2024-07-16, MarineCadastre'),margin_m=margin,station='NOAA CO-OPS 8664022, prediction, MLLW',departure_utc=R[[float(r['SOG'])>.5 for r in R].index(True)]['BaseDateTime'],level_m=level,low_m=low,high_m=high,need_charted_ft=round(need/FT,1),draught_ft=round(draught/FT,1),level_ft=round(level/FT,1),margin_ft=round(margin/FT,1),
   chart=dict(joined=okc,joined_at_highest_water=ends(chart(draught+margin-high),0)[0],breaks=[dict(along_track_m=round(v-u),at=[[round(k) for k in track.interpolate(w).coords[0]] for w in(u,v)],least_band_ft=round(min(z_ for z_,p in A if z_>=0 and p.intersects(seg(u,v)))/FT,1)) for u,v in cuts]),
   seabed=dict(joined=okb,joined_at_beam=ends(gb,beam)[0],joined_at_two_beams=ends(gb,2*beam)[0],widest_lane_m=round(widest(gb),1)),seabed_low_water=dict(joined=okl,joined_at_beam=ends(gl,beam)[0]),off_berth_m=round(OFF.distance(pt(P[0]))),track_m=round(track.length))
