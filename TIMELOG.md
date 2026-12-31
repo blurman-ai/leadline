@@ -1206,3 +1206,6 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   soundings and follow equal-length polylines. The byte-identical P8-on export confirms that the
   supplied Lituya v317 input matches the scratch build. Disabling P8 in that build restores the
   360 ft loop in the methods-sheet crop at easting 3800 m and northing 5490 m.
+
+- Final P8 frame: the two halves use a locked camera over the same Lituya crop. The 360 ft loop
+  encloses no NOAA sounding. The red contour is the exact P8-off cut from the paired export.
