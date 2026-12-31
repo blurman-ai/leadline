@@ -4,11 +4,11 @@ import json
 from functools import cached_property, lru_cache
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
 import section as sec
 from card import CARD, bend_ring, confidence_scale, numbers, pill, shade
-from motion_navigation import Film, FPS, HEIGHT, SIZE, SOURCE, WIDTH, blend, load, project, report_xy
+from motion_navigation import Film, FPS, HEIGHT, SIZE, SOURCE, WIDTH, blend, load, method_tiles, project, report_xy
 from navigation_sections import Section, reveal
 from notes import draw_notes
 from style import C, FONT, FT, PLACE
@@ -38,11 +38,12 @@ def visible_path(points):
     segments = []
     for a,b in zip(points, points[1:]):
         lo,hi=0.,1.
+        margin = 24
         for x,delta,bound in zip(a,b-a,SIZE):
             if delta:
-                outside=sorted((-x/delta,(bound-1-x)/delta))
+                outside=sorted(((-margin-x)/delta,(bound-1+margin-x)/delta))
                 lo,hi=max(lo,outside[0]),min(hi,outside[1])
-            elif not 0<=x<bound:
+            elif not -margin<=x<bound+margin:
                 hi=-1.
         if lo<=hi:
             if not segments or not np.allclose(segments[-1][-1],a+(b-a)*lo):
@@ -58,18 +59,29 @@ def ship(draw, end, direction):
         length = 1
     v = direction/length
     n = np.array([-v[1],v[0]])
-    outline = [end+v*13, end-v*10+n*7, end-v*7, end-v*10-n*7]
-    draw.polygon([tuple(p) for p in outline], fill=C["shore"], outline=C["ink"], width=2)
+    outline = [end+v*19, end-v*15+n*10, end-v*9, end-v*15-n*10]
+    draw.polygon([tuple(p) for p in outline], fill=C["text"], outline=C["ink"], width=3)
 
 
-def dock_marker(image, points, amount, moving):
-    path, end, direction = path_at(points, amount)
-    draw = ImageDraw.Draw(image)
-    if amount > 0:
-        draw.line(path, fill=C["ink"], width=8, joint="curve")
-        draw.line(path, fill=C["track"], width=5, joint="curve")
-    if moving:
-        ship(draw, end, direction)
+class Track:
+    def __init__(self, points):
+        self.points = points
+        self.layer = Image.new("RGBA", SIZE)
+        draw = ImageDraw.Draw(self.layer)
+        path = list(map(tuple, points))
+        draw.line(path, fill=C["ink"], width=12, joint="curve")
+        draw.line(path, fill=C["track_cream"], width=8, joint="curve")
+
+    def draw(self, image, amount, marker=True):
+        if amount == 1:
+            paste(image, self.layer)
+        elif amount > 0:
+            path, end, direction = path_at(self.points, amount)
+            mask = Image.new("L", SIZE)
+            ImageDraw.Draw(mask).line(path, fill=255, width=16, joint="curve")
+            image.paste(self.layer, (0, 0), ImageChops.multiply(mask, self.layer.getchannel("A")))
+            if marker:
+                ship(ImageDraw.Draw(image), end, direction)
 
 
 def wash_tag(image, text, xy, color):
@@ -92,6 +104,9 @@ class LayeredFilm(Film):
         super().__init__(animatic, assets, phase)
         self.timeline = json.loads((assets/"timeline.json").read_text())
         self.cues = json.loads((assets/"cues.json").read_text())
+        viewer = self.cards/"out/open.png"
+        if viewer.is_file():
+            self.still["open"] = load(viewer)
         self.rendered = assets/phase/"layers"
         self.card_fields = {entry[0]: entry for entry in CARD}
         self.last_frame = (None, None)
@@ -139,11 +154,13 @@ class LayeredFilm(Film):
     def events(self, shot, time):
         from motion_navigation import ease
         result = {}
+        tick = round(time*FPS)
         for key, (_, _, start, end) in self.cues[shot].items():
+            start, end = round(start*FPS), round(end*FPS)
             if end == start:
-                result[key] = float(time >= start)
+                result[key] = float(tick >= start)
             else:
-                progress = min(1., max(0., (time-start)/(end-start)))
+                progress = min(1., max(0., (tick-start)/(end-start)))
                 # The Blender manifest already eases each of the sheet's 64 poses.
                 result[key] = progress if (shot,key) == ("el","sheet") else ease(progress)
         return result
@@ -151,6 +168,14 @@ class LayeredFilm(Film):
     @lru_cache
     def planned_path(self, cam):
         return np.asarray([self.port.at(p,cam) for p in self.port.T])
+
+    @lru_cache
+    def departure_track(self, cam):
+        return Track(self.planned_path(cam))
+
+    @cached_property
+    def alaska_track(self):
+        return Track(self.strait_path)
 
     @cached_property
     def strait_path(self):
@@ -169,17 +194,9 @@ class LayeredFilm(Film):
         return image
 
     def f0(self,p):
-        if p["ship"] == 1:
-            image = self.still["f0"]
-            amount = p["question"]
-            if 0 < amount < 1:
-                ring = image.copy()
-                x,y = self.port.at((2100,5305))
-                radius = min(24, 48*amount)
-                ImageDraw.Draw(ring).ellipse((x-radius,y-radius,x+radius,y+radius),
-                                             outline=C["text"],width=3)
-                return blend(image,ring,min(1.,4*(1-amount)))
-            return image
+        return self.finish("f0", self.departure_map(p))
+
+    def departure_map(self,p):
         image = self.port_base("port-before","PLAN").copy()
         target = self.plate("port-breaks")
         for key, (point,radius), gap in zip(("first","second"),self.port.marks(),
@@ -202,10 +219,8 @@ class LayeredFilm(Film):
             overlay=Image.new("RGBA",SIZE)
             self.port.shut(ImageDraw.Draw(overlay),point[0],point[1],radius)
             paste(image,overlay,(0,-round(35*(1-amount))))
-        path = self.planned_path("PLAN")
-        visible = (p["berth"]>0 and p["ship"]<1)
-        dock_marker(image,path,p["ship"],visible)
-        return self.finish("f0",image)
+        self.departure_track("PLAN").draw(image,p["ship"])
+        return image
 
     def k1(self,p):
         base = self.plate("bend-plain").copy()
@@ -214,18 +229,16 @@ class LayeredFilm(Film):
             position=np.asarray(self.port.at((2100,5305)))
             bend=np.asarray(self.approved_data("k1")["mark"]["bend"][:2])
             u,v=position-((1-p["camera"])*position+p["camera"]*bend)/scale
-            crop=self.raw("f0").transform(
+            crop=self.departure_map(dict(first=1,second=1,ship=1)).transform(
                 SIZE,Image.Transform.AFFINE,(1/scale,0,u,0,1/scale,v),Image.Resampling.BICUBIC)
             base=blend(crop,base,max(0,(p["camera"]-.54)/.46))
+            return self.finish("f0",base)
         if p["lines"]:
             reveal(base,self.raw("k1"),p["lines"])
         gold = Image.new("RGBA",SIZE)
         reveal(gold,self.chart("k1","k1"),p["soundings"])
-        if p["between"]:
-            x,y=self.approved_data("k1")["mark"]["bend"][:2]
-            r=27*p["between"]
-            ImageDraw.Draw(gold).arc((x-r,y-r,x+r,y+r),-90,-90+360*p["between"],
-                                    fill=C["text"],width=5)
+        if p["soundings"] == 1:
+            bend_ring(ImageDraw.Draw(gold),*self.approved_data("k1")["mark"]["bend"][:2])
         return self.finish("k1",base,gold=gold)
 
     def lead(self,p):
@@ -256,8 +269,6 @@ class LayeredFilm(Film):
 
     def strait(self,name,p):
         if name=="f2a":
-            if p["ship"] == 1:
-                return self.still["f2a"]
             base=self.plate("strait-chart").copy()
             band=self.plate("strait-band")
             end=round(HEIGHT*p["red"])
@@ -265,18 +276,10 @@ class LayeredFilm(Film):
                 base.paste(band.crop((0,HEIGHT-end,WIDTH,HEIGHT)),(0,HEIGHT-end))
             gold=self.strait_dots.copy()
             reveal(gold,self.chart(name,"f2a"),p["depth"])
-            dock_marker(base,self.strait_path,p["ship"],0<p["ship"]<1)
+            track = p["ship"]
         else:
-            if p["bed"] == 1:
-                rest = self.still["f2b"]
-                if not 0 < p["question"] < 1:
-                    return rest
-                annotated = rest.copy()
-                selected = self.strait_soundings[::max(1,len(self.strait_soundings)-1)]
-                self.question_marks(ImageDraw.Draw(annotated),selected,p["question"])
-                return blend(rest,annotated,min(1.,4*(1-p["question"])))
             base=self.plate("strait-band").copy()
-            dock_marker(base,self.strait_path,1,False)
+            track = 1
             end=round(HEIGHT*p["bed"])
             if end:
                 rebuilt=self.rebuilt_strait
@@ -293,7 +296,10 @@ class LayeredFilm(Film):
                 if i<4 or p["depths"]:
                     draw.text((x+12,y),f"{value:.0f}",font=sec.f(23),anchor="lm",
                               fill=C["label"],stroke_fill=C["ink"],stroke_width=2)
-        return self.finish(name,base,gold=gold)
+        title = "f2a" if name == "f2b" and p["bed"] < 1 else name
+        paste(base,gold)
+        self.alaska_track.draw(base,track)
+        return self.finish(title,base)
 
     @cached_property
     def strait_dots(self):
@@ -314,7 +320,7 @@ class LayeredFilm(Film):
 
     @cached_property
     def rebuilt_strait(self):
-        image=self.raw("f2b").copy()
+        image=self.plate("strait-open").copy()
         paste(image,self.chart("f2b","f2b"))
         return image
 
@@ -333,6 +339,8 @@ class LayeredFilm(Film):
             draw.line((tuple(a),tuple(b)),fill=C[color],width=width)
 
     def elastic(self,p):
+        if p["sheet"] == 1:
+            return self.still["el"]
         n=round(p["sheet"]*63)
         if self.phase=="draft" and n!=63:
             n-=n%5
@@ -348,26 +356,6 @@ class LayeredFilm(Film):
         if p["sheet"] == 0:
             x0,y0,x1,y1=1394,884,1650,946
             image.paste(raster.crop((x0,y0,x1,y1)),(x0,y0))
-        if p["points"] or p["laws"]:
-            draw=ImageDraw.Draw(image)
-            marks=self.approved_data("el")["soundings"][4:]
-            for i,(x,y,depth) in enumerate(marks):
-                if p["points"]*len(marks)>i:
-                    draw.text((x+12,y),f"{depth:.0f} ft",font=sec.f(24),fill=C["charted"],
-                              stroke_width=2,stroke_fill=C["ink"])
-        if p["fold"] and not p["sheet"]:
-            points=self.approved_data("el")["soundings"]
-            low,high=min(points[:4],key=lambda pt:pt[2]),max(points[:4],key=lambda pt:pt[2])
-            if p["fold"]>.6:
-                draw=ImageDraw.Draw(image)
-                for x,y,depth in (low,high):
-                    draw.text((x-10,y-14),f"{depth:.0f} ft",font=sec.f(24),anchor="rm",
-                              fill=C["charted"],stroke_width=2,stroke_fill=C["ink"])
-        if p["laws"] < 1:
-            area=(1460,46,1872,104)
-            unlettered=self.raw("el").copy()
-            shade(unlettered,40,230,.72)
-            image.paste(blend(unlettered.crop(area),image.crop(area),p["laws"]),area[:2])
         return image
 
     def section(self,name,p):
@@ -375,18 +363,13 @@ class LayeredFilm(Film):
             previous=self.still["f3b"].copy()
             return blend(previous,self.section_trace,p["section"])
         if name=="p1":
-            image=self.sections[name].frame(p["red"],p["white"])
+            image=self.sections[name].frame(p["red"],p["white"],shelf=p["shelf"])
         elif name=="l6":
             image=self.sections[name].frame(p["red"],p["white"])
         elif name=="p2":
             image=self.sections[name].frame(1,.51*p["steep"]+.49*p["level"])
         else:
-            image=self.sections[name].frame(1,p["bed"],p["bed"])
-        if name=="p1" and p["shelf"] and not p["white"]:
-            x,datum,charted = self.sections[name].shelf_mark
-            dimension(image,(x-30,datum,charted),p["shelf"],cap=16)
-        if name=="p1" and not p["place"]:
-            return image
+            image=self.sections[name].frame(1,p["bed"],p["ruler"],measurement=p["measurement"])
         return self.finish(name,image)
 
     def head(self,p):
@@ -449,19 +432,27 @@ class LayeredFilm(Film):
         if name=="f3a":
             image=self.plate("delta-flat").copy()
             reveal(image,self.raw("f3a"),p["channel"])
-            if 0 < p["joins"] < 1:
-                marked = image.copy()
-                draw=ImageDraw.Draw(marked)
-                for i, edge in enumerate(self.flat_joins):
-                    progress=min(1,max(0,3.6*p["joins"]-i))
-                    stroke(draw,edge,progress,"text",4)
-                image = blend(image,marked,min(1.,6*(1-p["joins"])))
+            self.draw_flat_joins(image,p["joins"])
             gold=self.chart(name,"f3a")
         else:
             image=self.raw("f3a").copy()
+            self.draw_flat_joins(image,1)
             reveal(image,self.raw("f3b"),p["bed"])
             gold=self.chart(name,"f3b" if p["bed"]>=1 else "f3a")
-        return self.finish(name,image,gold=gold)
+        title = "f3a" if name == "f3b" and p["bed"] < 1 else name
+        return self.finish(title,image,gold=gold)
+
+    def draw_flat_joins(self,image,progress):
+        for i,edge in enumerate(self.flat_joins):
+            amount = min(1,max(0,progress*len(self.flat_joins)-i))
+            if amount:
+                layer = Image.new("RGBA",SIZE)
+                draw = ImageDraw.Draw(layer)
+                stroke(draw,edge,1,"ink",9)
+                stroke(draw,edge,1,"text",5)
+                mask = Image.new("L",SIZE)
+                ImageDraw.Draw(mask).line(path_at(edge,amount)[0],fill=255,width=12)
+                image.paste(layer,(0,0),ImageChops.multiply(mask,layer.getchannel("A")))
 
     @cached_property
     def flat_joins(self):
@@ -470,12 +461,17 @@ class LayeredFilm(Film):
             edges=np.unique(np.sort(np.concatenate((faces[:,[0,1]],faces[:,[1,2]],
                                                    faces[:,[0,2]])),axis=1),axis=0)
             xyz=mesh["V"][edges]
-        crossing=xyz[(xyz[:,:,1].min(1)<4900)&(xyz[:,:,1].max(1)>5060)&
-                     (xyz[:,:,0].mean(1)>3130)&(xyz[:,:,0].mean(1)<4020)]
-        chosen=sorted(crossing,key=lambda edge:abs(edge[:,0].mean()-3600))[:3]
         vertical_scale=PLACE["lmoeenaive"]["sea"]/1000
-        return [project(edge[:,:2],"lmoeenaive","OBLIQUE",edge[:,2]*vertical_scale)
-                for edge in sorted(chosen,key=lambda edge:edge[:,0].mean())]
+        flat = xyz[np.all(np.isclose(xyz[:,:,2],-3.6),axis=1)]
+        screen = project(flat[:,:,:2].reshape(-1,2),"lmoeenaive","OBLIQUE",
+                         flat[:,:,2].ravel()*vertical_scale).reshape(-1,2,2)
+        across = (screen[:,:,1].min(1)<525)&(screen[:,:,1].max(1)>620)
+        reach = (screen[:,:,0].mean(1)>135)&(screen[:,:,0].mean(1)<1275)
+        candidates = sorted(screen[across & reach],key=lambda edge:edge[:,0].mean())
+        positions = np.linspace(candidates[0][:,0].mean(),candidates[-1][:,0].mean(),9)
+        indices = [min(range(len(candidates)),key=lambda i:abs(candidates[i][:,0].mean()-x))
+                   for x in positions]
+        return [candidates[i] for i in dict.fromkeys(indices)]
 
     @cached_property
     def bend_computed(self):
@@ -498,8 +494,6 @@ class LayeredFilm(Film):
         draw=ImageDraw.Draw(image)
         callouts = Image.new("RGBA", SIZE)
         leader = ImageDraw.Draw(callouts)
-        if p["bend"]:
-            bend_ring(draw,*self.approved_data("f1")["mark"]["bend"][:2])
         if p["tide"] and p["channel"]<1:
             tag=Image.new("RGBA",SIZE)
             wash_tag(tag,f"Tide +{self.port.J['level_m']/FT:.1f} ft",(74,186),"curve")
@@ -531,7 +525,9 @@ class LayeredFilm(Film):
         if opacity:
             callouts.putalpha(callouts.getchannel("A").point(lambda a: round(a*opacity)))
             paste(image,callouts)
-        return self.finish("f1",image)
+        image = self.finish("f1",image)
+        bend_ring(ImageDraw.Draw(image),*self.approved_data("f1")["mark"]["bend"][:2])
+        return image
 
     def confidence(self,p):
         image=blend(self.raw("f1"),self.raw("f4"),p["support"])
@@ -542,14 +538,14 @@ class LayeredFilm(Film):
         confidence_scale(ImageDraw.Draw(key))
         x,y,_=self.approved_data("f4")["mark"]["bend"]
         bend_ring(draw,x,y)
-        if p["caution"]:
-            r=30+10*p["caution"]
-            draw.ellipse((x-r,y-r,x+r,y+r),outline=C["amber"],width=4)
+        if p["support"] < 1:
+            image = self.finish("f1",image,gold=self.chart("f1","f1"))
+            bend_ring(ImageDraw.Draw(image),x,y)
+            return image
         image=self.finish("f4",image,gold=labels)
-        left=round(1820-420*p["fade"])
-        if left<1820:
-            box=(left,60,1820,143)
-            paste(image,key.crop(box),box[:2])
+        if p["fade"]:
+            key.putalpha(key.getchannel("A").point(lambda a: round(a*p["fade"])))
+            paste(image,key)
         return image
 
     @cached_property
@@ -606,38 +602,60 @@ class LayeredFilm(Film):
         if p["keel"]:
             bottom=710.+24*np.interp(0,u,bed)
             marker=image.copy()
-            dimension(marker,(1490,keel,bottom),min(1.,p["keel"]*2),cap=23)
-            image=blend(image,marker,min(1.,2*(1-p["keel"])))
-        elif 0<p["chart"]<1:
-            top=710+24*band
-            marker=image.copy()
-            dimension(marker,(480,top,keel),min(1.,p["chart"]*1.6),cap=33)
-            image=blend(image,marker,min(1.,6*(1-p["chart"])))
+            dimension(marker,(1490,keel,bottom),1,cap=23)
+            edge = round(keel+(bottom-keel)*p["keel"]+4)
+            image.paste(marker.crop((0,0,WIDTH,edge)),(0,0))
         return self.finish("f5",image)
 
     def departure(self,p):
-        if p["ship"] == 1:
-            return self.still["f6"]
-        image=self.still["f6"].copy()
-        bed=self.port_base("pair-breaks","PAIR").copy()
-        act=self.port_base("pair-open","PAIR")
-        reveal(bed,act,p["open"])
-        path=self.planned_path("PAIR")
-        dock_marker(bed,path,p["ship"],0<p["ship"]<1)
-        draw=ImageDraw.Draw(bed)
-        self.port.pill(draw,1130,716,"Rebuilt seabed",C["go"],C["text"],36)
+        chart = self.port_base("pair-breaks","PAIR")
+        upper, bed = chart.copy(), chart.copy()
+        reveal(bed,self.departure_bed,p["open"])
+        track = self.departure_track("PAIR")
+        track.draw(upper,1)
+        track.draw(bed,p["ship"])
+        draw = ImageDraw.Draw(upper)
+        self.port.closed(draw,"PAIR")
+        if p["chart"]:
+            self.port.pill(draw,1130,716,"By the chart",C["gap"],C["text"],36)
+        if p["open"]*WIDTH >= 1130:
+            self.port.pill(ImageDraw.Draw(bed),1130,716,"Rebuilt seabed",C["go"],C["text"],36)
+        image = Image.new("RGB",SIZE)
+        image.paste(upper.crop((0,216,WIDTH,816)),(0,0))
         image.paste(bed.crop((0,336,WIDTH,816)),(0,600))
-        # The divider and tide badge are stationary editorial layers.
-        image.paste(self.still["f6"].crop((0,595,WIDTH,605)),(0,595))
-        image.paste(self.still["f6"].crop((29,575,175,626)),(29,575))
-        if p["chart"] == 0:
-            width=ImageDraw.Draw(image).textlength("By the chart",font=self.port.f(36)) + 1.4*36
-            box=(1126,496,1135+round(width),564)
-            image.paste(self.plate("pair-breaks").crop((box[0],box[1]+216,box[2],box[3]+216)),box[:2])
-        if p["way"] and not p["chart"]:
-            x,y=self.port.at(self.port.BERTH,"PAIR")
-            self.question_marks(ImageDraw.Draw(image),[(x,y-216)],p["way"])
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((0,596,WIDTH,604),fill=C["text"])
+        shade(image,20,130,.72)
+        tide = f"Tide +{self.port.J['level_m']/FT:.1f} ft"
+        self.port.pill(ImageDraw.Draw(image),1560,47,tide,C["curve"],C["ink"],30)
+        header = (0,0,720,125)
+        image.paste(self.still["f6"].crop(header),header[:2],self.type_masks["f6"].crop(header))
         return image
+
+    @cached_property
+    def departure_bed(self):
+        chart = self.port_base("pair-breaks","PAIR")
+        bed = self.port_base("pair-open","PAIR").copy()
+        # Keep the chart portrayal of the side creek at the first break.
+        box = (682,326,934,560)
+        creek = Image.new("L",SIZE)
+        ImageDraw.Draw(creek).rectangle(box,fill=255)
+        ImageDraw.Draw(creek).line(list(map(tuple,self.planned_path("PAIR"))),
+                                  fill=0,width=108,joint="curve")
+        bed.paste(chart,(0,0),creek)
+        return bed
+
+    @cached_property
+    def chart_viewer_off(self):
+        return load(self.cards/"out/open-off.png")
+
+    def chart_viewer(self,p):
+        return self.still["open"] if p["restore"] or p["on"] and not p["off"] else self.chart_viewer_off
+
+    def methods(self,p):
+        if not p["tiles"]:
+            return self.section("cut",dict(section=1,bed=1,ruler=1,measurement=1))
+        return method_tiles(self.still["met"],.18+p["tiles"]*4.17)
 
     @lru_cache
     def flat_bend(self, view):
@@ -669,8 +687,6 @@ class LayeredFilm(Film):
 
     def frame(self,row,i,index):
         name=row["shot"]
-        if i >= row["frames"]-21:
-            return self.still[name]
         p=self.events(name,(row["start_frame"]+i)/FPS)
         key=(name,tuple(p.values()))
         if key==self.last_frame[0]:
@@ -690,6 +706,6 @@ class LayeredFilm(Film):
             "f0": self.f0, "k1": self.k1, "lead": self.lead, "el": self.elastic,
             "head": self.head, "p8": self.p8, "bay": self.bay, "f1": self.f1,
             "f4": self.confidence, "f5b": self.manual, "f5": self.tide,
-            "f6": self.departure, "get": self.outputs,
+            "f6": self.departure, "open": self.chart_viewer, "get": self.outputs, "met": self.methods,
         }
         return render[name](p) if name in render else self.still[name]

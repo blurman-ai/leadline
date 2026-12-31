@@ -35,12 +35,12 @@ class Section:
         self.data = sec.profile_data(*files, points)
 
     @cached_property
-    def shelf_mark(self):
+    def shelf_edge(self):
         isobaths, _, points, offsets, *_, x, y, _, _ = self.data
-        distance, depth = min((offset+distance, depth)
-                              for a,b,offset in zip(points,points[1:],offsets)
-                              for distance,depth in sec.crossings(isobaths,a,b) if depth > 0)
-        return x(distance)/2, y(0)/2, y(depth)/2
+        distance = min(offset+distance
+                       for a,b,offset in zip(points,points[1:],offsets)
+                       for distance,depth in sec.crossings(isobaths,a,b) if round(depth/FT) == 60)
+        return round(x(distance)/2)
 
     @cached_property
     def layers(self):
@@ -90,39 +90,41 @@ class Section:
         image.paste(ground, (0,0), sec.below(profile))
         return image
 
-    def frame(self, red, white, ruler=0, first_white=0):
+    def frame(self, red, white, ruler=0, shelf=0, measurement=False):
         sky, original, corrected, both, marks, red_tag, white_tag = self.layers
         if self.shot == "p1":
             image = sky.copy()
-            reveal(image, corrected, white)
+            edge = self.shelf_edge
+            reveal(image, corrected, (edge*shelf+(corrected.width-edge)*white)/corrected.width)
             _,_,_,_,s,a,b,_,X,_,_,_=self.data
             relevant=np.flatnonzero(np.abs(a-b)>.10)
             start=round(X(s[relevant[0]])/2)
             reveal(image, both, red, max(0,start-8))
         else:
             image = original.copy()
-            reveal(image, both, max(white, first_white))
+            reveal(image, both, white)
         image.paste(marks, (0,0), marks)
         if red >= .82 or self.shot != "p1":
             image.paste(red_tag, (0,0), red_tag)
-        if max(first_white, white) >= .7:
+        if white >= .7:
             image.paste(white_tag, (0,0), white_tag)
         if ruler > 0:
-            annotated = image.copy()
-            self.dimension(annotated, min(1., ruler*1.6))
-            image = Image.blend(image, annotated, min(1., (1-ruler)*8))
+            self.dimension(image, ruler, measurement)
         return image
 
-    def dimension(self, image, fraction):
+    def dimension(self, image, fraction, measurement):
         _, _, _, _, s, a, b, _, X, Y, _, _ = self.data
         j = int(np.abs(a-b).argmax())
         x, top, bottom = X(s[j])/2, Y(a[j])/2, Y(b[j])/2
-        end = top+(bottom-top)*fraction
-        draw = ImageDraw.Draw(image)
-        draw.line((x,top,x,end), fill=C["ink"], width=6)
-        draw.line((x,top,x,end), fill=C["text"], width=3)
-        for y in (top,end):
+        ruler = Image.new("RGBA", image.size)
+        draw = ImageDraw.Draw(ruler)
+        draw.line((x,top,x,bottom), fill=C["ink"], width=6)
+        draw.line((x,top,x,bottom), fill=C["text"], width=3)
+        for y in (top,bottom):
             draw.line((x-8,y,x+8,y),fill=C["text"],width=3)
-        if fraction >= .8:
-            draw.text((x+12,(top+end)/2), f"{abs(b[j]-a[j])/FT:.0f} ft", font=sec.f(28),
-                      anchor="lm", fill=C["text"], stroke_width=2, stroke_fill=C["ink"])
+        strip = ruler.crop((0,0,image.width,min(image.height,round(top+(bottom-top)*fraction+2))))
+        image.paste(strip,(0,0),strip)
+        if measurement:
+            ImageDraw.Draw(image).text((x+12,(top+bottom)/2), f"{abs(b[j]-a[j])/FT:.0f} ft",
+                                      font=sec.f(28), anchor="lm", fill=C["text"],
+                                      stroke_width=2, stroke_fill=C["ink"])
