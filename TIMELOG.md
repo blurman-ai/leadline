@@ -1175,3 +1175,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   scale in the confidence number, a section drawn past the soundings, and a question the chart had already answered (headland and shore).
 - Where we got stuck / what was unexpected: a wider reading of the headland made the rule 2.5 times stronger and still hardly moved the bed.
 - Main takeaway in plain words: do not hand over a known fault with an explanation; find what makes it and remove that.
+
+## 2026-12-31 — #259 methods sheet for the fourth storyboard
+- Time: ~12 minutes after handoff, plus the branch checks.
+- Iterations: three compositions. The last uses exact geometry for the edge flip, predicate, cubic patch, and strike diagrams.
+- What was done: checked the twelve displayed methods against the product code and public sources, regenerated the product probes,
+  and verified that all twelve cards light in sequence and finish on the published still.
