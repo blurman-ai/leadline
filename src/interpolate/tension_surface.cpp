@@ -41,6 +41,7 @@
 #include "interpolate/extremum_limiter.h"
 #include "interpolate/graded_mesh.h"
 #include "interpolate/hormann_profile.h"
+#include "interpolate/line_bend.h"
 #include "interpolate/sample.h"
 #include "interpolate/source_spacing.h"
 #include "interpolate/strip_common.h"
@@ -863,35 +864,10 @@ ContourSlopes computeContourSlopes(const CotanGraph &g, const CdtInput &in, cons
   return cs;
 }
 
-std::vector<std::array<double, 2>> contourUnitBends(const CdtInput &in, const Quantizer &q, std::vector<int> &deg)
+// `bend` is that of lineBends: the turn of the line, made positive where it opens towards deeper water.
+std::vector<double> bendToDeep(const CotanGraph &g, const CdtInput &in, const Quantizer &q,
+                               const std::vector<double> &zWork, const std::vector<std::array<double, 2>> &bend)
 {
-  const std::size_t n = in.nodes.size();
-  std::vector<std::array<double, 2>> bend(n, {0.0, 0.0});
-  deg.assign(n, 0);
-  for (const ConstraintSegment &seg : in.constraints)
-  {
-    if (seg.wall)
-      continue;
-    const double dx = q.toWorldX(in.nodes[seg.v].x) - q.toWorldX(in.nodes[seg.u].x);
-    const double dy = q.toWorldY(in.nodes[seg.v].y) - q.toWorldY(in.nodes[seg.u].y);
-    const double d = std::hypot(dx, dy);
-    if (d <= 1e-6)
-      continue;
-    bend[seg.u][0] += dx / d;
-    bend[seg.u][1] += dy / d;
-    bend[seg.v][0] -= dx / d;
-    bend[seg.v][1] -= dy / d;
-    ++deg[seg.u];
-    ++deg[seg.v];
-  }
-  return bend;
-}
-
-std::vector<double> computeContourBendToDeep(const CotanGraph &g, const CdtInput &in, const Quantizer &q,
-                                             const std::vector<double> &zWork)
-{
-  std::vector<int> deg;
-  const std::vector<std::array<double, 2>> bend = contourUnitBends(in, q, deg);
   const std::size_t n = in.nodes.size();
   std::vector<std::array<double, 2>> deepDir(n, {0.0, 0.0});
   for (const CotanGraph::Edge &e : g.edges)
@@ -912,7 +888,7 @@ std::vector<double> computeContourBendToDeep(const CotanGraph &g, const CdtInput
   for (std::size_t i = 0; i < n; ++i)
   {
     const double nd = std::hypot(deepDir[i][0], deepDir[i][1]);
-    if (deg[i] == 2 && nd > 1e-6)
+    if (nd > 1e-6)
       c[i] = (bend[i][0] * deepDir[i][0] + bend[i][1] * deepDir[i][1]) / nd;
   }
   return c;
@@ -992,6 +968,13 @@ std::vector<std::array<double, 2>> contourCorridorCaps(const FcPenaltyInput &x, 
   return cap;
 }
 
+// World length in metres of the graph edge between nodes u and v.
+double nodeDistanceM(const FcPenaltyInput &x, std::size_t u, std::size_t v)
+{
+  return std::max(1e-3, strip_detail::worldLen(*x.q, static_cast<double>(x.in->nodes[u].x - x.in->nodes[v].x),
+                                               static_cast<double>(x.in->nodes[u].y - x.in->nodes[v].y)));
+}
+
 std::vector<int> chartObjectsOf(const CdtInput &mesh, int origN)
 {
   CdtInput charted;
@@ -1034,6 +1017,45 @@ std::vector<NearObjects> nearObjectsOf(const FcPenaltyInput &x, const std::vecto
   return out;
 }
 
+std::vector<std::array<double, 2>> metresOf(const FcPenaltyInput &x)
+{
+  std::vector<std::array<double, 2>> out(x.in->nodes.size());
+  std::transform(x.in->nodes.begin(), x.in->nodes.end(), out.begin(),
+                 [&x](const Point &p) { return std::array<double, 2>{x.q->toWorldX(p.x), x.q->toWorldY(p.y)}; });
+  return out;
+}
+
+// #316: the width of the strip beside each charted line, at its nodes: the median way to the next chart object, every
+// node counted by the length of line it stands for. Infinite where there is no other object.
+std::vector<double> stripWidths(const FcPenaltyInput &x, const FcSlopes &s)
+{
+  std::map<int, std::vector<std::pair<double, double>>> ways; // object -> way, metres of line
+  for (const ConstraintSegment &c : x.in->constraints)
+  {
+    const auto u = static_cast<std::size_t>(c.u);
+    const auto v = static_cast<std::size_t>(c.v);
+    if (!c.wall && u < s.object.size() && v < s.object.size())
+    {
+      const double half = 0.5 * nodeDistanceM(x, u, v);
+      ways[s.object[u]].push_back({s.near[u].distM[1], half});
+      ways[s.object[v]].push_back({s.near[v].distM[1], half});
+    }
+  }
+  std::map<int, double> width;
+  for (auto &[object, way] : ways)
+  {
+    std::sort(way.begin(), way.end());
+    double left =
+        0.5 * std::accumulate(way.begin(), way.end(), 0.0, [](double sum, const auto &w) { return sum + w.second; });
+    const auto mid = std::find_if(way.begin(), way.end(), [&](const auto &w) { return (left -= w.second) <= 0.0; });
+    width[object] = mid == way.end() ? way.back().first : mid->first;
+  }
+  std::vector<double> out(s.object.size(), kNoCorridor);
+  std::transform(s.object.begin(), s.object.end(), out.begin(),
+                 [&](int object) { return width.count(object) != 0 ? width[object] : kNoCorridor; });
+  return out;
+}
+
 FcSlopes fcSlopesOf(const FcPenaltyInput &x)
 {
   FcSlopes s;
@@ -1042,7 +1064,7 @@ FcSlopes fcSlopesOf(const FcPenaltyInput &x)
   s.near = nearObjectsOf(x, s.object);
   if (std::abs(x.params->planCurvGain) > 1e-9)
   {
-    s.cDeep = computeContourBendToDeep(*x.g, *x.in, *x.q, *x.zWork);
+    s.cDeep = bendToDeep(*x.g, *x.in, *x.q, *x.zWork, lineBends(metresOf(x), x.in->constraints, stripWidths(x, s)));
   }
   if (x.ll != nullptr && x.params->normalCorridorCap)
   {
@@ -1073,13 +1095,6 @@ double fcCorridorOf(const FcSlopes &s, int ci, int side)
   }
   const double own = s.cap[static_cast<std::size_t>(ci)][static_cast<std::size_t>(side)];
   return own == kNoCorridor ? s.cap[static_cast<std::size_t>(ci)][static_cast<std::size_t>(side == 0 ? 1 : 0)] : own;
-}
-
-// World length in metres of the graph edge between nodes u and v.
-double nodeDistanceM(const FcPenaltyInput &x, std::size_t u, std::size_t v)
-{
-  return std::max(1e-3, strip_detail::worldLen(*x.q, static_cast<double>(x.in->nodes[u].x - x.in->nodes[v].x),
-                                               static_cast<double>(x.in->nodes[u].y - x.in->nodes[v].y)));
 }
 
 // #298: how much of the slope at the line is left at node v, d metres off: the cubic of Fritsch & Carlson goes

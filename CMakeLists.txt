@@ -74,6 +74,7 @@ add_library(leadline_product
   src/chart_curve.cpp
   src/interpolate/source_spacing.cpp
   src/interpolate/graded_mesh.cpp
+  src/interpolate/line_bend.cpp
   src/depare_contour.cpp
   src/cdt.cpp
   src/cdt_input.cpp
@@ -594,6 +595,7 @@ add_executable(leadline_tests
   tests/chart_curve_test.cpp
   tests/source_spacing_test.cpp
   tests/graded_mesh_test.cpp
+  tests/line_bend_test.cpp
   tests/shore_strip_test.cpp
   tests/surface_order_test.cpp
   tests/contour_hinge_test.cpp
