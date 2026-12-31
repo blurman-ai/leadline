@@ -59,7 +59,8 @@ def ship(draw, end, direction):
         length = 1
     v = direction/length
     n = np.array([-v[1],v[0]])
-    outline = [end+v*19, end-v*15+n*10, end-v*9, end-v*15-n*10]
+    outline = [end+v*18, end+v*4+n*13, end-v*16+n*13,
+               end-v*16-n*13, end+v*4-n*13]
     draw.polygon([tuple(p) for p in outline], fill=C["text"], outline=C["ink"], width=3)
 
 
@@ -197,30 +198,38 @@ class LayeredFilm(Film):
         return self.finish("f0", self.departure_map(p))
 
     def departure_map(self,p):
-        image = self.port_base("port-before","PLAN").copy()
+        image = self.plate("port-before").copy()
         target = self.plate("port-breaks")
-        for key, (point,radius), gap in zip(("first","second"),self.port.marks(),
-                                            self.port.J["chart"]["breaks"],strict=True):
+        marks = self.port.marks()
+        divide = round((marks[0][0][0]+marks[1][0][0])/2)
+        signs = Image.new("RGBA",SIZE)
+        sign_draw = ImageDraw.Draw(signs)
+        for key, (point,radius), left, right in zip(("first","second"),marks,
+                                                 (0,divide),(divide,WIDTH),strict=True):
             amount=p[key]
             if amount <= 0:
                 continue
-            x,y = np.mean([self.port.at(xy) for xy in gap["at"]],axis=0)
-            span = 190 if radius > 30 else 89
-            box = (round(x-span),round(y-span),round(x+span),round(y+span))
+            box = (left,0,right,HEIGHT)
             region = target.crop(box)
-            initial = self.plate("port-before").crop(box)
-            # The two faces share all their geometry. Limit the reveal to pixels that turn red.
-            color = np.asarray(region,dtype="i2")
-            old = np.asarray(initial,dtype="i2")
-            changed = (color[:,:,0]-old[:,:,0]>32)&(old[:,:,2]-color[:,:,2]>16)
-            front = np.arange(region.width) < amount*region.width
-            mask = Image.fromarray((255*(changed & front)).astype("uint8"))
-            image.paste(region,box[:2],mask)
-            overlay=Image.new("RGBA",SIZE)
-            self.port.shut(ImageDraw.Draw(overlay),point[0],point[1],radius)
-            paste(image,overlay,(0,-round(35*(1-amount))))
+            mask = self.closure_mask("port",box)
+            if bounds := mask.getbbox():
+                edge = round(bounds[0]+amount*(bounds[2]-bounds[0]))
+                image.paste(region.crop((0,0,edge,HEIGHT)),box[:2],mask.crop((0,0,edge,HEIGHT)))
+            self.port.shut(sign_draw,point[0],point[1]-round(35*(1-amount)),radius)
+        draw = ImageDraw.Draw(image)
+        self.port.dots(draw,self.metadata("port-before"),cam="PLAN")
+        self.port.signs(draw,"PLAN")
+        paste(image,signs)
         self.departure_track("PLAN").draw(image,p["ship"])
         return image
+
+    @lru_cache
+    def closure_mask(self, name, box):
+        quiet = "port-before" if name == "port" else "pair-muted"
+        bright = np.asarray(self.plate(f"{name}-breaks").crop(box), dtype="i2")
+        muted = np.asarray(self.plate(quiet).crop(box), dtype="i2")
+        painted = (bright[:,:,0]-muted[:,:,0]>25)&(bright[:,:,1]<muted[:,:,1]-15)
+        return Image.fromarray((255*painted).astype("uint8"))
 
     def k1(self,p):
         base = self.plate("bend-plain").copy()
@@ -616,9 +625,9 @@ class LayeredFilm(Film):
         return self.finish("f5",image)
 
     def departure(self,p):
-        chart = self.port_base("pair-breaks","PAIR")
+        chart, rebuilt = self.departure_plates
         upper, bed = chart.copy(), chart.copy()
-        reveal(bed,self.departure_bed,p["open"])
+        reveal(bed,rebuilt,p["open"])
         track = self.departure_track("PAIR")
         track.draw(upper,1)
         track.draw(bed,p["ship"])
@@ -641,17 +650,17 @@ class LayeredFilm(Film):
         return image
 
     @cached_property
-    def departure_bed(self):
-        chart = self.port_base("pair-breaks","PAIR")
+    def departure_plates(self):
+        chart = self.port_base("pair-breaks","PAIR").copy()
         bed = self.port_base("pair-open","PAIR").copy()
-        # Keep the chart portrayal of the side creek at the first break.
-        box = (682,326,934,560)
-        creek = Image.new("L",SIZE)
-        ImageDraw.Draw(creek).rectangle(box,fill=255)
-        ImageDraw.Draw(creek).line(list(map(tuple,self.planned_path("PAIR"))),
-                                  fill=0,width=108,joint="curve")
-        bed.paste(chart,(0,0),creek)
-        return bed
+        # Isolate the side branch above its junction with the first crossing.
+        box = (765,488,835,550)
+        creek = self.closure_mask("pair",box).copy()
+        ImageDraw.Draw(creek).polygon([(0,35),(16,58),(16,62),(0,62)],fill=0)
+        quiet = self.port_base("pair-muted","PAIR").crop(box)
+        for state in (chart,bed):
+            state.paste(quiet,box[:2],creek)
+        return chart,bed
 
     @cached_property
     def chart_viewer_off(self):
