@@ -1283,3 +1283,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Where we got stuck / what was unexpected: every solve starts eight threads, so eight cells at once stood in each other's way; held to two cores
   each they ran several times faster. #314 is level; the two charts that look worse since #280 were so before it (#321).
 - Main takeaway in plain words: the rule helps a little, and it helps more when it looks at the headland and not at a corner.
+
+## 2027-01-01 — #320: native S-57 and two independent chart portrayals
+
+- Time: about 15 minutes through export, viewer trials and readback, plus integration checks.
+- Iterations: native chain-node records, independent readback, fixed-camera load/unload, and a filename control.
+- The two exported formats preserve the same 197,451 noncollapsed edges on the two NOAA inputs. EncDotNet overlays and dashes after the NOAA conversion. OpenCPN's regular quilt selects one chart at the bend, and its special filename overlay path leaves the computed lines solid.
