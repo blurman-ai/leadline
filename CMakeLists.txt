@@ -94,6 +94,9 @@ add_library(leadline_product
   src/export/quay_skin.cpp
   src/export/fgb_writer.cpp
   src/export/geojson_writer.cpp
+  src/export/iso8211.cpp
+  src/export/s101_writer.cpp
+  src/export/enc_contours.cpp
   src/interpolate/sample.cpp
   src/geomorph/slope.cpp
   src/geomorph/flow_direction.cpp
@@ -240,6 +243,7 @@ add_executable(leadline
   src/cli/route.cpp
   src/cli/route_tide.cpp
   src/cli/export_cmd.cpp
+  src/cli/enc_export.cpp
   src/cli/report.cpp
   src/cli/tin_export.cpp
   src/cli/display_mesh.cpp
@@ -683,6 +687,7 @@ add_executable(leadline_tests
   tests/route_cli_test.cpp
   tests/tide_window_test.cpp
   tests/product_export_test.cpp
+  tests/enc_export_test.cpp
   tests/report_cli_test.cpp
   tests/service_worker_test.cpp
   src/service/service_worker.cpp
@@ -692,6 +697,7 @@ add_executable(leadline_tests
   src/cli/route.cpp
   src/cli/route_tide.cpp
   src/cli/export_cmd.cpp
+  src/cli/enc_export.cpp
   src/cli/report.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
