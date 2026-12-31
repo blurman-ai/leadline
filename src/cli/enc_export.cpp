@@ -40,4 +40,23 @@ void writeCell(const std::string &path, const std::string &bytes)
 }
 } // namespace
 
+int exportS101(const SparseChart &chart, const std::vector<IsoLevel> &levels, const std::string &prefix)
+{
+  try
+  {
+    const std::size_t stem = prefix.find_last_of("/\\") + 1;
+    const std::string name = cellName(prefix.substr(stem));
+    const std::string path = prefix.substr(0, stem) + name;
+    const auto contours = encContours(chart, levels);
+    writeCell(path, s101::encode(contours.lines, name));
+    std::printf("export: %s (%zu curves before record splitting, %zu stretches collapsed by rounding)\n", path.c_str(),
+                contours.lines.size(), contours.collapsed);
+    return 0;
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "%s\n", e.what());
+    return 3;
+  }
+}
 } // namespace leadline::cli
