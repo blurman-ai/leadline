@@ -1289,3 +1289,12 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Time: about 15 minutes through export, viewer trials and readback, plus integration checks.
 - Iterations: native chain-node records, independent readback, fixed-camera load/unload, and a filename control.
 - Following the rebase onto #316, the S-57 comparison preserved all 197,561 noncollapsed edges on the two NOAA inputs. The refreshed S-101 comparison matched all 138,863 edges on Cooper River. EncDotNet overlays and dashes after the NOAA conversion. OpenCPN's regular quilt selects one chart at the bend, and its special filename overlay path leaves the computed lines solid.
+
+## 2026-12-31 — #322: native OpenCPN overlay
+
+- Time: about 12 minutes through the profile change, two real-cell readbacks
+  and the viewer controls, plus integration checks.
+- Iterations: confirm Inland A and L in the specifications, inspect stock
+  portrayal, change quality only, then remove the source sand-wave area.
+- The real exported A cell overlays NOAA. The calculated curves remain solid
+  because OpenCPN's line portrayal drops spatial quality.
