@@ -20,7 +20,7 @@ def marks(cam='PLAN'):  # beside each break of the chart's go area; the size fol
 def closed(d,cam='PLAN'):
     for c,r in marks(cam): shut(d,*c,r)
 def signs(d,cam='PLAN',words=True):
-    x,y=at(BERTH,cam); berth(d,x-6,y-30); words and pill(d,x+28,y-55,'Berth',C['text'],C['ink'])
+    x,y=at(BERTH,cam); berth(d,*((x-6,y-30) if words else (x-30,y))); words and pill(d,x+28,y-55,'Berth',C['text'],C['ink'])
     y=[at(p,cam)[1] for p in T if at(p,cam)[0]<1900][-1]; w=d.textlength('Sea',font=f(30))+42+56; pill(d,1920-w-14,y+98,'Sea',C['text'],C['ink']); a,b=1920-50,y+123; d.line((a-14,b,a+22,b),fill=C['text'],width=8); d.polygon([(a+18,b-15),(a+42,b),(a+18,b+15)],fill=C['text'])
 def still(o,im,js): im.convert('RGB').save(f'sb/{o}.png'); json.dump(js,open(f'sb/{o}.json','w'))
 def dots(d,js,cut=0,to=1080,dy=0,few=9,cam='PLAN'):  # every sounding as a small dot; the json keeps only the few that carry a number, along the way, and one mark for 18 and 30 ft
@@ -40,9 +40,13 @@ def f0():
 def f6():  # one camera, two strips of it at one scale; the first is taller by the room of the title
     im=Image.new('RGB',(1920,1080)); js=dict(mark={},soundings=[],labels=[]); base=816
     for n,h,y0,t,c in(('pairchart',600,0,'By the chart',C['gap']),('pairbed',480,600,'Rebuilt seabed',C['go'])):
-        cut=base-h; p=Image.open(f'sb/{n}.png').convert('RGB'); q=json.load(open(f'sb/{n}.json')); d=ImageDraw.Draw(p); s,l=dots(d,dict(soundings=q['soundings'],labels=q['labels']),cut,base,cut,6,'PAIR');
-        if n=='pairbed': s=[min((v for v in q['soundings'] if abs(v[2]-z)<.01),key=lambda v:math.hypot(v[0]-x,v[1]-y)) for x,y,z in first]  # the same numbers in both halves
-        first=s; signs(d,'PAIR',False); n=='pairchart' and closed(d,'PAIR'); pill(d,1440,716,t,c,C['text'],36)
+        cut=base-h; p=Image.open(f'sb/{n}.png').convert('RGB'); q=json.load(open(f'sb/{n}.json')); d=ImageDraw.Draw(p)
+        if n=='pairchart': both=q['soundings']
+        same=lambda v:min((w for w in q['soundings'] if abs(w[2]-v[2])<.01 and math.hypot(w[0]-v[0],w[1]-v[1])<30),key=lambda w:math.hypot(w[0]-v[0],w[1]-v[1]),default=None)  # the same sounding in this half
+        q['soundings']=[same(v) or v for v in both]  # one that the track covers on the seabed stays where the chart has it
+        s,l=dots(d,dict(soundings=q['soundings'],labels=q['labels']),cut,base,cut,6,'PAIR');
+        if n=='pairbed': s=[same(v) for v in first]  # the same numbers in both halves
+        first=s; signs(d,'PAIR',False); n=='pairchart' and closed(d,'PAIR'); pill(d,1130,716,t,c,C['text'],36)
         im.paste(p.crop((0,cut,1920,base)),(0,y0)); js['soundings']+=[(x,y-cut+y0,z) for x,y,z in s]; js['labels']+=[(x,y-cut+y0,z) for x,y,z in l]
     d=ImageDraw.Draw(im); d.rectangle((0,596,1920,604),fill=C['text']); t=f"Tide +{J['level_m']/FT:.1f} ft"; w=d.textlength(t,font=f(30))+42; pill(d,40,600-25,t,C['curve'],C['ink']); still('f6',im,js)  # one water for both halves
 def f5b():

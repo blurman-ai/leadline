@@ -1207,4 +1207,7 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: two ENC cells joined, the go area of a real loaded ship measured by the chart and by the rebuilt seabed, four stills made from it.
 - Where we got stuck / what was unexpected: the chart shuts the way in two places, not one. At low water the rebuilt bend is shut too; the tide of the
   departure opens it. In dredged areas the rebuilt bed lies above the maintained depth, and the raw mode of `leadline route` refuses some of their faces.
+  With the engine of #317 the widest lane fell from 35 to 14 m, but the bed had not moved: the test took empty slits between faces for shoals.
+  Without them it is 46 m with both engines. The toothed isobaths at the sea end come from the dredged floor where the ENC has no isobath (#318);
+  the frames now end before that reach.
 - Main takeaway in plain words: draw the whole area with enough water, not a line, and the answer is seen without words.
