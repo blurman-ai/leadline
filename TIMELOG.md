@@ -1288,4 +1288,4 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 
 - Time: about 15 minutes through export, viewer trials and readback, plus integration checks.
 - Iterations: native chain-node records, independent readback, fixed-camera load/unload, and a filename control.
-- The two exported formats preserve the same 197,451 noncollapsed edges on the two NOAA inputs. EncDotNet overlays and dashes after the NOAA conversion. OpenCPN's regular quilt selects one chart at the bend, and its special filename overlay path leaves the computed lines solid.
+- Following the rebase onto #316, the S-57 comparison preserved all 197,561 noncollapsed edges on the two NOAA inputs. The refreshed S-101 comparison matched all 138,863 edges on Cooper River. EncDotNet overlays and dashes after the NOAA conversion. OpenCPN's regular quilt selects one chart at the bend, and its special filename overlay path leaves the computed lines solid.

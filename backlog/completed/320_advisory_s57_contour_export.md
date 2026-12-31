@@ -32,8 +32,13 @@ existing solver and contour coverage from #319.
 
 | NOAA input | Interval | Bytes | Curves in cell | Vertices | Edges | Collapsed before writing | Missing / extra |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| US5SC1LO | 1 m | 4,570,196 | 5,859 | 144,630 | 138,771 | 403 | 0 / 0 |
-| US4AK5RJ | 10 m | 1,957,831 | 2,482 | 61,162 | 58,680 | 24 | 0 / 0 |
+| US5SC1LO | 1 m | 4,573,871 | 5,864 | 144,727 | 138,863 | 389 | 0 / 0 |
+| US4AK5RJ | 10 m | 1,958,156 | 2,482 | 61,180 | 58,698 | 24 | 0 / 0 |
+
+These counts and the screenshots were refreshed after #316 changed the
+surface. EncDotNet's S-101 readback for Cooper River also matched all
+138,863 edges. Its S-158 run reported the same four checks as #319,
+with two critical findings, zero errors and 368 warnings.
 
 The offline fixture exercises binary records and connected endpoints,
 byte stability, the GEOREF requirement and the 5 MB refusal with maximum-width
@@ -43,7 +48,7 @@ confidence values.
 
 - **S-101.** With NOAA translated to S-101 and the derived cell loaded second,
   EncDotNet.S100 0.33.0 depicts calculated contours as dashed. Removing the
-  second layer changes 42,927 pixels with the same view. The mixed S-57/S-101
+  second layer changes 42,671 pixels with the same view. The mixed S-57/S-101
   composite was pixel-identical to the NOAA-only render in this version.
   [Native portrayal and control](../../gates/319_s101_GALLERY.md)
 - **S-57.** OpenCPN 5.12.4 in Xvfb opened both files as vector charts. At
