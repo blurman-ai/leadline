@@ -8,6 +8,9 @@
 - Started: 2026-12-31 (worktree clock)
 - Closed: 2027-01-01
 
+[#322](322_opencpn_inland_contour_overlay.md) supersedes the marine export
+profile documented here with a native Inland ENC overlay.
+
 ## Export
 
 `leadline export US5SC1LO.chart SC1LO --format s57` writes `0T5SC1LO.000`.
