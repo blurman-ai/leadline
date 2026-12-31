@@ -16,12 +16,8 @@ case "${1:-still}" in
         mesh=$!
         "$build/methods" axis lmoee.chart 2200 4200 5200 5700 > met/lmoee.json &
         axis=$!
-        "$build/methods" scene fc 0:0 300:10 600:25 1500:40:s > met/slope.json &
-        slope=$!
-        "$build/methods" scene power 0:0 1000:20 2000:31.7 3000:41.6 > met/shore.json &
-        shore=$!
         failed=0
-        for job in "$mesh" "$axis" "$slope" "$shore"; do
+        for job in "$mesh" "$axis"; do
             wait "$job" || failed=1
         done
         exit "$failed"
