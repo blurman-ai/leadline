@@ -194,5 +194,39 @@ std::string information(const Stretch &s)
   return text;
 }
 
+std::vector<Stretch> split(const std::vector<EncContour> &contours)
+{
+  std::vector<Stretch> result;
+  for (const auto &line : contours)
+  {
+    for (std::size_t i = 0; i < line.confidence.size(); i += kTextEdges)
+    {
+      const std::size_t last = std::min(i + kTextEdges, line.confidence.size());
+      result.push_back(
+          {{line.vertices.begin() + i, line.vertices.begin() + last}, line.depth, line.confidence.begin() + i});
+    }
+  }
+  return result;
+}
+
+std::vector<Point> boundary(const std::vector<EncContour> &contours)
+{
+  Point low = contours.front().vertices.front();
+  Point high = low;
+  for (const auto &line : contours)
+    for (const Point p : line.vertices)
+    {
+      low = {std::min(low.x, p.x), std::min(low.y, p.y)};
+      high = {std::max(high.x, p.x), std::max(high.y, p.y)};
+    }
+  if (high.x - low.x >= 180LL * kEncFactor)
+    throw std::invalid_argument("S-57 export: contour bounds cross the antimeridian or span 180 degrees");
+  if (high.x == low.x)
+    low.x == 180LL * kEncFactor ? --low.x : ++high.x;
+  if (high.y == low.y)
+    low.y == 90LL * kEncFactor ? --low.y : ++high.y;
+  return {low, {low.x, high.y}, high, {high.x, low.y}, low};
+}
+
 } // namespace
 } // namespace leadline::s57
