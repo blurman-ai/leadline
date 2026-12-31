@@ -18,7 +18,8 @@ enum class ExportFormat : std::uint8_t
   All = 0,
   GeoJson = 1,
   Fgb = 2,
-  Glb = 3
+  Glb = 3,
+  S101 = 4
 };
 
 struct ExportOptions
