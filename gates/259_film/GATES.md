@@ -112,19 +112,26 @@ This is the product sentence. Gate 5 passed with this answer. The screen wording
 voice were revised to name the chart layer before the gate 6 render. The revised animatic
 runs for 3 min 34.13 s.
 
-## Gate 6 render
+## Gate 6 motion revision
 
-The final film holds the 24 approved cards at rest and adds motion at the spoken cues.
-The waterline follows slices of the Lituya TIN, the sheet uses independent solves, and
-the same departure track carries from the first chart break to the open reach. All shots
-use the [v317 engine revision and run inputs](../../tools/film/README.md#motion-edit).
-The sheet's terminal mesh matches the approved fixture exactly.
+The first motion edit was returned because it showed completed pictures before their
+explanations. Use each accepted still as the last state. Start from the chart or the
+unmarked section and bring in the evidence as the voice names it. Keep the two departures
+on the same AIS track. The flat fixture bends through 64 eased poses and the four product
+views start on bare charts. The water drop, methods and sources keep their earlier takes.
+All surfaces use the [v317 run and engine](../../tools/film/README.md#motion-edit).
 
-The film contains 6,424 frames at 1920 × 1080 and 30 fps, H.264 with AAC, and runs for
-3 min 34.13 s. All 24 shots and 23 transitions were reviewed in frame strips.
-Local Whisper checked the encoded narration, including “led line” and “drops.”
-The longest pause was 1.49 s, with −17.9 LUFS and a −2.9 dBTP true peak.
-`must_have.py` found all 30 navigation items.
+The revised film has 6,444 frames at 1920 × 1080 and 30 fps, H.264 and AAC, and runs for
+3 min 34.80 s. The narration samples and order match the animatic. Silence between
+lines was adjusted for timing. Local Whisper matched all 604 words after normalizing
+number spellings and homophones. The longest pause was 1.486 s at −42 dBFS, loudness
+was −17.9 LUFS and true peak was −2.8 dBTP.
+
+The 24 shots and 23 transitions were reviewed on frame strips sampled at 4 fps. The last
+21 frames of each shot use its accepted card before compression. The longest measured
+gap between visible changes during speech was 3.50 s outside the specified exceptions.
+All 30 navigation requirements passed. See the [motion measurements](MOTION_CUES.md)
+for the words, drawings and holds. The revised film awaits the author's gate 6 review.
 
 ## What exists from before the gates
 

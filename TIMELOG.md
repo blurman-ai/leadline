@@ -1298,3 +1298,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   portrayal, change quality only, then remove the source sand-wave area.
 - The real exported A cell overlays NOAA. The calculated curves remain solid
   because OpenCPN's line portrayal drops spatial quality.
+
+## 2027-01-01 — #259 gate 6 motion revision
+- Time: about 45 minutes
+- Iterations: half-size cut, corrections from its strips, final render and readback
+- What was done: separated chart data, fills, profiles, tracks and labels. Bound their appearances to the words and kept the accepted cards at the end of each shot.
+- Where we got stuck / what was unexpected: some shots had too little time to hold their last picture. Adjusting the silence at the joins kept every spoken sample and brought the longest pause below 1.5 s.
+- Main takeaway in plain words: the scene reads with the sound off when the thing being described is built in view.
