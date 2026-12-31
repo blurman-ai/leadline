@@ -23,18 +23,18 @@ and the close. Chapter 2 is Favorite Channel, Alaska, US4AK5RJ
 ([#312](../../backlog/new/312_strait_closed_by_a_wide_band.md)). Chapter 3 leaves for the channel of US5LMOEE and the shore
 of Lituya Bay (US5AK1NB).
 
-**Numbers.** Run `data/film259_cinematic/cooper_18ft` and [#309](../../backlog/completed/309_tide_window_appraisal.md);
-channel pair from [#303](../../backlog/completed/303_channel_surface_remaining_folds.md). Shot scripts read them.
+**Numbers.** One ship for the whole film: the cargo ship of the AIS day 2024-07-16. The go area is computed by
+`tools/film/go_area.py` on the joined cells US5SC1MO and US5SC1LO; shot scripts read its file.
 
 | Quantity | Value |
 |---|---|
-| Draught, margin, depth needed | 18 ft, 3 ft, 21 ft (6.40 m) |
+| Ship | 119 × 15 m, draught 24.9 ft (7.6 m, AIS), margin 3 ft |
+| Departure | 16 July 2024, 19:40 UTC; tide +3.4 ft (NOAA prediction, station 8664022) |
+| Charted depth needed at that hour | 24.5 ft (7.48 m) |
+| By the chart | The go area is cut twice, 125 m and 545 m of the track; also at the highest water of the day |
+| By the rebuilt seabed | Whole from berth to sea at the hour of departure, for a lane of two beams; not at low water |
 | Chart depth band at the bend | 18 to 30 ft (5.4 to 9.1 m) |
-| Reconstructed depth at the bend | 26.0 ft (7.94 m), confidence 0.16, Caution |
-| Band opens above | +3.3 ft (+1.00 m); first window 1 January 2027, 06:46–11:29 UTC |
-| Surface corridor | open at every predicted level in January 2027, Caution, never Go |
 | Channel of US5LMOEE, same position | 12 → 19 ft (`section.py`, x = 3600 m) |
-| Real cargo ship at the bend, display points of its track in refused faces | 19 of 147 by the band, 6 of 147 by the surface (`shot.py`) |
 
 ## 0 · 00:00–00:15 · The chart says no
 
@@ -49,7 +49,7 @@ and the marker drops there. The ship's recorded track runs through the break.
 > This ship is loaded and must leave the port. The chart says no. Between the berth and the sea lies one depth band:
 > eighteen to thirty feet. Yet the ship went out. Five problems follow from that band. Here is what we do about each.
 
-**On screen.** Cooper River, South Carolina · NOAA ENC US5SC1LO · 18 ft draught + 3 ft under the keel.
+**On screen.** Cooper River, South Carolina · NOAA ENC US5SC1LO · 24.9 ft draught + 3 ft under the keel.
 
 ## 1 · 00:15–00:45 · The safety contour jumps
 
@@ -58,14 +58,14 @@ and the marker drops there. The ship's recorded track runs through the break.
 **Problem chip.** "you cannot keep 15 m contour everything will be blue" — second officer, LNG tanker; MAIB/DMAIB ECDIS
 study, 2021.
 
-**Picture.** `PLAN`, locked. The 18 ft and 30 ft contours light up; a 21 ft tick sits between them with no line to
-follow. The safety contour snaps to 30 ft and the whole band is red. Tilt to `OBLIQUE` and stop: the seabed rises
+**Picture.** `PLAN`, locked. The 18 ft and 30 ft contours light up; a tick at the depth the ship needs, 24.5 ft, sits between them with
+no line to follow. The safety contour snaps to 30 ft and the whole band is red. Tilt to `OBLIQUE` and stop: the seabed rises
 between the charted marks, which stay gold. Back to the locked `PLAN`: computed contours appear every 3 ft, and
-the red shrinks to the water shallower than 21 ft.
+the red shrinks to the water too shallow for this ship.
 
 **Voice.**
 
-> Problem one. Your ECDIS can only use charted contours. Need twenty-one feet, and it jumps to thirty. The whole band
+> Problem one. Your ECDIS can only use charted contours. Need twenty-five feet, and it jumps to thirty. The whole band
 > turns into no-go. We rebuild the seabed between the charted depths. Then we draw the contours the chart leaves out.
 > The no-go shrinks to where it is shallow.
 
@@ -112,15 +112,14 @@ gold data never moves; red is the surface without the rule. The literature behin
 | Shot | Place and view | What the viewer sees | Literature |
 |---|---|---|---|
 | Elastic sheet | Four charted points | Two flat triangles fold; the sheet between the same points settles | Smith & Wessel 1990 |
-| No false trough, P1 | Lituya Bay, `SECTION` | Behind the shelf break a trough 27 ft too deep closes | Fritsch & Carlson 1980 |
-| No invented pit, L6 | Lituya Bay, `SECTION` | A pit 71 ft deeper than anything beside it disappears | Smith & Wessel 1990 |
+| No false trough, P1 | Lituya Bay, `SECTION` | Behind the shelf break a trough 25 ft too deep closes | Fritsch & Carlson 1980 |
+| No invented pit, L6 | Lituya Bay, `SECTION` | A pit 71 ft deeper than anything beside it disappears | Jacobson, Weinkauf & Sorkine 2012 |
 | Shore profile, P2 | Lituya Bay, `SECTION` | The bottom levels off, up to 29 ft deeper than straight lines between the same soundings | Dean 1991 |
-| Headland and bay, P3 | Lituya Bay, `OBLIQUE` with the land | Contours crowd off the headland and spread in the bay | Munk & Traylor 1947 |
-| Two shores, one scale, P3 | Lituya Bay, two `SECTION`s from the shore | 900 ft off the headland 287 ft of water, in the bay 63 ft | Munk & Traylor 1947 |
-| Along the shore, P8 | Lituya Bay, `CLOSE` | Red and white contours: the line moves by up to 32 m | Merwade, Maidment & Goff 2006 |
-| Channel bed, P6 | US5LMOEE, `OBLIQUE`, two states | Flat triangles cut the channel off; the bed follows it | Thibault & Gold 2000 |
-| The cut | US5LMOEE, `SECTION` across | 12 ft becomes 19 ft between the same two charted contours | Thibault & Gold 2000 |
-| Landforms, L1, L5, P5 | Lituya Bay, `OBLIQUE` | The deep axis draws itself; a bank and a pit get their names | Thibault & Gold 2000 |
+| Headland and bay, P3 | Lituya Bay, from above, two profiles beside it | At the same distance from the shore 300 ft of water off the headland, 72 ft in the bay | Munk & Traylor 1947 |
+| Along the shore, P8 | Lituya Bay, two halves, one camera | Without the rule a false loop between soundings; with it the contour runs on along the shore | Merwade, Maidment & Goff 2006 |
+| Channel bed, P6 | US5LMOEE, `OBLIQUE`, two states | Flat triangles cut the channel off; the bed follows it | Prasad 2007 |
+| The cut | US5LMOEE, `SECTION` across | 12 ft becomes 19 ft between the same two charted contours | Prasad 2007 |
+| Landforms, L1, L5, P5 | Lituya Bay, `OBLIQUE` | The deep axis draws itself; a bank and a pit get their names | Favalli & Pareschi 2004 |
 | Water drop, S4 | Lituya Bay, same camera | The water falls 120 ft; its new shoreline is the 120 ft contour | — |
 | The methods | The sheet of squares | Every method as a small drawing with its source; one line: deterministic methods only, no AI inside | On each square |
 
@@ -165,20 +164,20 @@ each zone flowing into the next. Charted isobaths and soundings stay in gold. Th
 **Problem chip.** "The safety contour does not consider the tide." — second officer, car carrier; MAIB/DMAIB ECDIS
 study, 2021.
 
-**Picture.** `SECTION` through the charted soundings on the shoal side of the ship's track, 23, 24 and 27 ft, up to 37 m from it; locked, bottom
-fixed. The ship is the real one, 119 m, in true length against the seabed. Start at high water; water and ship go down together. Pause when
-the needed 21 ft meet the charted band of 18 ft. A small tide curve shows the band's windows as bars.
+**Picture.** First the work of today: the bend from above, the officer's crosses on the shoal soundings and the hops from one deep
+sounding to the next. Then the same ship from ahead at the hour of departure, twice, with the same tide of +3.4 ft. By the chart the hull
+stands in the band of 18 ft. By the rebuilt seabed there is water under the keel. Water and ship may fall with the tide until the
+lane closes: at low water it is shut on both sides.
 
 **Voice.**
 
-> Problem five. In a tidal port the chart says no at low water. When is there enough? Watch the water fall under
-> the same ship. By the chart band, the window is under five hours. By the surface, a corridor stays open at every
-> level. It is still marked caution.
+> Problem five. The ship is loaded and the tide is up. By the chart the way is still shut. So the officer works by
+> hand: no-go lines, then hops from one deep sounding to the next. We put the same tide on the rebuilt seabed. Now there
+> is water under the keel. That is a go area, not a route. Where support is thin, it says caution.
 
-**On screen.** 1 January 2027 · NOAA predictions, station 8664022, downriver of the bend · band window
-06:46–11:29 UTC.
+**On screen.** 16 July 2024, 19:40 UTC · tide +3.4 ft, NOAA prediction, station 8664022, downriver of the bend.
 
-**You get.** Tidal windows for your draught, by the band and by the surface.
+**You get.** The go area for your draught at your hour, from the berth to the sea.
 
 ## 6 · 03:32–03:50 · What you get
 
@@ -190,10 +189,10 @@ card with the sources and the line "Deterministic methods only. No AI inside."
 
 **Voice.**
 
-> Contours at your depth. Straits the band had closed. A draft no-go line. Tidal windows. Each with its confidence, from the
+> Contours at your depth. Straits the band had closed. A draft no-go line. A go area out of the port. Each with its confidence, from the
 > chart you already have.
 
-**Credits.** [NOAA electronic charts](https://www.charts.noaa.gov/ENCs/ENCs.shtml) US5SC1LO, US5LMOEE, US5AK1NB ·
+**Credits.** [NOAA electronic charts](https://www.charts.noaa.gov/ENCs/ENCs.shtml) US5SC1LO, US5SC1MO, US4AK5RJ, US5LMOEE, US5AK1NB ·
 [NOAA tide predictions, station 8664022](https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=8664022) ·
 sources of the five problems as in the table above. The closing card also names the land (USGS 3DEP), the tracks
-(AIS, MarineCadastre) and the six works of chapter 3.
+(AIS, MarineCadastre) and the works of chapter 3.
