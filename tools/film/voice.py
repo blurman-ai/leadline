@@ -15,7 +15,7 @@ torch.set_num_interop_threads(1)
 screenplay, folder, pace = sys.argv[1:]
 folder = Path(folder)
 shots = re.findall(r"^## \d\d · (\w+) · .*?^> ([^\n]+)$", Path(screenplay).read_text(), re.M | re.S)
-assert [name for name, _ in shots] and len(shots) == 24
+assert [name for name, _ in shots] and len(shots) == 25
 pipeline = KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M", device="cpu")
 selected = os.environ.get("VOICE_SHOTS", "").split()
 # Lead is the metal, pronounced like “led”. Keep the product spelling in the screenplay.

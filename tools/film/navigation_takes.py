@@ -325,12 +325,6 @@ class LayeredFilm(Film):
         return image
 
     @staticmethod
-    def question_marks(draw,points,amount):
-        r=11+15*amount
-        for x,y,*_ in points:
-            draw.ellipse((x-r,y-r,x+r,y+r),outline=C["text"],width=3)
-
-    @staticmethod
     def contour(draw, segments, amount, width=3, color="charted"):
         if not amount:
             return
@@ -370,6 +364,10 @@ class LayeredFilm(Film):
             image=self.sections[name].frame(1,.51*p["steep"]+.49*p["level"])
         else:
             image=self.sections[name].frame(1,p["bed"],p["ruler"],measurement=p["measurement"])
+            if not p["measurement"]:
+                header = (0,0,WIDTH,110)
+                image.paste(self.still[name].crop(header),header[:2],self.type_masks[name].crop(header))
+                return image
         return self.finish(name,image)
 
     def head(self,p):
@@ -556,29 +554,39 @@ class LayeredFilm(Film):
         arrows=[self.port.hand_arrow(a,b)/2 for a,b in zip(hops,hops[1:])]
         return np.asarray(crosses)/2,np.asarray(hops)/2,arrows
 
-    def manual(self,p):
-        if p["hop"] == 1:
-            return self.still["f5b"]
-        image=self.plate("hand-chart").copy()
-        draw=ImageDraw.Draw(image)
+    def hand_mask(self, cross, hop):
+        mask = Image.new("L", SIZE)
+        draw = ImageDraw.Draw(mask)
         crosses, positions, arrows=self.hand_geometry
         for i,(x,y) in enumerate(crosses):
-            t=min(1,max(0,p["cross"]*len(crosses)-i))
-            if t:
-                r=12*t
-                draw.line((x-r,y-r,x+r,y+r), fill=C["gap"],width=6)
-                draw.line((x-r,y+r,x+r,y-r), fill=C["gap"],width=6)
+            progress = min(1, max(0, cross*len(crosses)-i))
+            if progress:
+                radius = 19*progress
+                draw.rectangle((x-radius,y-radius,x+radius,y+radius), fill=255)
         for i,(x,y) in enumerate(positions):
-            stage=p["hop"]*len(positions)-i
-            if stage>0:
-                draw.ellipse((x-24,y-24,x+24,y+24),fill=C["go"],outline=C["text"],width=4)
-            if i<len(arrows) and stage>0:
-                path,end,tangent=path_at(arrows[i],min(1,stage))
-                if len(path)>1:
-                    sec.dash(draw,path,C["text"],6,19,10)
-                    ship(draw,end,tangent)
-        self.port.dots(draw,self.metadata("hand-chart"),cam="BEND",few=0)
-        return self.finish("f5b",image)
+            progress = min(1, max(0, hop*len(positions)-i))
+            if not progress:
+                continue
+            draw.ellipse((x-29,y-29,x+29,y+29), fill=255)
+            if i < len(arrows):
+                path,end,tangent = path_at(arrows[i],progress)
+                unit = tangent/np.linalg.norm(tangent)
+                path.append(tuple(end+unit*(14*progress)))
+                draw.line(path, fill=255, width=42, joint="curve")
+        return mask
+
+    @cached_property
+    def bare_hand_chart(self):
+        base = self.plate("hand-chart").copy()
+        self.port.dots(ImageDraw.Draw(base),self.metadata("hand-chart"),cam="BEND",few=0)
+        image = self.still["f5b"].copy()
+        image.paste(self.finish("f5b",base),(0,0),self.hand_mask(1,1))
+        return image
+
+    def manual(self,p):
+        image = self.bare_hand_chart.copy()
+        image.paste(self.still["f5b"],(0,0),self.hand_mask(p["cross"],p["hop"]))
+        return image
 
     @cached_property
     def profile(self):

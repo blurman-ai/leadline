@@ -15,8 +15,8 @@ def preserved(phase, source, row, target):
     if target.exists():
         return target
     temp = target.with_suffix(".part.mp4")
-    start = f'{row["original_start"]/FPS:.9f}'
-    end = row["original_frames"]
+    start = f'{row.get("retained_start", row.get("original_start"))/FPS:.9f}'
+    end = row.get("retained_frames", row.get("original_frames"))
     if phase == "final":
         options = ["-c:v", "copy"]
     else:
@@ -51,7 +51,8 @@ def main():
         name=row["shot"]
         if args.only and name not in args.only:
             continue
-        if name in PRESERVED:
+        retained = row["retained"] if "retained" in row else name in PRESERVED
+        if retained:
             path=preserved(args.phase,args.previous,row,folder/f"{i+1:02}-{name}.mp4")
         else:
             path=encode_shot(film,row,i,folder)
