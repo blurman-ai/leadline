@@ -1,4 +1,4 @@
-# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..] [cut=name:x:y:x:y,..] [post=x:y] [transects=x:y:x:y:x:y:x:y:x:y]
+# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..] [cut=name:x:y:x:y,..] [post=x:y] [transects=x:y:x:y:x:y:x:y:x:y] [strike=off|on]
 # cut: equal-distance profiles from the charted shore. post: how far the water of `water` fell. The overlay is drawn by notes.py.
 # The charted isobaths and soundings are in every shot; `lines` adds the computed isobaths.
 import bpy,sys,math,numpy as np
@@ -82,9 +82,14 @@ def tubes(n,lines,z,r,m,lift=0):
 white=emis('iso',COL['iso'],.15); gold=emis('charted',COL['charted'],.5)
 flat=layer in('chart','band'); up=(.03 if K>.3 else .03*K)+.006*K if layer=='band' else .004*K
 if 'lines' in opt:
+    strike = opt.get('strike')
+    accent = emis('strike off', COL['without'], 1.1) if strike == 'off' else white
     for l in CFG['ft'][::2 if 'without' in opt else 1]:
         s=D['ft%d'%l]; s=s[inside(s)]
-        if len(s): tubes('ft%d'%l,chain(s[...,:2]),-l*FT,.0065,white,(.02 if 'without' in opt else .004)*K)
+        focus = strike is not None and l == 360
+        if len(s):
+            tubes('ft%d'%l, chain(s[...,:2]), -l*FT, .016 if focus else .0065,
+                  accent if focus else white, (.02 if 'without' in opt else .004)*K)
 if 'without' in opt:  # the same isobaths on the surface without the rule
     D2=np.load(opt['without']+'.npz'); red=emis('without',COL['without'],.6)
     for l in CFG['ft'][::2]:
