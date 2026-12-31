@@ -1,5 +1,6 @@
-# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence|gochart|go) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m] [without=NAME] [axis] [mark=name:x:y,..] [low] [thin=f]
+# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence|gochart|go) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..] [low] [thin=f] [cut=name:x:y:x:y,..] [post=x:y] [transects=x:y:x:y:x:y:x:y:x:y] [strike=off|on]
 # gochart, go: the go area of one ship by the chart and by the rebuilt seabed (go_area.py); `low` shows the seabed at low water.
+# cut: equal-distance profiles from the charted shore. post: how far the water of `water` fell. The overlay is drawn by notes.py.
 # The charted isobaths and soundings are in every shot; `lines` adds the computed isobaths.
 import bpy,sys,math,numpy as np
 from mathutils import Vector
@@ -23,6 +24,11 @@ def ramp(t,stops,src):
     while len(e)<len(stops): e.new(.5)
     for q,(p,c) in zip(e,stops): q.position=p; q.color=lin(c)
     t.links.new(src,r.inputs[0]); return r.outputs[0]
+def trim(o): # cut a surface square at the sides of the box, instead of leaving whole triangles as teeth
+    import bmesh
+    g=bmesh.new(); g.from_mesh(o.data); (a0,b0,_),(a1,b1,_)=pos([[x0,y0,0.],[x1,y1,0.]])
+    for co,no in (((a0,0,0),(-1,0,0)),((a1,0,0),(1,0,0)),((0,b0,0),(0,-1,0)),((0,b1,0),(0,1,0))): bmesh.ops.bisect_plane(g,geom=g.verts[:]+g.edges[:]+g.faces[:],plane_co=co,plane_no=no,clear_outer=True)
+    g.to_mesh(o.data); g.free(); return o
 # seabed
 m,t,b=mat('seabed'); a=t.nodes.new('ShaderNodeAttribute'); a.attribute_name='tone'
 c=ramp(t,DEPTH,a.outputs['Fac'])
@@ -39,10 +45,15 @@ if layer=='go':  # enough water in one piece; the lighter the tone, the weaker t
     GO=np.load(name+'.go.npz'); J_=json.load(open(name+'.go.json')); nd=J_['ship']['draught_m']+J_['margin_m']-J_['low_m' if 'low' in opt else 'level_m']; w_=t.nodes.new('ShaderNodeMath'); w_.operation='MULTIPLY'; t.links.new(attr(t,'cls'),w_.inputs[0]); inv=t.nodes.new('ShaderNodeMath'); inv.operation='GREATER_THAN'; inv.inputs[1].default_value=nd; t.links.new(attr(t,'depth'),inv.inputs[0]); t.links.new(inv.outputs[0],w_.inputs[1])
     c=mixc(t,w_.outputs[0],ramp(t,[(0,COL['nogo']),(1,COL['nogo'])],attr(t,'tone')),ramp(t,[(0,COL['go_light']),(1,COL['go'])],attr(t,'cs')))
 if layer in('chart','gochart'): c=ramp(t,[(0,COL['blank']),(1,COL['blank'])],attr(t,'tone'))
+if 'drop' in opt:  # what the water left: pale and dry at the old shore, dark and wet at the new one
+    water_depth = int(opt['drop']) * FT
+    x=t.nodes.new('ShaderNodeMath'); x.operation='DIVIDE'; x.inputs[1].default_value=water_depth; t.links.new(attr(t,'depth'),x.inputs[0]); c=mixc(t,less(t,attr(t,'depth'),water_depth),c,ramp(t,[(0,COL['mud0']),(1,COL['mud1'])],x.outputs[0]))
 t.links.new(c,b.inputs['Base Color']); b.inputs['Roughness'].default_value=.55; b.inputs['Specular IOR Level'].default_value=.08
 V=D['V']; dep=-V[:,2]; tone=np.clip(np.sqrt(np.maximum(dep,0)/CFG['deep']),0,1)
 F=D['F']; q=V[F]; inside=lambda q:(q[...,0].min(1)>=x0)&(q[...,0].max(1)<=x1)&(q[...,1].min(1)>=y0)&(q[...,1].max(1)<=y1)
 ins_=inside(q); Vs=V.copy(); Vs[:,2]*=0 if layer in('chart','gochart') else 1; sea=obj('sea',pos(Vs),F[ins_],m,face=GO['reach_low' if 'low' in opt else 'reach'][ins_] if layer=='go' else D['fe'][ins_] if 'fe' in D else None,tone=tone,depth=dep,cs=D['cs'])
+if 'drop' in opt:
+    ins_ = (q[...,0].max(1)>=x0)&(q[...,0].min(1)<=x1)&(q[...,1].max(1)>=y0)&(q[...,1].min(1)<=y1)
 # land
 X,Y,Z=D['X'],D['Y'],D['Z']; G=np.stack([*np.meshgrid(X,Y),Z],-1); ok=(X>=x0)&(X<=x1); oy=(Y>=y0)&(Y<=y1); G=G[oy][:,ok]; G[...,2]=np.where((G[...,2]<0)&(layer in('chart','gochart') and name=='cooperport'),1.5,G[...,2]); h,w=G.shape[:2]; i=np.arange(h*w).reshape(h,w)
 m,t,b=mat('land'); geo=t.nodes.new('ShaderNodeNewGeometry'); sep=t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(geo.outputs['Normal'],sep.inputs[0]); a=t.nodes.new('ShaderNodeAttribute'); a.attribute_name='h'
@@ -76,10 +87,15 @@ white=emis('iso',COL['iso'],.15); gold=emis('charted',COL['charted'],.5)
 LAID=.014  # flat sheets of the chart lie just above the low land, so the shore is the charted one and not the edge of the land model
 flat=layer in('chart','band','gochart'); up=(.03 if K>.3 else .03*K)+.006*K if layer=='band' else LAID+.006*K if layer=='gochart' or name=='cooperport' and flat else .004*K
 if 'lines' in opt:
+    strike = opt.get('strike')
+    accent = emis('strike off', COL['without'], 1.1) if strike == 'off' else white
     for l in CFG['ft'][::2 if 'without' in opt else 1]:
         s=D['ft%d'%l]; s=s[inside(s)]
         if len(s) and layer=='go': k_=np.load(name+'.go.npz')['need']; s=s if l*FT>k_ else s[:0]
-        if len(s): tubes('ft%d'%l,chain(s[...,:2]),-l*FT,.0065,white,(.02 if 'without' in opt else .004)*K)
+        focus = strike is not None and l == 360
+        if len(s):
+            tubes('ft%d'%l, chain(s[...,:2]), -l*FT, .016 if focus else .0065,
+                  accent if focus else white, (.02 if 'without' in opt else .004)*K)
 if 'without' in opt:  # the same isobaths on the surface without the rule
     D2=np.load(opt['without']+'.npz'); red=emis('without',COL['without'],.6)
     for l in CFG['ft'][::2]:
@@ -136,6 +152,27 @@ if 'track' in opt:
 if 'water' in opt:
     lv=float(opt['water']); w_=dep>lv; fw=F[ins_]; fw=fw[w_[fw].any(1)]; v=V.copy(); v[:,2]=-lv; g3=glass('water',COL['water'],.62,.05); g3.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.08; obj('water',pos(v),fw,g3,False)
     s=D['ft%d'%round(lv/FT)] if 'ft%d'%round(lv/FT) in D else D['iso%g'%lv]; s=s[inside(s)]; tubes('waterline',chain(s[...,:2]),-lv,.022,emis('waterline',COL['iso'],1.2),.006*K)
+if 'drop' in opt:
+    # Clip the wet side of the TIN at this depth before flattening it to the water plane.
+    lv = water_depth
+    wet_faces = F[ins_ & (dep[F] > lv).any(1)]
+    g3 = glass('water', COL['water'], .76, .05)
+    g3.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .08
+    pool = trim(obj('water', pos(V), wet_faces, g3, False))
+    import bmesh
+    mesh = bmesh.new()
+    mesh.from_mesh(pool.data)
+    level_z = -lv * U * SEA
+    bmesh.ops.bisect_plane(mesh, geom=mesh.verts[:]+mesh.edges[:]+mesh.faces[:],
+                          plane_co=(0, 0, level_z), plane_no=(0, 0, 1), clear_outer=True)
+    for vertex in mesh.verts:
+        vertex.co.z = level_z
+    mesh.to_mesh(pool.data)
+    mesh.free()
+    pool.visible_shadow = False
+    segments = D['ft' + opt['drop']]
+    tubes('waterline', chain(segments[inside(segments), :, :2]), -lv, .022,
+          emis('waterline', COL['iso'], 1.2), .006 * K)
 if 'axis' in opt:
     for kind,al in((0,'axis'),(2,'axis')):
         L_=[np.array(q) for q in json.load(open(opt['axis']+'.axis.json'))[str(kind)] if len(q)>1]; out_=[]
@@ -148,6 +185,89 @@ if 'axis' in opt:
             r3=np.c_[r_,z]
             out_+=[r3] if kind==0 else [r3[i:i+5] for i in range(0,len(r3)-1,9) if len(r3[i:i+5])>1]  # dashes: told by the shape of the water only
         if out_: tubes('axis%d'%kind,out_,0,.02,emis('axis%d'%kind,COL[al],.8),.012*K)
+def bed_at(points):
+    bpy.context.view_layer.update()
+    depth = []
+    for x, y in points:
+        a = pos([x, y, 0.])
+        hit, loc, _, _ = sea.ray_cast(Vector((a[0], a[1], 1.)), Vector((0, 0, -1)))
+        depth.append(-loc.z / U / SEA if hit else np.nan)
+    return np.array(depth)
+
+notes, profiles, strokes, measurements = [], [], [], {}
+if 'cut' in opt:
+    from prof import crossings
+
+    shore = D['C'][D['C'][:, 4] == 0]
+    shore_vertices = np.concatenate((shore[:, :2], shore[:, 2:4]))
+    cuts = []
+    for cut, color in zip(opt['cut'].split(','), ('steep', 'gentle'), strict=True):
+        title, *xy = cut.split(':')
+        start, end = np.array(xy, float).reshape(2, 2)
+        start = shore_vertices[np.linalg.norm(shore_vertices-start, axis=1).argmin()]
+        sounding = D['S'][np.linalg.norm(D['S'][:, :2]-end, axis=1).argmin()]
+        cuts.append((title, color, start, sounding))
+    distance = min(np.linalg.norm(sounding[:2]-start) for _, _, start, sounding in cuts)
+    measurements['distance_ft'] = distance / FT
+    for title, color, start, sounding in cuts:
+        direction = sounding[:2]-start
+        points = start + direction/np.linalg.norm(direction)*np.linspace(0, distance, 161)[:, None]
+        depth = bed_at(points)
+        depth[0] = 0.  # the charted shore is the start of each transect
+        if not np.isfinite(depth).all():
+            raise ValueError(f'{title} transect leaves the seabed')
+        strokes.append([color, np.c_[points, -depth]])
+        notes.append([title, color, *points[0], 0., 'land'])
+        notes.append([f'{depth[-1]/FT:.0f} ft', color, *points[-1], -depth[-1], 'cut-end'])
+        charted = [[x/FT, z/FT] for x, z in crossings(D['C'], start, points[-1]) if z > 0]
+        pinned_end = np.linalg.norm(points[-1]-sounding[:2]) < .01
+        profiles.append(dict(name=title, color=color, depth_ft=(depth/FT).tolist(),
+                             charted=charted, sounding_ft=sounding[2]/FT if pinned_end else None))
+if 'transects' in opt:
+    targets = np.array(opt['transects'].split(':'), float).reshape(5, 2)
+    soundings = D['S'][:, :2]
+    start, along, across = [soundings[np.linalg.norm(soundings-target, axis=1).argmin()]
+                            for target in targets[:3]]
+    along_bend, across_pole = targets[3:]
+    length = np.linalg.norm(along_bend-start) + np.linalg.norm(along-along_bend)
+    # The matching across-shore bend lies on the ellipse with both charted endpoints as foci.
+    chord = across-start
+    midpoint = (start+across)/2
+    offset = across_pole-midpoint
+    fraction = np.dot(offset, chord)/np.dot(chord, chord)
+    normal = offset-fraction*chord
+    if length <= np.linalg.norm(chord) or not np.any(normal):
+        raise ValueError('Across-shore bend needs room between the charted endpoints')
+    rise = np.sqrt(length**2-np.dot(chord, chord))/2
+    across_bend = midpoint + normal*rise/np.linalg.norm(normal)
+    measurements['distance_ft'] = length / FT
+    paths = [np.r_[np.linspace(start, bend, 81), np.linspace(bend, end, 81)[1:]]
+             for bend, end in ((along_bend, along), (across_bend, across))]
+    for title, label, color, points in zip(('Along shore', 'Across shore'), ('Along the shore', 'Across it'),
+                                          ('gentle', 'steep'), paths, strict=True):
+        depth = bed_at(points)
+        if not np.isfinite(depth).all():
+            raise ValueError(f'{title} transect leaves the seabed')
+        measurements[title] = float(np.ptp(depth)/FT)
+        strokes.append([color, np.c_[points, -depth]])
+        notes.append([f'{label}: {np.ptp(depth)/FT:.0f} ft', color, *points[-1], -depth[-1],
+                      'left' if title == 'Along shore' else 'below'])
+if 'post' in opt:
+    x, y = map(float, opt['post'].split(':'))
+    waterline = segments.reshape(-1, 3)
+    x, y, _ = waterline[np.linalg.norm(waterline[:, :2]-[x, y], axis=1).argmin()]
+    measurements['drop_ft'] = water_depth/FT
+    strokes.append(['iso', np.array([[x, y, 0.], [x, y, -water_depth]])])
+    shore = D['C'][D['C'][:, 4] == 0]
+    a, b = shore[:, :2], shore[:, 2:4]
+    edge = b-a
+    usable = np.any(edge != 0., axis=1)
+    a, edge = a[usable], edge[usable]
+    t = np.clip(np.einsum('ij,ij->i', [x, y]-a, edge) / np.einsum('ij,ij->i', edge, edge), 0, 1)
+    feet = a+t[:, None]*edge
+    nearest = feet[np.linalg.norm(feet-[x, y], axis=1).argmin()]
+    strokes.append(['shore', np.array([[*nearest, 0.], [x, y, 0.]])])
+    notes.append([f'−{water_depth/FT:.0f} ft', 'iso', x, y, -water_depth/2, 'side'])
 # block sides and table
 m,t,b=mat('table'); b.inputs['Base Color'].default_value=lin(COL['table']); b.inputs['Roughness'].default_value=.7
 zmin=min(pos(V)[:,2].min(),-1*min(1,K*3))-.3*K; 
@@ -156,11 +276,14 @@ ms,t,b=mat('side'); b.inputs['Base Color'].default_value=lin(COL['side']); b.inp
 for e in (G[0],G[-1],G[:,0],G[:,-1]):
     p=pos(e); q_=p.copy(); q_[:,2]=zmin-.2; nn=len(p); i=np.arange(nn-1); obj('side',np.r_[p,q_],np.c_[i,i+1,i+1+nn,i+nn],ms,False)
 # light
-az,el=map(math.radians,CFG['sun']); L=bpy.data.lights.new('sun','SUN'); L.energy=4.6; L.angle=math.radians(2.5); L.color=(1,.93,.82); o=bpy.data.objects.new('sun',L); S.collection.objects.link(o); dv=Vector((math.sin(az)*math.cos(el),math.cos(az)*math.cos(el),math.sin(el))); o.rotation_euler=dv.to_track_quat('Z','Y').to_euler()
+az,el=map(math.radians,CFG.get('sun_of',{}).get(camera,CFG['sun'])); L=bpy.data.lights.new('sun','SUN'); L.energy=4.6; L.angle=math.radians(2.5); L.color=(1,.93,.82); o=bpy.data.objects.new('sun',L); S.collection.objects.link(o); dv=Vector((math.sin(az)*math.cos(el),math.cos(az)*math.cos(el),math.sin(el))); o.rotation_euler=dv.to_track_quat('Z','Y').to_euler()
 wd=bpy.data.worlds.new('w'); S.world=wd; wd.use_nodes=True; wd.node_tree.nodes['Background'].inputs[0].default_value=(.55,.72,1,1); wd.node_tree.nodes['Background'].inputs[1].default_value=.6
 # camera
 lx,ly,dist,az_,el_=CFG['cam'][camera]; a,e=math.radians(az_),math.radians(el_); lk=Vector(((lx-cx)*U,(ly-cy)*U,0)); back=Vector((-math.sin(a)*math.cos(e),-math.cos(a)*math.cos(e),math.sin(e)))
 cam=bpy.data.cameras.new('c'); cam.lens=50; cam.clip_start=.01; cam.clip_end=500; o=bpy.data.objects.new('c',cam); S.collection.objects.link(o); o.location=lk+back*dist; o.rotation_euler=back.to_track_quat('Z','Y').to_euler(); S.camera=o
+if camera in CFG.get('orthographic', ()):
+    cam.type = 'ORTHO'
+    cam.ortho_scale = dist * cam.sensor_width / cam.lens
 r=S.render; r.engine='CYCLES'; r.resolution_x,r.resolution_y,r.resolution_percentage=1920,1080,pct; r.filepath=out; r.image_settings.file_format='PNG'
 p=bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type='OPTIX'; p.get_devices(); 
 for d in p.devices: d.use=d.type=='OPTIX'
@@ -171,7 +294,12 @@ bpy.context.view_layer.update(); mk={}
 for q_ in filter(None,opt.get('mark','').split(',')):
     n_,x_,y_=q_.split(':'); a=pos([float(x_),float(y_),0.]); hit,loc,_,_=sea.ray_cast(Vector((a[0],a[1],1.)),Vector((0,0,-1))); zz=0. if flat or not hit else loc.z; v_=w2c(S,o,Vector((a[0],a[1],zz))); mk[n_]=[v_.x*1920,(1-v_.y)*1080,loc.z/U/SEA if hit else None]
 # the soundings in the picture, and where the charted isobaths may carry their depth
-dg_=bpy.context.evaluated_depsgraph_get(); eye=o.location
+hidden_for_labels = [q for q in S.objects if q.name.startswith(('water', 'cut'))]
+if 'drop' not in opt and 'cut' not in opt:
+    hidden_for_labels = []
+for q_ in hidden_for_labels:
+    q_.hide_viewport = True
+bpy.context.view_layer.update(); dg_=bpy.context.evaluated_depsgraph_get(); eye=o.location
 def seen(p,z):
     a=pos([p[0],p[1],z]); a=Vector((a[0],a[1],a[2]+(up if flat else .02*K))); v_=w2c(S,o,a)
     if not(0<v_.x<1 and 0<v_.y<1 and v_.z>0): return None
@@ -186,5 +314,16 @@ for l in CFG['charted']:
     for k_ in range(0,len(c),max(1,len(c)//60)):
         v_=seen((c[k_][:2]+c[k_][2:4])/2,0. if flat else -l); 
         if v_: lb.append(v_+[l/FT])
-print('SOUNDINGS in the picture',len(sd),'of',len(D['S'])); json.dump(dict(mark=mk,soundings=sd,labels=lb),open(out.replace('.png','.json'),'w')); print('MARK',mk)
+print('SOUNDINGS in the picture',len(sd),'of',len(D['S'])); nt=[]
+for t_,ck,x_,y_,z_,h_ in notes: v_=w2c(S,o,Vector(pos([x_,y_,z_]))); nt.append([t_,ck,v_.x*1920,(1-v_.y)*1080,h_])
+def project(point):
+    v = w2c(S, o, Vector(pos(point)))
+    return [v.x*1920, (1-v.y)*1080]
+
+json.dump(dict(mark=mk, soundings=sd, labels=lb, notes=nt, profiles=profiles, measurements=measurements,
+               strokes=[[color, [project(p) for p in points]] for color, points in strokes]),
+          open(out.replace('.png','.json'), 'w'))
+print('MEASUREMENTS', measurements, [(p['name'], p['depth_ft'][-1]) for p in profiles])
+for q_ in hidden_for_labels:
+    q_.hide_viewport = False
 bpy.ops.render.render(write_still=True)

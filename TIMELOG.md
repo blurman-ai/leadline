@@ -1211,3 +1211,29 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   Without them it is 46 m with both engines. The toothed isobaths at the sea end come from the dredged floor where the ENC has no isobath (#318);
   the frames now end before that reach.
 - Main takeaway in plain words: draw the whole area with enough water, not a line, and the answer is seen without words.
+
+## 2026-12-31 — #259: read the shore in one still
+- Time: ~45 min including the inherited investigation.
+- Iterations: contour overlays, matched rule-on/off surfaces, shared-scale cuts, shoreline and level marks.
+- What was done: joined the headland relief and the two profiles. Showed the Lituya depth range along
+  and across shore over equal distances. Clipped the lowered water plane to the TIN at 120 ft.
+- What was unexpected: on 57 paired NOAA exports, the median cell's 99th-percentile depth change
+  was 0.215 m and the largest cell's was 2.794 m. The Lituya pair measured 0.523 m at that percentile.
+  These figures use wet vertices matched within 0.05 m in XY. The directional comparison uses the
+  resulting surface to explain the geometry. Switching P8 off at the shown transects changes depth by
+  at most 0.85 ft on the 161 TIN samples per leg.
+
+- Follow-up on #317: paired seabed rulers replaced the curtains. Both shore transects snap to NOAA
+  soundings and follow equal-length polylines. The byte-identical P8-on export confirms that the
+  supplied Lituya v317 input matches the scratch build. Disabling P8 in that build restores the
+  360 ft loop in the methods-sheet crop at easting 3800 m and northing 5490 m.
+
+- Final P8 frame: the two halves use a locked camera over the same Lituya crop. The 360 ft loop
+  encloses no NOAA sounding. The red contour is the exact P8-off cut from the paired export.
+
+## 2026-12-31 — #259: the fourth storyboard of the navigation film, 22 frames
+- Time: ~1 day with the child threads.
+- Iterations: one per comment of the author; three of them led back to the engine or to the must-have list.
+- What was done: one real departure from a berth carries the film; the chart and the rebuilt seabed answer the same ship at the same tide.
+- What was unexpected: the port shot had been lost because the list of obligatory shots was made from the methods, not from the author's words.
+- Main takeaway in plain words: every wish of the author gets a row in MUST_HAVE.md the day it is said.

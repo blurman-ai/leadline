@@ -17,7 +17,7 @@ CARD=[ # id, place (None: a section, it carries its own numbers), title, line, q
  ('l6',None,'3   No invented pit','No charted depth, no hollow.',None,JW,'L6'),
  ('p2',None,'3   Steep near the shore, gentle offshore','The bottom levels off: 29 ft deeper than straight lines.',None,DE,'P2'),
  ('head','lituya','3   Steep off a headland, gentle in a bay','The same distance from the shore.',None,MT,'P3'),
- ('p8','lituya','3   Smooth along the shore, not across it','Two lines of one length.',None,ME,'P8'),
+ ('p8','lituya','3   Smooth along the shore, not across it','A loop between the soundings that nobody measured. The rule removes it.',None,ME,'P8'),
  ('f3a','lmoeenaive','3   A channel cut off by flat triangles','Louisiana coast. Triangles join bank to bank.',None,None,'P6'),
  ('f3b','lmoee','3   A channel keeps its bed','Same chart, same soundings.',None,PR,'P6'),
  ('cut',None,'3   The same channel, cut across','Flat triangles lose 7 ft of depth.',None,PR,'P6'),
@@ -26,8 +26,8 @@ CARD=[ # id, place (None: a section, it carries its own numbers), title, line, q
  ('met','',None,None,None,None,'METHODS NOAI'),
  ('f4','cooper','4   What is measured, what is guessed','Green on the charted data. It fades with distance from it.','“you should not rely on these chartered depths”   Master, product tanker',None,'PB4 C1'),
  ('f5b','cooper','5   Out of the port by hand','The officer hops from depth to depth.','“I am always working outside of what it defines as the safe waters especially in tidal ports”   Chief officer, cruise ship',None,'PORT PB3 PB5'),
- ('f5',None,'5   The same ship, the same tide','The chart has the ship aground. The seabed leaves water under it.','“The safety contour does not consider the tide.”   Second officer, car carrier',None,'PB5 C3'),
- ('f6','cooper','The way out of the port','Cut by the chart. Open from the berth to the sea on the rebuilt seabed.',None,None,'FINE SHIP PORT GO'),
+ ('f5',None,'5   The same ship, the same tide','By the chart it is aground. By the seabed it floats.',None,None,'PB5 C3'),
+ ('f6','cooper','The way out of the port',None,None,None,'FINE SHIP PORT GO'),
  ('cr','','Sources',None,None,None,'CRED')]
 CREDITS=[('Charts','NOAA ENC US5SC1LO, US5SC1MO, US4AK5RJ, US5LMOEE, US5AK1NB'),('Tide','NOAA CO-OPS predictions, station 8664022'),('Ship tracks','AIS, MarineCadastre, NOAA Office for Coastal Management'),('Land','USGS 3D Elevation Program'),
  ('Elastic sheet','Smith & Wessel, Geophysics 55, 1990'),('No false trough','Fritsch & Carlson, SIAM J. Numer. Anal. 17, 1980'),('Shore profile','Dean, J. Coastal Research 7, 1991'),('Headland and bay','Munk & Traylor, J. Geology 55, 1947'),('Along the shore','Merwade, Maidment & Goff, J. Hydrology 331, 2006'),('Channel bed','Prasad, Image and Vision Computing 25, 2007'),('Deep axis','Favalli & Pareschi, J. Geophysical Research 109, 2004'),('No invented pit','Jacobson, Weinkauf & Sorkine, Computer Graphics Forum 31, 2012')]
@@ -57,9 +57,10 @@ def numbers(d,i,p):
 def one(i,p,title,line,quote,lit,cov):
     im=Image.open(f'sb/{"bay" if i=="cr" else i}.png').convert('RGB'); assert im.size==(W,H),i
     if i=='cr': im=Image.blend(im,Image.new('RGB',(W,H),C['shade']),.8)
+    if i=='f5': sky=im.crop((0,0,W,1)).resize((W,110)); low=im.crop((0,0,W,H-110)); im.paste(low,(0,110)); im.paste(sky,(0,0))  # room for the title above the mast
     d=ImageDraw.Draw(im); mk=numbers(d,i,p) if p and i not in OWN else {}
     if not title: im.save(f'out/{i}.png'); return
-    if p is not None and i!='cr': shade(im,40,230,.72); d=ImageDraw.Draw(im)
+    if p is not None and i!='cr': shade(im,*((20,130) if i=='f6' else (40,230)),.72); d=ImageDraw.Draw(im)
     if quote: im=im.transpose(Image.FLIP_TOP_BOTTOM); shade(im,30,170,.75); im=im.transpose(Image.FLIP_TOP_BOTTOM); d=ImageDraw.Draw(im)
     d.text((70,40),title,font=f(54),fill=C['text']); line and d.text((72,112),line,font=f(33,'Regular'),fill=C['text2'])
     if quote: d.text((72,H-72),quote,font=f(31,'Italic'),fill=C['text'],stroke_width=0 if p is not None else 2,stroke_fill=C['ink'])

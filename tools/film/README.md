@@ -11,7 +11,7 @@ colour or font. Run them in one working directory (used: `data/film259_style/`, 
    `ais_tracks.py` from `ais/`; `AIS_RAW` names the folder for raw rows. Source: MarineCadastre AIS, NOAA Office for
    Coastal Management.
 5. `cooper_track.py` for the cargo ship at the Cooper River bend.
-6. `storyboard.sh`: `shot.py` (Blender 5.0.1, the official build: the distribution package has no GPU support), `section.py` for the sections and
+6. `storyboard.sh` (`clear.sh` and `notes.py` for the headland, the shore pair and the water drop, `methods.sh` for the methods sheet): `shot.py` (Blender 5.0.1, the official build: the distribution package has no GPU support), `section.py` for the sections and
    the tide, `elastic_export.cpp`, `elastic_mesh.py` and `elastic.py` for the four-point sheet, `card.py` for charted numbers, titles and the sheet.
 7. `<name>.p1|p2|l6.surface.glb`, `lituyap8`: the same export by a scratch build with `rule_switch.patch` and
    `FILM_RULE_OFF=p1|p2|p8|l6`. Make them again whenever the engine changes, `<name>.surface.glb` with them. `lmoeenaive`, `lituyanaive`: `leadline export --surface naive`.

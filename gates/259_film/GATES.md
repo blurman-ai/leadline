@@ -9,7 +9,7 @@ stands here with its date.
 | 1 | Screenplay | [Navigation](NAVIGATION_SCREENPLAY.md), [Engineering](ENGINEERING_SCREENPLAY.md) | Revised 2026-12-30. Waits for gate 0, then for the author. |
 | 2 | Style frame | `favorite-*-titled.png`, `rudyerd-*-titled.png` (ignored by git), frame 2 of the storyboard | **Yes, 2026-12-31** ("Берем"): closed and open on one camera, a real ship's AIS track across both. |
 | 3 | Style module | [style.py](../../tools/film/style.py) | Made from the approved frames, 2026-12-31. No colour or font literal outside it. |
-| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn the same day: it was shown with four known weaknesses. The third, 21 frames, was commented frame by frame the same day; the fourth is being made. |
+| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn the same day: it was shown with four known weaknesses. The third, 21 frames, was commented frame by frame the same day. **The fourth, 22 frames, waits for the author.** |
 | 5 | Animatic | — | Not started. |
 | 6 | Motion and final render | — | Not started. |
 
@@ -37,18 +37,18 @@ stands here with its date.
 
 ## The author's comments on the third storyboard (2026-12-31)
 
-| Frame | Comment, in short | What the fourth must show |
-|---|---|---|
-| All | Too many depth numbers | Every dot stays, a third of the numbers |
-| 6, elastic sheet | The bend is not visible | Another camera angle |
-| 7, no false trough | The break is too sharp | The cause in the surface found and removed |
-| 10, 11, 12 | Beautiful, but what is it about? | The point read without the caption |
-| 17, water drop | Not clear | Before and after in one frame |
-| 19, tide | Not clear that the chart shuts the way | Chart says no, the water says yes, at a glance |
-| 20, close | No frame shows shut by the chart and open by the rebuilt seabed | GO in the must-have list |
-| — | No port entered or left | PORT in the must-have list; the track of frame 1 is a real departure from a berth |
-| — | The squares with methods and sources are gone | METHODS in the must-have list |
-| — | Say that there is no AI inside | NOAI in the must-have list |
+| Third | Comment, in short | Fourth | Done |
+|---|---|---|---|
+| All | Too many depth numbers | All | Every dot stays, a third of the numbers |
+| 6, elastic sheet | The bend is not visible | 6 | A lower camera; folded and bent sheets side by side |
+| 7, no false trough | The break is too sharp | 7 | The cause was in the engine: two slopes at one charted isobath ([#317](../../backlog/new/317_bed_breaks_at_charted_isobaths.md)) |
+| 10, 11, 12 | Beautiful, but what is it about? | 10, 11 | Headland and bay on one scale in one frame; one place with and without the rule |
+| 17, water drop | Not clear | 16 | The old shore, the new shore and the 120 ft between them in one frame |
+| 19, tide | Not clear that the chart shuts the way | 20 | One ship, one tide: aground by the chart, afloat by the seabed |
+| 20, close | No frame shows shut by the chart and open by the rebuilt seabed | 21 | The whole way out, cut twice above, open below |
+| — | No port entered or left | 1, 19, 20, 21 | A real departure from a berth, one ship through the film |
+| — | The squares with methods and sources are gone | 17 | Fifteen methods with their sources |
+| — | Say that there is no AI inside | 17 | The title of the sheet |
 
 ## What exists from before the gates
 
@@ -60,9 +60,7 @@ several palettes written into each script, so none of them is a style frame.
 
 - Done 2026-12-31: the detailed cell US5AK1KU (1:12,000) carries the same area of 18 to 300 ft; 48 % of the ship's track inside
   that cell lies in it, so the larger scale does not open the strait.
-- The terminal shot (`data/film259_cinematic/port`, run `nexans`, own `track.json`) and the tide shot
-  (run `cooper_18ft`) use different runs. One run must feed both. Check that the end of the `cooper_18ft` passage,
-  (2613, 6368), is the terminal the label names; otherwise rerun to the terminal or change the label.
+- Done 2026-12-31: one run feeds every port and tide shot, the AIS departure of 2024-07-16.
 - "Ships go here every day" is not checked for this place (#259, the tide scene). The screenplay does not say it.
 - Chapter 1 needs computed contours every metre at the bend and the no-go drawn from the surface. Check that the
   surface there is clean enough to show; if not, say so before the style frame.
