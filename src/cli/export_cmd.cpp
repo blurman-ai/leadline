@@ -215,6 +215,8 @@ bool parseFormat(const char *text, ExportFormat &format)
     format = ExportFormat::Glb;
   else if (std::strcmp(text, "s101") == 0)
     format = ExportFormat::S101;
+  else if (std::strcmp(text, "s57") == 0)
+    format = ExportFormat::S57;
   else
     return false;
   return true;
@@ -223,7 +225,7 @@ bool parseFormat(const char *text, ExportFormat &format)
 void printUsage()
 {
   std::fprintf(stderr, "export: usage: export <chart> <out_prefix> [interval] [maxDepth] "
-                       "[--format all|geojson|fgb|glb|s101] [--surface <name>]\n");
+                       "[--format all|geojson|fgb|glb|s101|s57] [--surface <name>]\n");
 }
 
 bool parseNamedOption(int argc, char **argv, int &i, ExportOptions &options)
@@ -286,17 +288,18 @@ bool parseExportArgs(int argc, char **argv, ExportOptions &options)
 
 int runExport(const SparseChart &chart, const std::string &outPrefix, const ExportOptions &options)
 {
-  if (options.format == ExportFormat::S101 && !chart.georef.present)
+  const bool enc = options.format == ExportFormat::S101 || options.format == ExportFormat::S57;
+  if (enc && !chart.georef.present)
   {
-    std::fprintf(stderr, "S-101 export: chart has no GEOREF; convert the source ENC with enc_to_chart.py\n");
+    std::fprintf(stderr, "ENC export: chart has no GEOREF; convert the source ENC with enc_to_chart.py\n");
     return 3;
   }
   SurfaceParams params;
   params.densify.interval = options.interval;
   params.densify.maxDepth = options.maxDepth;
   SurfaceBuild built = buildSurface(chart, options.method, params);
-  if (options.format == ExportFormat::S101)
-    return exportS101(chart, built.isobaths, outPrefix);
+  if (enc)
+    return exportEnc(chart, built.isobaths, outPrefix, options.format);
   const std::size_t unknown = reportUnknownQuaySides(built.tin);
   const ConfidenceField confidence(chart);
   const OutputProvenance provenance = params::makeOutputProvenance(options.method, params);
