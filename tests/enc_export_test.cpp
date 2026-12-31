@@ -10,6 +10,7 @@
 #include "chart_reader.h"
 #include "cli/export_cmd.h"
 #include "export/s101_writer.h"
+#include "export/s57_writer.h"
 #include "test_harness.h"
 #include "test_scratch.h"
 
@@ -163,4 +164,80 @@ LL_TEST(s101_rejects_crossings_introduced_by_coordinate_rounding)
   {
     CHECK(std::string_view(e.what()).find("cross") != std::string_view::npos);
   }
+}
+
+LL_TEST(s57_round_trips_connected_geometry_and_spatial_quality)
+{
+  EncContour input{7.125, {}, {}};
+  for (int x = 0; x <= 53; ++x)
+    input.vertices.push_back({-799200000 + x, 329300000 + x * x});
+  input.confidence.resize(input.vertices.size() - 1, {0.66, 0.25, EvidenceClass::Bounded});
+  const std::string bytes = s57::encode({input}, "0T5TEST1.000");
+  CHECK(bytes == s57::encode({input}, "0T5TEST1.000"));
+
+  std::map<std::uint32_t, Point> nodes;
+  std::map<std::uint32_t, std::vector<Point>> edges;
+  std::vector<Point> unfolded;
+  std::size_t sequences = 0;
+  std::size_t meta = 0;
+  const std::string_view view(bytes);
+  for (std::size_t pos = natural(view.substr(0, 5)); pos < view.size();)
+  {
+    const auto size = natural(view.substr(pos, 5));
+    REQUIRE(size >= 24 && size <= view.size() - pos);
+    const auto fields = directory(view.substr(pos, size));
+    CHECK(binary(fields.at("0001"), 0, 2) == ++sequences);
+    if (fields.count("VRID"))
+    {
+      const auto id = fields.at("VRID");
+      if (binary(id, 0, 1) == 120)
+        nodes.emplace(binary(id, 1), coordinate(fields.at("SG2D"), 0));
+      else if (fields.count("ATTV"))
+      {
+        CHECK(binary(fields.at("ATTV"), 0, 2) == 402);
+        CHECK(fields.at("ATTV").substr(2) == "4\x1f");
+        const auto pointers = fields.at("VRPT");
+        std::vector<Point> vertices{nodes.at(binary(pointers, 1))};
+        if (fields.count("SG2D"))
+        {
+          const auto coords = fields.at("SG2D");
+          for (std::size_t i = 0; i < coords.size(); i += 8)
+            vertices.push_back(coordinate(coords, i));
+        }
+        vertices.push_back(nodes.at(binary(pointers, 10)));
+        edges.emplace(binary(id, 1), std::move(vertices));
+      }
+    }
+    if (fields.count("FRID"))
+    {
+      if (binary(fields.at("FRID"), 7, 2) == 43)
+      {
+        const auto attributes = fields.at("ATTF");
+        CHECK(binary(attributes, 0, 2) == 174);
+        CHECK(std::stod(std::string(attributes.substr(2))) == input.depth);
+        CHECK(attributes.find("66/25b") != std::string_view::npos);
+        const auto &vertices = edges.at(binary(fields.at("FSPT"), 1));
+        if (unfolded.empty())
+          unfolded.push_back(vertices.front());
+        CHECK(unfolded.back() == vertices.front());
+        unfolded.insert(unfolded.end(), vertices.begin() + 1, vertices.end());
+      }
+      else
+        ++meta;
+    }
+    pos += size;
+  }
+  CHECK(edges.size() >= 2);
+  CHECK(meta == 3);
+  CHECK(unfolded == input.vertices);
+}
+
+LL_TEST(s57_cli_refuses_a_chart_without_georef)
+{
+  cli::ExportOptions options;
+  options.format = cli::ExportFormat::S57;
+  const SparseChart chart = readChart(kFixture);
+  const std::string root = lltest::scratchDir("s57");
+  CHECK(cli::runExport(chart, root + "/slope", options) != 0);
+  CHECK(!std::ifstream(root + "/0T5SLOPE.000").good());
 }

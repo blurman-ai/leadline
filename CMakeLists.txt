@@ -97,6 +97,7 @@ add_library(leadline_product
   src/export/geojson_writer.cpp
   src/export/iso8211.cpp
   src/export/s101_writer.cpp
+  src/export/s57_writer.cpp
   src/export/enc_contours.cpp
   src/interpolate/sample.cpp
   src/geomorph/slope.cpp
