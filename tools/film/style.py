@@ -26,8 +26,8 @@ PLACE = {
                   cam=dict(OBLIQUE=(3750, 4950, 3.9, -20, 52))),
 }
 # dot: radius of a sounding on the wide plan, px
-# the way out of the port: one camera for the opening and both halves of the close; the river runs from left (berth) to right (sea)
-PLACE['cooperport']=dict(PLACE['cooper'],title='Cooper River, South Carolina',cell='US5SC1MO, US5SC1LO',ft=[30,36,42],k=.26,track=('C0001',.052),dot=3.4,cam=dict(PLAN=(2017,5776,12.375,113,89.9),BEND=(2290,5296,2.5,113,89.9)))
+# the way out of the port: PLAN for the opening, PAIR for both halves of the close (the whole way fits in half the height); the river runs from left (berth) to right (sea)
+PLACE['cooperport']=dict(PLACE['cooper'],title='Cooper River, South Carolina',cell='US5SC1MO, US5SC1LO',ft=[30,36,42],k=.26,track=('C0001',.052),dot=3.4,cam=dict(PLAN=(2017,5776,12.375,113,89.9),PAIR=(2161,6116,13.4,113,89.9),BEND=(2290,5296,2.5,113,89.9)))
 for n_ in ('lituyap8', 'lituyaall'): PLACE[n_] = PLACE['lituya']
 PLACE['lmoeenaive'] = PLACE['lmoee']
 PLACE['coopernaive'] = PLACE['cooper']

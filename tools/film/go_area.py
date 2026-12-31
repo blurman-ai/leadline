@@ -44,7 +44,8 @@ SEA=pt(P[-1]); d=np.arange(0,track.length,5.); on=np.array([gc.covers(track.inte
 okc,b0,s0=ends(gc,0); okb,b1,_=ends(gb,0); okl,b2,s2=ends(gl,0)
 e_=parts(gc); run=[(v,min((i for i,p in enumerate(e_) if p.area>5000 and p.distance(track.interpolate(v))<1),default=None)) for v in d]; run=[r_ for r_ in run if r_[1] is not None]  # which piece of the chart's go area the ship is in
 cuts=[(u,v) for (u,i),(v,j) in zip(run,run[1:]) if i!=j]; pieces=shapely.union_all([e_[i] for i in {i for _,i in run}])
-water=max(parts(shapely.union_all([p for z_,p in A if z_>=0],grid_size=.001)),key=lambda p:p.intersection(track).length)  # the river the berth stands on
+water=max(parts(shapely.union_all([p for z_,p in A if z_>=0],grid_size=.001)),key=lambda p:p.intersection(track).length); everywhere=[p for z_,p in A if z_>=0]
+water=shapely.union_all([water]+[p for p in parts(shapely.union_all(everywhere,grid_size=.001)) if p.distance(water)<30],grid_size=.001)  # the river the berth stands on, with the pools behind its drying banks
 rest=water.difference(gc); seg=lambda u,v:shapely.LineString([track.interpolate(k) for k in np.arange(u,v+1,5.)])
 gap=shapely.union_all([max(parts(rest.intersection(seg(u,v).buffer(330,cap_style='flat'))),key=lambda p:p.intersection(seg(u,v)).length) for u,v in cuts])
 c=q.mean(1)[:,:2]; shapely.prepare(b1); shapely.prepare(b2); shapely.prepare(s2); C_=shapely.points(c)

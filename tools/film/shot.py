@@ -125,8 +125,14 @@ if 'track' in opt:
     z=np.array(r3); print('ROUTE points off the seabed:',miss,'of',len(z)); g_=np.isfinite(z); z=np.interp(np.arange(len(z)),np.flatnonzero(g_),z[g_])
     print('ROUTE shallowest bed under the line m',round(z.max()/U/SEA,1)); z=np.full(len(z),z.max())  # one level, the shallowest bed under the line: a straight leg stays straight on screen
     if state=='before': z[:]=0.  # on top of the red layer
-    if name=='cooperport': o=tubes('casing',[np.c_[R,z/U/SEA]],0,TR*1.55,emis('casing',COL['ink'],.1),(.03 if state=='after' else .03+TR*K)-TR*K); o.visible_shadow=False  # a dark edge: the river is narrow and full of gold
-    o=tubes('route',[np.c_[R,z/U/SEA]],0,TR,emis('track',COL['track'],.7),.03 if state=='after' else .03+TR*K); o.visible_shadow=False
+    run=[np.c_[R,z/U/SEA]]
+    if layer=='gochart':  # inside a break of the go area the track is a thin dashed line, so that the break is seen
+        L_=run[0]; d=np.r_[0,np.cumsum(np.hypot(*np.diff(R,axis=0).T))]; on_=lambda u,v:np.stack([np.interp(np.linspace(u,v,max(2,int((v-u)/10))),d,L_[:,i]) for i in range(3)],1); c_=0.; run=[]; thin=[]
+        for b_ in json.load(open(name+'.go.json'))['chart']['breaks']:
+            u,v=[d[np.hypot(*(R-q_).T).argmin()] for q_ in b_['at']]; run.append(on_(c_,u-8)); thin+=[on_(w,w+20) for w in np.arange(u+12,v-15,36.)]; c_=v+8
+        run.append(on_(c_,d[-1])); o=tubes('dashes',thin,0,TR*.5,emis('dashes',COL['track'],.7),.03+TR*K); o.visible_shadow=False
+    if name=='cooperport': o=tubes('casing',run,0,TR*1.55,emis('casing',COL['ink'],.1),(.03 if state=='after' else .03+TR*K)-TR*K); o.visible_shadow=False  # a dark edge: the river is narrow and full of gold
+    o=tubes('route',run,0,TR,emis('track',COL['track'],.7),.03 if state=='after' else .03+TR*K); o.visible_shadow=False
 if 'water' in opt:
     lv=float(opt['water']); w_=dep>lv; fw=F[ins_]; fw=fw[w_[fw].any(1)]; v=V.copy(); v[:,2]=-lv; g3=glass('water',COL['water'],.62,.05); g3.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.08; obj('water',pos(v),fw,g3,False)
     s=D['ft%d'%round(lv/FT)] if 'ft%d'%round(lv/FT) in D else D['iso%g'%lv]; s=s[inside(s)]; tubes('waterline',chain(s[...,:2]),-lv,.022,emis('waterline',COL['iso'],1.2),.006*K)

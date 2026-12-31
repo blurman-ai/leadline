@@ -1,5 +1,5 @@
 # The port frames: signs over the plan of the way out, the two halves of the close, the ship across the river, the hops from sounding to sounding.
-# port.py f0|f5|f5b|f6   reads sb/chart.png, sb/bed.png, sb/hops.png (shot.py, camera PLAN or BEND) with their json, and NAME.go.json (go_area.py)
+# port.py f0|f5|f5b|f6   reads sb/chart.png (camera PLAN), sb/pairchart.png, sb/pairbed.png (PAIR), sb/hops.png (BEND) of shot.py with their json, and NAME.go.json (go_area.py)
 import csv,json,math,sys,numpy as np
 from PIL import Image,ImageDraw
 from style import C,FT,PLACE
@@ -12,22 +12,22 @@ def berth(d,x,y):  # a bollard in a disc
     d.ellipse((x-24,y-24,x+24,y+24),fill=C['text'],outline=C['ink'],width=4); d.rectangle((x-5,y-8,x+5,y+11),fill=C['ink']); d.rounded_rectangle((x-11,y-13,x+11,y-5),4,fill=C['ink']); d.rectangle((x-13,y+9,x+13,y+13),fill=C['ink'])
 def shut(d,x,y,r=33):  # no entry
     d.ellipse((x-r-5,y-r-5,x+r+5,y+r+5),fill=C['text']); d.ellipse((x-r,y-r,x+r,y+r),fill=C['gap']); d.rounded_rectangle((x-r*.62,y-r*.19,x+r*.62,y+r*.19),3,fill=C['text'])
-def marks():  # beside each break of the chart's go area; the size follows its length
+def marks(cam='PLAN'):  # beside each break of the chart's go area; the size follows its length
     o=[]
     for b in J['chart']['breaks']:
-        p,q=(np.array(at(v)) for v in b['at']); m=(p+q)/2; n=np.array([q[1]-p[1],p[0]-q[0]]); n/=np.hypot(*n); r=40 if b['along_track_m']>300 else 24; c=m+n*(r+(70 if r>30 else 48)); o.append((c,r))
+        p,q=(np.array(at(v,cam)) for v in b['at']); m=(p+q)/2; n=np.array([q[1]-p[1],p[0]-q[0]]); n/=np.hypot(*n); r=40 if b['along_track_m']>300 else 24; c=m+n*(r+(70 if r>30 else 48)); o.append((c,r))
     return o
-def closed(d):
-    for c,r in marks(): shut(d,*c,r)
-def signs(d,dy=0,words=True):
-    x,y=at(BERTH); y+=dy; berth(d,x-6,y-30); words and pill(d,x+28,y-55,'Berth',C['text'],C['ink'])
-    y=[at(p)[1] for p in T if at(p)[0]<1900][-1]+dy; w=d.textlength('Sea',font=f(30))+42+56; pill(d,1920-w-14,y+98,'Sea',C['text'],C['ink']); a,b=1920-50,y+123; d.line((a-14,b,a+22,b),fill=C['text'],width=8); d.polygon([(a+18,b-15),(a+42,b),(a+18,b+15)],fill=C['text'])
+def closed(d,cam='PLAN'):
+    for c,r in marks(cam): shut(d,*c,r)
+def signs(d,cam='PLAN',words=True):
+    x,y=at(BERTH,cam); berth(d,x-6,y-30); words and pill(d,x+28,y-55,'Berth',C['text'],C['ink'])
+    y=[at(p,cam)[1] for p in T if at(p,cam)[0]<1900][-1]; w=d.textlength('Sea',font=f(30))+42+56; pill(d,1920-w-14,y+98,'Sea',C['text'],C['ink']); a,b=1920-50,y+123; d.line((a-14,b,a+22,b),fill=C['text'],width=8); d.polygon([(a+18,b-15),(a+42,b),(a+18,b+15)],fill=C['text'])
 def still(o,im,js): im.convert('RGB').save(f'sb/{o}.png'); json.dump(js,open(f'sb/{o}.json','w'))
-def dots(d,js,cut=0,to=1080,dy=0,few=9):  # every sounding as a small dot; the json keeps only the few that carry a number, along the way, and one mark for 18 and 30 ft
-    r=PLACE[N]['dot']; way=np.array([at(p) for p in T]); S=[(x,y-cut+dy,z) for x,y,z in js['soundings'] if cut+6<y<to-6]
+def dots(d,js,cut=0,to=1080,dy=0,few=9,cam='PLAN'):  # every sounding as a small dot; the json keeps only the few that carry a number, along the way, and one mark for 18 and 30 ft
+    r=PLACE[N]['dot']; way=np.array([at(p,cam) for p in T]); S=[(x,y-cut+dy,z) for x,y,z in js['soundings'] if cut+6<y<to-6]
     for x,y,z in S: d.ellipse((x-r,y-r,x+r,y+r),fill=C['charted'],outline=C['ink'],width=1)
     t=np.linspace(0,1,9)[:,None]; line=np.concatenate([p+(q-p)*t for p,q in zip(way,way[1:])]); near=lambda x,y:np.hypot(*(line-[x,y+cut-dy]).T).min(); out=[]
-    busy=[at(BERTH)]+[tuple(c) for c,_ in marks()]
+    busy=[at(BERTH,cam)]+[tuple(c) for c,_ in marks(cam)]
     for x,y,z in sorted(S,key=lambda s:s[0]):
         if near(x,y)<16 and 200<x<1700 and y-dy>(240 if dy==0 else 30) and all(np.hypot(x-u,y-v)>210 for u,v,_ in out) and all(np.hypot(x-u,y+cut-dy-v)>90 for u,v in busy) and len(out)<few: out.append((x,y,z))
     L=[]
@@ -38,11 +38,13 @@ def dots(d,js,cut=0,to=1080,dy=0,few=9):  # every sounding as a small dot; the j
 def f0():
     im=Image.open('sb/chart.png').convert('RGB'); js=json.load(open('sb/chart.json')); d=ImageDraw.Draw(im); js['soundings'],js['labels']=dots(d,js); signs(d); closed(d); still('f0',im,js)
 def f6():  # one camera, two strips of it at one scale; the first is taller by the room of the title
-    im=Image.new('RGB',(1920,1080)); js=dict(mark={},soundings=[],labels=[]); base=805
-    for n,h,y0,t,c in(('chart',598,0,'By the chart',C['gap']),('bed',482,598,'Rebuilt seabed + tide',C['go'])):
-        cut=base-h; p=Image.open(f'sb/{n}.png').convert('RGB'); q=json.load(open(f'sb/{n}.json')); d=ImageDraw.Draw(p); s,l=dots(d,dict(soundings=q['soundings'],labels=q['labels']),cut,base,cut,6); signs(d,0,False); n=='chart' and closed(d); pill(d,1410,722,t,c,C['text'],36)
+    im=Image.new('RGB',(1920,1080)); js=dict(mark={},soundings=[],labels=[]); base=816
+    for n,h,y0,t,c in(('pairchart',600,0,'By the chart',C['gap']),('pairbed',480,600,'Rebuilt seabed',C['go'])):
+        cut=base-h; p=Image.open(f'sb/{n}.png').convert('RGB'); q=json.load(open(f'sb/{n}.json')); d=ImageDraw.Draw(p); s,l=dots(d,dict(soundings=q['soundings'],labels=q['labels']),cut,base,cut,6,'PAIR');
+        if n=='pairbed': s=[min((v for v in q['soundings'] if abs(v[2]-z)<.01),key=lambda v:math.hypot(v[0]-x,v[1]-y)) for x,y,z in first]  # the same numbers in both halves
+        first=s; signs(d,'PAIR',False); n=='pairchart' and closed(d,'PAIR'); pill(d,1440,716,t,c,C['text'],36)
         im.paste(p.crop((0,cut,1920,base)),(0,y0)); js['soundings']+=[(x,y-cut+y0,z) for x,y,z in s]; js['labels']+=[(x,y-cut+y0,z) for x,y,z in l]
-    ImageDraw.Draw(im).rectangle((0,594,1920,602),fill=C['text']); still('f6',im,js)
+    d=ImageDraw.Draw(im); d.rectangle((0,596,1920,604),fill=C['text']); t=f"Tide +{J['level_m']/FT:.1f} ft"; w=d.textlength(t,font=f(30))+42; pill(d,40,600-25,t,C['curve'],C['ink']); still('f6',im,js)  # one water for both halves
 def f5b():
     im=Image.open('sb/hops.png').convert('RGB'); js=json.load(open('sb/hops.json')); need=J['ship']['draught_m']+J['margin_m']-J['level_m']; S,_=X.chart(N+'.chart'); (a,b)=J['chart']['breaks'][-1]['at']
     d=np.r_[0,np.cumsum(np.hypot(*np.diff(T,axis=0).T))]; g=np.arange(0,d[-1],5.); L=np.c_[np.interp(g,d,T[:,0]),np.interp(g,d,T[:,1])]; k0,k1=[np.hypot(*(L-p).T).argmin()*5. for p in(np.array(a),np.array(b))]
@@ -60,6 +62,7 @@ def f5b():
     for p,q in zip(P,P[1:]):
         t=np.linspace(0,1,60)[:,None]; p_,q_=np.array(p),np.array(q); v=q_-p_; h=np.array([v[1],-v[0]]); h=h if h[1]<0 or abs(h[1])<abs(h[0])*.2 and h[0]>0 else -h; c=p_+t*v+h*.38*4*t*(1-t)*.6; e=np.hypot(*(c-p_).T); e2=np.hypot(*(c-q_).T); c=c[(e>52)&(e2>56)]; X.dash(dr,c,C['text'],13,38,20); w=c[-1]-c[-5]; w/=np.hypot(*w); n_=np.array([-w[1],w[0]]); tip=c[-1]+w*16; dr.polygon([tuple(tip),tuple(tip-w*42+n_*24),tuple(tip-w*42-n_*24)],fill=C['text'])
     for p in P: dr.ellipse((p[0]-48,p[1]-48,p[0]+48,p[1]+48),fill=C['go'],outline=C['text'],width=9)
+    for x,y,_ in js['soundings']: dr.ellipse((2*x-13,2*y-13,2*x+13,2*y+13),fill=C['charted'],outline=C['ink'],width=4)  # gold in every view
     near=lambda v:min(math.hypot(v[0]-u,(v[1]-w)*1.8) for u,w,_ in js['soundings']); js['labels']=[v for v in js['labels'] if near(v)>55]
     still('f5b',big.resize((1920,1080),Image.LANCZOS),js)
 def bow(dr,x,wl,k,B,dr_):  # the ship from ahead, k pixels per metre both ways; beam and draught are true, the upper works a plain drawing
@@ -69,16 +72,17 @@ def bow(dr,x,wl,k,B,dr_):  # the ship from ahead, k pixels per metre both ways; 
     [dr.rectangle((*q(u-.45,v+.8),*q(u+.45,v)),fill=C['hull']) for v in(10.6,8.4) for u in(-5,-3,-1,1,3,5)]
     top=[(-u,v) for u,v in half[1:]][::-1]; dr.polygon([q(*p) for p in top+half]+[q(B/2+.1,3.4),q(0,5.2),q(-B/2-.1,3.4)],fill=C['hull']); boot=[p for p in half if p[1]<-1.1]; e=boot+[(B/2,-1.1)]; dr.polygon([q(-u,v) for u,v in e[::-1]]+[q(u,v) for u,v in e],fill=C['boot']); dr.line((*q(-B/2,-1.),*q(B/2,-1.)),fill=C['house'],width=9)
     dr.line((*q(0,5.2),*q(0,-dr_+.3)),fill=C['ink'],width=9); [dr.ellipse((*q(u-.5,2.4),*q(u+.5,1.4)),fill=C['ink']) for u in(-4,4)]
+    return [q(-u,v) for u,v in arc[::-1]]+[q(u,v) for u,v in arc]
 def f5():
     W,H=X.W,X.H; h=W//2; k=48.; g=J['ship']; P=np.array([2304.8,5295.9]); S,_=X.chart(N+'.chart'); i=np.hypot(*(S[:,:2]-P).T).argmin(); P,z=S[i,:2],S[i,2]; dd=[np.hypot(*(p-P)) for p in T]; a=np.argsort(dd)[:2]; v=T[a].ptp(0) if hasattr(T,'ptp') else np.ptp(T[a],0); s=T[max(a)]-T[min(a)]; s/=np.hypot(*s); n=np.array([-s[1],s[0]]); off=abs((P-T[min(a)])@n)
     u=np.arange(-20.5,20.6,.5); bed=X.along(X.load(N+'.surface.glb'),P+u[:,None]*n); band=5.4; lv=J['level_m']; print('sounding ft',round(z/FT,1),'m from the track',round(off,1),'bed ft',(bed.min()/FT).round(1),(bed.max()/FT).round(1),'under the keel ft',round((z+lv-g['draught_m'])/FT,1),'chart short by ft',round((g['draught_m']-band)/FT,1),'and at this level',round((g['draught_m']-band-lv)/FT,1))
     d0=1200.; Y=lambda q_:d0+q_*k  # depth below chart datum; the seabed does not move, the water does
     out=Image.new('RGB',(W,H)); XS=lambda c,q_:c+q_*k; line=[(XS(h/2,q_),Y(b)) for q_,b in zip(u,bed)]
     R=X.scene(Y(-lv),line,H).crop((0,0,h,H)); dr=ImageDraw.Draw(R); bow(dr,h/2,Y(-lv),k,g['beam_m'],g['draught_m']); dr.line([(0,Y(-lv)),(h/2-g['beam_m']/2*k,Y(-lv))],fill=C['text'],width=8); dr.line([(h/2+g['beam_m']/2*k,Y(-lv)),(h,Y(-lv))],fill=C['text'],width=8); X.dash(dr,[(0,Y(0)),(h/2-g['beam_m']/2*k,Y(0))],C['text'],6); X.dash(dr,[(h/2+g['beam_m']/2*k,Y(0)),(h,Y(0))],C['text'],6); dr.line(line,fill=C['shore'],width=14)
-    L=X.scene(Y(0),line,H).crop((0,0,h,H)); dr=ImageDraw.Draw(L); red=Image.new('RGB',(h,H),C['red']); hd=ImageDraw.Draw(red); [hd.line([(q_,H),(q_+H,0)],fill=C['gap'],width=62) for q_ in range(-H,h,100)]; m=Image.new('L',(h,H)); ImageDraw.Draw(m).rectangle((0,Y(band),h,H),fill=255); L.paste(red,(0,0),m); dr.line([(0,Y(0)),(h,Y(0))],fill=C['text'],width=8); bow(dr,h/2,Y(0),k,g['beam_m'],g['draught_m']); m2=Image.new('L',(h,H)); ImageDraw.Draw(m2).rectangle((0,Y(band),h,H),fill=95); L.paste(red,(0,0),m2); dr=ImageDraw.Draw(L); dr.line([(0,Y(band)),(h,Y(band))],fill=C['charted'],width=16)
+    L=X.scene(Y(-lv),line,H).crop((0,0,h,H)); dr=ImageDraw.Draw(L); red=Image.new('RGB',(h,H),C['red']); hd=ImageDraw.Draw(red); [hd.line([(q_,H),(q_+H,0)],fill=C['gap'],width=62) for q_ in range(-H,h,100)]; m=Image.new('L',(h,H)); ImageDraw.Draw(m).rectangle((0,Y(band),h,H),fill=255); L.paste(red,(0,0),m); dr.line([(0,Y(-lv)),(h,Y(-lv))],fill=C['text'],width=8); X.dash(dr,[(0,Y(0)),(h,Y(0))],C['text'],6); keel=bow(dr,h/2,Y(-lv),k,g['beam_m'],g['draught_m']); m2=Image.new('L',(h,H)); ImageDraw.Draw(m2).rectangle((0,Y(band),h,H),fill=45); L.paste(red,(0,0),m2); dr=ImageDraw.Draw(L); side=[(keel[0][0],Y(band))]+keel+[(keel[-1][0],Y(band))]; dr.line(side,fill=C['text'],width=12,joint='curve'); dr.line([(0,Y(band)),(h,Y(band))],fill=C['charted'],width=16)
     out.paste(L,(0,0)); out.paste(R,(h,0)); dr=ImageDraw.Draw(out); dr.rectangle((h-8,0,h+8,H),fill=C['text'])
     for c in(h/2,h*1.5): X.datum(dr,c,Y(z),z,'spot',up=False)
     x=70; t=f'{band/FT:.0f} ft'; dr.text((x,Y(band)-84),t,font=f(64),fill=C['label'],stroke_width=6,stroke_fill=C['ink'])
-    X.tag(dr,W-60,Y(-lv)-130,f'Tide +{lv/FT:.1f} ft',C['curve'],C['ink'],left=True)
-    X.tag(dr,70,H-400,'By the chart',C['shade'],z=72); X.tag(dr,h+70,H-400,'Rebuilt seabed + tide',C['go'],z=72); out.resize((1920,1080),Image.LANCZOS).save('sb/f5.png')
+    t=f'Tide +{lv/FT:.1f} ft'; X.tag(dr,h-(dr.textlength(t,font=f(60))+60)/2,Y(-lv)-130,t,C['curve'],C['ink'])  # one water for both halves
+    X.tag(dr,70,H-400,'By the chart',C['shade'],z=72); X.tag(dr,h+70,H-400,'Rebuilt seabed',C['go'],z=72); out.resize((1920,1080),Image.LANCZOS).save('sb/f5.png')
 for q in sys.argv[1:]: globals()[q]()
