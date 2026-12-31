@@ -162,5 +162,37 @@ void edge(Cell &cell, Curve curve, const Nodes &nodes, std::size_t id, bool comp
   cell.add(std::move(fields));
 }
 
+void feature(Cell &cell, std::size_t id, unsigned object, std::string attributes, std::size_t edgeId)
+{
+  const bool area = object != kDepthContour;
+  const auto frid = reference(100, id) + pack({{area ? 3U : 2U, 1}, {2, 1}, {object, 2}, {1, 2}, {1, 1}});
+  const auto spatial = reference(130, edgeId) + pack({{1, 1}, {area ? 1U : 255U, 1}, {2, 1}});
+  cell.add(
+      {{"FRID", frid}, {"FOID", pack({{0, 2}, {id, 4}, {1, 2}})}, {"ATTF", std::move(attributes)}, {"FSPT", spatial}});
+}
+
+std::string depthValue(double depth)
+{
+  std::ostringstream out;
+  out.imbue(std::locale::classic());
+  out << std::setprecision(17) << depth;
+  return out.str();
+}
+
+std::string information(const Stretch &s)
+{
+  std::string text = "Computed. Not for navigation. Mean/min %, a assumed, b bounded, m measured, l land:";
+  const auto count = s.curve.last - s.curve.first;
+  for (std::ptrdiff_t i = 0; i < count; ++i)
+  {
+    const EncConfidence &c = s.confidence[i];
+    text += " " + std::to_string(std::lround(c.mean * 100)) + "/" + std::to_string(std::lround(c.minimum * 100)) +
+            std::string_view("abml").at(static_cast<unsigned>(c.evidence));
+  }
+  if (text.size() > 300)
+    throw std::invalid_argument("S-57 export: confidence text exceeds 300 bytes");
+  return text;
+}
+
 } // namespace
 } // namespace leadline::s57
