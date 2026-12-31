@@ -38,19 +38,19 @@ use the CPU. The times in the right column are per GPU still where a new plate o
 | 01 `f0` | 10.17 | Over 4.25 s, follow the AIS departure from the berth to the start of the first break. The moving marker stops beside the first sign. | `motion_navigation.py`, Cooper PLAN, AIS and chart break coordinates | Port plate. Cooper proxy 22.41 s |
 | 02 `k1` | 10.13 | Over 1.07 s, push toward the marked bend and settle on its plan. The bend stays registered during the change of view. | `shot.py cooperport gochart PLAN` without lettering, `motion_navigation.py`, accepted bend card | Cooper proxy 22.41 s |
 | 03 `lead` | 12.87 | On “layer”, wipe the computed half in from the right over 1.25 s. Hold the original chart, the gold data across the divider and both fixed labels. | `shot.py cooper plan-bed PLAN lines`, `card.py`, `motion_navigation.py` | 27.65 s for the added plan |
-| 04 `f2a` | 11.03 | Over 1.85 s, highlight the recorded cruise ship track across the red band on the fixed camera. | `motion_navigation.py`, Favorite Channel OBLIQUE and AIS reports | Favorite proxy 33.38 s |
+| 04 `f2a` | 11.03 | Over 1.55 s, highlight the recorded cruise ship track across the red band on the fixed camera. | `motion_navigation.py`, Favorite Channel OBLIQUE and AIS reports | Favorite proxy 33.38 s |
 | 05 `f2b` | 11.67 | When the voice names the deep water, dissolve to the rebuilt relief in 1.07 s, on the same camera and track. | `shot.py favorite bed OBLIQUE`, `motion_navigation.py` | 33.38 s |
 | 06 `el` | 14.27 | In 2.57 s, switch from the flat fixture to the first solved sheet, then bend through the independently solved tension states. The corner depths and left sheet stay fixed. | `elastic_export.cpp`, `elastic_mesh.py`, `elastic.py sequence=…` | 22.68 s |
 | 07 `p1` | 10.20 | Trace the white profile for 1.80 s as the bed keeps going down. Hold both profiles and the charted depths. | `section.py rule` and `motion_navigation.py` | CPU |
 | 08 `l6` | 4.97 | In 2.30 s, trace the bottom over the unsupported red pit, between the same gold depths. | `section.py rule` and `motion_navigation.py` | CPU |
 | 09 `p2` | 4.77 | Over 3.60 s, trace the computed profile from the steep shore into its gentler offshore part. | `section.py rule`, Lituya TIN cuts and `motion_navigation.py` | CPU |
-| 10 `head` | 6.73 | Over 3.50 s, trace each equal-length transect in turn, from shore to the measured depth. | `shot.py lituya bed SHORE cut=…` and `motion_navigation.py` | 22.51 s |
+| 10 `head` | 6.73 | Over 3.38 s, trace each equal-length transect in turn, from shore to the measured depth. | `shot.py lituya bed SHORE cut=…` and `motion_navigation.py` | 22.51 s |
 | 11 `p8` | 6.40 | Over 2.20 s, emphasize the unsupported loop as the voice names it. Hold both halves for the comparison. | `shot.py`, `strike_pair.py` and `motion_navigation.py` | Lituya proxy 22.51 s per plate |
-| 12 `bay` | 5.90 | Trace the deep axis for 1.75 s. The callouts for the bank and pit stay in place. | `shot.py lituya bed BAY axis=lituya`, `card.py` and `motion_navigation.py` | Lituya proxy 22.51 s |
+| 12 `bay` | 5.90 | Trace the deep axis for 1.45 s. The callouts for the bank and pit stay in place. | `shot.py lituya bed BAY axis=lituya`, `card.py` and `motion_navigation.py` | Lituya proxy 22.51 s |
 | 13 `wat` | 10.83 | On “lower”, drop the water plane from chart datum to 120 ft below it over 2 s. The new shoreline is the TIN intersection. Hold the measured endpoint and ruler. | `shot.py water-sequence=…`, `notes.py` and `motion_navigation.py` | 21.02–57.88 s at the measured endpoints |
-| 14 `f3a` | 7.57 | Hold the flat-triangle break. Over 1.35 s, emphasize the shallow join between the banks. | `shot.py lmoeenaive bed OBLIQUE` and `motion_navigation.py` | Louisiana proxy 21.94 s |
+| 14 `f3a` | 7.57 | Hold the flat-triangle break. Over 1.12 s, emphasize the shallow join between the banks. | `shot.py lmoeenaive bed OBLIQUE` and `motion_navigation.py` | Louisiana proxy 21.94 s |
 | 15 `f3b` | 4.40 | Dissolve in 1.07 s to the rebuilt channel as the voice names the deep water. The camera stays locked. | `shot.py lmoee bed OBLIQUE` and `motion_navigation.py` | 21.94 s |
-| 16 `cut` | 6.37 | Introduce the actual cross-section trace on the channel plan before cutting to the section. Trace the deeper bed for 2.07 s between the charted crossings. | `shot.py project-only`, `section.py rule`, `motion_navigation.py` | CPU section; 5.53 s one-time projection |
+| 16 `cut` | 6.37 | Introduce the actual cross-section trace on the channel plan before cutting to the section. Trace the deeper bed for 1.65 s between the charted crossings. | `shot.py project-only`, `section.py rule`, `motion_navigation.py` | CPU section; 5.53 s one-time projection |
 | 17 `met` | 8.27 | Reveal the fifteen method tiles in order over 4.35 s. Hold the title, method names and sources. | `methods.py frames`, `methods.sh` and `motion_navigation.py` | CPU |
 | 18 `f1` | 13.73 | Return to the Cooper bend. Over 2.10 s, reveal the computed contours and the smaller red area, with charted marks fixed. | `shot.py cooper nogo OBLIQUE need=7.4824 lines`, `motion_navigation.py` | Cooper proxy 22.41 s per plate |
 | 19 `f4` | 10.50 | On “trust”, dissolve over 1.07 s to the continuous support field. Hold the bend ring and confidence scale. | `shot.py cooper confidence OBLIQUE`, `card.py` and `motion_navigation.py` | 22.41 s |
@@ -111,3 +111,7 @@ The draft samples each calculated path at 50% size and six Cycles samples. The f
 each moving path at 60 levels or solved states, with full-size Blender renders at 24 samples.
 The full-size rest frames come from the cards. `motion_assets.py` and `motion_navigation.py`
 resume by completed image and shot, respectively. See [the build commands](../../tools/film/README.md).
+
+The final GPU runs took 21 min 18 s for the 60 water levels and 7 min 31 s for the
+60 sheet states, plus 13 s for the flat reference and 46 s for the clean port plan.
+These are measured wall times after acquiring the shared lock.

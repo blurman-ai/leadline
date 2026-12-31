@@ -26,10 +26,10 @@ def ease(t):
 
 # Seconds after narration enters. Each cue marks the word or clause that names the action.
 CUES = {
-    "f0": (0.3, 4.25), "lead": (1.70, 1.25), "f2a": (8.67, 1.85), "el": (6.12, 2.57),
-    "p1": (4.34, 1.8), "l6": (1.38, 2.3), "p2": (0.62, 3.6), "head": (2.76, 3.5),
-    "p8": (3.18, 2.2), "bay": (3.85, 1.75), "wat": (0.48, 2.0), "f3a": (6.00, 1.35),
-    "cut": (3.80, 2.07), "met": (0.0, 4.35), "f1": (9.17, 2.1),
+    "f0": (0.3, 4.25), "lead": (1.70, 1.25), "f2a": (8.67, 1.55), "el": (6.12, 2.57),
+    "p1": (4.34, 1.8), "l6": (1.38, 2.3), "p2": (0.62, 3.6), "head": (2.76, 3.38),
+    "p8": (3.18, 2.2), "bay": (3.85, 1.45), "wat": (0.48, 2.0), "f3a": (5.90, 1.12),
+    "cut": (3.80, 1.65), "met": (0.0, 4.35), "f1": (9.17, 2.1),
     "f5b": (2.15, 4.1), "f5": (1.23, 2.0), "f6": (5.22, 3.0),
 }
 LOCKED = {"f2b": 3.50, "f3b": 1.77, "f4": 0.71}
@@ -68,7 +68,14 @@ def picture_mask(image, rectangle, color, *, profile=False):
     values = np.array(image.crop(rectangle), dtype=np.int16)
     wanted = np.array(Image.new("RGB", (1, 1), C[color]).getpixel((0, 0)))
     distance = np.max(np.abs(values - wanted), axis=2)
-    alpha = np.clip((36-distance)*10, 0, 255).astype("uint8")
+    tolerance = 68 if color == "iso" else 36
+    alpha = np.clip((tolerance-distance)*10, 0, 255).astype("uint8")
+    if color in ("without", "axis"):
+        # AgX lightens the painted red and orange curves. Isolate their hue,
+        # including antialiasing, while keeping the yellower chart marks out.
+        r, g, b = values.transpose((2, 0, 1))
+        warm = (r > 205) & (r-g > 32) & (r-b > 35) & (g-b < 70)
+        alpha = np.where(warm, 255, 0).astype("uint8")
     if profile:
         # Keep only the white stroke at the water/seabed edge, excluding white lettering.
         water = (values[:, :, 2]-values[:, :, 0] > 24) | (values[:, :, 1]-values[:, :, 0] > 24)
@@ -137,6 +144,15 @@ def trace(image, path, t):
 def section_marks(path):
     data = json.loads(path.read_text())
     return [points for color, points in data["strokes"] if color in ("steep", "gentle")]
+
+
+def chart_dots(image, metadata, radius=6):
+    draw = ImageDraw.Draw(image)
+    data = json.loads(metadata.read_text())
+    for x, y, _ in data["soundings"]:
+        draw.ellipse((x-radius, y-radius, x+radius, y+radius),
+                     fill=C["charted"], outline=C["ink"], width=1 if radius < 4 else 2)
+    return image
 
 
 def method_tiles(still, second):
@@ -241,6 +257,14 @@ class Film:
             layers[shot] = layer
         return layers
 
+    @cached_property
+    def bridge_maps(self):
+        metadata_source = {"k1": "k1", "lead": "k1", "f2a": "f2a", "f1-return": "f1"}
+        return {
+            key: chart_dots(self.backgrounds[key].copy(), self.cards/"sb"/f"{shot}.json")
+            for key, shot in metadata_source.items()
+        }
+
     def intro(self, shot, previous, t):
         if previous is None:
             return self.still[shot]
@@ -256,22 +280,22 @@ class Film:
                 Image.Resampling.BICUBIC,
             )
             shade(crop, 40, 230, .72)
-            target = self.backgrounds[shot].copy()
+            target = self.bridge_maps[shot].copy()
             shade(target, 40, 230, .72)
             return blend(crop, target, max(0, (t-.54)/.46))
         if shot == "f1":
-            return blend(self.plates[previous], self.backgrounds["f1-return"], t)
+            return blend(self.plates[previous], self.bridge_maps["f1-return"], t)
         if shot == "met":
             incoming = Image.new("RGB", SIZE, C["table"])
             return blend(self.plates[previous], incoming, t)
         if shot == "f2a":
-            picture = blend(self.backgrounds[previous], self.backgrounds[shot], t)
+            picture = blend(self.bridge_maps[previous], self.bridge_maps[shot], t)
             shade(picture, 40, 230, .72)
             return picture
         if shot == "cut":
-            if t == 0:
+            if t <= .50:
                 return self.still[previous]
-            return blend(self.still[previous], self.section_trace, min(1, t*3))
+            return blend(self.still[previous], self.section_trace, (t-.50)/.40)
         return self.still[shot]
 
     def physical(self, shot, t):
@@ -329,7 +353,9 @@ class Film:
 
     @cached_property
     def push_plate(self):
-        return load(self.assets/self.phase/"push/plate.png").resize(SIZE, Image.Resampling.LANCZOS)
+        path = self.assets/self.phase/"push/plate.png"
+        image = load(path).resize(SIZE, Image.Resampling.LANCZOS)
+        return chart_dots(image, path.with_suffix(".json"), PLACE["cooperport"]["dot"])
 
     @cached_property
     def section_trace(self):

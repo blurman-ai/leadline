@@ -37,11 +37,11 @@ def inputs(output, source):
     return json.loads(local["cooperport.go.json"].read_text())
 
 
-def solve_sheet(root, work, frames, states, chart):
+def solve_sheet(script, engine_source, engine_build, work, frames, states, chart):
     program = work / "elastic_export"
     if not program.exists():
-        run(["nice", "-n", "12", "g++", "-std=c++20", "-O2", f"-I{root/'src'}",
-             str(root/"tools/film/elastic_export.cpp"), str(root/"build/film259/libleadline_product.a"),
+        run(["nice", "-n", "12", "g++", "-std=c++20", "-O2", f"-I{engine_source/'src'}",
+             str(script/"elastic_export.cpp"), str(engine_build/"libleadline_product.a"),
              "-lpthread", "-o", str(program)], work, work/"build.log")
     result = []
     for index, image in frames:
@@ -50,7 +50,7 @@ def solve_sheet(root, work, frames, states, chart):
         if not mesh.exists() and not Path(image).exists():
             scale = 0.005 * (2.0 / 0.005) ** ease(index / (SCENE_STEPS["el"]-1))
             run([str(program), str(chart), "24", str(sample), str(scale)], work, work/"sheet.log")
-            run([sys.executable, str(root/"tools/film/elastic_mesh.py"), str(chart),
+            run([sys.executable, str(script/"elastic_mesh.py"), str(chart),
                  str(sample), str(mesh)], work, work/"sheet.log")
         result.append((str(mesh), image))
     return result
@@ -61,8 +61,14 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("phase", choices=("draft", "final"))
     parser.add_argument("scene", choices=("push", "el", "wat", "f5"))
+    parser.add_argument("--engine-source", type=Path, help="Source tree of the engine used for v317")
+    parser.add_argument("--engine-build", type=Path, help="Build of the same engine, for the elastic fixture")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
+    if (args.engine_source is None) != (args.engine_build is None):
+        parser.error("--engine-source and --engine-build must be used together")
+    engine_source = args.engine_source.resolve() if args.engine_source else root
+    engine_build = args.engine_build.resolve() if args.engine_build else root/"build/film259"
     source = root/"data/film259_style"
     work = args.output.resolve()
     port = inputs(work, source)
@@ -89,6 +95,7 @@ def main():
             temp = target.with_suffix(".part.png")
             run([*gpu, "-P", str(film/"shot.py"), "--", "cooperport", "gochart", "PLAN",
                  str(temp), str(size), str(samples), "track"], work, log)
+            temp.with_suffix(".json").replace(target.with_suffix(".json"))
             temp.replace(target)
         return
     count = SCENE_STEPS[args.scene]
@@ -101,7 +108,8 @@ def main():
     list_file = directory/"manifest.json"
     probe = directory/"probe.png"
     if args.scene == "el":
-        poses = solve_sheet(root, work, frames, directory, root/"data/film259_elastic/four_points/saddle_inverse.chart")
+        chart = root/"data/film259_elastic/four_points/saddle_inverse.chart"
+        poses = solve_sheet(film, engine_source, engine_build, work, frames, directory, chart)
         rest = source/"animatic/bench/new-sheet.npz"
         folded = directory/"folded.png"
         if not folded.exists():

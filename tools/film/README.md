@@ -55,10 +55,17 @@ name with the metal pronunciation of “lead” while the screenplay keeps its s
 
 ### Motion edit
 
+The navigation film uses the `v317/` run made at
+`333c5480662d8c656c095a2b2ce01824f87d147a`. Its engine tree is the same as
+the #317 fix at `4cd6c7ee41f4f2c8f9cbcab86248fc1074f9be85`. Keep the film on
+this revision. If a surface or the fixture library needs rebuilding, archive that
+revision into the render scratch directory and build there. Pass its source and
+build directories to `motion_assets.py --engine-source … --engine-build …`.
+
 Use the completed animatic work directory with its `titled` cards and plates, `bridges`,
 `timeline.json` and `narration.wav`. The three calculated shots share the accepted run
 inputs in `data/film259_style/`. The sheet exporter links the film run's
-`build/film259/libleadline_product.a`. Start with a fresh output directory under
+`build/film259/libleadline_product.a`, built for the same run. Start with a fresh output directory under
 `/tmp/claude-1000/`.
 
 ```sh
