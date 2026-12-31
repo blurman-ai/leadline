@@ -1,5 +1,5 @@
-# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..] [cut=name:x:y:x:y,..] [transects=x:y:x:y:x:y]
-# cut: a line from the charted shore to a charted sounding, with the water that stands over it. The overlay is drawn by notes.py.
+# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..] [cut=name:x:y:x:y,..] [post=x:y] [transects=x:y:x:y:x:y]
+# cut: a line from the charted shore to a charted sounding, with the water that stands over it. post: how far the water of `water` fell. The overlay is drawn by notes.py.
 # The charted isobaths and soundings are in every shot; `lines` adds the computed isobaths.
 import bpy,sys,math,numpy as np
 from mathutils import Vector
@@ -219,8 +219,24 @@ if 'transects' in opt:
             raise ValueError(f'{title} transect leaves the seabed')
         measurements[title] = float(np.ptp(depth)/FT)
         strokes.append([color, np.c_[points, -depth]])
-        notes.append([f'{title}  {np.ptp(depth)/FT:.0f} ft', color, *points[-1], -depth[-1],
+        notes.append([f'{title.split()[0]}  {np.ptp(depth)/FT:.0f} ft range', color, *points[-1], -depth[-1],
                       'right' if title == 'Along shore' else 'below'])
+if 'post' in opt:
+    x, y = map(float, opt['post'].split(':'))
+    waterline = segments.reshape(-1, 3)
+    x, y, _ = waterline[np.linalg.norm(waterline[:, :2]-[x, y], axis=1).argmin()]
+    measurements['drop_ft'] = water_depth/FT
+    strokes.append(['iso', np.array([[x, y, 0.], [x, y, -water_depth]])])
+    shore = D['C'][D['C'][:, 4] == 0]
+    a, b = shore[:, :2], shore[:, 2:4]
+    edge = b-a
+    usable = np.any(edge != 0., axis=1)
+    a, edge = a[usable], edge[usable]
+    t = np.clip(np.einsum('ij,ij->i', [x, y]-a, edge) / np.einsum('ij,ij->i', edge, edge), 0, 1)
+    feet = a+t[:, None]*edge
+    nearest = feet[np.linalg.norm(feet-[x, y], axis=1).argmin()]
+    strokes.append(['shore', np.array([[*nearest, 0.], [x, y, 0.]])])
+    notes.append([f'−{water_depth/FT:.0f} ft', 'iso', x, y, -water_depth/2, 'side'])
 # block sides and table
 m,t,b=mat('table'); b.inputs['Base Color'].default_value=lin(COL['table']); b.inputs['Roughness'].default_value=.7
 zmin=min(pos(V)[:,2].min(),-1*min(1,K*3))-.3*K; 
