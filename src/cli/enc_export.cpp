@@ -17,13 +17,14 @@ std::string cellName(std::string stem, bool s57)
   for (char &c : stem)
     if (c >= 'a' && c <= 'z')
       c = static_cast<char>(c - 'a' + 'A');
-  const std::string code = s57 ? "0T5" : "1010TST";
+  const std::string code = s57 ? leadline::s57::kOverlayPrefix : "1010TST";
   const std::size_t maxStem = s57 ? 5 : 10;
   if (stem.compare(0, code.size(), code) == 0 && (stem.size() > maxStem || !s57))
     stem.erase(0, code.size());
-  if (stem.empty() || stem.size() > maxStem ||
-      stem.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != std::string::npos)
-    throw std::invalid_argument(s57 ? "S-57 export: use 1-5 letters, digits or underscores in the output stem"
+  const char *alphabet = s57 ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_";
+  const bool validLength = s57 ? stem.size() == maxStem : !stem.empty() && stem.size() <= maxStem;
+  if (!validLength || stem.find_first_not_of(alphabet) != std::string::npos)
+    throw std::invalid_argument(s57 ? "S-57 export: use exactly five letters or digits in the output stem"
                                     : "S-101 export: use 1-10 letters, digits or underscores in the output stem");
   return code + stem + ".000";
 }
