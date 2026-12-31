@@ -425,6 +425,18 @@ bool SegmentIndex::boxMeetsSegment(const Node &n, Point a, Point b)
          !std::all_of(side.begin(), side.end(), [](int v) { return v < 0; });
 }
 
+bool SegmentIndex::crossesInteger(Point a, Point b) const
+{
+  return anyAlong(a, b,
+                  [&](std::size_t i)
+                  {
+                    const Seg &s = segs_[i];
+                    const Point c{static_cast<std::int64_t>(s.a[0]), static_cast<std::int64_t>(s.a[1])};
+                    const Point d{static_cast<std::int64_t>(s.b[0]), static_cast<std::int64_t>(s.b[1])};
+                    return segProperlyCross(a, b, c, d);
+                  });
+}
+
 bool SegmentIndex::anyAlong(Point a, Point b, const std::function<bool(std::size_t)> &accept) const
 {
   std::vector<int> stack;

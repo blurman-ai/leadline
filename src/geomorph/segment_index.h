@@ -63,6 +63,8 @@ public:
   // count as crossing). Grid units.
   [[nodiscard]] bool crossesAny(const std::array<double, 2> &p, const std::array<double, 2> &q) const;
 
+  [[nodiscard]] bool crossesInteger(Point a, Point b) const; // Proper crossing, after integer build.
+
   // Offer to `accept` every indexed segment (insertion ordinal) that can touch the closed segment a->b,
   // stopping at the first accepted one. Subtrees are skipped by exact integer signs, so no touching
   // segment is ever missed; the caller's exact predicate decides contact (#119). Integer build only.
