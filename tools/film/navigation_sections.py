@@ -90,12 +90,12 @@ class Section:
         image.paste(ground, (0,0), sec.below(profile))
         return image
 
-    def frame(self, red, white, ruler=0, shelf=0, measurement=False):
+    def frame(self, red, white, ruler=0, measurement=False):
         sky, original, corrected, both, marks, red_tag, white_tag = self.layers
         if self.shot == "p1":
             image = sky.copy()
             edge = self.shelf_edge
-            reveal(image, corrected, (edge*shelf+(corrected.width-edge)*white)/corrected.width)
+            reveal(image, corrected, (edge+(corrected.width-edge)*white)/corrected.width)
             _,_,_,_,s,a,b,_,X,_,_,_=self.data
             relevant=np.flatnonzero(np.abs(a-b)>.10)
             start=round(X(s[relevant[0]])/2)

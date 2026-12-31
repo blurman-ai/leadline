@@ -277,6 +277,7 @@ class LayeredFilm(Film):
         return image
 
     def strait(self,name,p):
+        chart = self.chart("f2a","f2a")
         if name=="f2a":
             base=self.plate("strait-chart").copy()
             band=self.plate("strait-band")
@@ -284,27 +285,27 @@ class LayeredFilm(Film):
             if end:
                 base.paste(band.crop((0,HEIGHT-end,WIDTH,HEIGHT)),(0,HEIGHT-end))
             gold=self.strait_dots.copy()
-            reveal(gold,self.chart(name,"f2a"),p["depth"])
+            reveal(gold,chart,p["depth"])
             track = p["ship"]
         else:
             base=self.plate("strait-band").copy()
             track = 1
             end=round(HEIGHT*p["bed"])
             if end:
-                rebuilt=self.rebuilt_strait
-                base.paste(rebuilt.crop((0,HEIGHT-end,WIDTH,HEIGHT)),(0,HEIGHT-end))
-            gold=Image.new("RGBA",SIZE)
-            if end < HEIGHT:
-                paste(gold,self.strait_dots.crop((0,0,WIDTH,HEIGHT-end)))
+                box=(0,HEIGHT-end,WIDTH,HEIGHT)
+                base.paste(self.plate("strait-open").crop(box),box[:2])
+            gold=self.strait_dots.copy()
+            paste(gold,chart)
             draw=ImageDraw.Draw(gold)
-            waterline=HEIGHT*(1-p["bed"])
-            highlighted=[entry for entry in self.strait_soundings[:round(p["soundings"]*8)]
-                         if entry[1]<waterline]
-            for i,(x,y,value) in enumerate(highlighted):
-                draw.ellipse((x-7,y-7,x+7,y+7),fill=C["charted"],outline=C["ink"],width=2)
+            for i,(x,y,value) in enumerate(self.strait_soundings[:round(p["soundings"]*8)]):
+                draw.ellipse((x-8,y-8,x+8,y+8),outline=C["label"],width=2)
                 if i<4 or p["depths"]:
-                    draw.text((x+12,y),f"{value:.0f}",font=sec.f(23),anchor="lm",
-                              fill=C["label"],stroke_fill=C["ink"],stroke_width=2)
+                    text = f"{value:.0f}"
+                    anchor = x+12,y
+                    bounds = draw.textbbox(anchor,text,font=sec.f(23),anchor="lm",stroke_width=2)
+                    if not chart.getchannel("A").crop(bounds).getbbox():
+                        draw.text(anchor,text,font=sec.f(23),anchor="lm",fill=C["label"],
+                                  stroke_fill=C["ink"],stroke_width=2)
         title = "f2a" if name == "f2b" and p["bed"] < 1 else name
         paste(base,gold)
         self.alaska_track.draw(base,track)
@@ -326,12 +327,6 @@ class LayeredFilm(Film):
                 if all(abs(y-v)>67 for _,v,_ in best):
                     best.append((x,y,value))
         return best
-
-    @cached_property
-    def rebuilt_strait(self):
-        image=self.plate("strait-open").copy()
-        paste(image,self.chart("f2b","f2b"))
-        return image
 
     @staticmethod
     def contour(draw, segments, amount, width=3, color="charted"):
@@ -366,7 +361,7 @@ class LayeredFilm(Film):
             previous=self.still["f3b"].copy()
             return blend(previous,self.section_trace,p["section"])
         if name=="p1":
-            image=self.sections[name].frame(p["red"],p["white"],shelf=p["shelf"])
+            image=self.sections[name].frame(p["red"],p["white"])
         elif name=="l6":
             image=self.sections[name].frame(p["red"],p["white"])
         elif name=="p2":
@@ -617,9 +612,10 @@ class LayeredFilm(Film):
         u,bed,_,band=self.profile
         keel=710.+24*(self.port.J["ship"]["draught_m"]-level)
         if p["keel"]:
-            bottom=710.+24*np.interp(0,u,bed)
+            x=1490
+            bottom=710.+24*np.interp((x-1440)/24,u,bed)
             marker=image.copy()
-            dimension(marker,(1490,keel,bottom),1,cap=23)
+            dimension(marker,(x,keel,bottom),1,cap=23)
             edge = round(keel+(bottom-keel)*p["keel"]+4)
             image.paste(marker.crop((0,0,WIDTH,edge)),(0,0))
         return self.finish("f5",image)
