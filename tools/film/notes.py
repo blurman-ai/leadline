@@ -77,7 +77,7 @@ def annotate(path):
                 line([(x-dx, y-dy), (x+dx, y+dy)], color, core)
     for value, color, x, y, side in data['notes']:
         dx, dy, anchor = {'land': (0, -40, 'mm'), 'side': (24, -24, 'lm'),
-                          'right': (23, 0, 'lm'), 'below': (28, 37, 'lm'), 'cut-end': (18, 22, 'lm')}[side]
+                          'left': (-24, -9, 'rm'), 'below': (28, 54, 'lm'), 'cut-end': (18, 22, 'lm')}[side]
         text(x+dx, y+dy, value, color, 36, anchor)
 
     gap = PLACE['lituya']['label']

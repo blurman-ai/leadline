@@ -212,10 +212,10 @@ if 'transects' in opt:
     offset = across_pole-midpoint
     fraction = np.dot(offset, chord)/np.dot(chord, chord)
     normal = offset-fraction*chord
-    if length <= np.linalg.norm(chord) or abs(fraction) >= .5 or not np.any(normal):
+    if length <= np.linalg.norm(chord) or not np.any(normal):
         raise ValueError('Across-shore bend needs room between the charted endpoints')
-    rise = np.sqrt((length**2-np.dot(chord, chord))*(.25-fraction**2))
-    across_bend = midpoint + fraction*chord + normal*rise/np.linalg.norm(normal)
+    rise = np.sqrt(length**2-np.dot(chord, chord))/2
+    across_bend = midpoint + normal*rise/np.linalg.norm(normal)
     measurements['distance_ft'] = length / FT
     paths = [np.r_[np.linspace(start, bend, 81), np.linspace(bend, end, 81)[1:]]
              for bend, end in ((along_bend, along), (across_bend, across))]
@@ -227,7 +227,7 @@ if 'transects' in opt:
         measurements[title] = float(np.ptp(depth)/FT)
         strokes.append([color, np.c_[points, -depth]])
         notes.append([f'{label}: {np.ptp(depth)/FT:.0f} ft', color, *points[-1], -depth[-1],
-                      'right' if title == 'Along shore' else 'below'])
+                      'left' if title == 'Along shore' else 'below'])
 if 'post' in opt:
     x, y = map(float, opt['post'].split(':'))
     waterline = segments.reshape(-1, 3)
