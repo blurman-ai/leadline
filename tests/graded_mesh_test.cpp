@@ -288,3 +288,51 @@ LL_TEST(end_of_a_wall_is_no_end_of_an_isobath)
   in.wallNode[4] = in.wallNode[5] = true;
   CHECK(placesOfLineEnds(in, mesh, q, cells).size() == 2);
 }
+
+// #314: a sounding 8 m off an isobath of another depth, where the cells are some 30 m. The step between the two used
+// to lie in needles from the pair to the next vertices, and stood in the seabed as a wall with a notch.
+LL_TEST(mesh_has_no_needles_between_a_sounding_and_an_isobath_close_to_it)
+{
+  SparseChart chart = lineEndChart(false);
+  const Quantizer q = quantizerFromChart(chart);
+  const Point close = q.toGrid(kMiddleM - 300.0, kMiddleM - 158.0); // 8 m from the 38 m isobath
+  chart.soundings.push_back({close, 34.0});
+  const CdtInput in = cdtInputFromChart(chart);
+  const TinField base = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  const TensionOdtCache mesh = prepareTensionMesh(base, in, chart, classifyChart(base, chart));
+  double longest = 0.0;
+  for (const Triangle &t : mesh.ct.mesh.triangles)
+  {
+    const std::array<Point, 3> p{mesh.input.nodes[static_cast<std::size_t>(t.a)],
+                                 mesh.input.nodes[static_cast<std::size_t>(t.b)],
+                                 mesh.input.nodes[static_cast<std::size_t>(t.c)]};
+    if (std::find(p.begin(), p.end(), close) == p.end())
+    {
+      continue;
+    }
+    for (const Point &v : p)
+    {
+      longest =
+          std::max(longest, std::hypot(q.toWorldX(v.x) - q.toWorldX(close.x), q.toWorldY(v.y) - q.toWorldY(close.y)));
+    }
+  }
+  std::printf("    longest edge at the sounding: %.1f m\n", longest);
+  CHECK(longest > 0.0);
+  CHECK(longest <= 16.0); // twice the gap
+}
+
+LL_TEST(only_a_sounding_close_to_a_line_asks_for_finer_cells)
+{
+  CdtInput in;
+  in.nodes = {{0, 0}, {100000, 0}, {50000, 900}, {50000, 2000}, {20000, 900}};
+  in.depth = {5.0, 5.0, 7.0, 7.0, 5.0};
+  in.constraints = {{0, 1, false}};
+  in.wallNode.assign(in.nodes.size(), false);
+  const Quantizer q(100.0, 100.0, 0.0, 0.0);
+  const std::vector<double> form(in.nodes.size(), 6.0);
+  const std::vector<double> open(in.nodes.size(), 30.0);
+  const std::vector<FinePlace> out = placesOfTightGaps(in, q, form, open); // not the one 20 m off, not the one of 5 m
+  REQUIRE(out.size() == 1);
+  CHECK(out[0].at == in.nodes[2]);
+  CHECK(std::abs(out[0].cellM - 9.0) < 1e-9);
+}

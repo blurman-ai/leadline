@@ -621,6 +621,7 @@ namespace
 
 constexpr double kCellsPerGap = 3.0;
 constexpr double kFinestByForm = 3.0; // the cell of a form by the finest cell at an end
+constexpr double kNeedle = 1.0 / 3.0; // a gap by the cell beside it: from here on the triangles across are needles
 
 double metresToSide(const CdtInput &in, const Quantizer &q, const ConstraintSegment &c, const Point &p)
 {
@@ -704,6 +705,26 @@ std::vector<FinePlace> placesOfLineEnds(const CdtInput &held, const Triangulatio
     if (std::isfinite(gap) && gap > finest)
     {
       out.push_back({held.nodes[i], std::max(gap / kCellsPerGap, finest)});
+    }
+  }
+  return out;
+}
+
+std::vector<FinePlace> placesOfTightGaps(const CdtInput &held, const Quantizer &q, const std::vector<double> &formCellM,
+                                         const std::vector<double> &cellM)
+{
+  std::vector<FinePlace> out;
+  const std::vector<int> sides = sidesAtNodes(held);
+  for (std::size_t i = 0; i < std::min(held.nodes.size(), formCellM.size()); ++i)
+  {
+    if (sides[i] != 0 || held.wallNode[i] || !(held.depth[i] > 0.0))
+    {
+      continue;
+    }
+    const double gap = gapBeside(held, q, i);
+    if (gap < kNeedle * cellM[i] && gap > 0.0)
+    {
+      out.push_back({held.nodes[i], std::max(gap, formCellM[i] / kFinestByForm)});
     }
   }
   return out;

@@ -63,4 +63,12 @@ struct GradedMesh
 [[nodiscard]] std::vector<FinePlace> placesOfLineEnds(const CdtInput &held, const Triangulation &mesh,
                                                       const Quantizer &q, const std::vector<double> &formCellM);
 
+// #314: a sounding nearer to a charted line of another depth than a third of a cell. The step between the two then
+// lies in needles as long as the cells beside them, and shows as a wall with a notch. The gap sets the cell there, at
+// least a third of `formCellM`. A sounding with room round it asks for nothing (M4). `cellM` is the cell of open water
+// at every charted node.
+[[nodiscard]] std::vector<FinePlace> placesOfTightGaps(const CdtInput &held, const Quantizer &q,
+                                                       const std::vector<double> &formCellM,
+                                                       const std::vector<double> &cellM);
+
 } // namespace leadline

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <numeric>
 #include <set>
 #include <string>
@@ -870,12 +871,28 @@ LL_TEST(channel_bed_opens_a_dam_and_builds_none)
   const TensionOdtCache without =
       prepareTensionMesh(base, cdtInputFromChart(chart), chart, classifyChart(base, chart), params);
   REQUIRE(with.input.nodes.size() > without.input.nodes.size());
-  int opened = 0;
+  // By place and not by number: a bed takes away a vertex that stands in its way, and the numbers after it shift.
+  std::map<std::pair<std::int64_t, std::int64_t>, double> before;
   for (std::size_t i = 0; i < without.input.nodes.size(); ++i)
   {
-    CHECK(std::isfinite(with.bedTarget[i]) || with.input.depth[i] >= without.input.depth[i]);
-    opened += with.input.depth[i] > without.input.depth[i] + 1.0 ? 1 : 0;
+    before[{without.input.nodes[i].x, without.input.nodes[i].y}] = without.input.depth[i];
   }
+  const Dcel dcel = buildDcel(base.ct);
+  int opened = 0; // deeper than the triangles of the chart by more than a metre
+  std::size_t met = 0;
+  for (std::size_t i = 0; i < with.input.nodes.size(); ++i)
+  {
+    const int face = locateFace(dcel, with.input.nodes[i], 0);
+    opened += face >= 0 && with.input.depth[i] > baryDepth(base, face, with.input.nodes[i]) + 1.0 ? 1 : 0;
+    const auto was = before.find({with.input.nodes[i].x, with.input.nodes[i].y});
+    if (was == before.end())
+    {
+      continue;
+    }
+    ++met;
+    CHECK(std::isfinite(with.bedTarget[i]) || with.input.depth[i] >= was->second);
+  }
+  CHECK(2 * met > without.input.nodes.size());
   CHECK(opened > 0);
 }
 

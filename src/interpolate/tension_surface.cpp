@@ -2932,6 +2932,16 @@ std::vector<double> cellsOfForms(std::vector<double> spacingM, const TensionSurf
   return spacingM;
 }
 
+// The cell of open water at every charted node.
+std::vector<double> openCells(std::vector<double> spacingM, const TensionSurfaceParams &p)
+{
+  for (double &m : spacingM)
+  {
+    m /= std::max(0.1, p.cellsPerSpacing);
+  }
+  return spacingM;
+}
+
 // The vertices of the graded mesh, with the depth of the plain triangulation as a first guess (#288 M1/M2).
 void addGradedVertices(const GradedMeshInput &in, const TinField &water, TensionOdtCache &cache)
 {
@@ -3049,9 +3059,10 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &char
   const TinField water = waterReference(baseTin, chart);
   const SoundingSpacing spacing = measureSoundingSpacing(baseTin, baseLand, labelChartObjects(baseIn), q);
   const std::vector<double> formCells = cellsOfForms(spacing.atNodeM, params);
+  const std::vector<FinePlace> bends = joined(placesOfForms(forms, baseTin, spacing.atNodeM, params),
+                                              placesOfLineEnds(baseIn, baseTin.ct.mesh, q, formCells));
   addGradedVertices({&baseIn, &baseTin, &baseLand, &spacing.atNodeM, &q, params.cellsPerSpacing, params.maxFreeNodes,
-                     joined(placesOfForms(forms, baseTin, spacing.atNodeM, params),
-                            placesOfLineEnds(baseIn, baseTin.ct.mesh, q, formCells))},
+                     joined(bends, placesOfTightGaps(baseIn, q, formCells, openCells(spacing.atNodeM, params)))},
                     water, cache);
   odtRelocateFreeVertices(cache.input, cache.fixedNodes, q, params.odtIters);
   enforceRuleM3(chart, q, cache);
