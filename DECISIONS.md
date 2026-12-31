@@ -4910,3 +4910,38 @@ their original depths. Unresolved water faces have no output depth. The GLB and 
 add the vertical faces after tessellation. Depth areas and dredged areas retain their respective
 source types per the [IHO S-57 encoding guidance](https://iho.int/uploads/user/pubs/standards/s-57/S-57%20Appendix%20B.1%20Annex%20A_Ed%204.4.0_FINAL.pdf).
 The product default method and parameters are unchanged. [Acceptance evidence](reports/264_VERTICAL_QUAYS.md).
+
+## 2027-01-01 — #319: advisory S-101 contour-only base cell
+
+Use S-101 2.0 Annex B and S-100 5.2 Part 10a for a standalone ISO 8211 base
+cell. The derived cell has DataCoverage, WGS84 CRS and DepthContour features.
+The curve's SpatialQuality uses qualityOfHorizontalMeasurement = 4
+(approximate). The feature's information.text identifies the computed line and
+carries the mean, minimum and evidence class of each edge in vertex order.
+These model scores are dimensionless confidence, so they do not belong in
+QualityOfBathymetricData, CATZOC or an uncertainty in metres. Information is
+repeated in groups up to the catalogue's 300-character text limit.
+
+The output is an unsigned standalone GIS overlay. The local test producer
+string 0TST and FOID agency 0 make no claim to a registered IHO producer.
+Base edition 1 and the fixed profile reference date 20270101 make exports
+repeatable. DataCoverage uses nominal display denominators 12,000, 22,000
+and 45,000. These describe display, with no survey compilation scale asserted.
+The base cell embeds the advisory title. The sparse chart carries no buoyage
+classification or chart/survey datum code, so the overlay leaves those claims
+to the original chart. A full ENC also requires a skin of the earth, coverage
+for its navigational system of marks and an exchange set. Inventing those
+features would misrepresent this product and could obscure the original.
+
+Each coordinate is rounded once at the required 10^7 factor. Check proper
+crossings on the resulting integer segments with exact predicates. Stop at
+junctions when assembling curves, retain every noncollapsed edge and share the
+endpoint of each record split. Stretches that round to one point are counted
+at export. This boundary has no input to surface construction or contouring.
+
+Sources: [S-101 2.0, §§4–5, 10–11 and Annex B](https://metanorma.github.io/iho-s-101/documents/2.0.0/main/document.html),
+[S-101 2.0 Feature Catalogue and DCEG](https://registry.iho.int/productspec/view.do?idx=214),
+[S-100 5.2 Part 10a, §§4–7](https://iho.int/uploads/user/pubs/standards/s-100/S-100_5.2.0_Final_Clean.pdf),
+and [IHO Producer Code Register](https://registry.iho.int/producercode/list2.do).
+The IHO's [2.0 test cell DS0001](https://github.com/iho-ohi/S-101-Test-Datasets/tree/main/S-101_Test_DataSets/cells/101AA00DS0001/10)
+was used to check that C2IL includes the coordinates of the nodes referenced by PTAS.

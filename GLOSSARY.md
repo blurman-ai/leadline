@@ -283,3 +283,11 @@ CLAUDE.md §1). Expands as new concepts emerge.
 - **Quay foot** (#264) — wet-side intersection of a vertical quay and the bed. One charted breakline
   can bound separate wet face fans with distinct depths at identical plan coordinates. Dredged-area
   minima come from DRVAL1 on DRGARE. [IHO S-57 Appendix B.1, Annex A](https://iho.int/uploads/user/pubs/standards/s-57/S-57%20Appendix%20B.1%20Annex%20A_Ed%204.4.0_FINAL.pdf)
+
+**ISO 8211 / S-101 (#319).** ISO 8211 frames each record with an ASCII leader
+and a directory locating its fields. The first record describes the data
+fields. S-101 fixes their hydrographic meaning. For the contour overlay,
+DepthContour refers to a curve with WGS84 vertices and an approximate Spatial
+Quality, while Information carries the model confidence. See
+[IHO S-100 Part 10a](https://iho.int/uploads/user/pubs/standards/s-100/S-100_5.2.0_Final_Clean.pdf)
+and [IHO S-101 Annex B](https://metanorma.github.io/iho-s-101/documents/2.0.0/main/document.html).
