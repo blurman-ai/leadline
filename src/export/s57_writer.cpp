@@ -41,5 +41,40 @@ std::string pack(std::initializer_list<std::pair<std::uint64_t, unsigned>> field
 
 std::string reference(unsigned name, std::size_t id) { return pack({{name, 1}, {id, 4}}); }
 
+std::string descriptor()
+{
+  Fields fields = {{"0000",
+                    "0000;&   \x1f"
+                    "0001DSIDDSIDDSSI0001DSPM0001VRIDVRIDATTVVRIDVRPTVRIDSG2D0001FRIDFRIDFOIDFRIDATTFFRIDFSPT"}};
+  for (const auto &desc : kSchema)
+  {
+    std::string field = desc.control;
+    appendText(field, desc.name);
+    appendText(field, desc.labels);
+    field += desc.format;
+    fields.emplace_back(desc.tag, std::move(field));
+  }
+  return iso8211::record(fields, true);
+}
+
+class Cell
+{
+public:
+  void add(Fields fields)
+  {
+    if (++sequence_ > 65535)
+      throw std::invalid_argument("S-57 export: too many ISO 8211 records; use a larger contour interval");
+    fields.insert(fields.begin(), {"0001", pack({{sequence_, 2}})});
+    bytes += iso8211::record(fields);
+    if (bytes.size() > kMaxCellBytes)
+      throw std::invalid_argument("S-57 export: base cell exceeds 5 MB; use a larger contour interval");
+  }
+
+  std::string bytes = descriptor();
+
+private:
+  std::size_t sequence_ = 0;
+};
+
 } // namespace
 } // namespace leadline::s57
