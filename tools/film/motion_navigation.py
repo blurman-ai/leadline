@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 from animatic import FPS, HEIGHT, WIDTH, section_mark
-from card import bend_ring, confidence_scale, numbers, shade
+from card import CARD, bend_ring, confidence_scale, numbers, shade
 from style import C, FONT, PLACE
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,7 +26,7 @@ def ease(t):
 
 # Seconds after narration enters. Each cue marks the word or clause that names the action.
 CUES = {
-    "f0": (0.3, 4.25), "lead": (1.70, 1.25), "f2a": (8.67, 1.85), "el": (6.12, 2.32),
+    "f0": (0.3, 4.25), "lead": (1.70, 1.25), "f2a": (8.67, 1.85), "el": (6.12, 2.57),
     "p1": (4.34, 1.8), "l6": (1.38, 2.3), "p2": (0.62, 3.6), "head": (2.76, 3.5),
     "p8": (3.18, 2.2), "bay": (3.85, 1.75), "wat": (0.48, 2.0), "f3a": (6.00, 1.35),
     "cut": (3.80, 2.07), "met": (0.0, 4.35), "f1": (9.17, 2.1),
@@ -62,16 +62,22 @@ def spotlight(image, mask, level):
     return Image.composite(light, image, mask.point(lambda v: round(v * level)))
 
 
-def picture_mask(image, rectangle, color):
+def picture_mask(image, rectangle, color, *, profile=False):
     """Isolate the existing white profile or colored plotted feature."""
     x, y, u, v = rectangle
     values = np.array(image.crop(rectangle), dtype=np.int16)
     wanted = np.array(Image.new("RGB", (1, 1), C[color]).getpixel((0, 0)))
     distance = np.max(np.abs(values - wanted), axis=2)
     alpha = np.clip((36-distance)*10, 0, 255).astype("uint8")
+    if profile:
+        # Keep only the white stroke at the water/seabed edge, excluding white lettering.
+        water = (values[:, :, 2]-values[:, :, 0] > 24) | (values[:, :, 1]-values[:, :, 0] > 24)
+        bed = values[:, :, 0]-values[:, :, 2] > 15
+        alpha[10:-10] *= water[:-20] & bed[20:]
+        alpha[:10] = alpha[-10:] = 0
     mask = Image.new("L", SIZE)
     mask.paste(Image.fromarray(alpha), (x, y))
-    return mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.4))
+    return mask.filter(ImageFilter.MaxFilter(11 if profile else 5)).filter(ImageFilter.GaussianBlur(1.4))
 
 
 def sweep_mask(image, mask, rectangle, t):
@@ -198,7 +204,8 @@ class Film:
             "hops": ((500, 225, 1170, 1030), "go"),
         }
         return {
-            key: (picture_mask(self.still["f5b" if key == "hops" else key], box, color), box)
+            key: (picture_mask(self.still["f5b" if key == "hops" else key], box, color,
+                               profile=key in {"p1", "l6", "p2", "cut"}), box)
             for key, (box, color) in boxes.items()
         }
 
@@ -209,24 +216,58 @@ class Film:
     def titles(self, shot, picture):
         return overlay(picture, self.still[shot], self.type_masks[shot])
 
+    @cached_property
+    def backgrounds(self):
+        shots = ("k1", "f2a", "f2b", "f3a", "f3b", "f1", "f4")
+        base = {shot: load(self.cards/"sb"/f"{shot}.png") for shot in shots}
+        plan = load(self.cards/"sb/product-plan.png")
+        base["lead"] = base["k1"].copy()
+        base["lead"].paste(plan.crop((WIDTH//2, 0, WIDTH, HEIGHT)), (WIDTH//2, 0))
+        base["f1-return"] = load(self.cards/"sb/product-bed.png")
+        return base
+
+    @cached_property
+    def chart_labels(self):
+        layers = {}
+        for shot, place, *_ in CARD:
+            if shot not in LOCKED:
+                continue
+            layer = Image.new("RGBA", SIZE)
+            draw = ImageDraw.Draw(layer)
+            metadata = json.loads((self.cards/"sb"/f"{shot}.json").read_text())
+            marks = numbers(draw, shot, place, metadata)
+            if "bend" in marks:
+                bend_ring(draw, *marks["bend"][:2])
+            layers[shot] = layer
+        return layers
+
     def intro(self, shot, previous, t):
         if previous is None:
             return self.still[shot]
         if shot == "k1":
             p = ease(t)
-            w = round(WIDTH/(1+.65*p))
-            h = round(w*HEIGHT/WIDTH)
-            x, y = project(np.array([[2100, 5305]]), "cooperport", "PLAN")[0]
-            u, v = round((WIDTH-w)*x/WIDTH), round((HEIGHT-h)*y/HEIGHT)
-            crop = self.plates[previous].crop((u,v,u+w,v+h)).resize(SIZE, Image.Resampling.BICUBIC)
-            return blend(crop, self.plates[shot], max(0, (t-.58)/.42))
+            scale = 1 + 1.16*p
+            point = project(np.array([[2100, 5305]]), "cooperport", "PLAN")[0]
+            bend = np.array(self.bend[:2])
+            destination = (1-p)*point + p*bend
+            u, v = point - destination/scale
+            crop = self.push_plate.transform(
+                SIZE, Image.Transform.AFFINE, (1/scale, 0, u, 0, 1/scale, v),
+                Image.Resampling.BICUBIC,
+            )
+            shade(crop, 40, 230, .72)
+            target = self.backgrounds[shot].copy()
+            shade(target, 40, 230, .72)
+            return blend(crop, target, max(0, (t-.54)/.46))
         if shot == "f1":
-            return blend(self.plates[previous], self.product_bed, t)
+            return blend(self.plates[previous], self.backgrounds["f1-return"], t)
         if shot == "met":
             incoming = Image.new("RGB", SIZE, C["table"])
             return blend(self.plates[previous], incoming, t)
-        if shot in ("f2a", "f2b", "f3b", "f4"):
-            return blend(self.plates[previous], self.plates[shot], t)
+        if shot == "f2a":
+            picture = blend(self.backgrounds[previous], self.backgrounds[shot], t)
+            shade(picture, 40, 230, .72)
+            return picture
         if shot == "cut":
             if t == 0:
                 return self.still[previous]
@@ -234,7 +275,7 @@ class Film:
         return self.still[shot]
 
     def physical(self, shot, t):
-        progress = max(0, (t-.14)/.86) if shot == "el" else t
+        progress = min(1, max(0, (t-.14)/.78)) if shot == "el" else t
         index = round(progress*(SCENE_STEPS[shot]-1))
         if self.phase == "draft" and index != SCENE_STEPS[shot]-1:
             index -= index % 6
@@ -260,8 +301,7 @@ class Film:
         content = frame.crop((0,0,WIDTH,HEIGHT-110))
         frame.paste(content,(0,110))
         frame.paste(sky,(0,0))
-        frame = self.titles(shot, frame)
-        return blend(frame, self.still[shot], max(0,(t-.85)/.15))
+        return self.titles(shot, frame)
 
     @cached_property
     def sheet_panel_mask(self):
@@ -282,6 +322,14 @@ class Film:
     @cached_property
     def start_water(self):
         return self.physical("wat", 0)
+
+    @cached_property
+    def bend(self):
+        return json.loads((self.cards/"sb/k1.json").read_text())["mark"]["bend"]
+
+    @cached_property
+    def push_plate(self):
+        return load(self.assets/self.phase/"push/plate.png").resize(SIZE, Image.Resampling.LANCZOS)
 
     @cached_property
     def section_trace(self):
@@ -305,8 +353,14 @@ class Film:
             previous = self.timeline[index-1]["shot"]
             progress = (time-LOCKED[shot])/1.07
             if progress < 1:
-                picture = blend(self.plates[previous], self.plates[shot], progress)
+                picture = blend(self.backgrounds[previous], self.backgrounds[shot], progress)
+                labels = self.chart_labels[shot]
+                picture.paste(labels, (0, 0), labels)
+                shade(picture, 40, 230, .72)
                 if shot == "f4":
+                    picture = picture.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                    shade(picture, 30, 170, .75)
+                    picture = picture.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
                     picture.paste(self.support_key, (0, 0), self.support_key)
                 return self.titles(shot, picture)
         elif shot != "lead" and i < intro and shot != "wat":
@@ -435,8 +489,11 @@ def main():
         if args.only is not None and shot != args.only:
             continue
         last = SCENE_STEPS.get(shot)
-        if args.ready and last and not (film.assets/film.phase/shot/f"{last-1:03}.png").exists():
-            continue
+        if args.ready:
+            if shot == "k1" and not (film.assets/film.phase/"push/plate.png").exists():
+                continue
+            if last and not (film.assets/film.phase/shot/f"{last-1:03}.png").exists():
+                continue
         ready.append(encode_shot(film, row, index, parts))
     if not ready:
         raise ValueError(f"Unknown shot {args.only}")

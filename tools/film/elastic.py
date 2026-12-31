@@ -65,6 +65,12 @@ if sequence is None:
     bpy.ops.render.render(write_still=True)
 else:
     assert K['move'] == 1.0, 'The sequence uses the solved surfaces'
+    # The left panel stays on the approved card. Render the moving panel with
+    # padding for the compositor while retaining its original image coordinates.
+    r.use_border = True
+    r.use_crop_to_border = False
+    r.border_min_x, r.border_max_x = .49, 1.0
+    r.border_min_y, r.border_max_y = .06, .85
     for filename, image in json.loads(Path(sequence).read_text()):
         target = Path(image)
         if target.is_file():

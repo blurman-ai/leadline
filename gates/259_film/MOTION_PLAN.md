@@ -36,11 +36,11 @@ use the CPU. The times in the right column are per GPU still where a new plate o
 | # / still | Animatic (s) | Gate 6 action and duration | Script and inputs | GPU basis |
 |---|---:|---|---|---|
 | 01 `f0` | 10.17 | Over 4.25 s, follow the AIS departure from the berth to the start of the first break. The moving marker stops beside the first sign. | `motion_navigation.py`, Cooper PLAN, AIS and chart break coordinates | Port plate. Cooper proxy 22.41 s |
-| 02 `k1` | 10.13 | Over 1.07 s, push toward the marked bend and settle on its plan. Hold the charted soundings and contours. | `motion_navigation.py`, Cooper PLAN and the accepted bend card | Cooper proxy 22.41 s |
+| 02 `k1` | 10.13 | Over 1.07 s, push toward the marked bend and settle on its plan. The bend stays registered during the change of view. | `shot.py cooperport gochart PLAN` without lettering, `motion_navigation.py`, accepted bend card | Cooper proxy 22.41 s |
 | 03 `lead` | 12.87 | On “layer”, wipe the computed half in from the right over 1.25 s. Hold the original chart, the gold data across the divider and both fixed labels. | `shot.py cooper plan-bed PLAN lines`, `card.py`, `motion_navigation.py` | 27.65 s for the added plan |
 | 04 `f2a` | 11.03 | Over 1.85 s, highlight the recorded cruise ship track across the red band on the fixed camera. | `motion_navigation.py`, Favorite Channel OBLIQUE and AIS reports | Favorite proxy 33.38 s |
 | 05 `f2b` | 11.67 | When the voice names the deep water, dissolve to the rebuilt relief in 1.07 s, on the same camera and track. | `shot.py favorite bed OBLIQUE`, `motion_navigation.py` | 33.38 s |
-| 06 `el` | 14.27 | In 2.32 s, switch from the flat fixture to the first solved sheet, then bend through the independently solved tension states. The corner depths and left sheet stay fixed. | `elastic_export.cpp`, `elastic_mesh.py`, `elastic.py sequence=…` | 22.68 s |
+| 06 `el` | 14.27 | In 2.57 s, switch from the flat fixture to the first solved sheet, then bend through the independently solved tension states. The corner depths and left sheet stay fixed. | `elastic_export.cpp`, `elastic_mesh.py`, `elastic.py sequence=…` | 22.68 s |
 | 07 `p1` | 10.20 | Trace the white profile for 1.80 s as the bed keeps going down. Hold both profiles and the charted depths. | `section.py rule` and `motion_navigation.py` | CPU |
 | 08 `l6` | 4.97 | In 2.30 s, trace the bottom over the unsupported red pit, between the same gold depths. | `section.py rule` and `motion_navigation.py` | CPU |
 | 09 `p2` | 4.77 | Over 3.60 s, trace the computed profile from the steep shore into its gentler offshore part. | `section.py rule`, Lituya TIN cuts and `motion_navigation.py` | CPU |

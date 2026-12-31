@@ -1,4 +1,4 @@
-"""Render only the calculated states of the three moving physical scenes."""
+"""Render the clean port plan and calculated states for the moving scenes."""
 import argparse
 import json
 import os
@@ -23,6 +23,8 @@ def inputs(output, source):
     output.mkdir(parents=True, exist_ok=True)
     local = {
         "lituya.npz": source / "v317/lituya.npz",
+        "cooperport.npz": source / "v317/cooperport.npz",
+        "cooperport.go.npz": source / "v317/cooperport.go.npz",
         "cooperport.chart": source / "cooper.chart",
         "cooperport.surface.glb": source / "v317/cooper.surface.glb",
         "cooperport.go.json": source / "new/port/cooperport.go.json",
@@ -58,7 +60,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("phase", choices=("draft", "final"))
-    parser.add_argument("scene", choices=("el", "wat", "f5"))
+    parser.add_argument("scene", choices=("push", "el", "wat", "f5"))
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     source = root/"data/film259_style"
@@ -76,6 +78,19 @@ def main():
     step = 6 if args.phase == "draft" else 1
     samples = 6 if args.phase == "draft" else 24
     size = 50 if args.phase == "draft" else 100
+    film = root/"tools/film"
+    blender = source/"v317/dl/blender-5.0.1-linux-x64/blender"
+    gpu = ["flock", str(source/"v317/gpu.lock"), "nice", "-n", "12",
+           str(blender), "-b", "-t", "4", "--python-exit-code", "1"]
+    log = directory/"render.log"
+    if args.scene == "push":
+        target = directory/"plate.png"
+        if not target.exists():
+            temp = target.with_suffix(".part.png")
+            run([*gpu, "-P", str(film/"shot.py"), "--", "cooperport", "gochart", "PLAN",
+                 str(temp), str(size), str(samples), "track"], work, log)
+            temp.replace(target)
+        return
     count = SCENE_STEPS[args.scene]
     indexes = sorted(set(range(0, count, step)) | {count-1})
     frames = [(index, str(directory/f"{index:03}.png")) for index in indexes]
@@ -83,12 +98,7 @@ def main():
         args.scene != "el" or (directory/"folded.png").exists()
     ):
         return
-    film = root/"tools/film"
-    blender = source/"v317/dl/blender-5.0.1-linux-x64/blender"
-    gpu = ["flock", str(source/"v317/gpu.lock"), "nice", "-n", "12",
-           str(blender), "-b", "-t", "4", "--python-exit-code", "1"]
     list_file = directory/"manifest.json"
-    log = directory/"render.log"
     probe = directory/"probe.png"
     if args.scene == "el":
         poses = solve_sheet(root, work, frames, directory, root/"data/film259_elastic/four_points/saddle_inverse.chart")

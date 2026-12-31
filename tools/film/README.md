@@ -64,7 +64,7 @@ inputs in `data/film259_style/`. The sheet exporter links the film run's
 ```sh
 animatic=data/film259_style/animatic
 motion=$(mktemp -d /tmp/claude-1000/leadline-motion.XXXXXX)
-for shot in wat el f5; do
+for shot in push wat el f5; do
   nice -n 12 uv run -q --no-project --with numpy --with pillow \
     python tools/film/motion_assets.py "$motion" draft "$shot" || exit
 done
