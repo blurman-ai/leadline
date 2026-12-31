@@ -60,21 +60,32 @@ A scene that shows only a fragment of the model or a number, with no problem and
 11. **Not a route planner.** The program rebuilds the seabed and its isobaths. A film never promises a route. A line
     in a frame is the recorded track of a real ship, with its source, never one we drew.
 
+12. **Nothing obligatory drops out.** Each film has a `MUST_HAVE.md`. Every scene of a screenplay names what it covers in a
+    line `**Covers.** ID, ID`. `tools/film/must_have.py` refuses a screenplay or a storyboard with a gap. Rewriting a
+    script lost the geomorphology and the literature twice before this rule.
+
 ## 3. Picture
 
 1. **One world.** Every seabed view in a cut comes from one renderer with one material, one light and one depth
    palette. Every plan view uses one plan style. A different place must look like another part of the same world.
-2. **One style module.** Colours, fonts, sizes, camera presets, vertical scale and the advisory plate live in
+2. **One style module.** Colours, fonts, sizes, camera presets, and vertical scale live in
    `tools/film/style.py`. Depth and confidence colours are taken from [the visual system](VISUAL_SYSTEM.md). A shot
    script imports the module and holds no colour literal and no font path of its own.
 3. **Four cameras.** `PLAN` from above, `OBLIQUE` with one azimuth and elevation per place, `SECTION` square to the
    cut, `CLOSE` for a few faces. A shot uses one of them. A move goes from one preset to another and stops.
 4. **Land in the first oblique.** The viewer needs a shore to know where the water is.
-5. **One vertical scale per place,** printed on screen once.
+5. **One vertical scale per place,** kept in the style module.
 6. **Text.** One typeface. At most twelve words on screen in a scene, the source chip apart. A panel carries at most
    two numbers. No dashboards, no plotting-library axes, no working notes.
 7. **The frame must read at a glance.** One subject per frame. If a still needs its caption to be understood, change
    the still.
+
+8. **Chart data in every view** (author, 2026-12-31). Plan, oblique and section all show the charted isobaths and
+   soundings in gold with their depths, so that the viewer sees what the program adds. Computed isobaths are white.
+9. **Confidence has no edge** (author, 2026-12-31). One unbroken colour scale, each zone flowing into the next.
+10. **No filler text** (author, 2026-12-31). A title, one line, the quote or the literature behind the rule. No footers,
+    no "not for navigation" plate: a film is not a chart. What is weak is said through the confidence layer.
+11. **True proportions.** A ship in a section has its real length and draught against the same scales as the seabed.
 
 ## 4. Before asking for a review
 
@@ -86,7 +97,8 @@ Run these and put the answers into the message that asks for the review.
 - [ ] Every number in the voice and on screen is found in a run file or a ticket, named in the screenplay.
 - [ ] The contact sheet was looked at as one image: same background, same water colour, same type in every frame.
 - [ ] The voice was read against the stills: nothing is named before it is shown.
-- [ ] The advisory plate is in every frame that bears a depth.
+- [ ] `tools/film/must_have.py` passes for the film; its output is in the message.
+- [ ] Every frame was opened at full size: no pit, spike, torn edge or label over a label.
 
 ## 5. Where things live
 

@@ -1,38 +1,79 @@
-# Titles over the stills and the storyboard sheet. Texts come from NAVIGATION_SCREENPLAY.md.
-import json,os
+# Charted numbers, titles, quotes and literature over the stills, and the storyboard sheet. The sheet is not built while must_have.py finds a gap.
+import json,os,sys
 from PIL import Image,ImageDraw,ImageFont
-from style import C,FONT,PLACE
+from style import C,FONT,PLACE,CONF
+from must_have import check
 f=lambda z,w='Bold':ImageFont.truetype(FONT.format(w),z)
-def src(p,track=False): q=PLACE[p]; return f"NOAA ENC {q['cell']}  ·  land USGS 3DEP  ·  vertical ×{q['sea']:g} sea, ×{q['land']:g} land"+('  ·  track AIS, MarineCadastre' if track else '')
-SH='Real cargo ship, 25 ft draught, July 2024'; CR='Real cruise ship track, July 2019'
-CARD=[ # id, title, line, pills, quote, source
- ('f0','The chart says no','Cooper River: 21 ft needed, the band says 18 to 30',[('Closed','closed'),(SH,'track')],None,src('cooper',1)),
- ('f1','1  The safety contour jumps','Contours every metre between the charted ones',[('Charted 18 ft contour','charted'),('Shallower than 21 ft','closed')],'“you cannot keep 15 m contour everything will be blue” · second officer, LNG tanker, 2021',src('cooper')),
- ('f2a','2  One band closes a strait','Favorite Channel, Alaska: one depth area, 18 to 300 ft',[('Closed','closed'),(CR,'track')],'“conservative shallow-water portrayal in otherwise navigable waters” · Capt. R. Sharma, 2026',src('favorite',1)),
- ('f2b','2  The soundings open it','Seabed rebuilt from the same chart',[(CR,'track')],None,src('favorite',1)),
- ('f3a','3  Where should the line run?','Louisiana coast: flat triangles leave a shelf',[('Without seabed rules','closed')],'“the mariner has to draw more or less 50 NM of lines” · E. Caroletti, 2021',src('lmoee')),
- ('f3b','3  A channel keeps its bed','Same chart, same soundings',[('With seabed rules','green')],None,src('lmoee')),
- ('f3c','3  Steep off a headland, gentle in a bay','Lituya Bay, Alaska',[('With seabed rules','green')],None,src('lituya')),
- ('f4','4  Measured or guessed?','At the mark: 25 ft, confidence 0.09, Caution',[('Charted data here','green'),('Held between charted data','amber'),('Assumed','assumed')],'“you should not rely on these chartered depths” · master, product tanker, 2021',src('cooper')),
- ('f5','5  The tide','An 18 ft draught at the same bend',[],'“The safety contour does not consider the tide.” · second officer, car carrier, 2021','NOAA ENC US5SC1LO  ·  NOAA tide predictions, station 8664022  ·  vertical ×14'),
- ('f6','What you get','',[(SH,'track')],None,src('cooper',1)),
-]
-GET=['Contours every metre','Depth inside a wide band','A draft no-go line','What is measured, what is assumed','Tidal windows']
-os.makedirs('out',exist_ok=True)
-for i,title,line,pills,quote,foot in CARD:
-    im=Image.open(f'sb/{i}.png').convert('RGB').resize((1920,1080)); W,H=im.size
-    g=Image.new('L',(1,H)); [g.putpixel((0,y),int(175*max(0,1-y/250)**1.2+200*max(0,(y-H+(210 if quote else 130))/(210 if quote else 130))**1.1)) for y in range(H)]; im.paste(C['shade'],(0,0),g.resize((W,H)))
-    d=ImageDraw.Draw(im); d.text((70,44),title,font=f(54),fill=C['text']); d.text((72,114),line,font=f(31,'Regular'),fill=C['text2']); y=52
-    for t,c in pills:
-        w=d.textlength(t,font=f(32)); d.rounded_rectangle((W-w-126,y,W-70,y+56),28,fill=C[c]); d.text((W-w-98,y+8),t,font=f(32),fill=C['ink'] if c in('track','charted','amber') else C['text']); y+=68
-    if quote: d.text((72,H-112),quote,font=f(31,'Italic'),fill=C['text'])
-    d.text((72,H-54),foot,font=f(22,'Regular'),fill=C['text3']); t='Advisory reconstruction, not for navigation'; d.text((W-72-d.textlength(t,font=f(22,'Regular')),H-54),t,font=f(22,'Regular'),fill=C['text3'])
-    if os.path.exists(f'sb/{i}.json') and i in('f0','f1','f4','f6'):
-        x,yy,_=json.load(open(f'sb/{i}.json'))['bend']; [d.ellipse((x-r,yy-r,x+r,yy+r),outline=c,width=w) for r,c,w in((30,C['shade'],10),(28,C['text'],5))]
-    if i=='f6':
-        d.rounded_rectangle((720,640,1420,1010),30,fill=C['shade'])
-        for k,t in enumerate(GET): d.ellipse((756,676+k*66,772,692+k*66),fill=C['track']); d.text((796,660+k*66),t,font=f(36),fill=C['text'])
+SW='Smith & Wessel 1990'; FC='Fritsch & Carlson 1980'; DE='Dean 1991'; MT='Munk & Traylor 1947'; ME='Merwade, Maidment & Goff 2006'; TG='Thibault & Gold 2000'
+CARD=[ # id, place (None: a section, it carries its own numbers), title, line, quote, literature, covers
+ ('f0','cooper','The chart says no','This ship needs 21 ft. The chart offers a band: 18 to 30 ft.',None,None,'SHIP'),
+ ('k1','cooper','What the chart knows','Gold is charted: a few contours, a few soundings. Nothing in between.',None,None,'G1'),
+ ('f1','cooper','1   The safety contour jumps','White is computed: a contour every 3 ft. Red is what stays too shallow.','“you cannot keep 15 m contour everything will be blue”   Second officer, LNG tanker',None,'PB1 G1'),
+ ('f2a','favorite','2   One band closes a strait','Favorite Channel, Alaska. One depth area: 18 to 300 ft.','“conservative shallow-water portrayal in otherwise navigable waters”   Capt. R. Sharma',None,'PB2 SHIP'),
+ ('f2b','favorite','2   Its own soundings open it','Same chart. The track of a real cruise ship, July 2019.',None,None,'PB2 SHIP'),
+ ('el','','3   Where does the seabed run?','Four charted depths. Flat triangles fold; an elastic sheet settles.','“the mariner has to draw more or less 50 NM of lines”   E. Caroletti',SW,'PB3 S1 G1'),
+ ('p1',None,'3   No false trough','Behind a shelf break the bottom keeps going down.',None,FC,'P1'),
+ ('l6',None,'3   No invented pit','No charted depth, no hollow.',None,SW,'L6'),
+ ('p2',None,'3   Steep near the shore, gentle offshore','The slope eases with depth.',None,DE,'P2'),
+ ('head','lituya','3   Steep off a headland, gentle in a bay','Lituya Bay, Alaska. Waves cut the point and fill the bay.',None,MT,'P3'),
+ ('p8','lituya','3   Smooth along the shore, not across it','Red: without the rule. White: with it.',None,ME,'P8'),
+ ('f3a','lmoeenaive','3   A channel cut off by flat triangles','Louisiana coast. Triangles join bank to bank.',None,None,'P6'),
+ ('f3b','lmoee','3   A channel keeps its bed','Same chart, same soundings.',None,TG,'P6'),
+ ('cut',None,'3   The same channel, cut across','Flat triangles lose 7 ft of depth.',None,TG,'P6'),
+ ('bay','lituya','3   The landforms','Lituya Bay: the deep axis, a bank, a pit.',None,TG,'L1 L5 P5'),
+ ('wat','lituya','3   Drop the water 120 ft','The new shoreline is the 120 ft contour.',None,None,'S4'),
+ ('f4','cooper','4   What is measured, what is guessed','Confidence fades with distance from the charted data.','“you should not rely on these chartered depths”   Master, product tanker',None,'PB4 C1'),
+ ('f5',None,'5   The tide','The band lies too high. The tide lifts the ship over it.','“The safety contour does not consider the tide.”   Second officer, car carrier',None,'PB5 C3'),
+ ('f6','cooper','The chart you already have','Contours at your depth, and the water between them.',None,None,'FINE SHIP'),
+ ('cr','','Sources',None,None,None,'CRED')]
+CREDITS=[('Charts','NOAA ENC US5SC1LO, US4AK5RJ, US5LMOEE, US5AK1NB'),('Tide','NOAA CO-OPS predictions, station 8664022'),('Ship tracks','AIS, MarineCadastre, NOAA Office for Coastal Management'),('Land','USGS 3D Elevation Program'),
+ ('Elastic sheet','Smith & Wessel, Geophysics 55, 1990'),('No false trough','Fritsch & Carlson, SIAM J. Numer. Anal. 17, 1980'),('Shore profile','Dean, J. Coastal Research 7, 1991'),('Headland and bay','Munk & Traylor, J. Geology 55, 1947'),('Along the shore','Merwade, Maidment & Goff, J. Hydrology 331, 2006'),('Deep axis','Thibault & Gold, GeoInformatica 4, 2000')]
+W,H=1920,1080; hx=lambda h:tuple(int(h[i:i+2],16) for i in(1,3,5)); os.makedirs('out',exist_ok=True)
+def pill(d,x,y,t,c,ink): w=d.textlength(t,font=f(30)); d.rounded_rectangle((x,y,x+w+44,y+50),25,fill=c); d.text((x+22,y+6),t,font=f(30),fill=ink); return w+44
+def shade(im,y0,y1,a):  # a soft dark edge under the words
+    m=Image.new('L',(1,H)); [m.putpixel((0,y),int(255*a*max(0,min(1,(y1-y)/(y1-y0))))) for y in range(H)]; im.paste(Image.new('RGB',(W,H),C['shade']),(0,0),m.resize((W,H)))
+def numbers(d,i,p):
+    J=json.load(open(f'sb/{i}.json')); used=[(x,y) for x,y,_ in J['mark'].values()]; gap=PLACE[p]['label']; bottom=H-110
+    free=lambda x,y,g:170<y<bottom and 50<x<W-50 and all(abs(x-u)>g*1.5 or abs(y-v)>g*.8 for u,v in used)
+    lev={}
+    for x,y,z in J['labels']: lev.setdefault(round(z),[]).append((x,y))
+    for z,L in lev.items():
+        n=0
+        for x,y in L[len(L)//5:]+L[:len(L)//5]:
+            if n<2 and free(x,y,110):
+                t=f'{z} ft'; w=d.textlength(t,font=f(21)); d.rounded_rectangle((x-w/2-9,y-15,x+w/2+9,y+15),15,fill=C['shade']); d.text((x-w/2,y-13),t,font=f(21),fill=C['charted']); used.append((x,y)); n+=1
+    S=sorted(J['soundings'],key=lambda s:s[2]); shown=0
+    for x,y,z in S:
+        if not(0<y<H): continue
+        d.ellipse((x-6,y-6,x+6,y+6),fill=C['charted'],outline=C['ink'],width=2)
+    for x,y,z in S:
+        if free(x+16,y,gap): d.text((x+11,y-14),f'{z:.0f}',font=f(22),fill=C['label'],stroke_width=3,stroke_fill=C['ink']); used.append((x+16,y)); shown+=1
+    if not J['soundings'] or not lev: sys.exit(f'{i}: no charted soundings or isobaths in the picture')
+    print(i,'soundings',len(S),'numbers',shown,'isobaths',sorted(lev))
+    return J['mark']
+def one(i,p,title,line,quote,lit,cov):
+    im=Image.open(f'sb/{"bay" if i=="cr" else i}.png').convert('RGB'); assert im.size==(W,H),i
+    if i=='cr': im=Image.blend(im,Image.new('RGB',(W,H),C['shade']),.8)
+    d=ImageDraw.Draw(im); mk=numbers(d,i,p) if p else {}
+    if p is not None and i!='cr': shade(im,40,230,.72); d=ImageDraw.Draw(im)
+    if quote: im=im.transpose(Image.FLIP_TOP_BOTTOM); shade(im,30,170,.75); im=im.transpose(Image.FLIP_TOP_BOTTOM); d=ImageDraw.Draw(im)
+    d.text((70,40),title,font=f(54),fill=C['text']); line and d.text((72,112),line,font=f(33,'Regular'),fill=C['text2'])
+    if quote: d.text((72,H-72),quote,font=f(31,'Italic'),fill=C['text'],stroke_width=0 if p is not None else 2,stroke_fill=C['ink'])
+    if lit: w=d.textlength(lit,font=f(27)); d.rounded_rectangle((W-w-108,50,W-64,98),24,fill=C['shade']); d.text((W-w-86,57),lit,font=f(27),fill=C['text2'])
+    for n,(x,y,z) in mk.items():
+        if n=='bend': d.ellipse((x-29,y-29,x+29,y+29),outline=C['shade'],width=9); d.ellipse((x-27,y-27,x+27,y+27),outline=C['text'],width=5)
+        else: a,b=dict(bank=(90,-150),pit=(-130,-110))[n]; d.line([(x,y),(x+a,y+b)],fill=C['text'],width=4); w=d.textlength(n.title(),font=f(30))+44; pill(d,x+a-w/2,y+b-25,n.title(),C['text'],C['ink'])
+    if i=='bay': pill(d,300,560,'Deep axis',C['axis'],C['ink'])
+    if i=='el': pill(d,250,890,'Flat triangles',C['closed'],C['text']); pill(d,1400,890,'Elastic sheet',C['text'],C['ink'])
+    if i=='f4':
+        for k in range(420):
+            q=k/419; a,b=[(u,v) for u,v in zip(CONF,CONF[1:]) if u[0]<=q<=v[0]][0]; t=(q-a[0])/(b[0]-a[0]); d.line([(1400+k,70),(1400+k,96)],fill=tuple(round(m*(1-t)+n*t) for m,n in zip(hx(a[1]),hx(b[1]))))
+        d.text((1400,104),'guessed',font=f(28),fill=C['text']); d.text((1820-d.textlength('measured',font=f(28)),104),'measured',font=f(28),fill=C['text'])
+    if i=='cr':
+        for k,(a,b) in enumerate(CREDITS): d.text((72,170+k*82),a,font=f(34),fill=C['charted']); d.text((430,170+k*82),b,font=f(34,'Regular'),fill=C['text'])
     im.save(f'out/{i}.png')
-w,h=960,540; o=Image.new('RGB',(w*2+30,(h+10)*5+10),C['table'])
-for k,c in enumerate(CARD): o.paste(Image.open(f'out/{c[0]}.png').resize((w,h),Image.LANCZOS),(10+(k%2)*(w+10),10+(k//2)*(h+10)))
+got={'DATA'}|{q for c in CARD for q in c[6].split()}|({'LIT'} if all(c[5] for c in CARD if set(c[6].split())&{'S1','P1','L6','P2','P3','P8','L1'}) else set()); check('navigation',got)
+for c in CARD: one(*c)
+w,h,n=640,360,4; rows=-(-len(CARD)//n); o=Image.new('RGB',((w+10)*n+10,(h+10)*rows+10),C['table'])
+for k,c in enumerate(CARD): o.paste(Image.open(f'out/{c[0]}.png').resize((w,h),Image.LANCZOS),(10+k%n*(w+10),10+k//n*(h+10)))
 o.save('out/storyboard_navigation.jpg',quality=90); print(o.size)

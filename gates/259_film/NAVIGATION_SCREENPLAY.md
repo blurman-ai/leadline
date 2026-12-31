@@ -1,6 +1,6 @@
 # The Chart Says No — navigation film
 
-**English screenplay, about 3:10, in feet.** Gate 1 of [the film rules](../../docs/FILM.md); premise in
+**English screenplay, about 3:50, in feet.** Gate 1 of [the film rules](../../docs/FILM.md); premise in
 [PREMISE.md](PREMISE.md).
 
 **What the film shows.** Five problems a navigator has with a depth band on a chart, each from a public source, and
@@ -9,7 +9,7 @@ its source, the program's answer on the chart, and one line "You get".
 
 | # | The problem | Source | You get |
 |---|---|---|---|
-| 1 | The safety contour jumps to the next charted contour and a whole band becomes no-go | [Nautical Institute](https://www.nautinst.org/resources-page/safety-contours.html), [AMSA](https://amsa.gov.au/node/13166/printable/print) | Contours every metre between the charted ones |
+| 1 | The safety contour jumps to the next charted contour and a whole band becomes no-go | [Nautical Institute](https://www.nautinst.org/resources-page/safety-contours.html), [AMSA](https://amsa.gov.au/node/13166/printable/print) | Contours every 3 ft between the charted ones |
 | 2 | One wide band closes a whole strait although the soundings inside it are deep | The author's observation on Japanese charts; [Capt. R. Sharma](https://forum.gcaptain.com/t/ecdis-depth-portrayal-how-often-do-we-check-the-underlying-enc-attributes/79014) | Depth inside a wide band, taken from its own soundings |
 | 3 | Crews draw their own no-go line by hand | [OCIMF](https://maritimecyprus.com/wp-content/uploads/2020/11/OCIMF_rec-on-usage-of-ecdis.pdf) | A draft of that line, shaped by the rules of the seabed |
 | 4 | Nobody can tell what in a model is measured and what is guessed | The objection to any modelled depth; [BRIEF §0.5](../../BRIEF.md) | Every depth marked charted, bounded or assumed |
@@ -30,12 +30,15 @@ channel pair from [#303](../../backlog/completed/303_channel_surface_remaining_f
 |---|---|
 | Draught, margin, depth needed | 18 ft, 3 ft, 21 ft (6.40 m) |
 | Chart depth band at the bend | 18 to 30 ft (5.4 to 9.1 m) |
-| Reconstructed depth at the bend | 25.3 ft (7.71 m), confidence 0.09, Caution |
+| Reconstructed depth at the bend | 26.0 ft (7.94 m), confidence 0.16, Caution |
 | Band opens above | +3.3 ft (+1.00 m); first window 1 January 2027, 06:46–11:29 UTC |
 | Surface corridor | open at every predicted level in January 2027, Caution, never Go |
-| Channel of US5LMOEE, same position | 3.6 m → 5.1 m, about 12 → 17 ft |
+| Channel of US5LMOEE, same position | 12 → 19 ft (`section.py`, x = 3600 m) |
+| Real cargo ship at the bend, display points of its track in refused faces | 19 of 147 by the band, 6 of 147 by the surface (`shot.py`) |
 
 ## 0 · 00:00–00:15 · The chart says no
+
+**Covers.** SHIP, DATA, G1
 
 **Picture.** `PLAN` of the bend. A ship outline at the start, the terminal marked. The depth band across the river
 turns red. The marker drops on the bend. The track of a real cargo ship, 16 July 2024, runs through the marker.
@@ -49,12 +52,14 @@ turns red. The marker drops on the bend. The track of a real cargo ship, 16 July
 
 ## 1 · 00:15–00:45 · The safety contour jumps
 
+**Covers.** PB1, G1, DATA
+
 **Problem chip.** "you cannot keep 15 m contour everything will be blue" — second officer, LNG tanker; MAIB/DMAIB ECDIS
 study, 2021.
 
 **Picture.** `PLAN`, locked. The 18 ft and 30 ft contours light up; a 21 ft tick sits between them with no line to
 follow. The safety contour snaps to 30 ft and the whole band is red. Tilt to `OBLIQUE` and stop: the seabed rises
-between the charted marks, which stay gold. Back to the locked `PLAN`: computed contours appear one per metre, and
+between the charted marks, which stay gold. Back to the locked `PLAN`: computed contours appear every 3 ft, and
 the red shrinks to the water shallower than 21 ft.
 
 **Voice.**
@@ -63,9 +68,11 @@ the red shrinks to the water shallower than 21 ft.
 > turns into no-go. We rebuild the seabed between the charted depths. Then we draw the contours the chart leaves out.
 > The no-go shrinks to where it is shallow.
 
-**You get.** Contours every metre between the charted ones.
+**You get.** Contours every 3 ft between the charted ones.
 
 ## 2 · 00:45–01:17 · One band closes a strait
+
+**Covers.** PB2, SHIP, DATA
 
 **Problem chip.** "conservative shallow-water portrayal in otherwise navigable waters" — Capt. Raghu Sharma, 2026.
 
@@ -92,54 +99,70 @@ AIS from MarineCadastre; its use wording is to be checked before the film is pub
 
 **You get.** Depth inside a wide band, taken from its own soundings.
 
-## 3 · 01:17–01:57 · The line drawn by hand
+## 3 · 01:17–02:35 · The line drawn by hand
+
+**Covers.** PB3, S1, P1, L6, P2, P3, P8, P6, L1, L5, P5, S4, G1, DATA, LIT
 
 **Problem chip.** "the mariner has to draw more or less 50 NM of lines" — E. Caroletti, 2021.
 
-**Picture.** `PLAN` of the bend: a hand draws a no-go line through the band, hesitating. Then three pairs, each
-without → with on a locked camera, ten seconds each, each labelled with its chart:
+**Picture.** The question is where the seabed runs between charted points. Each rule is one shot of six to nine seconds; the
+gold data never moves; red is the surface without the rule. The literature behind the rule stands in the corner.
 
-1. US5LMOEE, `OBLIQUE`: flat triangles leave a shelf; the bed follows the channel between two
-   soundings. 12 ft → 17 ft at one marker.
-2. Lituya Bay, `SECTION` from the shore: a bump between two contours; a slope that only goes down.
-3. Lituya Bay, `OBLIQUE` with the land: contours crowd off the headland and spread in the bay.
+| Shot | Place and view | What the viewer sees | Literature |
+|---|---|---|---|
+| Elastic sheet | Four charted points | Two flat triangles fold; the sheet between the same points settles | Smith & Wessel 1990 |
+| No false trough, P1 | Lituya Bay, `SECTION` | Behind the shelf break a trough 27 ft too deep closes | Fritsch & Carlson 1980 |
+| No invented pit, L6 | Lituya Bay, `SECTION` | A pit 71 ft deeper than anything beside it disappears | Smith & Wessel 1990 |
+| Shore profile, P2 | Lituya Bay, `SECTION` | The slope eases with depth; the rule moves it up to 7 ft | Dean 1991 |
+| Headland and bay, P3 | Lituya Bay, `OBLIQUE` with the land | Contours crowd off the headland and spread in the bay | Munk & Traylor 1947 |
+| Along the shore, P8 | Lituya Bay, `CLOSE` | Red and white contours: the line moves by up to 32 m | Merwade, Maidment & Goff 2006 |
+| Channel bed, P6 | US5LMOEE, `OBLIQUE`, two states | Flat triangles cut the channel off; the bed follows it | Thibault & Gold 2000 |
+| The cut | US5LMOEE, `SECTION` across | 12 ft becomes 19 ft between the same two charted contours | Thibault & Gold 2000 |
+| Landforms, L1, L5, P5 | Lituya Bay, `OBLIQUE` | The deep axis draws itself; a bank and a pit get their names | Thibault & Gold 2000 |
+| Water drop, S4 | Lituya Bay, same camera | The water falls 120 ft; its new shoreline is the 120 ft contour | — |
 
-Return to the bend: the computed contour lies where the hand hesitated.
+The headland rule changes this bay by only 1 to 2 ft, so the shot shows the landform and not an on-off pair.
 
 **Voice.**
 
-> Problem three. Crews fix the band by hand: they draw their own line. Where should it run? The seabed has habits. A
-> channel keeps its bed between two soundings. The bottom falls steadily from the shore, without bumps. It drops
-> steeply off a headland and gently in a bay. We build those habits into the surface. So the computed contour is a
-> reasoned draft of your line.
+> Problem three. Crews fix the band by hand: they draw their own line. Where should it run? Flat triangles between the
+> soundings fold. An elastic sheet settles. But the seabed has habits, and we build them in. Behind a shelf break the
+> bottom keeps going down. Where nothing was sounded, there is no pit. The shore is steep near the land and gentle
+> offshore. A headland drops off; a bay lies flat. The bottom runs along the shore, not across it. A channel keeps its
+> bed. Here is its section, and here is the whole bay: its deep axis, a bank, a pit. Drop the water, and the new
+> shoreline is a contour. So the computed line is a reasoned draft of yours.
 
 **You get.** A draft no-go line, shaped by the rules of the seabed.
 
-## 4 · 01:57–02:22 · What is measured and what is guessed
+## 4 · 02:35–03:00 · What is measured and what is guessed
+
+**Covers.** PB4, C1, DATA
 
 **Problem chip.** "you should not rely on these chartered depths" — master, product tanker; MAIB/DMAIB ECDIS study, 2021.
 
-**Picture.** `OBLIQUE` of the bend, locked. The depth colours give way to the confidence colours, one class at a
-time with its legend line: green, amber, red with hatching. Then the marker: its depth and its confidence.
+**Picture.** `OBLIQUE` of the bend, locked. The depth colours give way to confidence: one unbroken scale from guessed to measured,
+each zone flowing into the next. Charted isobaths and soundings stay in gold. Then the marker: its depth and its confidence.
 
 **Voice.**
 
-> Problem four. How much of this is guessed? We show it on the surface itself. Green: charted data right here.
-> Amber: held between charted data. Red hatching: assumed. At this bend our depth is an assumption. So the program
-> says caution, never go.
+> Problem four. How much of this is guessed? We show it on the surface itself. Close to the charted data the colour
+> is warm gold. Away from it the colour turns red. Nothing jumps; confidence fades. At this bend our depth is an
+> assumption. So the program says caution, never go.
 
-**On screen.** At the marker: 25.3 ft · confidence 0.09 · Caution.
+**On screen.** At the marker: 26.0 ft · confidence 0.16 · Caution.
 
 **You get.** Every depth marked charted, bounded or assumed.
 
-## 5 · 02:22–02:54 · The tide
+## 5 · 03:00–03:32 · The tide
+
+**Covers.** PB5, C3, SHIP, DATA
 
 **Problem chip.** "The safety contour does not consider the tide." — second officer, car carrier; MAIB/DMAIB ECDIS
 study, 2021.
 
-**Picture.** `SECTION` at the marker, locked, bottom fixed. Ship, keel, the 3 ft line. Two gauges under the keel:
-band and surface. Start at high water; water and ship go down together. Pause when the band gauge meets the line.
-A small tide curve shows the band's window as a bar.
+**Picture.** `SECTION` along the ship's track at the marker, locked, bottom fixed. The ship is the real one, 119 m, in true length against the
+seabed. Gold soundings beside the track. Start at high water; water and ship go down together. Pause when the needed 21 ft meet the
+charted band. A small tide curve shows the band's windows as bars.
 
 **Voice.**
 
@@ -152,16 +175,19 @@ A small tide curve shows the band's window as a bar.
 
 **You get.** Tidal windows for your draught, by the band and by the surface.
 
-## 6 · 02:54–03:09 · What you get
+## 6 · 03:32–03:50 · What you get
 
-**Picture.** The same `PLAN`. The three results stay on it together: the metre contours, the draft line, the tide
-bar. The opened strait stands as a small inset. The five "You get" lines stand in a column. Credits over the frame.
+**Covers.** FINE, SHIP, CRED, DATA
+
+**Picture.** The first frame again, same camera: the charted data in gold, computed contours every 3 ft, red only where it is
+shallower than 21 ft, the track of the same ship. Then the closing card with the sources.
 
 **Voice.**
 
 > Contours at your depth. Straits the band had closed. A draft no-go line. Tidal windows. Each with its confidence, from the
-> chart you already have. For appraisal and simulation, not for navigation.
+> chart you already have.
 
 **Credits.** [NOAA electronic charts](https://www.charts.noaa.gov/ENCs/ENCs.shtml) US5SC1LO, US5LMOEE, US5AK1NB ·
 [NOAA tide predictions, station 8664022](https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=8664022) ·
-sources of the five problems as in the table above.
+sources of the five problems as in the table above. The closing card also names the land (USGS 3DEP), the tracks
+(AIS, MarineCadastre) and the six works of chapter 3.

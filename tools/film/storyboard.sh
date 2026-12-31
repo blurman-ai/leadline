@@ -1,16 +1,12 @@
 #!/bin/bash
-# The ten stills of the navigation film; run in the working directory (data/film259_style). About 4 minutes on the GPU.
-B=dl/blender-5.0.1-linux-x64/blender; mkdir -p sb
-r(){ o=$1; shift; timeout 90 $B -b -P shot.py -- "$1" "$2" "$3" "$PWD/sb/$o.png" 100 96 "${@:4}" 2>&1 | grep -E 'refused|Error:' | sed "s/^/$o /"; }
-M=mark=bend:2100:5305; CI=iso=1,2,3,4,5,6,7,8,9,10,11,12,13,14; A=iso=10,20,30,40,50,60,80,100,150,200,300; I=iso=.6,1.2,1.8,2.4,3,3.6,4.2,4.8,5.4
-r f0 cooper band PLAN track $M
-r f1 cooper nogo OBLIQUE need=6.4008 $CI gold=5.4864 $M
-r f2a favorite band OBLIQUE track
-r f2b favorite bed OBLIQUE track $A
-r f3a lmoeenaive bed OBLIQUE $I
-r f3b lmoee bed OBLIQUE $I
-r f3c lituya bed OBLIQUE iso=5,10,15,20,25,30,35,40,45,50,60,70,80,90,100,110,120
-r f4 cooper confidence OBLIQUE $M
-r f6 cooper nogo PLAN need=6.4008 $CI track $M
-uv run -q --no-project --with numpy --with pillow python section.py
-uv run -q --no-project --with pillow python card.py
+# The stills of the navigation film; run in the working directory (data/film259_style). Parts: storyboard.sh a|b|c|flat|card, none = all. EL = folder of the four-point sheet (#259).
+B=dl/blender-5.0.1-linux-x64/blender; mkdir -p sb; EL=${EL:-$HOME/projects/leadline/data/demo259/elastic_four_points}; PY="uv run -q --no-project --with numpy --with scipy --with pillow python"; M=mark=bend:2100:5305
+r(){ o=$1; shift; timeout 200 $B -b -P shot.py -- "$1" "$2" "$3" "$PWD/sb/$o.png" 100 96 "${@:4}" 2>&1 | grep -E 'refused|shallowest|Error:|SOUNDINGS|line [0-9]' | sed "s/^/$o /"; }
+s(){ o=$1; shift; $PY section.py rule sb/$o.png "$@"; }
+a(){ r f0 cooper band PLAN track $M & r k1 cooper chart PLAN $M & r f1 cooper nogo OBLIQUE need=6.4008 lines $M & wait; r f2a favorite band OBLIQUE track & r f2b favorite bed OBLIQUE track lines & wait; }
+b(){ r head lituya bed HEAD lines & r p8 lituya bed CLOSE lines without=lituyap8 & r f3a lmoeenaive bed OBLIQUE lines & wait; r f3b lmoee bed OBLIQUE lines & r bay lituya bed BAY lines axis=lituya mark=bank:6726:5442,pit:6703:6078 & wait; }
+c(){ r wat lituya bed BAY lines water=36.5 & r f4 cooper confidence OBLIQUE $M & r f6 cooper nogo PLAN need=6.4008 lines track $M & wait; $PY elastic_mesh.py $EL sheet.npz; timeout 200 $B -b -P elastic.py -- sheet.npz $PWD/sb/el.png 100 96 2>&1 | grep -E 'Error|line [0-9]'; }
+flat(){ s p1 lituya.chart lituya.p1.surface.glb lituya.surface.glb 2407 5719 2760 5440 & s l6 lituya.chart lituya.l6.surface.glb lituya.surface.glb 7212 5318 7294 7020 & s p2 lituya.chart lituya.p2.surface.glb lituya.surface.glb 7250 6772 7605 6557 zoom=1 with=.62 &
+ s cut lmoee.chart lmoeenaive.surface.glb lmoee.surface.glb 3600 4500 3600 5350 off=Flat_triangles on=Channel_bed & $PY section.py tide sb/f5.png & wait; }
+card(){ $PY card.py; }
+for q in ${@:-flat a b c card}; do $q; done

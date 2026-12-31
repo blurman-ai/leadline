@@ -1,6 +1,6 @@
 # What Moves an Isobath — engineering film
 
-**English screenplay, about 2:35, in metres; Chinese subtitles.** Gate 1 of [the film rules](../../docs/FILM.md);
+**English screenplay, about 2:45, in metres; Chinese subtitles.** Gate 1 of [the film rules](../../docs/FILM.md);
 premise in [PREMISE.md](PREMISE.md).
 
 **What the film shows.** One computed isobath between two charted ones, and every control that decides where it
@@ -32,6 +32,8 @@ that one frame serves as many controls as possible; each change of place is labe
 
 ## 0 · 00:00–00:12 · A line that is not on the chart
 
+**Covers.** G1, DATA
+
 **Picture.** `PLAN`. Two charted contours in gold with their soundings. Between them one bright line, and a marker
 on it. The `SECTION` inset shows the same marker on the profile.
 
@@ -42,6 +44,8 @@ on it. The `SECTION` inset shows the same marker on the profile.
 **On screen.** NOAA ENC · charted contour (gold) · computed contour.
 
 ## 1 · 00:12–00:32 · The mesh
+
+**Covers.** G1, DATA
 
 **Picture.** Controls 1 and 2. The triangles between the charted points appear; the line runs straight across each
 and turns at each edge. Vertices are inserted one at a time on real intermediate states; only the faces around each
@@ -58,6 +62,8 @@ sign.
 
 ## 2 · 00:32–00:52 · The elastic sheet
 
+**Covers.** S1, LIT, DATA
+
 **Picture.** Control 3. Five seconds of the accepted four-point shot as an inset: four gold points, the sheet
 between them settling. Then the main frame: the tension chip counts up and the line moves with it; the section
 inset shows the profile tightening.
@@ -69,25 +75,31 @@ inset shows the profile tightening.
 
 **Chips.** `tension-scale` 0 → 2.5 · Smith & Wessel (1990).
 
-## 3 · 00:52–01:27 · Four rules of the seabed
+## 3 · 00:52–01:35 · Five rules of the seabed
 
-**Picture.** Controls 4 to 7, about eight seconds each, each off → on with the camera locked and the previous line
+**Covers.** P1, P2, P3, P8, L6, LIT, DATA
+
+**Picture.** Controls 4 to 7 and the pit rule, about eight seconds each, each off → on with the camera locked and the previous line
 left as a thin ghost.
 
 1. P1: the section inset shows a bump between two contours flatten into a slope that only goes down.
 2. P2/P10: the line shifts toward the shore; the profile is steep near the shore and flat offshore.
 3. P3: the lines crowd off the headland and spread in the bay.
 4. P8: across a channel the lines stop bleeding from bank to bank and run along it.
+5. L6: with no charted depth inside, the pit the sheet dug below its neighbours disappears.
 
 **Voice.**
 
-> Four rules come from how a seabed is shaped. One: between two contours the slope keeps its direction. Two: a shore
+> Five rules come from how a seabed is shaped. One: between two contours the slope keeps its direction. Two: a shore
 > profile is steep near the land and flat offshore. Three: steep off a headland, gentle in a bay. Four: smooth along
-> a channel, never across it. Each is one parameter. Each moves the line.
+> a channel, never across it. Five: no pit where nothing was sounded. Each moves the line.
 
-**Chips.** `tension-fc-normal 4` · `tension-adaptive-power` · `tension-curv-gain −0.5` · `tension-aniso 1`.
+**Chips.** `tension-fc-normal 4` · `tension-adaptive-power` · `tension-curv-gain −0.5` · `tension-aniso 1` · Fritsch & Carlson (1980) ·
+Dean (1991) · Munk & Traylor (1947) · Merwade, Maidment & Goff (2006).
 
-## 4 · 01:27–01:45 · The channel bed
+## 4 · 01:35–01:53 · The channel bed
+
+**Covers.** P6, L1, DATA
 
 **Picture.** Control 8, on the channel of US5LMOEE, labelled. `SECTION` along the channel with the marker: the
 shelf, then the bed. In `PLAN` the line that crossed the channel now turns up it.
@@ -97,9 +109,11 @@ shelf, then the bed. In `PLAN` the line that crossed the channel now turns up it
 > A channel needs more than smoothing. The engine finds its axis and carries the bed between soundings. At this
 > marker the depth goes from three point six to five point one metres. The line now turns up the channel.
 
-**Chips.** Channel axis and bed · 3.6 m → 5.1 m at one position.
+**Chips.** Channel axis, Thibault & Gold (2000), drawn as a line · 3.6 m → 5.1 m at one position.
 
-## 5 · 01:45–02:00 · The charted line itself
+## 5 · 01:53–02:08 · The charted line itself
+
+**Covers.** SRC, DATA
 
 **Picture.** Control 9. `CLOSE` on a bend of a gold charted contour. Its vertices are marked. The straight segments
 between them give way to a curve through the same vertices; the vertices do not move. The computed line beside it
@@ -112,7 +126,9 @@ loses the corner it had copied.
 
 **Chips.** Source isobath as a curve · experimental, display only · #231.
 
-## 6 · 02:00–02:15 · The quay
+## 6 · 02:08–02:23 · The quay
+
+**Covers.** G6, DATA
 
 **Picture.** Control 10. `SECTION` square to a quay, the marker 2 m from the wall. Without the wall rule the bottom
 ramps up to the quay. With it the wall is vertical and the full depth stands right against it. `OBLIQUE`: the wall as
@@ -125,7 +141,9 @@ a vertical face. Use the matched pair of #264; do not frame isobaths at real qua
 
 **Chips.** Quay wall as a break edge · depth at 2 m from the wall, before and after, read from the #264 report.
 
-## 7 · 02:15–02:27 · The cut
+## 7 · 02:23–02:35 · The cut
+
+**Covers.** S2, DATA
 
 **Picture.** Control 11. `OBLIQUE`, stop. A level plane passes through the surface and leaves the line. The step chip
 changes and more planes leave more lines. Tilt back to the `PLAN` frame.
@@ -136,7 +154,9 @@ changes and more planes leave more lines. Tilt back to the `PLAN` frame.
 
 **Chips.** `densify-interval` 1 m.
 
-## 8 · 02:27–02:38 · All off, all on
+## 8 · 02:35–02:46 · All off, all on
+
+**Covers.** FINE, CRED, DATA
 
 **Picture.** The frame of scene 0, locked. Everything off: the broken line. Everything on: the final line. Twice.
 The gold does not move. Credits over the last state.
@@ -147,5 +167,5 @@ The gold does not move. Credits over the last state.
 
 **Credits.** [NOAA ENC](https://www.charts.noaa.gov/ENCs/ENCs.shtml) ·
 [Shewchuk (1997)](https://people.eecs.berkeley.edu/~jrs/jrspapers.html) ·
-[Smith & Wessel (1990)](https://doi.org/10.1190/1.1442837) · Merwade, Maidment & Goff (2006) · advisory
-reconstruction, not for navigation.
+[Smith & Wessel (1990)](https://doi.org/10.1190/1.1442837) · Merwade, Maidment & Goff (2006) · Fritsch & Carlson (1980) ·
+Dean (1991) · Munk & Traylor (1947) · Thibault & Gold (2000).

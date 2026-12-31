@@ -5,21 +5,25 @@ C = dict(red='#a8160f', red_dark='#98170f', red_light='#b01d15', open='#1d5f78',
          shore='#fff6dd', table='#16212b', side='#2a3640', rock='#7f7a70',
          green='#3f9d5a', amber='#e0a63a', assumed='#c4473a',
          text='#ffffff', text2='#dfe9ec', text3='#c9d6da', closed='#e5483c', ink='#1b1206', shade='#07121b',
-         sand='#d9cfa6', hull='#22303b', boot='#8c2f28', house='#eef1ef', funnel='#d98e2b', hatchway='#8fa1a8', curve='#8fc3d6', sky0='#263a4a', sky1='#7896a4')
+         sand='#d9cfa6', hull='#22303b', boot='#8c2f28', house='#eef1ef', funnel='#d98e2b', hatchway='#8fa1a8', curve='#8fc3d6', sky0='#263a4a', sky1='#7896a4', blank='#1c4256', without='#ff5a4a', water='#2f8fb8', sand0='#e2d7ae', sand1='#8f8466', label='#ffe3a0', axis='#ff7a2f')
+CONF = [(0, '#b8402f'), (.3, '#d9793a'), (.55, '#e6b84a'), (.8, '#8fb35a'), (1, '#3f9d5a')]  # one unbroken scale: no edge between the zones (author, 2026-12-31)
+FT = .3048
 DEPTH = [(0, '#f3efcf'), (.16, '#bfe3c4'), (.32, '#74c6bd'), (.5, '#3798ad'), (.68, '#24689a'), (.84, '#253f78'), (1, '#1b1f45')]
 LAND = [(0, '#8d936f'), (.08, '#5d7253'), (.4, '#6f7a5f'), (.62, '#a39f8f'), (.8, '#f4f4f2')]
+# charted: levels of the chart, m; ft: computed isobaths, feet; label: how far apart sounding numbers stand, px
 # sea, land: vertical scale; deep: depth in metres at the dark end; k: line and lift scale; cameras: look x y, distance, azimuth, elevation
 PLACE = {
-    'favorite': dict(title='Favorite Channel, Alaska', cell='US4AK5RJ', sea=9., land=1.7, deep=260, hmax=1100, k=1., track=('F0040', .05), sun=(-72, 48),
+    'favorite': dict(charted=[5.4, 18.2, 36.5, 54.8, 73.1, 91.4], ft=[30, 90, 150, 210, 270, 400, 500, 600, 700, 800], label=46, title='Favorite Channel, Alaska', cell='US4AK5RJ', sea=9., land=1.7, deep=260, hmax=1100, k=1., track=('F0040', .05), sun=(-72, 48),
                      cam=dict(OBLIQUE=(12000, 23300, 22., -8, 62))),
-    'rudyerd': dict(title='Rudyerd Bay, Alaska', cell='US4AK5IP', sea=3.2, land=1.4, deep=420, hmax=1100, k=.42, track=('R0012', .028), sun=(-75, 66),
+    'rudyerd': dict(charted=[5.4, 18.2, 36.5, 54.8, 73.1, 91.4], ft=[30, 90, 150, 210, 270, 400, 500, 600, 700, 800], label=46, title='Rudyerd Bay, Alaska', cell='US4AK5IP', sea=3.2, land=1.4, deep=420, hmax=1100, k=.42, track=('R0012', .028), sun=(-75, 66),
                     cam=dict(OBLIQUE=(31350, 5500, 9.4, -7, 58))),
-    'cooper': dict(title='Cooper River, South Carolina', cell='US5SC1LO', sea=14., land=6., deep=17, hmax=16, k=.17, track=('C0001', .05), sun=(-72, 48),
+    'cooper': dict(charted=[1.8, 3.6, 5.4, 9.1], ft=[3, 9, 15, 21, 24, 27, 33, 36, 39, 42], label=44, title='Cooper River, South Carolina', cell='US5SC1LO', sea=14., land=6., deep=17, hmax=16, k=.17, track=('C0001', .05), sun=(-72, 48),
                    cam=dict(PLAN=(2250, 5330, 4.6, 0, 89.9), OBLIQUE=(2180, 5330, 3.1, -8, 48))),
-    'lituya': dict(title='Lituya Bay, Alaska', cell='US5AK1NB', sea=5., land=2.2, deep=150, hmax=500, k=.2, track=None, sun=(150, 42),
-                   cam=dict(OBLIQUE=(4250, 5050, 4.4, 172, 44))),
-    'lmoee': dict(title='Louisiana coast', cell='US5LMOEE', sea=40., land=6., deep=6.5, hmax=8, k=.2, track=None, sun=(-72, 48),
-                  cam=dict(OBLIQUE=(3350, 4850, 5.2, -20, 50))),
+    'lituya': dict(charted=[5.4, 9.1, 18.2, 36.5, 54.8, 73.1], ft=[10, 40, 50, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 320, 340, 360, 380, 400, 420, 440, 460], label=46, title='Lituya Bay, Alaska', cell='US5AK1NB', sea=5., land=2.2, deep=150, hmax=500, k=.2, track=None, sun=(150, 42),
+                   cam=dict(OBLIQUE=(4250, 5050, 4.4, 172, 44), BAY=(5000, 5700, 6.6, -10, 42), HEAD=(6420, 6280, 3.2, -8, 46), CLOSE=(7330, 6560, .95, 0, 89.9))),
+    'lmoee': dict(charted=[1.8, 3.6, 5.4], ft=[2, 4, 8, 10, 14, 16], label=30, title='Louisiana coast', cell='US5LMOEE', sea=20., land=6., deep=6.5, hmax=8, k=.2, track=None, sun=(-72, 58),
+                  cam=dict(OBLIQUE=(3750, 4950, 3.9, -20, 52))),
 }
+for n_ in ('lituyap8', 'lituyaall'): PLACE[n_] = PLACE['lituya']
 PLACE['lmoeenaive'] = PLACE['lmoee']
 PLACE['coopernaive'] = PLACE['cooper']

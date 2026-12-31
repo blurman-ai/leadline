@@ -1,7 +1,8 @@
-# One shot. blender -b -P shot.py -- PLACE LAYER(band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [iso=a,b,..] [gold=a,b,..] [mark=name:x:y,..]
+# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m] [without=NAME] [axis] [mark=name:x:y,..]
+# The charted isobaths and soundings are in every shot; `lines` adds the computed isobaths.
 import bpy,sys,math,numpy as np
 from mathutils import Vector
-import os,json; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from style import C as COL,DEPTH,LAND as LANDC,PLACE
+import os,json; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from style import C as COL,DEPTH,LAND as LANDC,PLACE,CONF,FT
 A_=sys.argv[sys.argv.index('--')+1:]; name,layer,camera,out,pct,spp=A_[:6]; pct=int(pct); spp=int(spp); opt=dict((a.split('=')+[''])[:2] for a in A_[6:]); CFG=PLACE[name]
 D=np.load(name+'.npz'); x0,x1,y0,y1=D['box']; cx,cy=(x0+x1)/2,(y0+y1)/2; U=1/1000.
 SEA,LAND,K=CFG['sea'],CFG['land'],CFG['k']
@@ -32,13 +33,12 @@ def attr(t,n_): x=t.nodes.new('ShaderNodeAttribute'); x.attribute_name=n_; retur
 def tint(t,f,v): x=t.nodes.new('ShaderNodeMath'); x.operation='MULTIPLY'; x.inputs[1].default_value=v; t.links.new(f,x.inputs[0]); return x.outputs[0]
 def less(t,f,v): x=t.nodes.new('ShaderNodeMath'); x.operation='LESS_THAN'; x.inputs[1].default_value=v; t.links.new(f,x.inputs[0]); return x.outputs[0]
 if layer=='nogo': c=mixc(t,tint(t,less(t,attr(t,'depth'),float(opt['need'])),.82),c,hatch(t,None,COL['red_dark'],COL['red_light'],1.1))
-if layer=='confidence':
-    e_=attr(t,'cls'); flat=lambda h:ramp(t,[(0,h),(1,h)],e_)
-    c=mixc(t,less(t,e_,1.5),flat(COL['green']),flat(COL['amber'])); c=mixc(t,less(t,e_,.5),c,hatch(t,None,COL['assumed'],COL['red_dark'],2.2))
+if layer=='confidence': c=ramp(t,CONF,attr(t,'cs'))
+if layer=='chart': c=ramp(t,[(0,COL['blank']),(1,COL['blank'])],attr(t,'tone'))
 t.links.new(c,b.inputs['Base Color']); b.inputs['Roughness'].default_value=.55; b.inputs['Specular IOR Level'].default_value=.08
 V=D['V']; dep=-V[:,2]; tone=np.clip(np.sqrt(np.maximum(dep,0)/CFG['deep']),0,1)
 F=D['F']; q=V[F]; inside=lambda q:(q[...,0].min(1)>=x0)&(q[...,0].max(1)<=x1)&(q[...,1].min(1)>=y0)&(q[...,1].max(1)<=y1)
-ins_=inside(q); sea=obj('sea',pos(V),F[ins_],m,face=D['fe'][ins_] if 'fe' in D else None,tone=tone,depth=dep)
+ins_=inside(q); Vs=V.copy(); Vs[:,2]*=0 if layer=='chart' else 1; sea=obj('sea',pos(Vs),F[ins_],m,face=D['fe'][ins_] if 'fe' in D else None,tone=tone,depth=dep,cs=D['cs'])
 # land
 X,Y,Z=D['X'],D['Y'],D['Z']; G=np.stack([*np.meshgrid(X,Y),Z],-1); ok=(X>=x0)&(X<=x1); oy=(Y>=y0)&(Y<=y1); G=G[oy][:,ok]; h,w=G.shape[:2]; i=np.arange(h*w).reshape(h,w)
 m,t,b=mat('land'); geo=t.nodes.new('ShaderNodeNewGeometry'); sep=t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(geo.outputs['Normal'],sep.inputs[0]); a=t.nodes.new('ShaderNodeAttribute'); a.attribute_name='h'
@@ -69,11 +69,22 @@ def tubes(n,lines,z,r,m,lift=0):
         p=pos(np.c_[l,np.full(len(l),z)]) if l.shape[1]==2 else pos(l); p[:,2]+=lift; s=c.splines.new('POLY'); s.points.add(len(p)-1); s.points.foreach_set('co',np.c_[p,np.ones(len(p))].astype('f4').ravel())
     c.materials.append(m); o=bpy.data.objects.new(n,c); S.collection.objects.link(o); return o
 white=emis('iso',COL['iso'],.15); gold=emis('charted',COL['charted'],.5)
-def fl(k): return [float(x) for x in opt.get(k,'').split(',') if x]
-for l in fl('iso')+fl('gold'):
-    s=D['iso%g'%l]; s=s[inside(s)]; g_=l in fl('gold')
-    if len(s): tubes('iso%g'%l,chain(s[...,:2]),-l,.016 if g_ else .012 if l==10 and not name.startswith('cooper') else .0065,gold if g_ else white,.004*K)
-if not name.startswith('cooper'): s=D['iso1']; s=s[inside(s)]; tubes('shore',chain(s[...,:2]),0,.013,emis('shore',COL['shore'],.35),.012*K if K<.3 else .012)
+flat=layer in('chart','band'); up=(.03 if K>.3 else .03*K)+.006*K if layer=='band' else .004*K
+if 'lines' in opt:
+    for l in CFG['ft'][::2 if 'without' in opt else 1]:
+        s=D['ft%d'%l]; s=s[inside(s)]
+        if len(s): tubes('ft%d'%l,chain(s[...,:2]),-l*FT,.0065,white,(.02 if 'without' in opt else .004)*K)
+if 'without' in opt:  # the same isobaths on the surface without the rule
+    D2=np.load(opt['without']+'.npz'); red=emis('without',COL['without'],.6)
+    for l in CFG['ft'][::2]:
+        s=D2['ft%d'%l]; s=s[inside(s)]
+        if len(s): tubes('w%d'%l,chain(s[...,:2]),-l*FT,.0055,red,.002*K)
+def joined(C): # charted sides into lines, all of them, however short
+    return [np.array([c[:2],c[2:4]]) for c in C]
+for l in CFG['charted']:
+    c=D['C'][D['C'][:,4]==l]
+    if len(c): tubes('charted%g'%l,joined(c),0. if flat else -l,.013,gold,up if flat else .008*K)
+if not name.startswith('cooper'): c=D['C'][D['C'][:,4]==0]; tubes('shore',joined(c),0,.011,emis('shore',COL['shore'],.35),.012*K if K<.3 else .012)
 def sheet(n,T,m,z):
     T=T[inside(T)]; v=T.reshape(-1,2); u,inv=np.unique(np.round(v,2),axis=0,return_inverse=True); return obj(n,pos(np.c_[u,np.full(len(u),0.)])+[0,0,z],inv.reshape(-1,3),m,False)
 def glass(n,col,al,em):
@@ -103,6 +114,21 @@ if 'track' in opt:
     print('ROUTE shallowest bed under the line m',round(z.max()/U/SEA,1)); z=np.full(len(z),z.max())  # one level, the shallowest bed under the line: a straight leg stays straight on screen
     if state=='before': z[:]=0.  # on top of the red layer
     o=tubes('route',[np.c_[R,z/U/SEA]],0,TR,emis('track',COL['track'],.7),.03 if state=='after' else .03+TR*K); o.visible_shadow=False
+if 'water' in opt:
+    lv=float(opt['water']); w_=dep>lv; fw=F[ins_]; fw=fw[w_[fw].any(1)]; v=V.copy(); v[:,2]=-lv; g3=glass('water',COL['water'],.62,.05); g3.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.08; obj('water',pos(v),fw,g3,False)
+    s=D['ft%d'%round(lv/FT)] if 'ft%d'%round(lv/FT) in D else D['iso%g'%lv]; s=s[inside(s)]; tubes('waterline',chain(s[...,:2]),-lv,.022,emis('waterline',COL['iso'],1.2),.006*K)
+if 'axis' in opt:
+    for kind,al in((0,'axis'),(2,'axis')):
+        L_=[np.array(q) for q in json.load(open(opt['axis']+'.axis.json'))[str(kind)] if len(q)>1]; out_=[]
+        for q in L_:
+            q=q[((q>=[x0,y0])&(q<=[x1,y1])).all(1)]
+            if len(q)<2: continue
+            d=np.r_[0,np.cumsum(np.hypot(*np.diff(q,axis=0).T))]; g=np.arange(0,d[-1],20.); r_=np.c_[np.interp(g,d,q[:,0]),np.interp(g,d,q[:,1])]; z=[]
+            bpy.context.view_layer.update()
+            for p in r_: a=pos([p[0],p[1],0.]); hit,loc,_,_=sea.ray_cast(Vector((a[0],a[1],1.)),Vector((0,0,-1))); z.append(loc.z/U/SEA if hit else 0.)
+            r3=np.c_[r_,z]
+            out_+=[r3] if kind==0 else [r3[i:i+5] for i in range(0,len(r3)-1,9) if len(r3[i:i+5])>1]  # dashes: told by the shape of the water only
+        if out_: tubes('axis%d'%kind,out_,0,.02,emis('axis%d'%kind,COL[al],.8),.012*K)
 # block sides and table
 m,t,b=mat('table'); b.inputs['Base Color'].default_value=lin(COL['table']); b.inputs['Roughness'].default_value=.7
 zmin=min(pos(V)[:,2].min(),-1*min(1,K*3))-.3*K; 
@@ -125,5 +151,21 @@ from bpy_extras.object_utils import world_to_camera_view as w2c
 bpy.context.view_layer.update(); mk={}
 for q_ in filter(None,opt.get('mark','').split(',')):
     n_,x_,y_=q_.split(':'); a=pos([float(x_),float(y_),0.]); hit,loc,_,_=sea.ray_cast(Vector((a[0],a[1],1.)),Vector((0,0,-1))); zz=0. if layer=='band' or not hit else loc.z; v_=w2c(S,o,Vector((a[0],a[1],zz))); mk[n_]=[v_.x*1920,(1-v_.y)*1080,loc.z/U/SEA if hit else None]
-json.dump(mk,open(out.replace('.png','.json'),'w')); print('MARK',mk)
+# the soundings in the picture, and where the charted isobaths may carry their depth
+dg_=bpy.context.evaluated_depsgraph_get(); eye=o.location
+def seen(p,z):
+    a=pos([p[0],p[1],z]); a=Vector((a[0],a[1],a[2]+(up if flat else .02*K))); v_=w2c(S,o,a)
+    if not(0<v_.x<1 and 0<v_.y<1 and v_.z>0): return None
+    d_=a-eye; hit,loc,*_=S.ray_cast(dg_,eye,d_.normalized(),distance=d_.length-.02*K-.005); return None if hit else [v_.x*1920,(1-v_.y)*1080]
+sd=[]; 
+for x_,y_,z_ in D['S']:
+    v_=seen((x_,y_),0. if flat else -z_)
+    if v_: sd.append(v_+[z_/FT])
+lb=[]
+for l in CFG['charted']:
+    c=D['C'][D['C'][:,4]==l]
+    for k_ in range(0,len(c),max(1,len(c)//60)):
+        v_=seen((c[k_][:2]+c[k_][2:4])/2,0. if flat else -l); 
+        if v_: lb.append(v_+[l/FT])
+print('SOUNDINGS in the picture',len(sd),'of',len(D['S'])); json.dump(dict(mark=mk,soundings=sd,labels=lb),open(out.replace('.png','.json'),'w')); print('MARK',mk)
 bpy.ops.render.render(write_still=True)

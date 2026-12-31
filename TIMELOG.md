@@ -1156,3 +1156,14 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   dedicated wall hold-out.
 - Main takeaway: splitting the water and top surfaces removes the measurable berth shoal. Near
   a quay the measured error can improve even while the shape of a remaining contour needs work.
+
+## 2026-12-31 — #259 second storyboard of the navigation film, #314 the pit in the channel
+- Time: ~1 day
+- Iterations: a wrong first guess at the pit, then the real cause; 9 drafts of frames, two full renders
+- What was done: the author refused the first storyboard. The pit was a wall 11 m wide between a charted sounding and an
+  isobath, spanned by needle triangles from vertices 72 m away; the mesh now gets finer cells there. The storyboard grew
+  from 10 to 20 frames: chart data in gold everywhere, ten shots of seabed rules with their literature, a ship in true
+  proportions, confidence without edges.
+- Where we got stuck / what was unexpected: rules had dropped out of the script twice during rewrites. One rule, headland and
+  bay, moves the depth of Lituya Bay by only 1 to 2 ft, so it is shown as a landform and not as a before/after pair.
+- Main takeaway in plain words: a list that a script checks keeps promises better than memory.
