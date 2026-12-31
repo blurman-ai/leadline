@@ -5,6 +5,7 @@
 - Complexity: hard — a second chart profile, spatial attributes and application checks
 - Depends on: #319 (shared ISO 8211 records and quantized contour transfer)
 - Filed: 2027-01-01 (split from #319)
+- Started: 2026-12-31 (worktree clock)
 - Touches: export, CLI, tests and interop gate
 
 Add `leadline export <chart> <prefix> --format s57` so software with an existing
