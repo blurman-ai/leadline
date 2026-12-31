@@ -88,6 +88,7 @@ def tide(out):
     dr.line([(x0+a/24*(x1-x0),yb-b_*110) for a,b_ in lv],fill=C['curve'],width=12); yq=yb-lvl*110; dash(dr,[(x0,yq),(x1,yq)],C['track'],7)
     for a in [w_ for w_ in m['windows'] if w_['open'].startswith('2027-01-01')]: dr.rounded_rectangle((h(tt(a['open'])),yb+40,h(tt(a['close'])),yb+72),16,fill=C['track'])
     dr.text((x0,yb+96),f"Enough water by the chart band: {win['open'][11:16]} to {win['close'][11:16]}",font=f(56),fill=C['text2']); im.resize((1920,1080),Image.LANCZOS).save(out)
-if sys.argv[1]=='tide': tide(sys.argv[2])
+if __name__!='__main__': pass
+elif sys.argv[1]=='tide': tide(sys.argv[2])
 elif sys.argv[1]=='pair': pair(*sys.argv[2:5],sys.argv[5:])
 else: a=sys.argv[2:]; rule(*a[:4],[tuple(map(float,q.split(','))) for q in a[4:] if '=' not in q],dict(q.split('=') for q in a[4:] if '=' in q))

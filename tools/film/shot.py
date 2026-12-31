@@ -1,4 +1,5 @@
-# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m] [without=NAME] [axis] [mark=name:x:y,..]
+# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence|gochart|go) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m] [without=NAME] [axis] [mark=name:x:y,..] [low] [thin=f]
+# gochart, go: the go area of one ship by the chart and by the rebuilt seabed (go_area.py); `low` shows the seabed at low water.
 # The charted isobaths and soundings are in every shot; `lines` adds the computed isobaths.
 import bpy,sys,math,numpy as np
 from mathutils import Vector
@@ -34,13 +35,16 @@ def tint(t,f,v): x=t.nodes.new('ShaderNodeMath'); x.operation='MULTIPLY'; x.inpu
 def less(t,f,v): x=t.nodes.new('ShaderNodeMath'); x.operation='LESS_THAN'; x.inputs[1].default_value=v; t.links.new(f,x.inputs[0]); return x.outputs[0]
 if layer=='nogo': c=mixc(t,tint(t,less(t,attr(t,'depth'),float(opt['need'])),.82),c,hatch(t,None,COL['red_dark'],COL['red_light'],1.1))
 if layer=='confidence': c=ramp(t,CONF,attr(t,'cs'))
-if layer=='chart': c=ramp(t,[(0,COL['blank']),(1,COL['blank'])],attr(t,'tone'))
+if layer=='go':  # enough water in one piece; the lighter the tone, the weaker the support of the depth
+    GO=np.load(name+'.go.npz'); J_=json.load(open(name+'.go.json')); nd=J_['ship']['draught_m']+J_['margin_m']-J_['low_m' if 'low' in opt else 'level_m']; w_=t.nodes.new('ShaderNodeMath'); w_.operation='MULTIPLY'; t.links.new(attr(t,'cls'),w_.inputs[0]); inv=t.nodes.new('ShaderNodeMath'); inv.operation='GREATER_THAN'; inv.inputs[1].default_value=nd; t.links.new(attr(t,'depth'),inv.inputs[0]); t.links.new(inv.outputs[0],w_.inputs[1])
+    c=mixc(t,w_.outputs[0],ramp(t,[(0,COL['nogo']),(1,COL['nogo'])],attr(t,'tone')),ramp(t,[(0,COL['go_light']),(1,COL['go'])],attr(t,'cs')))
+if layer in('chart','gochart'): c=ramp(t,[(0,COL['blank']),(1,COL['blank'])],attr(t,'tone'))
 t.links.new(c,b.inputs['Base Color']); b.inputs['Roughness'].default_value=.55; b.inputs['Specular IOR Level'].default_value=.08
 V=D['V']; dep=-V[:,2]; tone=np.clip(np.sqrt(np.maximum(dep,0)/CFG['deep']),0,1)
 F=D['F']; q=V[F]; inside=lambda q:(q[...,0].min(1)>=x0)&(q[...,0].max(1)<=x1)&(q[...,1].min(1)>=y0)&(q[...,1].max(1)<=y1)
-ins_=inside(q); Vs=V.copy(); Vs[:,2]*=0 if layer=='chart' else 1; sea=obj('sea',pos(Vs),F[ins_],m,face=D['fe'][ins_] if 'fe' in D else None,tone=tone,depth=dep,cs=D['cs'])
+ins_=inside(q); Vs=V.copy(); Vs[:,2]*=0 if layer in('chart','gochart') else 1; sea=obj('sea',pos(Vs),F[ins_],m,face=GO['reach_low' if 'low' in opt else 'reach'][ins_] if layer=='go' else D['fe'][ins_] if 'fe' in D else None,tone=tone,depth=dep,cs=D['cs'])
 # land
-X,Y,Z=D['X'],D['Y'],D['Z']; G=np.stack([*np.meshgrid(X,Y),Z],-1); ok=(X>=x0)&(X<=x1); oy=(Y>=y0)&(Y<=y1); G=G[oy][:,ok]; h,w=G.shape[:2]; i=np.arange(h*w).reshape(h,w)
+X,Y,Z=D['X'],D['Y'],D['Z']; G=np.stack([*np.meshgrid(X,Y),Z],-1); ok=(X>=x0)&(X<=x1); oy=(Y>=y0)&(Y<=y1); G=G[oy][:,ok]; G[...,2]=np.where((G[...,2]<0)&(layer in('chart','gochart') and name=='cooperport'),1.5,G[...,2]); h,w=G.shape[:2]; i=np.arange(h*w).reshape(h,w)
 m,t,b=mat('land'); geo=t.nodes.new('ShaderNodeNewGeometry'); sep=t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(geo.outputs['Normal'],sep.inputs[0]); a=t.nodes.new('ShaderNodeAttribute'); a.attribute_name='h'
 low=ramp(t,LANDC,a.outputs['Fac']); rock=t.nodes.new('ShaderNodeMix'); rock.data_type='RGBA'
 mr=t.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value=.45; mr.inputs[2].default_value=.85; t.links.new(sep.outputs[2],mr.inputs[0]); t.links.new(mr.outputs[0],rock.inputs[0]); rock.inputs[6].default_value=lin(COL['rock']); t.links.new(low,rock.inputs[7]); t.links.new(rock.outputs[2],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.9; b.inputs['Specular IOR Level'].default_value=.1
@@ -64,15 +68,17 @@ def chain(seg):
         if len(l)>7: L.append(np.array(l))
     return L
 def tubes(n,lines,z,r,m,lift=0):
-    c=bpy.data.curves.new(n,'CURVE'); c.dimensions='3D'; c.bevel_depth=r*K; c.bevel_resolution=2
+    c=bpy.data.curves.new(n,'CURVE'); c.dimensions='3D'; c.bevel_depth=r*K*float(opt.get('thin',1)); c.bevel_resolution=2
     for l in lines:
         p=pos(np.c_[l,np.full(len(l),z)]) if l.shape[1]==2 else pos(l); p[:,2]+=lift; s=c.splines.new('POLY'); s.points.add(len(p)-1); s.points.foreach_set('co',np.c_[p,np.ones(len(p))].astype('f4').ravel())
     c.materials.append(m); o=bpy.data.objects.new(n,c); S.collection.objects.link(o); return o
 white=emis('iso',COL['iso'],.15); gold=emis('charted',COL['charted'],.5)
-flat=layer in('chart','band'); up=(.03 if K>.3 else .03*K)+.006*K if layer=='band' else .004*K
+LAID=.014  # flat sheets of the chart lie just above the low land, so the shore is the charted one and not the edge of the land model
+flat=layer in('chart','band','gochart'); up=(.03 if K>.3 else .03*K)+.006*K if layer=='band' else LAID+.006*K if layer=='gochart' or name=='cooperport' and flat else .004*K
 if 'lines' in opt:
     for l in CFG['ft'][::2 if 'without' in opt else 1]:
         s=D['ft%d'%l]; s=s[inside(s)]
+        if len(s) and layer=='go': k_=np.load(name+'.go.npz')['need']; s=s if l*FT>k_ else s[:0]
         if len(s): tubes('ft%d'%l,chain(s[...,:2]),-l*FT,.0065,white,(.02 if 'without' in opt else .004)*K)
 if 'without' in opt:  # the same isobaths on the surface without the rule
     D2=np.load(opt['without']+'.npz'); red=emis('without',COL['without'],.6)
@@ -95,10 +101,16 @@ if layer=='band':
         c_=Tr.mean(1); ix=np.clip(((c_[:,0]-D['X'][0])/(D['X'][1]-D['X'][0])).round().astype(int),0,len(D['X'])-1); iy=np.clip(((c_[:,1]-D['Y'][0])/(D['Y'][1]-D['Y'][0])).round().astype(int),0,len(D['Y'])-1); w_=D['Z'][iy,ix]<0; Tr,sr=Tr[w_],sr[w_]
     g1=glass('red',COL['red'],.8,.10); t=g1.node_tree; b=t.nodes['Principled BSDF']; h_=hatch(t,None,COL['red_dark'],COL['red_light'],1.1); t.links.new(h_,b.inputs['Base Color']); t.links.new(h_,b.inputs['Emission Color'])
     sheet('refused',Tr[sr==0],g1,lift); sheet('open',Tr[sr>0],glass('teal',COL['open'],.84,.02),lift*.67)
+if layer=='gochart':
+    GO=np.load(name+'.go.npz'); 
+    for n_,c_,e_,z_ in(('chart_no','nogo',.05,.82),('chart_go','go',.08,.89),('chart_gap','gap_lit',.12,.96)): sheet(n_,GO[n_],glass(n_,COL[c_],1.,e_),LAID*z_)
+if layer=='chart' and name=='cooperport': sheet('water',np.load(name+'.go.npz')['water'],glass('water_sheet',COL['blank'],1.,.02),LAID)
+if layer=='go':  # the contour of this ship, at the depth it needs
+    e=GO['edge']; e=[q_[(q_[:,0]>x0)&(q_[:,0]<x1)&(q_[:,1]>y0)&(q_[:,1]<y1)] for q_ in np.split(e,np.flatnonzero(np.isnan(e[:,0])))]; tubes('need',[q_[~np.isnan(q_[:,0])] for q_ in e if len(q_)>8],-nd,.016,white,.006*K) if 'low' not in opt else None
 if 'track' in opt:
     # line: a real ship's AIS reports joined point to point, nothing smoothed or added; checked against refused faces
     import csv
-    tid,TR=CFG['track']; state='before' if layer=='band' else 'after'
+    tid,TR=CFG['track']; state='before' if flat else 'after'
     W=np.array([[float(r['x']),float(r['y'])] for r in csv.DictReader(open(f'ais/{name}_tracks.csv')) if r['track_id']==tid]); W=W[np.r_[True,np.hypot(*np.diff(W,axis=0).T)>1.]]
     if name=='rudyerd': W=W[:W[:,0].argmax()+1]  # the way in only (author, 2026-12-31): up to the easternmost report
     lo_,hi_=np.asarray(V)[:,:2].min(0),np.asarray(V)[:,:2].max(0); W=W[((W>=lo_)&(W<=hi_)).all(1)]; print('ROUTE',tid,'reports in the frame box:',len(W))
@@ -113,6 +125,7 @@ if 'track' in opt:
     z=np.array(r3); print('ROUTE points off the seabed:',miss,'of',len(z)); g_=np.isfinite(z); z=np.interp(np.arange(len(z)),np.flatnonzero(g_),z[g_])
     print('ROUTE shallowest bed under the line m',round(z.max()/U/SEA,1)); z=np.full(len(z),z.max())  # one level, the shallowest bed under the line: a straight leg stays straight on screen
     if state=='before': z[:]=0.  # on top of the red layer
+    if name=='cooperport': o=tubes('casing',[np.c_[R,z/U/SEA]],0,TR*1.55,emis('casing',COL['ink'],.1),(.03 if state=='after' else .03+TR*K)-TR*K); o.visible_shadow=False  # a dark edge: the river is narrow and full of gold
     o=tubes('route',[np.c_[R,z/U/SEA]],0,TR,emis('track',COL['track'],.7),.03 if state=='after' else .03+TR*K); o.visible_shadow=False
 if 'water' in opt:
     lv=float(opt['water']); w_=dep>lv; fw=F[ins_]; fw=fw[w_[fw].any(1)]; v=V.copy(); v[:,2]=-lv; g3=glass('water',COL['water'],.62,.05); g3.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.08; obj('water',pos(v),fw,g3,False)
@@ -150,7 +163,7 @@ S.view_settings.view_transform='AgX'; S.view_settings.look='AgX - Medium High Co
 from bpy_extras.object_utils import world_to_camera_view as w2c
 bpy.context.view_layer.update(); mk={}
 for q_ in filter(None,opt.get('mark','').split(',')):
-    n_,x_,y_=q_.split(':'); a=pos([float(x_),float(y_),0.]); hit,loc,_,_=sea.ray_cast(Vector((a[0],a[1],1.)),Vector((0,0,-1))); zz=0. if layer=='band' or not hit else loc.z; v_=w2c(S,o,Vector((a[0],a[1],zz))); mk[n_]=[v_.x*1920,(1-v_.y)*1080,loc.z/U/SEA if hit else None]
+    n_,x_,y_=q_.split(':'); a=pos([float(x_),float(y_),0.]); hit,loc,_,_=sea.ray_cast(Vector((a[0],a[1],1.)),Vector((0,0,-1))); zz=0. if flat or not hit else loc.z; v_=w2c(S,o,Vector((a[0],a[1],zz))); mk[n_]=[v_.x*1920,(1-v_.y)*1080,loc.z/U/SEA if hit else None]
 # the soundings in the picture, and where the charted isobaths may carry their depth
 dg_=bpy.context.evaluated_depsgraph_get(); eye=o.location
 def seen(p,z):

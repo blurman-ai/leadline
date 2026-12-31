@@ -1183,3 +1183,11 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   side of every charted line; now it has one. The frame moved to a line where the trough is a trough, and every charted point it meets is marked.
 - Where we got stuck / what was unexpected: the smoothest variant brought the false trough back. An old test had passed by luck at the end of a line.
 - Main takeaway in plain words: a mark left out for neatness hid the cause.
+
+## 2026-12-31 — #259 the way out of the port: opening, tide, close
+- Time: ~1 hour of one agent
+- Iterations: six renders of the plan, two of the section
+- What was done: two ENC cells joined, the go area of a real loaded ship measured by the chart and by the rebuilt seabed, four stills made from it.
+- Where we got stuck / what was unexpected: the chart shuts the way in two places, not one. At low water the rebuilt bend is shut too; the tide of the
+  departure opens it. In dredged areas the rebuilt bed lies above the maintained depth, and the raw mode of `leadline route` refuses some of their faces.
+- Main takeaway in plain words: draw the whole area with enough water, not a line, and the answer is seen without words.

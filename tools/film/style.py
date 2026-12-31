@@ -5,7 +5,8 @@ C = dict(red='#a8160f', red_dark='#98170f', red_light='#b01d15', open='#1d5f78',
          shore='#fff6dd', table='#16212b', side='#2a3640', rock='#7f7a70',
          green='#3f9d5a', amber='#e0a63a', assumed='#c4473a',
          text='#ffffff', text2='#dfe9ec', text3='#c9d6da', closed='#e5483c', ink='#1b1206', shade='#07121b',
-         sand='#d9cfa6', hull='#22303b', boot='#8c2f28', house='#eef1ef', funnel='#d98e2b', hatchway='#8fa1a8', curve='#8fc3d6', sky0='#263a4a', sky1='#7896a4', blank='#1c4256', without='#ff5a4a', water='#2f8fb8', sand0='#e2d7ae', sand1='#8f8466', label='#ffe3a0', axis='#ff7a2f')
+         sand='#d9cfa6', hull='#22303b', boot='#8c2f28', house='#eef1ef', funnel='#d98e2b', hatchway='#8fa1a8', curve='#8fc3d6', sky0='#263a4a', sky1='#7896a4', blank='#1c4256', without='#ff5a4a', water='#2f8fb8', sand0='#e2d7ae', sand1='#8f8466', label='#ffe3a0', axis='#ff7a2f',
+         go='#1f78c8', go_light='#58a8e6', nogo='#7a4a40', gap='#e8250f', gap_lit='#c40a00')
 CONF = [(0, '#b8402f'), (.3, '#d9793a'), (.55, '#e6b84a'), (.8, '#8fb35a'), (1, '#3f9d5a')]  # one unbroken scale: no edge between the zones (author, 2026-12-31)
 FT = .3048
 DEPTH = [(0, '#f3efcf'), (.16, '#bfe3c4'), (.32, '#74c6bd'), (.5, '#3798ad'), (.68, '#24689a'), (.84, '#253f78'), (1, '#1b1f45')]
@@ -24,6 +25,9 @@ PLACE = {
     'lmoee': dict(charted=[1.8, 3.6, 5.4], ft=[2, 4, 8, 10, 14, 16], label=60, title='Louisiana coast', cell='US5LMOEE', sea=20., land=6., deep=6.5, hmax=8, k=.2, track=None, sun=(-72, 58),
                   cam=dict(OBLIQUE=(3750, 4950, 3.9, -20, 52))),
 }
+# dot: radius of a sounding on the wide plan, px
+# the way out of the port: one camera for the opening and both halves of the close; the river runs from left (berth) to right (sea)
+PLACE['cooperport']=dict(PLACE['cooper'],title='Cooper River, South Carolina',cell='US5SC1MO, US5SC1LO',ft=[30,36,42],k=.26,track=('C0001',.052),dot=3.4,cam=dict(PLAN=(2017,5776,12.375,113,89.9),BEND=(2290,5296,2.5,113,89.9)))
 for n_ in ('lituyap8', 'lituyaall'): PLACE[n_] = PLACE['lituya']
 PLACE['lmoeenaive'] = PLACE['lmoee']
 PLACE['coopernaive'] = PLACE['cooper']
