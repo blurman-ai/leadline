@@ -1,7 +1,8 @@
 """Compose the gate 4 methods still or its sequential reveal from the film directory.
 
-Run methods.sh data to produce the JSON probes. Shared chart, surface and sheet
-assets are the same inputs used by the rest of the storyboard.
+Run methods.sh data to produce the JSON probes. Link met/kink to the shared
+new/kink folder for the Lituya section runs. The base chart and sheet assets
+are shared with the storyboard.
 """
 
 import argparse
@@ -12,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from style import C, CONF, DEPTH, FONT, FT, LAND, PLACE, METHODS_CAMERA
-from prof import along, chart, line, load
+from prof import along, chart, crossings, line, load
 
 # Each citation is the public basis for the product adaptation named in code.
 # The published Clough–Tocher proceedings are dated 1966, from the 1965 conference.
@@ -74,6 +75,13 @@ SHEET = [
         "https://www.jstor.org/stable/4297805",
     ),
     (
+        "Headland and bay",
+        "Munk & Traylor 1947",
+        "src/interpolate/tension_surface.cpp: computeContourBendToDeep, fcNormalSlope",
+        "Journal of Geology 55(1):1–26 (wave-refraction motivation for P3)",
+        "https://doi.org/10.1086/625388",
+    ),
+    (
         "Along the shore",
         "Merwade et al. 2006",
         "src/interpolate/tension_surface.cpp: applyStrikeAnisotropy",
@@ -81,11 +89,18 @@ SHEET = [
         "https://doi.org/10.1016/j.jhydrol.2006.06.018",
     ),
     (
-        "Channel axis",
+        "Channel middle",
         "Prasad 2007",
         "src/geomorph/channel_middle.cpp: channelMiddle; src/geomorph/channel_bed.cpp: findChannelBeds",
         "Image and Vision Computing 25(10):1557–1571",
         "https://doi.org/10.1016/j.imavis.2006.06.025",
+    ),
+    (
+        "Deep axis",
+        "Thibault & Gold 2000",
+        "src/geomorph/skeleton.cpp: contourSkeleton, thalwegOnFlats, thalwegFromChart; src/export/viewer_data.cpp: emitThalweg",
+        "GeoInformatica 4(4):349–373 (contour-skeleton idea, implemented with chord midpoints after Prasad)",
+        "https://doi.org/10.1023/A:1026509828354",
     ),
     (
         "No invented pit",
@@ -93,6 +108,13 @@ SHEET = [
         "src/interpolate/extremum_limiter.cpp: limitUnchartedExtrema",
         "Jacobson, Weinkauf & Sorkine, Computer Graphics Forum 31(5)",
         "https://doi.org/10.1111/j.1467-8659.2012.03163.x",
+    ),
+    (
+        "Smooth crossing",
+        "Fritsch & Butland 1984",
+        "src/interpolate/level_line_slope.cpp: joinSlopesAcrossLevelLines, monotoneSlope (t/259-kink, 5e038327)",
+        "SIAM Journal on Scientific and Statistical Computing 5(2):300–304",
+        "https://doi.org/10.1137/0905021",
     ),
     (
         "Confidence",
@@ -105,8 +127,9 @@ SHEET = [
 SAYS = "Deterministic methods only. No AI inside."
 W, H = 1920, 1080
 Q = 2
+COLUMNS = 5
 CW, CH, GAP = 338, 290, 20
-MX, TOP = (W - 4 * CW - 3 * GAP) // 2, 132
+MX, TOP = (W - COLUMNS * CW - (COLUMNS - 1) * GAP) // 2, 132
 PH = 196
 w, h = CW * Q, PH * Q  # Q: drawn twice as large
 f = lambda z, k="Bold": ImageFont.truetype(FONT.format(k), z)
@@ -217,13 +240,15 @@ def cut(T, l):  # an isobath from triangles
 
 
 def section(
-    on, off, pts, top=54, foot=0.9, left=0
+    on, off, pts, top=54, foot=0.9, depth_floor=0.0
 ):  # sky, water, sand; the line with the method and without it
     on, off = np.array(on), np.array(off)
     deep = max(on[:, 1].max(), off[:, 1].max())
     L0, L1 = on[0, 0], on[-1, 0]
-    X = lambda v: 22 + (np.asarray(v) - L0) / (L1 - L0) * (w - 44)
-    Y = lambda z: top + np.asarray(z) / deep * (h * foot - top)
+    X = lambda v: (np.asarray(v) - L0) / (L1 - L0) * (w - 1)
+    Y = lambda z: top + (np.asarray(z) - depth_floor) / (deep - depth_floor) * (
+        h * foot - top
+    )
     y = np.arange(h)[:, None]
     g = np.where(
         y[..., None] < top,
@@ -236,13 +261,15 @@ def section(
     d = ImageDraw.Draw(im)
     A = list(zip(X(on[:, 0]), Y(on[:, 1])))
     B = list(zip(X(off[:, 0]), Y(off[:, 1])))
-    A = [(0, A[0][1])] + A if left else A
-    d.polygon([(A[0][0], h)] + A + [(w, h)], fill=C["sand0"])
+    d.polygon([(0, h)] + A + [(w - 1, h)], fill=C["sand0"])
     m = Image.new("L", (w, h))
-    ImageDraw.Draw(m).polygon(B + A[::-1] if not left else B + A[:0:-1], fill=135)
+    ImageDraw.Draw(m).polygon(B + A[::-1], fill=135)
     im.paste(Image.new("RGB", (w, h), C["closed"]), (0, 0), m)
     d = ImageDraw.Draw(im)
-    d.line([(0, top), (w, top)], fill=C["text"], width=4)
+    if depth_floor == 0.0:
+        d.line([(0, top), (w, top)], fill=C["text"], width=4)
+    else:
+        im.paste(im.crop((0, top, w, top + 1)).resize((w, top)), (0, 0))
     q = np.array(B)
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
     for a in np.arange(0, s[-1], 34):
@@ -420,27 +447,74 @@ def patches():
     return image
 
 
-def slope():
-    D = J("slope")
-    NOTE["Monotone slope"] = dict(
-        input_m=D["given"],
-        peak_difference_m=float(np.abs(np.array(D["on"]) - D["off"])[:, 1].max()),
+def lituya_section(shot, name, close=False):
+    folder = Path("met/kink")
+    meta = json.loads((folder / f"{shot}.json").read_text())
+    soundings, isobaths = chart(meta["chart"])
+    points = [np.array(value.split(","), float) for value in meta["path"]]
+    marks = []
+    for index in range(1, len(points) - 1):
+        point = min(soundings, key=lambda s: np.hypot(*(s[:2] - points[index])))
+        points[index] = point[:2]
+        marks.append((index, point[2]))
+    legs = [line(a, b, 3.0) for a, b in zip(points, points[1:])]
+    offsets = np.r_[0, np.cumsum([s[-1] for _, s in legs])]
+    trace = np.concatenate([xy for xy, _ in legs])
+    distances = np.concatenate([s + offset for (_, s), offset in zip(legs, offsets)])
+    samples = []
+    for key in ("surface", "without"):
+        asset = folder / meta[key]
+        if not asset.is_file():
+            asset = Path(
+                meta[key]
+            )  # the chart-only comparison is in the shared base assets
+        samples.append(along(load(asset), trace))
+    on, off = samples
+    valid = np.isfinite(on) & np.isfinite(off)
+    compared = np.flatnonzero(valid)
+    assert valid[compared[0] : compared[-1] + 1].all(), f"Gap in {shot} section"
+    change = off[valid] - on[valid]
+    signed_ft = float(change[np.abs(change).argmax()] / FT)
+    assert round(signed_ft, 1) == meta["largest_difference_ft"], (shot, signed_ft)
+    depth_floor = 0.0
+    if close:
+        valid &= distances >= offsets[-1] * 0.48
+        depth_floor = min(on[valid].min(), off[valid].min()) - 12 * FT
+    given = [(offsets[index], depth) for index, depth in marks]
+    for a, b, offset in zip(points, points[1:], offsets):
+        given.extend(
+            (s + offset, depth) for s, depth in crossings(isobaths, a, b) if depth > 0
+        )
+    given = sorted(set(given))
+    given = [
+        (s, depth)
+        for s, depth in given
+        if distances[valid][0] <= s <= distances[valid][-1]
+    ]
+    NOTE[name] = dict(
+        source=str(folder / f"{shot}.json"),
+        chart=meta["cell"],
+        run=meta["commit"],
+        product=meta["surface"],
+        without=meta["without"],
+        path=meta["path"],
+        largest_difference_ft=meta["largest_difference_ft"],
+        shown_distance_m=distances[valid][[0, -1]].tolist(),
     )
-    return section(D["on"], D["off"], D["given"])
+    return section(
+        np.c_[distances, on][valid],
+        np.c_[distances, off][valid],
+        given,
+        depth_floor=depth_floor,
+    )
+
+
+def slope():
+    return lituya_section("p1", "Monotone slope")
 
 
 def shore():
-    D = J("shore")
-    on, of = (np.array(D[k]) for k in ("on", "off"))
-    k = on[:, 0] <= 2150
-    NOTE["Shore profile"] = dict(
-        input_m=D["given"],
-        depth_power=D["power"],
-        peak_difference_m=float(np.abs(on - of)[:, 1].max()),
-    )
-    return section(
-        on[k], of[k], [p for p in D["given"] if p[0] <= on[k][-1, 0]], foot=0.86
-    )
+    return lituya_section("p2", "Shore profile", close=True)
 
 
 def land(p, n):
@@ -456,31 +530,99 @@ def land(p, n):
 
 
 def strike():
+    p = Plan(3800, 5490, 625)
+    levels = (330, 340, 350, 360, 370)
+    for asset, color, width in (
+        ("lituyap8.surface.glb", "without", 9),
+        ("lituya.surface.glb", "iso", 6),
+    ):
+        vertices, faces, _ = load(asset)
+        vertices[:, 2] *= -1
+        triangles = p.near(vertices[faces])
+        for level in levels:
+            p.segs(cut(triangles, level * FT), C[color], width)
+    p.gold("lituya.chart")
+    NOTE["Along the shore"] = dict(
+        chart="US5AK1NB",
+        without="lituyap8.surface.glb",
+        product="lituya.surface.glb",
+        levels_ft=levels,
+        crop_m=p.box,
+        observation="A 360 ft loop appears with P8 disabled in the matched ablation.",
+    )
+    return p.im
+
+
+def headland():
     image, draw = diagram()
-    # For a symmetric TIN star between straight parallel isobaths the diffused
-    # unit direction is horizontal. The boost is 1 + gain*cos(angle)^2, and
-    # opposite edge offsets cancel in the plane-preserving correction.
-    for y in (h * 0.15, h * 0.85):
-        draw.line([(w * 0.10, y), (w * 0.90, y)], fill=C["charted"], width=7)
-        for x in (w * 0.10, w * 0.90):
-            dot(draw, x, y)
-    x, y = w / 2, h / 2
-    reach = h * 0.22
-    for dx, dy, weight in ((1, 0, 2), (-1, 0, 2), (0, 1, 1), (0, -1, 1)):
-        tip = x + reach * dx, y + reach * dy
-        shaft = (x, y), tip
-        back_x, back_y = tip[0] - 21 * dx, tip[1] - 21 * dy
-        arrow = [
-            (back_x - 13 * dy, back_y + 13 * dx),
-            tip,
-            (back_x + 13 * dy, back_y - 13 * dx),
+    radius = h * 0.36
+    theta = np.linspace(-1.45, 1.45, 121)
+    # With signed curvature -1 or +1 and gain -0.5, equal depth steps
+    # are more closely spaced at the headland and farther apart in the bay.
+    for center, origin, sign, slope_factor in (
+        (w * 0.25, h * 0.24, 1, 1.5),
+        (w * 0.75, h * 0.72, -1, 0.5),
+    ):
+        shore = np.c_[
+            center + radius * np.sin(theta), origin + sign * radius * np.cos(theta)
         ]
-        draw.line(shaft, fill=C["iso"], width=5 * weight)
-        draw.line(arrow, fill=C["iso"], width=5 * weight, joint="curve")
-    NOTE["Along the shore"] = (
-        "Exact symmetric TIN construction: at unit gain, the along-contour conductance is doubled and the across-contour conductance is unchanged."
+        draw.polygon(
+            [(shore[0, 0], 0), *map(tuple, shore), (shore[-1, 0], 0)], fill=LAND[1][1]
+        )
+        for step in range(4):
+            offset = step * h * 0.046 / slope_factor
+            arc = radius + sign * offset
+            curve = np.c_[
+                center + arc * np.sin(theta), origin + sign * arc * np.cos(theta)
+            ]
+            draw.line(
+                list(map(tuple, curve)), fill=C["iso" if step else "charted"], width=8
+            )
+    NOTE["Headland and bay"] = (
+        "Exact normal-spacing construction for P3. For bend-to-deep -1 and +1, gain -0.5 scales the reference normal slope by 1.5 and 0.5."
     )
     return image
+
+
+def deep_axis():
+    data = J("lmoee")
+    p = Plan(2860, 4410, 1210)
+    thalwegs = [np.array(path) for path in data["thalwegs"]]
+    for path in thalwegs:
+        p.way(path, C["ink"], 19)
+        p.way(path, C["iso"], 12)
+    p.gold("lmoee.chart")
+    NOTE["Deep axis"] = dict(
+        chart="US5LMOEE",
+        source="met/lmoee.json: thalwegs",
+        runs=len(thalwegs),
+        crop_m=p.box,
+        method="Flat-bottom contour skeleton. The viewer uses Prasad chord midpoints to realize the Thibault–Gold skeleton idea.",
+    )
+    return p.im
+
+
+def smooth_crossing():
+    # Equal reaches and secants 1 and 5 give their harmonic mean at the charted level.
+    # Use the Hermite basis on either side with that shared derivative.
+    x = np.linspace(0.0, 2.0, 241)
+    t = x % 1.0
+    t[-1] = 1.0
+    second = x >= 1.0
+    z0, z1 = np.where(second, 2.0, 1.0), np.where(second, 7.0, 2.0)
+    shared = 2.0 / (1.0 / 1.0 + 1.0 / 5.0)
+    m0, m1 = np.where(second, shared, 1.0), np.where(second, 5.0, shared)
+    z = (
+        z0
+        + (z1 - z0) * (3 * t * t - 2 * t * t * t)
+        + m0 * t * (1 - t) ** 2
+        + m1 * t * t * (t - 1)
+    )
+    broken = z0 + (z1 - z0) * t
+    NOTE["Smooth crossing"] = (
+        "Exact equal-reach Hermite construction using the harmonic mean of two sector slopes. Product change 5e038327 on t/259-kink."
+    )
+    return section(np.c_[x, z], np.c_[x, broken], [(1.0, 2.0)])
 
 
 def channel():
@@ -494,7 +636,7 @@ def channel():
     p.way(m, C["ink"], 19)
     p.way(m, C["iso"], 12)
     p.gold("lmoee.chart")
-    NOTE["Channel axis"] = dict(
+    NOTE["Channel middle"] = dict(
         chart="US5LMOEE",
         level_m=best["level"],
         length_m=best["lengthM"],
@@ -559,9 +701,12 @@ DRAW = [
     patches,
     slope,
     shore,
+    headland,
     strike,
     channel,
+    deep_axis,
     pit,
+    smooth_crossing,
     confidence,
 ]
 
@@ -610,7 +755,7 @@ def frame(cards, time):
     image = Image.new("RGB", (W, H), C["table"])
     dim = Image.new("RGB", (CW, CH), C["side"])
     for i, (card, mask) in enumerate(cards):
-        position = MX + i % 4 * (CW + GAP), TOP + i // 4 * (CH + GAP)
+        position = MX + i % COLUMNS * (CW + GAP), TOP + i // COLUMNS * (CH + GAP)
         image.paste(
             Image.blend(dim, card, ease((time - i * STEP) / FADE)), position, mask
         )
