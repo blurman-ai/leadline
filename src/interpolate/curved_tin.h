@@ -27,8 +27,9 @@ struct DrawParams
   const std::vector<bool> *undrawn = nullptr; // faces without isobaths, such as land: the edges to them are not cut
 };
 
-// Fills tin.slope. The slope at a vertex is the mean of the facets around it (Max 1999), one for each side of a charted
-// line, and none at a top or a bottom. Along a charted line the patch keeps the line. A slope that would carry a patch
+// Fills tin.slope. The slope at a vertex is the mean of the facets around it (Max 1999), and none at a top or a
+// bottom. Along a charted line the patch keeps the line; the two sides of an isobath share the slope across it
+// (level_line_slope.h), those of a shore or a quay have one each. A slope that would carry a patch
 // past a charted level is made gentler (Schumaker & Speleers 2010); depths are never clipped. Faces of `land` stay
 // flat. A patch that would show a new top or bottom, drawn with `draw`, gets gentler and in the end is the plain
 // triangle. `levels`: the charted ones, ascending. Deterministic.

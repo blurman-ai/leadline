@@ -1175,3 +1175,11 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   scale in the confidence number, a section drawn past the soundings, and a question the chart had already answered (headland and shore).
 - Where we got stuck / what was unexpected: a wider reading of the headland made the rule 2.5 times stronger and still hardly moved the bed.
 - Main takeaway in plain words: do not hand over a known fault with an explanation; find what makes it and remove that.
+
+## 2026-12-31 — #317 the corner at a charted isobath, #259 frame 7
+- Time: ~1 hour
+- Iterations: four variants of the engine on one section, then the general rule; three sections for the frame
+- What was done: the corner in the section of frame 7 stood on a charted isobath that the frame did not mark. The bed had a slope of its own on each
+  side of every charted line; now it has one. The frame moved to a line where the trough is a trough, and every charted point it meets is marked.
+- Where we got stuck / what was unexpected: the smoothest variant brought the false trough back. An old test had passed by luck at the end of a line.
+- Main takeaway in plain words: a mark left out for neatness hid the cause.
