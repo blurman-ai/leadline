@@ -6,16 +6,22 @@ author’s coherence direction of 2026-12-31 in [GATES.md](GATES.md).
 
 ## Navigation film — “The Chart Says No”, three to four minutes, feet
 
-**In one sentence.** Can a ship leave the Cooper River berth at the recorded tide, and what
-does the chart tell us about the depths that decide the answer?
+**In one sentence.** Leadline takes the electronic chart you already have and builds the
+seabed between its lines.
 
-The real departure opens the film. Two breaks in the chart’s go area take us to the bend.
+**Audience.** The person ashore at a shipping company who plans or answers for a voyage.
+The electronic chart is the input. Every charted contour and sounding stays fixed. The
+outputs are contours at the requested interval, the seabed, the support for each modelled
+depth, and the area with enough water for the specified ship and tide.
+
+The real departure opens the film. Two breaks in the chart’s go area take us to the bend, where
+Leadline shows what it adds to the chart.
 Favorite Channel shows how the shallow end of a wide depth band can conceal deeper soundings.
 The elastic sheet and Lituya Bay explain how the bottom takes shape between those measurements.
 The Louisiana channel shows how much a section can change when the bed is carried through.
 The film brings those methods back to the bend, shows where the chart supports the rebuilt
 depths, and checks the same ship and tide across the river. The closing map answers the opening
-on the reach the run covers.
+on the reach the run covers. Four views of the bend bring the product’s outputs together.
 
 - **Places.** Cooper River, US5SC1LO and US5SC1MO, is home. The brief detours are Favorite
   Channel, Alaska, US4AK5RJ, Lituya Bay, Alaska, US5AK1NB, and the Louisiana coast, US5LMOEE.

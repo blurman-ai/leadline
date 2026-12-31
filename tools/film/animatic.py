@@ -20,13 +20,14 @@ LEAD = 9
 TAIL = 11
 BRIDGE = 32
 BRIDGE_KIND = {
-    "k1": "push", "f2a": "dissolve", "f2b": "dissolve", "wat": "water",
+    "k1": "push", "lead": "wipe", "f2a": "dissolve", "f2b": "dissolve", "wat": "water",
     "f3b": "dissolve", "cut": "section", "met": "dissolve",
     "f1": "dissolve", "f4": "dissolve",
 }
 SHOTS = (
-    "f0", "k1", "f2a", "f2b", "el", "p1", "l6", "p2", "head", "p8", "bay",
-    "wat", "f3a", "f3b", "cut", "met", "f1", "f4", "f5b", "f5", "f6", "cr",
+    "f0", "k1", "lead", "f2a", "f2b", "el", "p1", "l6", "p2", "head", "p8",
+    "bay", "wat", "f3a", "f3b", "cut", "met", "f1", "f4", "f5b", "f5", "f6",
+    "get", "cr",
 )
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -82,6 +83,10 @@ def write_narration(voice, output):
             lead = BRIDGE - 14 if bridge else LEAD  # the voice enters half way through a bridge
             next_shot = SHOTS[index + 1] if index + 1 < len(SHOTS) else None
             tail = 2 if next_shot in BRIDGE_KIND else TAIL
+            if bridge == "wipe":
+                # Start the lead-in during the wipe. The title appears before its name is spoken.
+                lead = BRIDGE - 7
+                tail += 8
             frames = lead + spoken + tail
             narration.writeframes(bytes(2 * lead * SAMPLES_PER_FRAME))
             narration.writeframes(normalized_voice(clip, samples))
@@ -125,6 +130,7 @@ def edit_filters(timeline):
         outgoing, target = f"[prev{index}]", f"[in{index}]"
         fade = BRIDGE
         offset = 0
+        transition = "fade"
         if kind == "section":
             target = "[section]"
             fade = 10
@@ -135,8 +141,15 @@ def edit_filters(timeline):
             outgoing = "[push]"
             fade = 12
             offset = BRIDGE - fade
+        elif kind == "wipe":
+            # Reveal the computed half from the right. Keep the moving edge visible.
+            edge = "W*(1+P)/2"
+            transition = (
+                "custom:expr='if(gte(X," + edge + "),B,"
+                "if(gte(X," + edge + "-2),if(eq(PLANE,0),(A+235)/2,A),A))'"
+            )
         filters.append(
-            f"{outgoing}{target}xfade=duration={fade / FPS}:offset={offset / FPS},"
+            f"{outgoing}{target}xfade=transition={transition}:duration={fade / FPS}:offset={offset / FPS},"
             f"trim=end_frame={BRIDGE},setpts=PTS-STARTPTS[bridge{index}]"
         )
         filters.append(f"{source}trim=end_frame={frames - BRIDGE}[still{index}]")

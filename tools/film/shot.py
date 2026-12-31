@@ -1,4 +1,4 @@
-# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence|gochart|go) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..] [low] [thin=f] [cut=name:x:y:x:y,..] [post=x:y] [transects=x:y:x:y:x:y:x:y:x:y] [strike=off|on]
+# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|plan-bed|nogo|confidence|gochart|go) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..] [low] [thin=f] [cut=name:x:y:x:y,..] [post=x:y] [transects=x:y:x:y:x:y:x:y:x:y] [strike=off|on]
 # gochart, go: the go area of one ship by the chart and by the rebuilt seabed (go_area.py); `low` shows the seabed at low water.
 # cut: equal-distance profiles from the charted shore. post: how far the water fell. The overlay is drawn by notes.py.
 # drop=0: the water at chart datum. project-only: write the projected chart marks without a still.
@@ -53,7 +53,8 @@ if 'drop' in opt:  # what the water left: pale and dry at the old shore, dark an
 t.links.new(c,b.inputs['Base Color']); b.inputs['Roughness'].default_value=.55; b.inputs['Specular IOR Level'].default_value=.08
 V=D['V']; dep=-V[:,2]; tone=np.clip(np.sqrt(np.maximum(dep,0)/CFG['deep']),0,1)
 F=D['F']; q=V[F]; inside=lambda q:(q[...,0].min(1)>=x0)&(q[...,0].max(1)<=x1)&(q[...,1].min(1)>=y0)&(q[...,1].max(1)<=y1)
-ins_=inside(q); Vs=V.copy(); Vs[:,2]*=0 if layer in('chart','gochart') else 1; sea=obj('sea',pos(Vs),F[ins_],m,face=GO['reach_low' if 'low' in opt else 'reach'][ins_] if layer=='go' else D['fe'][ins_] if 'fe' in D else None,tone=tone,depth=dep,cs=D['cs'])
+flat_bed = layer=='plan-bed'  # show the depths and contour positions on the same plane as the ENC
+ins_=inside(q); Vs=V.copy(); Vs[:,2]*=0 if layer in('chart','gochart') or flat_bed else 1; sea=obj('sea',pos(Vs),F[ins_],m,face=GO['reach_low' if 'low' in opt else 'reach'][ins_] if layer=='go' else D['fe'][ins_] if 'fe' in D else None,tone=tone,depth=dep,cs=D['cs'])
 if 'drop' in opt:
     ins_ = (q[...,0].max(1)>=x0)&(q[...,0].min(1)<=x1)&(q[...,1].max(1)>=y0)&(q[...,1].min(1)<=y1)
 # land
@@ -87,7 +88,7 @@ def tubes(n,lines,z,r,m,lift=0):
     c.materials.append(m); o=bpy.data.objects.new(n,c); S.collection.objects.link(o); return o
 white=emis('iso',COL['iso'],.15); gold=emis('charted',COL['charted'],.5)
 LAID=.014  # flat sheets of the chart lie just above the low land, so the shore is the charted one and not the edge of the land model
-flat=layer in('chart','band','gochart'); up=(.03 if K>.3 else .03*K)+.006*K if layer=='band' else LAID+.006*K if layer=='gochart' or name=='cooperport' and flat else .004*K
+flat=layer in('chart','band','gochart') or flat_bed; up=(.03 if K>.3 else .03*K)+.006*K if layer=='band' else LAID+.006*K if layer=='gochart' or name=='cooperport' and flat else .004*K
 if 'lines' in opt:
     strike = opt.get('strike')
     accent = emis('strike off', COL['without'], 1.1) if strike == 'off' else white
@@ -96,8 +97,8 @@ if 'lines' in opt:
         if len(s) and layer=='go': k_=np.load(name+'.go.npz')['need']; s=s if l*FT>k_ else s[:0]
         focus = strike is not None and l == 360
         if len(s):
-            tubes('ft%d'%l, chain(s[...,:2]), -l*FT, .016 if focus else .0065,
-                  accent if focus else white, (.02 if 'without' in opt else .004)*K)
+            tubes('ft%d'%l, chain(s[...,:2]), 0. if flat_bed else -l*FT, .016 if focus else .0065,
+                  accent if focus else white, .0015*K if flat_bed else (.02 if 'without' in opt else .004)*K)
 if 'without' in opt:  # the same isobaths on the surface without the rule
     D2=np.load(opt['without']+'.npz'); red=emis('without',COL['without'],.6)
     for l in CFG['ft'][::2]:

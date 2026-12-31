@@ -46,3 +46,9 @@ first state to the second.
 
 The animatic: `voice.py gates/259_film/NAVIGATION_SCREENPLAY.md data/film259_style/animatic/voice 1.0` (Python 3.12, `kokoro`,
 `torch==2.11.0` for CPU; torch 2.16 breaks `curated_transformers`), then `animatic.py`. `VOICE_SHOTS="f0 k1"` voices only those shots.
+
+For the product cards, run `storyboard.sh product` from the render directory. The plan
+shows the computed isobaths on the same plane and camera as the original chart. The
+oblique shares the no-go and confidence camera. Run `card.py --plates` to make the
+24-frame sheet and the untitled transition plates. `voice.py` renders the product
+name with the metal pronunciation of “lead” while the screenplay keeps its spelling.

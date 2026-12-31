@@ -1251,3 +1251,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: one question about one ship from the first frame to the last; the answer at the bend comes after the methods.
 - What was unexpected: a rule on sentence length, meant to help the ear, turned the story into captions.
 - Main takeaway in plain words: read the voice alone, without the pictures; if it is not a story there, it is not a story.
+
+## 2026-12-31 — #259: show what Leadline is
+- Time: ~15 min through the gate checks.
+- Iterations: locked chart and output comparison, four-view summary, local pronunciation and pause checks.
+- What was done: introduced Leadline before the Alaska example and closed with its four outputs at the home bend. Preserved the author’s takes outside the seven changed or added scenes.
+- What was unexpected: staying on the chart camera let the gold sounding and contour coordinates agree across the product divider.
+- Main takeaway in plain words: the departure gives the viewer a reason to care, and the two new cards show what comes in and what they can use.

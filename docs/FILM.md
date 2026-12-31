@@ -32,6 +32,8 @@ that line exists.
 
 ## 2. Story
 
+Name the product and say what it does in the first half minute. Show what goes in and what comes out.
+
 **Start from the viewer’s problem.** The premise gives the film one question about a real situation. In the navigation
 film, one ship’s departure carries that question from the opening map to the closing comparison. Each scene answers
 something the preceding scene raised, then gives the viewer a reason to see the next. Use cited practitioners’ words

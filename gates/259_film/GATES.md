@@ -9,7 +9,7 @@ stands here with its date.
 | 1 | Screenplay | [Navigation](NAVIGATION_SCREENPLAY.md), [Engineering](ENGINEERING_SCREENPLAY.md) | Revised 2026-12-30. Waits for gate 0, then for the author. |
 | 2 | Style frame | `favorite-*-titled.png`, `rudyerd-*-titled.png` (ignored by git), frame 2 of the storyboard | **Yes, 2026-12-31** ("Берем"): closed and open on one camera, a real ship's AIS track across both. |
 | 3 | Style module | [style.py](../../tools/film/style.py) | Made from the approved frames, 2026-12-31. No colour or font literal outside it. |
-| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn that day. The third, 21 frames, was commented frame by frame. The fourth, 22 frames: **Yes, 2026-12-31** ("вроде все ок"). The author reopened the order and titles that day for story coherence. The reordered sheet is ready for review with gate 5. |
+| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn that day. The third, 21 frames, was commented frame by frame. The fourth, 22 frames: **Yes, 2026-12-31** ("вроде все ок"). The author reopened the order and titles that day for story coherence. The 24-frame product revision is ready for review with gate 5. |
 | 5 | Animatic | [animatic_navigation.mp4](animatic_navigation.mp4), [motion plan](MOTION_PLAN.md) | **Made, waits for the author.** |
 | 6 | Motion and final render | — | Not started. |
 
@@ -60,7 +60,7 @@ departure returns at the end with the modelled go area. The author asked for new
 the revised order and still-based bridges in this gate. The earlier approval is for the
 fourth storyboard's stills. The new edit awaits the author's review.
 
-### Gate 5 build
+### Build of the author’s story edit
 
 The edit reads 22 PCM voice files and computes their time on the 30 fps timeline.
 Kokoro 82M (`af_heart`) generated the draft on this machine. The accepted renders
@@ -85,6 +85,22 @@ now thirteen at most, uneven, and each text answers the one before or raises the
 
 The delivered edit is 189.13 s, 1920×1080 H.264 at 30 fps with AAC. Whisper (local) on the encoded sound returns every sentence
 at its frame. Loudness −17.9 LUFS, true peak −2.9 dBTP, no pause over 1.5 s. `must_have.py`: all 29.
+
+## Product direction, 2026-12-31
+
+The author watched `649e7be5` and asked, “I do not understand what we are presenting at all.
+What is the product?” The new opening names Leadline over a locked view of the chart
+and what it adds. Before the sources, four views of that same bend show the contours,
+seabed, confidence and water for the chosen ship at its tide. The intended viewer is
+the person planning or answering for a voyage ashore. Gate 5 waits for the author again.
+
+The revised edit runs 210.47 s, with 24 midpoint pictures and ten still-based bridges
+reviewed from the H.264/AAC file. The name is visible at 00:21.67 and is spoken in
+the first sentence over that card, before 00:25. Kokoro speaks the metal pronunciation
+of “lead”. The local focused Whisper readback spells it “Led Line”. The other scenes
+retain the author’s voice files and pictures. The longest pause is 1.488 s at −42 dBFS,
+integrated loudness −18.0 LUFS, and true peak −2.9 dBTP. The navigation guard reports all
+30 entries.
 
 ## What exists from before the gates
 

@@ -1,6 +1,6 @@
 # Charted numbers, titles, quotes and literature over the stills, and the storyboard sheet. The sheet is not built while must_have.py finds a gap.
 import json,os,sys
-from PIL import Image,ImageDraw,ImageFont
+from PIL import Image,ImageDraw,ImageFont,ImageOps
 from style import C,FONT,PLACE,CONF
 from must_have import check
 f=lambda z,w='Bold':ImageFont.truetype(FONT.format(w),z)
@@ -9,6 +9,7 @@ OWN={'f0','head','p8','wat','f5b','f6'}  # stills that carry their own marks and
 CARD=[ # id, place (None: a section, it carries its own numbers), title, line, quote, literature, covers
  ('f0','cooper','The chart says no','A loaded ship leaves the port. By the chart its way to the sea is cut twice.',None,None,'SHIP PORT STORY'),
  ('k1','cooper','What the chart knows','Gold is charted: a few contours, a few soundings. Nothing in between.',None,None,'G1 STORY'),
+ ('lead','cooper','Leadline','Builds the seabed between the lines of your chart.',None,None,'PRODUCT DATA G1 STORY'),
  ('f2a','favorite','One band closes a strait','Favorite Channel, Alaska. One depth area: 18 to 300 ft.','“conservative shallow-water portrayal in otherwise navigable waters”   Capt. R. Sharma',None,'PB2 SHIP STORY'),
  ('f2b','favorite','Its own soundings open it','Same chart. The track of a real cruise ship, July 2019.',None,None,'PB2 SHIP STORY'),
  ('el','','Where does the seabed run?','Same four depths. Flat triangles fold; an elastic sheet bends.','“the mariner has to draw more or less 50 NM of lines”   E. Caroletti',SW,'PB3 S1 G1 STORY'),
@@ -28,6 +29,7 @@ CARD=[ # id, place (None: a section, it carries its own numbers), title, line, q
  ('f5b','cooper','Out of the port by hand','The officer hops from depth to depth.','“I am always working outside of what it defines as the safe waters especially in tidal ports”   Chief officer, cruise ship',None,'PORT PB3 PB5 STORY'),
  ('f5',None,'The same ship, the same tide','By the chart it is aground. By the seabed it floats.',None,None,'PB5 C3 STORY'),
  ('f6','cooper','The way out of the port',None,None,None,'FINE SHIP PORT GO STORY'),
+ ('get','cooper','What leadline gives you',None,None,None,'PRODUCT DATA FINE C1 STORY'),
  ('cr','','Sources',None,None,None,'CRED STORY')]
 CREDITS=[('Charts','NOAA ENC US5SC1LO, US5SC1MO, US4AK5RJ, US5LMOEE, US5AK1NB'),('Tide','NOAA CO-OPS predictions, station 8664022'),('Ship tracks','AIS, MarineCadastre, NOAA Office for Coastal Management'),('Land','USGS 3D Elevation Program'),
  ('Elastic sheet','Smith & Wessel, Geophysics 55, 1990'),('No false trough','Fritsch & Carlson, SIAM J. Numer. Anal. 17, 1980'),('Shore profile','Dean, J. Coastal Research 7, 1991'),('Headland and bay','Munk & Traylor, J. Geology 55, 1947'),('Along the shore','Merwade, Maidment & Goff, J. Hydrology 331, 2006'),('Channel bed','Prasad, Image and Vision Computing 25, 2007'),('Deep axis','Favalli & Pareschi, J. Geophysical Research 109, 2004'),('No invented pit','Jacobson, Weinkauf & Sorkine, Computer Graphics Forum 31, 2012')]
@@ -54,9 +56,63 @@ def numbers(d,i,p):
     if not J['soundings'] or not lev: sys.exit(f'{i}: no charted soundings or isobaths in the picture')
     print(i,'soundings',len(S),'numbers',shown,'isobaths',sorted(lev))
     return J['mark']
+def product_intro(title, line, plate):
+    with Image.open('sb/k1.png') as chart, Image.open('sb/product-plan.png') as bed:
+        im = chart.convert('RGB')
+        im.paste(bed.crop((W//2, 0, W, H)), (W//2, 0))
+    shade(im, 40, 260, .72)
+    draw = ImageDraw.Draw(im, 'RGBA')
+    draw.line((W//2, 205, W//2, H), fill=(*hx(C['text']), 115), width=2)
+    draw = ImageDraw.Draw(im)
+    marks = numbers(draw, 'k1', 'cooper')
+    x, y, _ = marks['bend']
+    draw.ellipse((x-29,y-29,x+29,y+29),outline=C['shade'],width=9)
+    draw.ellipse((x-27,y-27,x+27,y+27),outline=C['text'],width=5)
+    if not plate:
+        draw.text((70, 29), title, font=f(84), fill=C['text'])
+        draw.text((74, 132), line, font=f(39, 'Regular'), fill=C['text2'])
+        pill(draw, 70, H-98, 'The chart you have', C['shade'], C['text'])
+        pill(draw, W//2+44, H-98, 'What leadline adds', C['shade'], C['text'])
+    return im
+
+
+def product_summary(title):
+    panels = (
+        ('product-plan', 'Contours at the depth you need'),
+        ('product-bed', 'The seabed between them'),
+        ('f4', 'How far to trust each place'),
+        ('f1', 'Where your ship has water, at your tide'),
+    )
+    im = Image.new('RGB', (W, H), C['table'])
+    draw = ImageDraw.Draw(im)
+    draw.text((70, 32), title, font=f(58), fill=C['text'])
+    for index, (shot, caption) in enumerate(panels):
+        with Image.open(f'sb/{shot}.png') as source:
+            picture = source.convert('RGB')
+        with open(f'sb/{shot}.json') as metadata:
+            chart = json.load(metadata)
+        if not chart['soundings'] or not chart['labels']:
+            raise ValueError(f'{shot}: product view has no gold chart data')
+        dots = ImageDraw.Draw(picture)
+        for x, y, _ in chart['soundings']:
+            dots.ellipse((x-5,y-5,x+5,y+5),fill=C['charted'],outline=C['ink'],width=2)
+        left = 70 + (index % 2)*908
+        top = 125 + (index // 2)*466
+        tile = ImageOps.fit(picture, (872, 394), Image.Resampling.LANCZOS)
+        im.paste(tile, (left, top))
+        draw.text((left, top+408), caption, font=f(35), fill=C['text'])
+    return im
+
+
 def one(i,p,title,line,quote,lit,cov,*,plate=False):
-    im=Image.open(f'sb/{"bay" if i=="cr" else i}.png').convert('RGB'); assert im.size==(W,H),i
     folder='plates' if plate else 'out'
+    if i == 'lead':
+        product_intro(title, line, plate).save(f'{folder}/{i}.png')
+        return
+    if i == 'get':
+        product_summary(title).save(f'{folder}/{i}.png')
+        return
+    im=Image.open(f'sb/{"bay" if i=="cr" else i}.png').convert('RGB'); assert im.size==(W,H),i
     if i=='cr': im=Image.blend(im,Image.new('RGB',(W,H),C['shade']),.8)
     if i=='f5': sky=im.crop((0,0,W,1)).resize((W,110)); low=im.crop((0,0,W,H-110)); im.paste(low,(0,110)); im.paste(sky,(0,0))  # room for the title above the mast
     d=ImageDraw.Draw(im); mk=numbers(d,i,p) if p and i not in OWN else {}

@@ -33,7 +33,24 @@ is charted and where the comparison will be made.
 
 > Stop at one of them, this bend. The chart gives a few lines and a few soundings. Between them it says nothing. So a check against the chart takes the shallow edge.
 
-## 03 · f2a · One band closes a strait
+## 03 · lead · Leadline
+
+**Covers.** PRODUCT, DATA, G1, STORY
+
+**Picture.** The Cooper River bend on the exact `k1` plan camera. The chart stays on
+the left. On the right, computed contours in white show what Leadline adds. The charted
+contours and soundings stay gold across the divider. The title names Leadline and the
+line says “Builds the seabed between the lines of your chart.” The labels identify the
+chart you have and what Leadline adds.
+
+**Follows from / leads to.** The depths missing from the chart motivate the product. Alaska
+shows what filling that gap can change.
+
+**Voice.**
+
+> This is what leadline does. It takes the chart you already have. It builds the seabed between the lines. Every charted line and every sounding stays where it was.
+
+## 04 · f2a · One band closes a strait
 
 **Covers.** PB2, SHIP, DATA, STORY
 
@@ -44,9 +61,9 @@ the broad depth area. Capt. Raghu Sharma's source chip and the gold cruise ship 
 
 **Voice.**
 
-> It is not only this river. Here, in Alaska, the red closes a whole strait. One band begins at eighteen feet, so the check stops there. And still, a cruise ship went straight through.
+> Why does that matter? Look at Alaska, where the red closes a whole strait. One band begins at eighteen feet, so the check stops there. And still, a cruise ship went straight through.
 
-## 04 · f2b · Its own soundings open it
+## 05 · f2b · Its own soundings open it
 
 **Covers.** PB2, SHIP, DATA, STORY
 
@@ -57,9 +74,9 @@ The soundings inside the band are still gold. See [#312](../../backlog/new/312_s
 
 **Voice.**
 
-> Look at the soundings inside the band. They show deep water where the ship went. Build the bottom through them, and the strait opens. But what does the bottom do between two soundings?
+> Leadline reads the soundings inside the band. They show deep water where the ship went. Build the bottom through them, and the strait opens. But what does the bottom do between two soundings?
 
-## 05 · el · Where does the seabed run?
+## 06 · el · Where does the seabed run?
 
 **Covers.** PB3, S1, G1, LIT, STORY
 
@@ -70,9 +87,9 @@ Smith & Wessel, 1990. Caroletti's excerpt names the work of drawing a line by ha
 
 **Voice.**
 
-> The simplest answer is flat triangles. They fold where nobody measured a fold. An elastic sheet bends smoothly through the same points. But the seabed is not a sheet. It has habits.
+> The simplest answer is flat triangles. They fold where nobody measured a fold. An elastic sheet bends smoothly through the same points. But the seabed is not a sheet. It has habits, and leadline knows them.
 
-## 06 · p1 · No false trough
+## 07 · p1 · No false trough
 
 **Covers.** P1, DATA, LIT, STORY
 
@@ -85,7 +102,7 @@ after the shelf break and retains the gold chart data. Fritsch & Carlson, 1980.
 
 > This bay in Alaska shows them. Past the edge of a shelf, the bottom keeps going down. The red line dives and climbs back. Nobody measured that.
 
-## 07 · l6 · No invented pit
+## 08 · l6 · No invented pit
 
 **Covers.** L6, DATA, LIT
 
@@ -98,7 +115,7 @@ Jacobson, Weinkauf & Sorkine, 2012.
 
 > The same with a pit. No sounding shows it, so we do not draw it.
 
-## 08 · p2 · Steep near the shore, gentle offshore
+## 09 · p2 · Steep near the shore, gentle offshore
 
 **Covers.** P2, DATA, LIT
 
@@ -111,7 +128,7 @@ At the widest gap it is 29 feet deeper than the straight joins. Dean, 1991.
 
 > Near the shore, the bottom is steep. Farther out, it levels off.
 
-## 09 · head · Headland and bay
+## 10 · head · Headland and bay
 
 **Covers.** P3, DATA, LIT
 
@@ -125,7 +142,7 @@ surface. Munk & Traylor, 1947.
 
 > And the shore gives a hint. Off a headland, the bottom drops fast. In a bay, it stays shallow.
 
-## 10 · p8 · Along the shore
+## 11 · p8 · Along the shore
 
 **Covers.** P8, DATA, LIT
 
@@ -138,7 +155,7 @@ on the left. The same level runs alongshore on the right. Merwade, Maidment & Go
 
 > The bottom also runs along the shore. So this loop, which nobody measured, goes away.
 
-## 11 · bay · The landforms
+## 12 · bay · The landforms
 
 **Covers.** L1, L5, P5, DATA, LIT
 
@@ -151,7 +168,7 @@ to a bank and a pit. Favalli & Pareschi, 2004.
 
 > Put the habits together, and the whole bay appears. Its deep axis, its bank, its pit.
 
-## 12 · wat · Drop the water
+## 13 · wat · Drop the water
 
 **Covers.** S4, DATA, STORY
 
@@ -164,7 +181,7 @@ lowered water. The 120-foot offset comes from the TIN slice in `shot.py`.
 
 > Lower the water by a hundred and twenty feet. The new shoreline is the line for that depth. We can draw such a line at any depth. That is what our ship needs.
 
-## 13 · f3a · Flat triangles cut a channel off
+## 14 · f3a · Flat triangles cut a channel off
 
 **Covers.** P6, DATA, STORY
 
@@ -177,7 +194,7 @@ joins the banks and gives a shallow break in the channel.
 
 > But our ship is in a river. A river has a channel, like this one in Louisiana. Flat triangles cut it off.
 
-## 14 · f3b · A channel keeps its bed
+## 15 · f3b · A channel keeps its bed
 
 **Covers.** P6, DATA, LIT
 
@@ -190,7 +207,7 @@ Prasad, 2007.
 
 > A channel keeps its bed. The deep water runs through.
 
-## 15 · cut · Across the channel
+## 16 · cut · Across the channel
 
 **Covers.** P6, DATA, LIT
 
@@ -203,7 +220,7 @@ the 12-foot contours. The white bed reaches about 19 feet. Prasad, 2007.
 
 > Cut it across. Between the same two charted lines, the bottom is seven feet deeper.
 
-## 16 · met · The methods
+## 17 · met · The methods
 
 **Covers.** METHODS, NOAI, LIT, STORY
 
@@ -214,9 +231,9 @@ methods only. No AI inside.” This describes the C++ program.
 
 **Voice.**
 
-> Every one of these rules is published, with an author. No AI guesses anything here. The same chart always gives the same seabed.
+> Every rule in leadline is published, with an author. No AI guesses anything here. The same chart always gives the same seabed.
 
-## 17 · f1 · Back at the bend
+## 18 · f1 · Back at the bend
 
 **Covers.** PB1, G1, DATA, STORY
 
@@ -227,9 +244,9 @@ that remains too shallow. The quote is the LNG tanker officer in the MAIB/DMAIB 
 
 **Voice.**
 
-> Now, back to our bend. With this tide, the ship needs about twenty-five feet. The chart has a line at eighteen, and the next at thirty. We draw the lines between them. And a blue channel opens through the red.
+> Now, back to our bend. With this tide, the ship needs about twenty-five feet. The chart has a line at eighteen, and the next at thirty. Leadline draws the lines between them. And a blue channel opens through the red.
 
-## 18 · f4 · What is measured, what is guessed
+## 19 · f4 · What is measured, what is guessed
 
 **Covers.** PB4, C1, DATA, STORY
 
@@ -243,7 +260,7 @@ discussing an unassessed survey category in the MAIB/DMAIB study.
 
 > But can we trust it? Green lies where the chart has data. Farther away the color fades, and so does our confidence. There, the program says caution.
 
-## 19 · f5b · Out of the port by hand
+## 20 · f5b · Out of the port by hand
 
 **Covers.** PORT, PB3, PB5, DATA, STORY
 
@@ -257,7 +274,7 @@ chief officer in the MAIB/DMAIB study.
 
 > Today, an officer does this by hand. Cross out the shallows. Then hop from one deep sounding to the next.
 
-## 20 · f5 · The same ship, the same tide
+## 21 · f5 · The same ship, the same tide
 
 **Covers.** PB5, C3, DATA, STORY
 
@@ -271,7 +288,7 @@ at the modelled cross-section. Beam and draught share one horizontal and vertica
 
 > Now the same ship, on the same tide, twice. By the chart, it is aground. By the rebuilt seabed, there is water under the keel.
 
-## 21 · f6 · The way out of the port
+## 22 · f6 · The way out of the port
 
 **Covers.** FINE, SHIP, PORT, GO, DATA, STORY
 
@@ -285,7 +302,23 @@ recorded departure, with fine computed contours in the rebuilt go area.
 
 > And here is the way out again. By the chart, it is still cut twice. By the rebuilt seabed, both cuts are gone. And that is where the ship went.
 
-## 22 · cr · Sources
+## 23 · get · What leadline gives you
+
+**Covers.** PRODUCT, DATA, FINE, C1, STORY
+
+**Picture.** Four views of the Cooper River bend. The plan shows the computed contours.
+Three matching obliques show the seabed, continuous confidence and the depth test for the
+same draught and tide. The panels read “Contours at the depth you need”, “The seabed
+between them”, “How far to trust each place” and “Where your ship has water, at your tide”.
+
+**Follows from / leads to.** The departure is the example. The four views show what the
+person ashore gets from one electronic chart before a voyage. The card leads to the sources.
+
+**Voice.**
+
+> So that is leadline. From the chart you have, it gives contours at your depth. It gives the seabed, and shows how far to trust it. Before the voyage, you see where your ship has water.
+
+## 24 · cr · Sources
 
 **Covers.** CRED, STORY
 
@@ -303,7 +336,7 @@ recorded departure, with fine computed contours in the rebuilt go area.
   `go_area.py` writes `cooperport.go.json` from the AIS draught of 24.9 ft, the chosen 3 ft
   margin and NOAA station 8664022's predicted +3.4 ft tide. That gives 24.5 ft needed below chart
   datum. The two break lengths are about 125 m and 545 m. The check starts 187 m off the berth and
-  ends before the dredged reach at Range F. That is the extent of the connected area in frame 21.
+  ends before the dredged reach at Range F. That is the extent of the connected area in frame 22.
   [Film run instructions](../../tools/film/README.md), [editorial gate record](GATES.md).
 - Favorite Channel, US4AK5RJ, 18–300 ft as displayed, July 2019 cruise ship. The source files
   are `v317/ais/favorite_tracks.csv` and `favorite.route`. [Favorite Channel run](../../backlog/new/312_strait_closed_by_a_wide_band.md).
@@ -311,7 +344,7 @@ recorded departure, with fine computed contours in the rebuilt go area.
   the headland and bay lengths and depths are from `v317/sb/head.json`; the drop is in
   `v317/sb/wat.json`. The elastic sheet is the four-point fixture described in the film instructions.
   [Film run instructions](../../tools/film/README.md).
-- Louisiana coast, US5LMOEE. Frame 15 uses the two TIN slices from the `section.py rule` call for
+- Louisiana coast, US5LMOEE. Frame 16 uses the two TIN slices from the `section.py rule` call for
   `cut`. [Storyboard commands](../../tools/film/storyboard.sh).
 
 ## Credits and quotation sources
@@ -334,18 +367,18 @@ for the AIS information. The film incorporates derived tracks. [Marine Cadastre]
 [2024 dataset](https://www.fisheries.noaa.gov/inport/item/73064),
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-**Frames 17, 18 and 19.** Marine Accident Investigation Branch and Danish Maritime Accident
+**Frames 18, 19 and 20.** Marine Accident Investigation Branch and Danish Maritime Accident
 Investigation Board, *Application and usability of ECDIS* (2021), printed pp. 23–24.
 The three short excerpts are from the LNG tanker second officer, product tanker master and
 cruise ship chief officer, respectively. Contains public sector information licensed under
 the Open Government Licence v3.0 where the material is covered by MAIB's Crown copyright
 licence. That licence excludes third-party rights. The interview excerpts are attributed
-as brief quotations in commentary on those officers' observations. Frame 19 drops the
+as brief quotations in commentary on those officers' observations. Frame 20 drops the
 comma before “especially” in the report. [Joint study](https://assets.publishing.service.gov.uk/media/612e1535e90e07054107585f/ECDIS_Application_and_Usability.pdf#page=29),
 [MAIB reuse policy](https://www.gov.uk/government/organisations/marine-accident-investigation-branch/about/publication-scheme),
 [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 
-**Frame 3.** Capt. Raghu Sharma, “ECDIS depth portrayal: how often do we check the underlying ENC
+**Frame 4.** Capt. Raghu Sharma, “ECDIS depth portrayal: how often do we check the underlying ENC
 attributes?”, gCaptain Forum, reply 3, 24 December 2026. The quoted phrase is an unchanged excerpt
 from that reply. The forum licenses user contributions under CC BY-NC-SA 3.0 Unported. Carry
 the author, original post and licence with the excerpt. The forum licence permits noncommercial
@@ -355,7 +388,7 @@ commercial reuse, get permission unless a quotation exception independently appl
 [gCaptain terms §3](https://forum.gcaptain.com/tos),
 [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/).
 
-**Frame 5.** Emiliano Caroletti, “ECDIS: (Safely) Navigating within the Safety Contour”, LinkedIn,
+**Frame 6.** Emiliano Caroletti, “ECDIS: (Safely) Navigating within the Safety Contour”, LinkedIn,
 2021. The excerpt illustrates the extent of manual chart work in his example. LinkedIn §3.1
 leaves original content with its author and grants rights to LinkedIn and its affiliates.
 No separate public reuse licence was found for this article. Use the short attributed excerpt
