@@ -64,5 +64,39 @@ LevelEdges prepare(const SparseChart &chart, const IsoLevel &level, std::size_t 
   return edges;
 }
 
+EncContour walk(const IsoLevel &level, LevelEdges &edges, Point start, std::size_t next)
+{
+  EncContour line{level.level, {start}, {}};
+  while (!edges.used[next])
+  {
+    edges.used[next] = true;
+    const auto &[a, b] = edges.ends[next];
+    const Point end = line.vertices.back() == a ? b : a;
+    line.vertices.push_back(end);
+    const IsoSeg &seg = level.segs[edges.source[next]];
+    line.confidence.push_back({seg.meanConfidence, seg.minConfidence, seg.evidence});
+    const auto &incident = edges.junctions.at(key(end));
+    if (incident.size() != 2)
+      break;
+    next = incident[0] == next ? incident[1] : incident[0];
+  }
+  return line;
+}
+
+void appendLevel(const IsoLevel &level, LevelEdges &edges, std::vector<EncContour> &lines)
+{
+  for (const auto &[xy, incident] : edges.junctions)
+  {
+    if (incident.size() == 2)
+      continue;
+    for (const std::size_t i : incident)
+      if (!edges.used[i])
+        lines.push_back(walk(level, edges, {xy.first, xy.second}, i));
+  }
+  for (std::size_t i = 0; i < edges.ends.size(); ++i)
+    if (!edges.used[i])
+      lines.push_back(walk(level, edges, edges.ends[i].first, i));
+}
+
 } // namespace
 } // namespace leadline
