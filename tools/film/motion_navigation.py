@@ -481,12 +481,16 @@ def encode_shot(film, row, index, parts):
         str(temp),
     ], stdin=subprocess.PIPE)
     rest = film.still[row["shot"]].resize(size, Image.Resampling.LANCZOS).tobytes()
+    previous = None
+    pixels = b""
     try:
         with process.stdin as stream:
             for index_frame in range(row["frames"]):
                 image = film.frame(row, index_frame, index)
-                stream.write(rest if image is film.still[row["shot"]]
-                             else image.resize(size, Image.Resampling.LANCZOS).tobytes())
+                if image is not previous:
+                    pixels = rest if image is film.still[row["shot"]] else image.resize(size, Image.Resampling.LANCZOS).tobytes()
+                    previous = image
+                stream.write(pixels)
     finally:
         result = process.wait()
     if result:

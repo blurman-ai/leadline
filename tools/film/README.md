@@ -62,26 +62,28 @@ this revision. If a surface or the fixture library needs rebuilding, archive tha
 revision into the render scratch directory and build there. Pass its source and
 build directories to `motion_assets.py --engine-source … --engine-build …`.
 
-Use the completed animatic work directory with its `titled` cards and plates, `bridges`,
-`timeline.json` and `narration.wav`. The three calculated shots share the accepted run
-inputs in `data/film259_style/`. The sheet exporter links the film run's
-`build/film259/libleadline_product.a`, built for the same run. Start with a fresh output directory under
-`/tmp/claude-1000/`.
+Use the completed animatic work directory with its cards, untitled plates,
+bridges, timeline and narration. The layer plates read the same v317 run inputs.
+The sheet uses the approved four-point fixture and interpolates its vertex heights
+with the `move` parameter. The cuts for the water drop and the methods sequence
+come from the previous accepted takes, along with the sources card.
 
 ```sh
 animatic=data/film259_style/animatic
 motion=$(mktemp -d /tmp/claude-1000/leadline-motion.XXXXXX)
-for shot in push wat el f5; do
-  nice -n 12 uv run -q --no-project --with numpy --with pillow \
-    python tools/film/motion_assets.py "$motion" draft "$shot" || exit
-done
+git show c35814aa:gates/259_film/film_navigation.mp4 > "$motion/previous.mp4"
+ffmpeg -nostdin -i "$motion/previous.mp4" -vn -ac 1 -ar 16000 "$motion/voice.wav"
+whisper-cli -ng -t 2 -l en -m /path/to/ggml-small.bin -f "$motion/voice.wav" -ojf -of "$motion/words"
+python3 tools/film/navigation_cues.py "$motion/words.json" "$animatic" "$motion"
 nice -n 12 uv run -q --no-project --with numpy --with pillow \
-  python tools/film/motion_navigation.py "$animatic" "$motion" draft "$motion/draft.mp4"
+  python tools/film/navigation_plates.py "$motion" draft
+nice -n 12 uv run -q --no-project --with numpy --with pillow \
+  python tools/film/navigation_edit.py "$animatic" "$motion" "$motion/previous.mp4" draft
 ```
 
-Review the draft strips before rendering. Repeat with `final` and `$motion/film_navigation.mp4`
-for the master. The Blender processes use the shared `v317/gpu.lock` and four threads.
-Each finished image and video part is saved atomically. `--ready` encodes any shots
-with their inputs on disk, and `--only wat`, for example, encodes one shot. Delete a
-part to rebuild it after a cue or card change. After reviewing the assembled video,
-remove the transient PNGs.
+Review the half-size strips before repeating the two render commands with `final`.
+Compare the stakes and the edges in the sheet throughout its bend. Check each
+shot in frame strips sampled at 4 fps and 800 px wide. The Blender processes use
+`v317/gpu.lock` and four threads. Completed plates and shot files are saved
+atomically. Remove a shot file before rebuilding it after a cue or layer change.
+The edit is in `$motion/final.mp4`. Remove the transient PNGs after review.

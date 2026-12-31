@@ -32,10 +32,15 @@ def marks(dr,I,q,off,on,X,Y,gap=150,up=True,bed=None):  # every charted point th
         if not 0<=X(d_)<=W or any(abs(X(d_)-x)<50 and z==w for x,w in seen): continue
         seen.append((X(d_),z)); room=70<X(d_)<W-70 and all(abs(X(d_)-u)>gap for u in named); g=bed(d_) if bed else 0; datum(dr,X(d_),Y(z),z,kind,up,room,0 if abs(g)<.25 else np.sign(g)); named+=[X(d_)] if room else []
     return len(seen)
-def rule(out,ch,off_,on_glb,pts,opt):
+def profile_data(ch, off_, on_glb, pts):
     S,I=chart(ch); P,s,spots,q,off=path(S,pts); a,b=along(load(off_),P),along(load(on_glb),P); ok=np.isfinite(a)&np.isfinite(b); a,b,s=a[ok],b[ok],s[ok]; L=off[-1]
     top=520.; mx=max(a.max(),b.max()); k=(H*.86-top)/mx; X=lambda v:v/L*W; Y=lambda z:top+z*k
-    on_=[(X(u),Y(v)) for u,v in zip(s,b)]; of=[(X(u),Y(v)) for u,v in zip(s,a)]; im=scene(top,on_,H)
+    on_=[(X(u),Y(v)) for u,v in zip(s,b)]; of=[(X(u),Y(v)) for u,v in zip(s,a)]
+    return I,spots,q,off,s,a,b,L,X,Y,on_,of
+
+def rule(out,ch,off_,on_glb,pts,opt):
+    I,spots,q,off,s,a,b,L,X,Y,on_,of=profile_data(ch,off_,on_glb,pts)
+    top=Y(0); im=scene(top,on_,H)
     d_=Image.new('L',(W,H)); ImageDraw.Draw(d_).polygon(of+on_[::-1],fill=110); im.paste(Image.new('RGB',(W,H),C['closed']),(0,0),d_)
     dr=ImageDraw.Draw(im); dr.line([(0,top),(W,top)],fill=C['text'],width=6); dash(dr,of,C['without'],13); dr.line(on_,fill=C['text'],width=15,joint='curve'); e=60*L/W; n=marks(dr,I,q,off,spots,X,Y,220,bed=lambda d_:(Y(np.interp(d_+e,s,b))-Y(np.interp(d_-e,s,b)))/120)
     for d0,z in spots: print('  sounding',round(z/FT),'ft, bed there',round(np.interp(d0,s,b)/FT,1),'ft')

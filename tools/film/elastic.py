@@ -6,6 +6,7 @@ from pathlib import Path
 d,out,pct,spp,*more=sys.argv[sys.argv.index('--')+1:]
 options = dict(m.split('=',1) for m in more)
 sequence = options.pop('sequence', None)
+movement = options.pop('movement', None)
 K={**SHEET,**{k:ast.literal_eval(v) for k,v in options.items()}}
 D=np.load(d); FX=D['fix']; S=bpy.context.scene
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -45,7 +46,7 @@ def draw_sheet(data, side, k):
 
 shown=[]
 for side,k in((-1,0.),(1,K['move'])):
-    if side == -1 or sequence is None:
+    if side == -1 or (sequence is None and movement is None):
         draw_sheet(D, side, k)
     G=put(FX[:,:2],FX[:,2],side)
     for p in G: bpy.ops.mesh.primitive_uv_sphere_add(radius=K['dot'],location=p,segments=48,ring_count=24); q=bpy.context.object; q.data.materials.append(gold); q.visible_shadow=False; bpy.ops.object.shade_smooth()
@@ -61,7 +62,7 @@ px=[(*project(S,o,Vector(p)),v) for p,v in shown]; json.dump(dict(soundings=[[ro
 p=bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type='OPTIX'; p.get_devices()
 for q in p.devices: q.use=q.type=='OPTIX'
 S.cycles.device='GPU'; S.cycles.samples=int(spp); S.cycles.use_denoising=True; S.cycles.denoiser='OPENIMAGEDENOISE'; S.view_settings.view_transform='AgX'; S.view_settings.look='AgX - Medium High Contrast'; S.view_settings.exposure=.15
-if sequence is None:
+if sequence is None and movement is None:
     bpy.ops.render.render(write_still=True)
 else:
     assert K['move'] == 1.0, 'The sequence uses the solved surfaces'
@@ -71,14 +72,18 @@ else:
     r.use_crop_to_border = False
     r.border_min_x, r.border_max_x = .49, 1.0
     r.border_min_y, r.border_max_y = .06, .85
-    for filename, image in json.loads(Path(sequence).read_text()):
+    states = json.loads(Path(movement or sequence).read_text())
+    for value, image in states:
         target = Path(image)
         if target.is_file():
             continue
-        with np.load(filename) as state:
-            if not np.array_equal(state['fix'], FX):
-                raise ValueError(f'Changed fixture soundings in {filename}')
-            moving = draw_sheet(state, 1, 1.0)
+        if movement:
+            moving = draw_sheet(D, 1, float(value))
+        else:
+            with np.load(value) as state:
+                if not np.array_equal(state['fix'], FX):
+                    raise ValueError(f'Changed fixture soundings in {value}')
+                moving = draw_sheet(state, 1, 1.0)
         temp = target.with_suffix('.part.png')
         r.filepath = str(temp)
         bpy.ops.render.render(write_still=True)

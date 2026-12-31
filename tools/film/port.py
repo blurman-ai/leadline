@@ -49,8 +49,8 @@ def f6():  # one camera, two strips of it at one scale; the first is taller by t
         first=s; signs(d,'PAIR',False); n=='pairchart' and closed(d,'PAIR'); pill(d,1130,716,t,c,C['text'],36)
         im.paste(p.crop((0,cut,1920,base)),(0,y0)); js['soundings']+=[(x,y-cut+y0,z) for x,y,z in s]; js['labels']+=[(x,y-cut+y0,z) for x,y,z in l]
     d=ImageDraw.Draw(im); d.rectangle((0,596,1920,604),fill=C['text']); t=f"Tide +{J['level_m']/FT:.1f} ft"; w=d.textlength(t,font=f(30))+42; pill(d,40,600-25,t,C['curve'],C['ink']); still('f6',im,js)  # one water for both halves
-def f5b():
-    im=Image.open('sb/hops.png').convert('RGB'); js=json.load(open('sb/hops.json')); need=J['ship']['draught_m']+J['margin_m']-J['level_m']; S,_=X.chart(N+'.chart'); (a,b)=J['chart']['breaks'][-1]['at']
+def hand_geometry():
+    need=J['ship']['draught_m']+J['margin_m']-J['level_m']; S,_=X.chart(N+'.chart'); (a,b)=J['chart']['breaks'][-1]['at']
     d=np.r_[0,np.cumsum(np.hypot(*np.diff(T,axis=0).T))]; g=np.arange(0,d[-1],5.); L=np.c_[np.interp(g,d,T[:,0]),np.interp(g,d,T[:,1])]; k0,k1=[np.hypot(*(L-p).T).argmin()*5. for p in(np.array(a),np.array(b))]
     st=[]
     for x,y,z in S:
@@ -59,12 +59,38 @@ def f5b():
     st.sort(); keep=[]
     for s in st:
         if not keep or s[0]-keep[-1][0]>45: keep.append(s)
-    print('hops ft',[round(s[3]/FT) for s in keep]); big=im.resize((3840,2160),Image.LANCZOS); dr=ImageDraw.Draw(big); P=[tuple(2*v for v in at(s[1:3],'BEND')) for s in keep]
+    print('hops ft',[round(s[3]/FT) for s in keep])
+    P=[tuple(2*v for v in at(s[1:3],'BEND')) for s in keep]
+    crosses=[]
     for x,y,z in S:
         u,v=(2*w for w in at((x,y),'BEND'))
-        if z<need and -50<u<3900 and -50<v<2200 and (e:=np.hypot(*(L-[x,y]).T)).min()<430 and k0-450<g[e.argmin()]<k1+450: dr.line((u-24,v-24,u+24,v+24),fill=C['gap'],width=12); dr.line((u-24,v+24,u+24,v-24),fill=C['gap'],width=12)
+        if z<need and -50<u<3900 and -50<v<2200 and (e:=np.hypot(*(L-[x,y]).T)).min()<430 and k0-450<g[e.argmin()]<k1+450:
+            crosses.append((u,v))
+    return crosses,P
+
+
+def hand_arrow(p,q):
+    t=np.linspace(0,1,60)[:,None]
+    p_,q_=np.array(p),np.array(q)
+    v=q_-p_
+    h=np.array([v[1],-v[0]])
+    h=h if h[1]<0 or abs(h[1])<abs(h[0])*.2 and h[0]>0 else -h
+    c=p_+t*v+h*.38*4*t*(1-t)*.6
+    return c[(np.linalg.norm(c-p_,axis=1)>52)&(np.linalg.norm(c-q_,axis=1)>56)]
+
+
+def f5b():
+    im=Image.open('sb/hops.png').convert('RGB')
+    js=json.load(open('sb/hops.json'))
+    big=im.resize((3840,2160),Image.LANCZOS)
+    dr=ImageDraw.Draw(big)
+    crosses,P=hand_geometry()
+    for u,v in crosses:
+        dr.line((u-24,v-24,u+24,v+24),fill=C['gap'],width=12)
+        dr.line((u-24,v+24,u+24,v-24),fill=C['gap'],width=12)
     for p,q in zip(P,P[1:]):
-        t=np.linspace(0,1,60)[:,None]; p_,q_=np.array(p),np.array(q); v=q_-p_; h=np.array([v[1],-v[0]]); h=h if h[1]<0 or abs(h[1])<abs(h[0])*.2 and h[0]>0 else -h; c=p_+t*v+h*.38*4*t*(1-t)*.6; e=np.hypot(*(c-p_).T); e2=np.hypot(*(c-q_).T); c=c[(e>52)&(e2>56)]; X.dash(dr,c,C['text'],13,38,20); w=c[-1]-c[-5]; w/=np.hypot(*w); n_=np.array([-w[1],w[0]]); tip=c[-1]+w*16; dr.polygon([tuple(tip),tuple(tip-w*42+n_*24),tuple(tip-w*42-n_*24)],fill=C['text'])
+        c=hand_arrow(p,q)
+        X.dash(dr,c,C['text'],13,38,20); w=c[-1]-c[-5]; w/=np.hypot(*w); n_=np.array([-w[1],w[0]]); tip=c[-1]+w*16; dr.polygon([tuple(tip),tuple(tip-w*42+n_*24),tuple(tip-w*42-n_*24)],fill=C['text'])
     for p in P: dr.ellipse((p[0]-48,p[1]-48,p[0]+48,p[1]+48),fill=C['go'],outline=C['text'],width=9)
     for x,y,_ in js['soundings']: dr.ellipse((2*x-13,2*y-13,2*x+13,2*y+13),fill=C['charted'],outline=C['ink'],width=4)  # gold in every view
     near=lambda v:min(math.hypot(v[0]-u,(v[1]-w)*1.8) for u,w,_ in js['soundings']); js['labels']=[v for v in js['labels'] if near(v)>55]
@@ -117,7 +143,7 @@ def f5():
     draw_bow(bow_profile(), J['level_m']).save('sb/f5.png')
 
 
-if sys.argv[1:2] == ['f5-sequence']:
+if __name__ == '__main__' and sys.argv[1:2] == ['f5-sequence']:
     from pathlib import Path
     profile = bow_profile()
     for level, filename, size in json.loads(Path(sys.argv[2]).read_text()):
@@ -130,5 +156,5 @@ if sys.argv[1:2] == ['f5-sequence']:
         temp = target.with_suffix('.part.png')
         image.save(temp)
         temp.replace(target)
-else:
+elif __name__ == '__main__':
     for q in sys.argv[1:]: globals()[q]()

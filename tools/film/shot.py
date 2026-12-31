@@ -109,7 +109,8 @@ def joined(C): # charted sides into lines, all of them, however short
     return [np.array([c[:2],c[2:4]]) for c in C]
 for l in CFG['charted']:
     c=D['C'][D['C'][:,4]==l]
-    if len(c): tubes('charted%g'%l,joined(c),0. if flat else -l,.013,gold,up if flat else .008*K)
+    if len(c) and 'no-chart-lines' not in opt:
+        tubes('charted%g'%l,joined(c),0. if flat else -l,.013,gold,up if flat else .008*K)
 if not name.startswith('cooper'): c=D['C'][D['C'][:,4]==0]; tubes('shore',joined(c),0,.011,emis('shore',COL['shore'],.35),.012*K if K<.3 else .012)
 def sheet(n,T,m,z):
     T=T[inside(T)]; v=T.reshape(-1,2); u,inv=np.unique(np.round(v,2),axis=0,return_inverse=True); return obj(n,pos(np.c_[u,np.full(len(u),0.)])+[0,0,z],inv.reshape(-1,3),m,False)
@@ -123,7 +124,9 @@ if layer=='band':
     sheet('refused',Tr[sr==0],g1,lift); sheet('open',Tr[sr>0],glass('teal',COL['open'],.84,.02),lift*.67)
 if layer=='gochart':
     GO=np.load(name+'.go.npz'); 
-    for n_,c_,e_,z_ in(('chart_no','nogo',.05,.82),('chart_go','go',.08,.89),('chart_gap','gap_lit',.12,.96)): sheet(n_,GO[n_],glass(n_,COL[c_],1.,e_),LAID*z_)
+    gap_style = ('go', .08, .89) if 'before-breaks' in opt else ('gap_lit', .12, .96)
+    for n_,c_,e_,z_ in(('chart_no','nogo',.05,.82),('chart_go','go',.08,.89),('chart_gap',*gap_style)):
+        sheet(n_,GO[n_],glass(n_,COL[c_],1.,e_),LAID*z_)
 if layer=='chart' and name=='cooperport': sheet('water',np.load(name+'.go.npz')['water'],glass('water_sheet',COL['blank'],1.,.02),LAID)
 if layer=='go':  # the contour of this ship, at the depth it needs
     e=GO['edge']; e=[q_[(q_[:,0]>x0)&(q_[:,0]<x1)&(q_[:,1]>y0)&(q_[:,1]<y1)] for q_ in np.split(e,np.flatnonzero(np.isnan(e[:,0])))]; tubes('need',[q_[~np.isnan(q_[:,0])] for q_ in e if len(q_)>8],-nd,.016,white,.006*K) if 'low' not in opt else None
@@ -200,6 +203,7 @@ if 'drop' in opt:
     line_material = emis('waterline', COL['iso'], 1.2)
     waterline_obj = tubes('waterline', chain(segments[inside(segments), :, :2]), -lv, .022,
                          line_material, .006 * K)
+axis_paths = []
 if 'axis' in opt:
     for kind,al in((0,'axis'),(2,'axis')):
         L_=[np.array(q) for q in json.load(open(opt['axis']+'.axis.json'))[str(kind)] if len(q)>1]; out_=[]
@@ -210,8 +214,11 @@ if 'axis' in opt:
             bpy.context.view_layer.update()
             for p in r_: a=pos([p[0],p[1],0.]); hit,loc,_,_=sea.ray_cast(Vector((a[0],a[1],1.)),Vector((0,0,-1))); z.append(loc.z/U/SEA if hit else 0.)
             r3=np.c_[r_,z]
+            if kind == 0:
+                axis_paths.append(r3.tolist())
             out_+=[r3] if kind==0 else [r3[i:i+5] for i in range(0,len(r3)-1,9) if len(r3[i:i+5])>1]  # dashes: told by the shape of the water only
-        if out_: tubes('axis%d'%kind,out_,0,.02,emis('axis%d'%kind,COL[al],.8),.012*K)
+        if out_ and 'no-axis' not in opt:
+            tubes('axis%d'%kind,out_,0,.02,emis('axis%d'%kind,COL[al],.8),.012*K)
 def bed_at(points):
     bpy.context.view_layer.update()
     depth = []
@@ -347,7 +354,13 @@ def project(point):
     v = w2c(S, o, Vector(pos(point)))
     return [v.x*1920, (1-v.y)*1080]
 
-json.dump(dict(mark=mk, soundings=sd, labels=lb, notes=nt, profiles=profiles, measurements=measurements,
+if 'layers' in opt:
+    extra = dict(axis=[[project(p) for p in path] for path in axis_paths],
+                 contours={str(round(level/FT)): [[project((*p, 0. if flat else -level)) for p in segment]
+                           for segment in joined(D['C'][D['C'][:,4]==level])] for level in CFG['charted']})
+else:
+    extra = {}
+json.dump(dict(mark=mk, soundings=sd, labels=lb, notes=nt, profiles=profiles, measurements=measurements, **extra,
                strokes=[[color, [project(p) for p in points]] for color, points in strokes]),
           open(out.replace('.png','.json'), 'w'))
 print('MEASUREMENTS', measurements, [(p['name'], p['depth_ft'][-1]) for p in profiles])
