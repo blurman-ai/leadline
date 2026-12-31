@@ -9,8 +9,8 @@ stands here with its date.
 | 1 | Screenplay | [Navigation](NAVIGATION_SCREENPLAY.md), [Engineering](ENGINEERING_SCREENPLAY.md) | Revised 2026-12-30. Waits for gate 0, then for the author. |
 | 2 | Style frame | `favorite-*-titled.png`, `rudyerd-*-titled.png` (ignored by git), frame 2 of the storyboard | **Yes, 2026-12-31** ("Берем"): closed and open on one camera, a real ship's AIS track across both. |
 | 3 | Style module | [style.py](../../tools/film/style.py) | Made from the approved frames, 2026-12-31. No colour or font literal outside it. |
-| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn the same day: it was shown with four known weaknesses. The third, 21 frames, was commented frame by frame the same day. **The fourth, 22 frames, waits for the author.** |
-| 5 | Animatic | — | Not started. |
+| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn the same day: it was shown with four known weaknesses. The third, 21 frames, was commented frame by frame the same day. The fourth, 22 frames: **Yes, 2026-12-31** ("вроде все ок"). |
+| 5 | Animatic | `animatic_navigation.mp4` | Being made. |
 | 6 | Motion and final render | — | Not started. |
 
 ## The refusal of 2026-12-31, and what changed
