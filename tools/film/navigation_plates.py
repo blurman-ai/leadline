@@ -10,6 +10,7 @@ PLATES = {
     "port-before": ("cooperport", "gochart", "PLAN", "before-breaks"),
     "port-breaks": ("cooperport", "gochart", "PLAN"),
     "pair-breaks": ("cooperport", "gochart", "PAIR"),
+    "pair-muted": ("cooperport", "gochart", "PAIR", "before-breaks"),
     "pair-open": ("cooperport", "go", "PAIR", "lines"),
     "hand-chart": ("cooperport", "chart", "BEND", "thin=.55"),
     "bend-plain": ("cooper", "chart", "PLAN", "no-chart-lines", "layers"),

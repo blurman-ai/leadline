@@ -123,10 +123,13 @@ if layer=='band':
     g1=glass('red',COL['red'],.8,.10); t=g1.node_tree; b=t.nodes['Principled BSDF']; h_=hatch(t,None,COL['red_dark'],COL['red_light'],1.1); t.links.new(h_,b.inputs['Base Color']); t.links.new(h_,b.inputs['Emission Color'])
     sheet('refused',Tr[sr==0],g1,lift); sheet('open',Tr[sr>0],glass('teal',COL['open'],.84,.02),lift*.67)
 if layer=='gochart':
-    GO=np.load(name+'.go.npz'); 
-    gap_style = ('go', .08, .89) if 'before-breaks' in opt else ('gap_lit', .12, .96)
-    for n_,c_,e_,z_ in(('chart_no','nogo',.05,.82),('chart_go','go',.08,.89),('chart_gap',*gap_style)):
-        sheet(n_,GO[n_],glass(n_,COL[c_],1.,e_),LAID*z_)
+    GO=np.load(name+'.go.npz')
+    quiet = 'before-breaks' in opt
+    denied = np.concatenate((GO['chart_no'],GO['chart_gap'])) if quiet else GO['chart_no']
+    sheet('chart_no',denied,glass('chart_no',COL['nogo'],1.,.05),LAID*.82)
+    sheet('chart_go',GO['chart_go'],glass('chart_go',COL['go'],1.,.08),LAID*.89)
+    if not quiet:
+        sheet('chart_gap',GO['chart_gap'],glass('chart_gap',COL['gap_lit'],1.,.12),LAID*.96)
 if layer=='chart' and name=='cooperport': sheet('water',np.load(name+'.go.npz')['water'],glass('water_sheet',COL['blank'],1.,.02),LAID)
 if layer=='go':  # the contour of this ship, at the depth it needs
     e=GO['edge']; e=[q_[(q_[:,0]>x0)&(q_[:,0]<x1)&(q_[:,1]>y0)&(q_[:,1]<y1)] for q_ in np.split(e,np.flatnonzero(np.isnan(e[:,0])))]; tubes('need',[q_[~np.isnan(q_[:,0])] for q_ in e if len(q_)>8],-nd,.016,white,.006*K) if 'low' not in opt else None
