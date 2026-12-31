@@ -76,5 +76,56 @@ private:
   std::size_t sequence_ = 0;
 };
 
+void metadata(Cell &cell, const std::string_view name, std::size_t nodes, std::size_t edges)
+{
+  std::string id = reference(10, 1) + "\1\5";
+  appendText(id, name);
+  appendText(id, "1");
+  appendText(id, "0");
+  id += "202701012027010103.1";
+  id += '\1'; // ENC product.
+  appendText(id, "");
+  appendText(id, "2.0");
+  id += pack({{1, 1}, {0, 2}}); // New cell; no registered producer claim.
+  appendText(id, kAdvisory);
+  const std::string counts = pack({{2, 1},
+                                   {0, 1},
+                                   {0, 1},
+                                   {kMetaCount, 4},
+                                   {0, 4},
+                                   {edges - 1, 4},
+                                   {0, 4},
+                                   {0, 4},
+                                   {nodes, 4},
+                                   {edges, 4},
+                                   {0, 4}});
+  cell.add({{"DSID", std::move(id)}, {"DSSI", counts}});
+
+  std::string params =
+      reference(20, 1) +
+      pack({{2, 1}, {255, 1}, {255, 1}, {12000, 4}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {kEncFactor, 4}, {10, 4}});
+  appendText(params, "Nominal display scale. Depths use source chart datum; datum code unavailable.");
+  cell.add({{"DSPM", std::move(params)}});
+}
+
+using Vertices = std::vector<Point>::const_iterator;
+using Confidence = std::vector<EncConfidence>::const_iterator;
+using Nodes = std::map<std::pair<std::int64_t, std::int64_t>, std::size_t>;
+
+struct Curve
+{
+  Vertices first;
+  Vertices last; // Inclusive; shared with the adjacent stretch.
+};
+
+struct Stretch
+{
+  Curve curve;
+  double depth;
+  Confidence confidence;
+};
+
+std::pair<std::int64_t, std::int64_t> key(Point p) { return {p.x, p.y}; }
+
 } // namespace
 } // namespace leadline::s57
