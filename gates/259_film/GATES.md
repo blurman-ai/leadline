@@ -9,9 +9,9 @@ stands here with its date.
 | 1 | Screenplay | [Navigation](NAVIGATION_SCREENPLAY.md), [Engineering](ENGINEERING_SCREENPLAY.md) | Revised 2026-12-30. Waits for gate 0, then for the author. |
 | 2 | Style frame | `favorite-*-titled.png`, `rudyerd-*-titled.png` (ignored by git), frame 2 of the storyboard | **Yes, 2026-12-31** ("Берем"): closed and open on one camera, a real ship's AIS track across both. |
 | 3 | Style module | [style.py](../../tools/film/style.py) | Made from the approved frames, 2026-12-31. No colour or font literal outside it. |
-| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn that day. The third, 21 frames, was commented frame by frame. The fourth, 22 frames: **Yes, 2026-12-31** ("вроде все ок"). The author reopened the order and titles that day for story coherence. The 24-frame product revision is ready for review with gate 5. |
+| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn that day. The third, 21 frames, was commented frame by frame. The fourth, 22 frames: **Yes, 2026-12-31** ("вроде все ок"). The author reopened the order and titles that day for story coherence and accepted the two product cards in the 24-frame revision. |
 | 5 | Animatic | [animatic_navigation.mp4](animatic_navigation.mp4), [motion plan](MOTION_PLAN.md) | **Passed, 2027-01-01.** The author answered the product question and cleared motion. |
-| 6 | Motion and final render | — | Not started. |
+| 6 | Motion and final render | [film_navigation.mp4](film_navigation.mp4) | Rendered. Awaits the author. |
 
 ## The refusal of 2026-12-31, and what changed
 
@@ -109,7 +109,22 @@ Asked whether the product was clear before motion began, the author answered:
 > we present a new chart layer that does not contradict the original chart but complements it with useful data built by the laws of geomorphology
 
 This is the product sentence. Gate 5 passed with this answer. The screen wording and
-voice were revised to name the chart layer before the gate 6 render.
+voice were revised to name the chart layer before the gate 6 render. The revised animatic
+runs for 3 min 34.13 s.
+
+## Gate 6 render
+
+The final film holds the 24 approved cards at rest and adds motion at the spoken cues.
+The waterline follows slices of the Lituya TIN, the sheet uses independent solves, and
+the same departure track carries from the first chart break to the open reach. All shots
+use the [v317 engine revision and run inputs](../../tools/film/README.md#motion-edit).
+The sheet's terminal mesh matches the approved fixture exactly.
+
+The film contains 6,424 frames at 1920 × 1080 and 30 fps, H.264 with AAC, and runs for
+3 min 34.13 s. All 24 shots and 23 transitions were reviewed in frame strips.
+Local Whisper checked the encoded narration, including “led line” and “drops.”
+The longest pause was 1.49 s, with −17.9 LUFS and a −2.9 dBTP true peak.
+`must_have.py` found all 30 navigation items.
 
 ## What exists from before the gates
 

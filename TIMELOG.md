@@ -1260,6 +1260,13 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Main takeaway in plain words: the departure gives the viewer a reason to care, and the two new cards show what comes in and what they can use.
 - Follow-up (~2 min before hooks): rerecorded the Lituya shelf take with “drops” and verified that sentence on the encoded soundtrack with local Whisper. The video stream and shot timings were preserved.
 
+## 2027-01-01 — #259: deliver the moving navigation film
+- Time: ~55 min through the render, local readback and review.
+- Iterations: locked the product wording, rebuilt the animatic, then reviewed half-size drafts and the full-size film.
+- What was done: timed the wipes and AIS emphasis to the narration, solved the sheet states, sliced the existing TIN for each water level and raised the bows with the tide. Reviewed every shot and transition.
+- What was unexpected: lettering baked into the maps overlapped during dissolves. Separate chart-mark and title layers kept the numbers legible during the picture changes.
+- Main takeaway in plain words: a moving waterline can show the depth of a contour directly, with the same charted marks in view throughout.
+
 ## 2027-01-01 — #319: advisory ENC contour export
 
 - Time: about 30 min through the chart readback, plus integration checks.
