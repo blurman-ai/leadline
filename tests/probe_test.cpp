@@ -270,6 +270,8 @@ LL_TEST(probe_json_serializes_vertex_confidence)
   s.tris = {{0, 1, 2}};
   s.z = {10, 11, 12};
   s.confidence = {1.0, 0.8, 0.4};
+  s.support = {1.0, 0.75, 0.125};
+  s.supportMidpoints = {{0, 1, 0.5}, {1, 3, 0.25}};
   s.evidence = {2, 1, 0};
   s.faceConfidence = {0.25};
   s.faceEvidence = {0};
@@ -279,6 +281,8 @@ LL_TEST(probe_json_serializes_vertex_confidence)
   const std::string js = out.str();
   CHECK(js.find("\"_CONFIDENCE\"") != std::string::npos);
   CHECK(js.find("0.4") != std::string::npos);
+  CHECK(js.find("\"_SUPPORT\":[1,0.75,0.125]") != std::string::npos);
+  CHECK(js.find("\"_SUPPORT_MIDPOINTS\":[[0,1,0.5],[1,3,0.25]]") != std::string::npos);
   CHECK(js.find("\"_EVIDENCE\":[2,1,0]") != std::string::npos);
   CHECK(js.find("\"_FACE_CONFIDENCE\":[0.25]") != std::string::npos);
   CHECK(js.find("\"_FACE_EVIDENCE\":[0]") != std::string::npos);
@@ -288,7 +292,7 @@ LL_TEST(probe_json_serializes_vertex_confidence)
 LL_TEST(probe_set_confidence_twice_keeps_one_value_per_vertex_and_face)
 {
   leadline::ConfidenceLayer layer;
-  layer.vertices.assign(3, {0.9, leadline::EvidenceClass::Measured});
+  layer.vertices.assign(3, {0.9, leadline::EvidenceClass::Measured, 0.7});
   layer.faces.assign(1, {0.5, leadline::EvidenceClass::Bounded});
   leadline::Surface surface;
   leadline::setConfidence(surface, layer);
@@ -296,6 +300,7 @@ LL_TEST(probe_set_confidence_twice_keeps_one_value_per_vertex_and_face)
   leadline::setConfidence(surface, layer);
   CHECK(surface.confidence.size() == 3);
   CHECK(surface.evidence.size() == 3);
+  CHECK(surface.support == std::vector<double>(3, 0.7));
   REQUIRE(surface.faceConfidence.size() == 1);
   REQUIRE(surface.faceEvidence.size() == 1);
   CHECK(surface.faceConfidence[0] == 0.1);

@@ -57,6 +57,14 @@ struct Primitive
   SegmentConfidence confidence{};
 };
 
+// The support halfway between vertices a and b (#315).
+struct SupportMidpoint
+{
+  int a = 0;
+  int b = 0;
+  double support = 0.0;
+};
+
 // One NAMED surface = one layer (085: code adds named entities, they are the layers).
 // Indexed mesh + per-vertex depth z; viewer renders color by depth. Each surface
 // (naive/geomorph/thalweg/...) is emitted separately via addSurface — viewer only renders list.
@@ -70,6 +78,11 @@ struct Surface
   // Product uncertainty (#171), index-aligned with verts/z; empty means no measured confidence.
   // Serialized as the #179 wire-contract attribute `_CONFIDENCE`.
   std::vector<double> confidence;
+  // #315: how near the charted depths are, per vertex, without classes; `_SUPPORT`. Empty or aligned.
+  std::vector<double> support;
+  // Where a straight line between two vertices misses it; the k-th one is vertex verts.size() + k for those after it.
+  // `_SUPPORT_MIDPOINTS`, export/support_midpoints.h.
+  std::vector<SupportMidpoint> supportMidpoints;
   // #257: evidence class per vertex, confidence and class per triangle; `_EVIDENCE`, `_FACE_CONFIDENCE`,
   // `_FACE_EVIDENCE`. All empty or all aligned.
   std::vector<double> evidence;

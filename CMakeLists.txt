@@ -127,6 +127,7 @@ add_library(leadline_product
   src/geomorph/charted_triangles.cpp
   src/geomorph/depth_evidence.cpp
   src/export/confidence_attributes.cpp
+  src/export/support_midpoints.cpp
   src/geomorph/curvature.cpp
   src/geomorph/feature_label.cpp
   src/geomorph/feature_support.cpp

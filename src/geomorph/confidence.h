@@ -112,6 +112,9 @@ public:
   // or isobath of the same water, on the one scale of the chart. It has no classes and so no step where one class ends
   // and the next begins; it is what a map of confidence is coloured by (#315). The coast is no charted depth.
   [[nodiscard]] double support(double nearestM) const;
+  [[nodiscard]] double supportAt(const TinField &tin, int face, std::array<double, 2> qGrid) const;
+  // Between two points of the grid, in metres.
+  [[nodiscard]] double distanceM(std::array<double, 2> aGrid, std::array<double, 2> bGrid) const;
 
   // Land is where the centroid of a face lies in `land`. landFaceMask is too wide here: it also takes every water face
   // that touches the shore, and narrow bays consist of nothing else.

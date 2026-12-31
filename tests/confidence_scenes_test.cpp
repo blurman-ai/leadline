@@ -10,6 +10,7 @@
 #include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "densify.h"
+#include "export/support_midpoints.h"
 #include "geomorph/confidence.h"
 #include "geomorph/depth_evidence.h"
 #include "geomorph/flat_correct.h"
@@ -522,6 +523,45 @@ LL_TEST(confidence_support_is_one_on_charted_data_and_has_no_step)
   }
   CHECK(greatestStep < 0.08);
   CHECK(least < 0.2);
+}
+
+// #315: every vertex here is a charted depth, so a straight line between them would call the ground 900 m away sure. A
+// flat long face beside a line is the case where halving the wrong edge never ends.
+LL_TEST(confidence_support_midpoints_follow_the_support_between_far_vertices)
+{
+  SparseChart chart = frame();
+  for (int i = 0; i < 4; ++i)
+    chart.contours.push_back(isobath(20.0 + 10.0 * i, dense({at(0, 60.0 * i), at(3000, 60.0 * i)}, 25)));
+  chart.contours.push_back(isobath(60.0, {at(0, 2000), at(3000, 2000)}));
+  const CdtInput in = cdtInputFromChart(chart);
+  const TinField tin = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  const ConfidenceField field(chart);
+  const ConfidenceLayer layer = field.layer(tin, chart.land);
+  CHECK(std::all_of(layer.vertices.begin(), layer.vertices.end(),
+                    [](const PlaceConfidence &v) { return std::abs(v.support - 1.0) < 1e-9; }));
+  const std::vector<SupportMidpoint> midpoints = supportMidpoints(field, tin, layer);
+  REQUIRE(!midpoints.empty());
+
+  const Dcel dcel = buildDcel(tin.ct);
+  std::vector<std::array<double, 2>> places;
+  for (const Point &v : tin.ct.mesh.vertices)
+    places.push_back({static_cast<double>(v.x), static_cast<double>(v.y)});
+  double least = 1.0;
+  for (const SupportMidpoint &m : midpoints)
+  {
+    REQUIRE(m.a < static_cast<int>(places.size()));
+    REQUIRE(m.b < static_cast<int>(places.size()));
+    const std::array<double, 2> &a = places[static_cast<std::size_t>(m.a)];
+    const std::array<double, 2> &b = places[static_cast<std::size_t>(m.b)];
+    const std::array<double, 2> middle{(a[0] + b[0]) / 2, (a[1] + b[1]) / 2};
+    places.push_back(middle);
+    const Point p{std::llround(middle[0]), std::llround(middle[1])};
+    const int face = locateFace(dcel, p, 0);
+    if (face >= 0)
+      CHECK(std::abs(m.support - field.supportAt(tin, face, middle)) < 1e-6);
+    least = std::min(least, m.support);
+  }
+  CHECK(least < 0.01);
 }
 
 // #267 moves the surface where the chart says nothing: the place is assumed, a charted depth stays what it is.

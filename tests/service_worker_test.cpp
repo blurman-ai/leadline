@@ -413,7 +413,7 @@ LL_TEST(service_worker_scene_of_any_method_carries_the_confidence_layer)
   REQUIRE(exported.find("\"synthetic/isobaths\"") != std::string::npos);
   CHECK(segmentsIn(exported, "synthetic/assumed") + segmentsIn(exported, "synthetic/isobaths") ==
         metricNumber(solved, "segments"));
-  for (const char *const name : {"_CONFIDENCE", "_EVIDENCE", "_FACE_CONFIDENCE", "_FACE_EVIDENCE"})
+  for (const char *const name : {"_CONFIDENCE", "_SUPPORT", "_EVIDENCE", "_FACE_CONFIDENCE", "_FACE_EVIDENCE"})
     CHECK(exported.find('"' + std::string(name) + '"') != std::string::npos);
 }
 

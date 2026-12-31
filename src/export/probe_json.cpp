@@ -60,6 +60,26 @@ void emitScalars(std::ostream &out, const char *key, const std::vector<double> &
   emitJsonArray(out, v);
 }
 
+void emitSupport(std::ostream &out, const Surface &s)
+{
+  if (s.support.empty())
+  {
+    return;
+  }
+  if (s.support.size() != s.verts.size())
+  {
+    throw std::logic_error("surface support is not aligned with vertices");
+  }
+  emitScalars(out, "_SUPPORT", s.support);
+  out << ",\"_SUPPORT_MIDPOINTS\":[";
+  for (std::size_t i = 0; i < s.supportMidpoints.size(); ++i)
+  {
+    const SupportMidpoint &m = s.supportMidpoints[i];
+    out << (i ? "," : "") << '[' << m.a << ',' << m.b << ',' << m.support << ']';
+  }
+  out << ']';
+}
+
 void emitConfidence(std::ostream &out, const Surface &s)
 {
   if (!s.confidence.empty())
@@ -70,6 +90,7 @@ void emitConfidence(std::ostream &out, const Surface &s)
     }
     emitScalars(out, "_CONFIDENCE", s.confidence);
   }
+  emitSupport(out, s);
   if (!s.faceConfidence.empty())
   {
     if (s.evidence.size() != s.verts.size() || s.faceConfidence.size() != s.tris.size() ||

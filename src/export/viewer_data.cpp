@@ -776,7 +776,7 @@ void emitStripTin(Probe &probe, const SurfaceBuild &surface, const SparseChart &
   {
     tin.tris.push_back({t.a, t.b, t.c});
   }
-  setConfidence(tin, ConfidenceField(chart).layer(field, chart.land));
+  setConfidence(tin, ConfidenceField(chart), field, chart.land);
   probe.addSurface(std::move(tin));
 }
 

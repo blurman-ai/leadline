@@ -251,6 +251,17 @@ double ConfidenceField::support(double nearestM) const
   return std::isfinite(nearestM) ? gaussian(nearestM, referenceWidthM_) : 0.0;
 }
 
+// The depth decides the class and not the support.
+double ConfidenceField::supportAt(const TinField &tin, int face, std::array<double, 2> qGrid) const
+{
+  return at(tin, face, qGrid, baryDepth(tin, face, gridPoint(qGrid))).support;
+}
+
+double ConfidenceField::distanceM(std::array<double, 2> aGrid, std::array<double, 2> bGrid) const
+{
+  return std::hypot((aGrid[0] - bGrid[0]) / quant_.scaleX(), (aGrid[1] - bGrid[1]) / quant_.scaleY());
+}
+
 PlaceConfidence ConfidenceField::between(EvidenceClass evidence, double nearestM, int chartFace) const
 {
   const double gap = chartFace < 0 ? 0.0 : triangles_.gapM(chartFace);

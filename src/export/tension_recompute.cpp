@@ -236,10 +236,10 @@ void emitProductSurfaces(SceneProbe &probe, const TensionRecomputeSession::Cache
   TinField drawn = drawTin(res.tin, {.undrawn = &land}).tin;
   addQuaySkin(drawn);
   Surface tensionSurface = tinToProbeSurface("tension/live", drawn, q, "");
-  setConfidence(tensionSurface, confidence.layer(drawn, c.workChart.land));
+  setConfidence(tensionSurface, confidence, drawn, c.workChart.land);
   probe.addSurface(std::move(tensionSurface));
   Surface naiveSurface = tinToProbeSurface("naive/base", c.naiveMesh->tin, q, "#94a3b8");
-  setConfidence(naiveSurface, confidence.layer(c.naiveMesh->tin, c.workChart.land));
+  setConfidence(naiveSurface, confidence, c.naiveMesh->tin, c.workChart.land);
   probe.addSurface(std::move(naiveSurface));
 }
 

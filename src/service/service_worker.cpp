@@ -357,7 +357,7 @@ std::string sceneJson(const ServiceWorker::SolveRecord &record)
     addQuaySkin(drawn);
     Surface surface = meshSurface("surface/" + record.provenance.method, drawn, q);
     const ConfidenceField confidence(chart);
-    setConfidence(surface, confidence.layer(drawn, chart.land));
+    setConfidence(surface, confidence, drawn, chart.land);
     probe.addSurface(std::move(surface));
     addUnknownQuaySides(probe, record.surface.tin, q);
   }
