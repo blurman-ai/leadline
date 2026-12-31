@@ -1,4 +1,5 @@
-# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [transects=x:y:x:y:x:y] [mark=name:x:y,..]
+# One shot. blender -b -P shot.py -- PLACE LAYER(chart|band|bed|nogo|confidence) CAMERA OUT PERCENT SAMPLES [track] [lines] [need=m] [water=m|drop=ft] [without=NAME] [axis] [mark=name:x:y,..] [cut=name:x:y:x:y,..] [transects=x:y:x:y:x:y]
+# cut: a line from the charted shore to a charted sounding, with the water that stands over it. The overlay is drawn by notes.py.
 # The charted isobaths and soundings are in every shot; `lines` adds the computed isobaths.
 import bpy,sys,math,numpy as np
 from mathutils import Vector
@@ -170,6 +171,42 @@ def bed_at(points):
     return np.array(depth)
 
 notes, profiles, strokes, measurements = [], [], [], {}
+if 'cut' in opt:
+    from prof import crossings
+
+    shore = D['C'][D['C'][:, 4] == 0]
+    shore_vertices = np.concatenate((shore[:, :2], shore[:, 2:4]))
+    cuts = []
+    for cut, color in zip(opt['cut'].split(','), ('steep', 'gentle'), strict=True):
+        title, *xy = cut.split(':')
+        start, end = np.array(xy, float).reshape(2, 2)
+        start = shore_vertices[np.linalg.norm(shore_vertices-start, axis=1).argmin()]
+        sounding = D['S'][np.linalg.norm(D['S'][:, :2]-end, axis=1).argmin()]
+        cuts.append((title, color, start, sounding))
+    distance = min(np.linalg.norm(sounding[:2]-start) for _, _, start, sounding in cuts)
+    measurements['distance_ft'] = distance / FT
+    for title, color, start, sounding in cuts:
+        direction = sounding[:2]-start
+        points = start + direction/np.linalg.norm(direction)*np.linspace(0, distance, 161)[:, None]
+        depth = bed_at(points)
+        depth[0] = 0.  # the charted shore is the start of each transect
+        if not np.isfinite(depth).all():
+            raise ValueError(f'{title} transect leaves the seabed')
+        upper = np.c_[points, np.zeros(len(points))]
+        lower = np.c_[points, -depth]
+        i = np.arange(len(points)-1)
+        n = len(points)
+        curtain = glass('cut '+title, COL[color], .42, .18)
+        slab = obj('cut '+title, pos(np.r_[upper, lower]), np.c_[i, i+1, i+1+n, i+n], curtain, False)
+        slab.visible_shadow = False
+        edge = emis('cut edge '+title, COL[color], 1.1)
+        for line in (upper[[0,-1]], np.array([upper[-1], lower[-1]]), lower):
+            tubes('cut '+title, [line], 0, .022, edge, .008*K).visible_shadow = False
+        notes.append([title, color, *upper[0], 'land'])
+        charted = [[x/FT, z/FT] for x, z in crossings(D['C'], start, points[-1]) if z > 0]
+        pinned_end = np.linalg.norm(points[-1]-sounding[:2]) < .01
+        profiles.append(dict(name=title, color=color, depth_ft=(depth/FT).tolist(),
+                             charted=charted, sounding_ft=sounding[2]/FT if pinned_end else None))
 if 'transects' in opt:
     start, along, across = np.array(opt['transects'].split(':'), float).reshape(3, 2)
     length = min(np.linalg.norm(end-start) for end in (along, across))
@@ -192,7 +229,7 @@ ms,t,b=mat('side'); b.inputs['Base Color'].default_value=lin(COL['side']); b.inp
 for e in (G[0],G[-1],G[:,0],G[:,-1]):
     p=pos(e); q_=p.copy(); q_[:,2]=zmin-.2; nn=len(p); i=np.arange(nn-1); obj('side',np.r_[p,q_],np.c_[i,i+1,i+1+nn,i+nn],ms,False)
 # light
-az,el=map(math.radians,CFG['sun']); L=bpy.data.lights.new('sun','SUN'); L.energy=4.6; L.angle=math.radians(2.5); L.color=(1,.93,.82); o=bpy.data.objects.new('sun',L); S.collection.objects.link(o); dv=Vector((math.sin(az)*math.cos(el),math.cos(az)*math.cos(el),math.sin(el))); o.rotation_euler=dv.to_track_quat('Z','Y').to_euler()
+az,el=map(math.radians,CFG.get('sun_of',{}).get(camera,CFG['sun'])); L=bpy.data.lights.new('sun','SUN'); L.energy=4.6; L.angle=math.radians(2.5); L.color=(1,.93,.82); o=bpy.data.objects.new('sun',L); S.collection.objects.link(o); dv=Vector((math.sin(az)*math.cos(el),math.cos(az)*math.cos(el),math.sin(el))); o.rotation_euler=dv.to_track_quat('Z','Y').to_euler()
 wd=bpy.data.worlds.new('w'); S.world=wd; wd.use_nodes=True; wd.node_tree.nodes['Background'].inputs[0].default_value=(.55,.72,1,1); wd.node_tree.nodes['Background'].inputs[1].default_value=.6
 # camera
 lx,ly,dist,az_,el_=CFG['cam'][camera]; a,e=math.radians(az_),math.radians(el_); lk=Vector(((lx-cx)*U,(ly-cy)*U,0)); back=Vector((-math.sin(a)*math.cos(e),-math.cos(a)*math.cos(e),math.sin(e)))
@@ -210,7 +247,12 @@ bpy.context.view_layer.update(); mk={}
 for q_ in filter(None,opt.get('mark','').split(',')):
     n_,x_,y_=q_.split(':'); a=pos([float(x_),float(y_),0.]); hit,loc,_,_=sea.ray_cast(Vector((a[0],a[1],1.)),Vector((0,0,-1))); zz=0. if layer=='band' or not hit else loc.z; v_=w2c(S,o,Vector((a[0],a[1],zz))); mk[n_]=[v_.x*1920,(1-v_.y)*1080,loc.z/U/SEA if hit else None]
 # the soundings in the picture, and where the charted isobaths may carry their depth
-dg_=bpy.context.evaluated_depsgraph_get(); eye=o.location
+hidden_for_labels = [q for q in S.objects if q.name.startswith(('water', 'cut'))]
+if 'drop' not in opt and 'cut' not in opt:
+    hidden_for_labels = []
+for q_ in hidden_for_labels:
+    q_.hide_viewport = True
+bpy.context.view_layer.update(); dg_=bpy.context.evaluated_depsgraph_get(); eye=o.location
 def seen(p,z):
     a=pos([p[0],p[1],z]); a=Vector((a[0],a[1],a[2]+(up if flat else .02*K))); v_=w2c(S,o,a)
     if not(0<v_.x<1 and 0<v_.y<1 and v_.z>0): return None
@@ -235,4 +277,6 @@ json.dump(dict(mark=mk, soundings=sd, labels=lb, notes=nt, profiles=profiles, me
                strokes=[[color, [project(p) for p in points]] for color, points in strokes]),
           open(out.replace('.png','.json'), 'w'))
 print('MEASUREMENTS', measurements, [(p['name'], p['depth_ft'][-1]) for p in profiles])
+for q_ in hidden_for_labels:
+    q_.hide_viewport = False
 bpy.ops.render.render(write_still=True)
