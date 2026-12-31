@@ -161,5 +161,47 @@ std::string curveRecord(Curve curve, const PointIds &points, std::uint32_t id, b
   return record(fields);
 }
 
+std::string decimal(double value)
+{
+  std::ostringstream out;
+  out.imbue(std::locale::classic());
+  out << std::fixed << std::setprecision(16) << value;
+  std::string result = out.str();
+  result.erase(result.find_last_not_of('0') + 1);
+  if (result.back() == '.')
+    result.pop_back();
+  return result == "-0" ? "0" : result;
+}
+
+std::string information(std::string_view text, unsigned parent, unsigned index = 1)
+{
+  return attribute(2, "", 0, index) + attribute(3, "eng", parent) + attribute(4, text, parent);
+}
+
+std::string confidenceRow(const EncConfidence &confidence)
+{
+  std::ostringstream out;
+  out.imbue(std::locale::classic());
+  out << std::fixed << std::setprecision(6) << ' ' << confidence.mean << ',' << confidence.minimum << ','
+      << evidenceName(confidence.evidence);
+  return out.str();
+}
+
+std::string contourAttributes(double depth, ConfidenceIterator first, ConfidenceIterator last)
+{
+  std::string attributes = attribute(1, decimal(depth)) + information(kWarning, 2);
+  constexpr std::size_t kRowsPerText = 8; // The catalogue limits each text value to 300 characters.
+  unsigned index = 2;
+  for (auto row = first; row != last; ++index)
+  {
+    std::string text = "Edge " + std::to_string(1 + row - first) + " (mean,minimum,evidence):";
+    const auto count = std::min(static_cast<std::size_t>(last - row), kRowsPerText);
+    for (std::size_t i = 0; i < count; ++i, ++row)
+      text += confidenceRow(*row);
+    attributes += information(text, 3 * index - 1, index);
+  }
+  return attributes;
+}
+
 } // namespace
 } // namespace leadline::s101
