@@ -9,7 +9,7 @@ stands here with its date.
 | 1 | Screenplay | [Navigation](NAVIGATION_SCREENPLAY.md), [Engineering](ENGINEERING_SCREENPLAY.md) | Revised 2026-12-30. Waits for gate 0, then for the author. |
 | 2 | Style frame | `favorite-*-titled.png`, `rudyerd-*-titled.png` (ignored by git), frame 2 of the storyboard | **Yes, 2026-12-31** ("Берем"): closed and open on one camera, a real ship's AIS track across both. |
 | 3 | Style module | [style.py](../../tools/film/style.py) | Made from the approved frames, 2026-12-31. No colour or font literal outside it. |
-| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn the same day: it was shown with four known weaknesses. The third, 21 frames, waits for the author. |
+| 4 | Storyboard | [storyboard_navigation.jpg](storyboard_navigation.jpg); engineering not started | First version refused 2026-12-31. The second, 20 frames, was withdrawn the same day: it was shown with four known weaknesses. The third, 21 frames, was commented frame by frame the same day; the fourth is being made. |
 | 5 | Animatic | — | Not started. |
 | 6 | Motion and final render | — | Not started. |
 
@@ -34,6 +34,21 @@ stands here with its date.
 | Soundings beside the drawn bed | The section was a straight line past them | Sections run through soundings |
 
 **A known weakness is not shown with a note. It is removed, or the frame is not shown.**
+
+## The author's comments on the third storyboard (2026-12-31)
+
+| Frame | Comment, in short | What the fourth must show |
+|---|---|---|
+| All | Too many depth numbers | Every dot stays, a third of the numbers |
+| 6, elastic sheet | The bend is not visible | Another camera angle |
+| 7, no false trough | The break is too sharp | The cause in the surface found and removed |
+| 10, 11, 12 | Beautiful, but what is it about? | The point read without the caption |
+| 17, water drop | Not clear | Before and after in one frame |
+| 19, tide | Not clear that the chart shuts the way | Chart says no, the water says yes, at a glance |
+| 20, close | No frame shows shut by the chart and open by the rebuilt seabed | GO in the must-have list |
+| — | No port entered or left | PORT in the must-have list; the track of frame 1 is a real departure from a berth |
+| — | The squares with methods and sources are gone | METHODS in the must-have list |
+| — | Say that there is no AI inside | NOAI in the must-have list |
 
 ## What exists from before the gates
 

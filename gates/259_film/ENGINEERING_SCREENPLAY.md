@@ -156,14 +156,17 @@ changes and more planes leave more lines. Tilt back to the `PLAN` frame.
 
 ## 8 · 02:35–02:46 · All off, all on
 
-**Covers.** FINE, CRED, DATA
+**Covers.** FINE, CRED, DATA, METHODS, NOAI
 
 **Picture.** The frame of scene 0, locked. Everything off: the broken line. Everything on: the final line. Twice.
 The gold does not move. Credits over the last state.
 
+Before the closing card: the sheet of squares, every method as a small drawing with its source.
+
 **Voice.**
 
-> Same chart. Every charted point exact. Every other line is a decision you just watched.
+> Same chart. Every charted point exact. Every other line is a decision you just watched. Published methods only, and
+> no AI inside.
 
 **Credits.** [NOAA ENC](https://www.charts.noaa.gov/ENCs/ENCs.shtml) ·
 [Shewchuk (1997)](https://people.eecs.berkeley.edu/~jrs/jrspapers.html) ·

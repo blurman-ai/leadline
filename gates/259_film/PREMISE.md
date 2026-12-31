@@ -15,7 +15,7 @@ he can use.
 | 2 | One wide band, 20 to 200 m for example, closes a whole strait although the soundings inside read 50 to 70 m (the author's observation on Japanese charts; Capt. R. Sharma) | The strait opened where its own soundings show deep water |
 | 3 | Crews draw their own no-go line by hand (OCIMF) | A draft of that line, shaped by seabed rules: the elastic sheet, nine rules with their literature, the landforms |
 | 4 | A modelled depth does not say what is measured and what is guessed | Every depth marked charted, bounded or assumed |
-| 5 | In a tidal port the chart says no while the tide gives enough water (tidal-port practice) | Tidal windows for a draught, by the band and by the surface |
+| 5 | A loaded ship must leave the port and the chart closes the way; the officer draws the no-go by hand with the tide (tidal-port practice, INTERTANKO, Caroletti) | The go area from berth to sea at the hour of departure |
 
 - **Place.** The bend of the Cooper River, US5SC1LO, for the opening, chapters 1, 4, 5 and the close. Chapter 2
   is Favorite Channel by Shelter Island, Alaska, US4AK5RJ, closed by one area of 18 to 300 ft: [#312](../../backlog/new/312_strait_closed_by_a_wide_band.md). Chapter 3

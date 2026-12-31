@@ -5,6 +5,9 @@ the geomorphology and the literature fell out while a script was being rewritten
 reads it. The storyboard sheet is not built, and a screenplay is not shown, while an ID of its film is missing.
 A row is removed only on the author's word, with the date.
 
+Why the port was lost until 2026-12-31: the list was collected from the matrix of methods. The port shot was only a line under
+"Open" in [GATES.md](GATES.md), never a row here, so the check could not miss it. An open item about a shot gets its row the same day.
+
 | ID | What the viewer must see | Navigation | Engineering |
 |---|---|---|---|
 | PB1 | The safety contour jumps to the next charted one; a navigator's words | yes | |
@@ -28,6 +31,10 @@ A row is removed only on the author's word, with the date.
 | S2 | A level plane cuts the surface and leaves the isobath | | yes |
 | G6 | Quay walls (#264) | | yes |
 | SRC | Smoothed corners of the charted isobath itself (#231) | | yes |
+| PORT | A ship leaves or enters a port that the chart closes: berth, sea, and the place between them where the chart says no. The navigator's real work beside it: no-go lines drawn by hand with the tide, hopping from depth to depth (author, 2026-12-31) | yes | |
+| GO | Shut by the chart, open by the rebuilt seabed, seen in one frame without a caption: the go area broken on one side and whole from berth to sea on the other (author, 2026-12-31) | yes | |
+| METHODS | The sheet of squares: each method as a small drawing with its source under it (author, 2026-12-31) | yes | yes |
+| NOAI | Said and written: only deterministic methods, no AI inside the program (author, 2026-12-31) | yes | yes |
 | C1 | Confidence, one zone flowing into the next, no edge (author, 2026-12-31) | yes | |
 | C3 | The tide under a ship of true proportions | yes | |
 | SHIP | Recorded tracks of real ships, never a line of ours | yes | |

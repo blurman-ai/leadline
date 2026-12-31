@@ -13,7 +13,7 @@ its source, the program's answer on the chart, and one line "You get".
 | 2 | One wide band closes a whole strait although the soundings inside it are deep | The author's observation on Japanese charts; [Capt. R. Sharma](https://forum.gcaptain.com/t/ecdis-depth-portrayal-how-often-do-we-check-the-underlying-enc-attributes/79014) | Depth inside a wide band, taken from its own soundings |
 | 3 | Crews draw their own no-go line by hand | [OCIMF](https://maritimecyprus.com/wp-content/uploads/2020/11/OCIMF_rec-on-usage-of-ecdis.pdf) | A draft of that line, shaped by the rules of the seabed |
 | 4 | Nobody can tell what in a model is measured and what is guessed | The objection to any modelled depth; [BRIEF §0.5](../../BRIEF.md) | Every depth marked charted, bounded or assumed |
-| 5 | In a tidal port the chart says no while the tide gives enough water | [Vraga Marine](https://vragamarine.com/ecdis-in-tidal-ports/) | Tidal windows for a draught, by the band and by the surface |
+| 5 | A loaded ship must leave the port. The chart closes the way, so the officer draws no-go lines by hand with the tide and hops from depth to depth | [Vraga Marine](https://vragamarine.com/ecdis-in-tidal-ports/), [INTERTANKO](https://maritimecyprus.com/wp-content/uploads/2021/12/00-INTERTANKO-Guide-to-Safe-Navgation-2nd-edition-2021.pdf), [E. Caroletti](https://www.linkedin.com/pulse/ecdis-safely-navigating-within-safety-contour-emiliano-caroletti-) | The go area from berth to sea at the hour of departure |
 
 Sources, the practitioners' quotes used as chips and their limits:
 [the pain and who has it](../../docs/MARKET_PAIN_AND_USERS.md#in-the-words-of-practitioners).
@@ -38,15 +38,16 @@ channel pair from [#303](../../backlog/completed/303_channel_surface_remaining_f
 
 ## 0 · 00:00–00:15 · The chart says no
 
-**Covers.** SHIP, DATA, G1
+**Covers.** SHIP, DATA, G1, PORT
 
-**Picture.** `PLAN` of the bend. A ship outline at the start, the terminal marked. The depth band across the river
-turns red. The marker drops on the bend. The track of a real cargo ship, 16 July 2024, runs through the marker.
+**Picture.** `PLAN` of the river from the berth to the sea. A real cargo ship, 119 m, has loaded at the berth and leaves on
+16 July 2024. The go area by the chart is one plain colour. It breaks at the bend: the depth band across the river turns red
+and the marker drops there. The ship's recorded track runs through the break.
 
 **Voice.**
 
-> The chart says no. This ship needs twenty-one feet of water. The chart offers a band: eighteen to thirty. Five
-> problems follow from that band. Here is what we do about each.
+> This ship is loaded and must leave the port. The chart says no. Between the berth and the sea lies one depth band:
+> eighteen to thirty feet. Yet the ship went out. Five problems follow from that band. Here is what we do about each.
 
 **On screen.** Cooper River, South Carolina · NOAA ENC US5SC1LO · 18 ft draught + 3 ft under the keel.
 
@@ -101,7 +102,7 @@ AIS from MarineCadastre; its use wording is to be checked before the film is pub
 
 ## 3 · 01:17–02:35 · The line drawn by hand
 
-**Covers.** PB3, S1, P1, L6, P2, P3, P8, P6, L1, L5, P5, S4, G1, DATA, LIT
+**Covers.** PB3, S1, P1, L6, P2, P3, P8, P6, L1, L5, P5, S4, G1, DATA, LIT, METHODS, NOAI
 
 **Problem chip.** "the mariner has to draw more or less 50 NM of lines" — E. Caroletti, 2021.
 
@@ -121,6 +122,7 @@ gold data never moves; red is the surface without the rule. The literature behin
 | The cut | US5LMOEE, `SECTION` across | 12 ft becomes 19 ft between the same two charted contours | Thibault & Gold 2000 |
 | Landforms, L1, L5, P5 | Lituya Bay, `OBLIQUE` | The deep axis draws itself; a bank and a pit get their names | Thibault & Gold 2000 |
 | Water drop, S4 | Lituya Bay, same camera | The water falls 120 ft; its new shoreline is the 120 ft contour | — |
+| The methods | The sheet of squares | Every method as a small drawing with its source; one line: deterministic methods only, no AI inside | On each square |
 
 The steepness of a headland is already in the spacing of the charted contours, so the shot shows the shape and its numbers
 and not a rule switched off and on ([#316](../../backlog/new/316_headland_rule_reads_one_vertex.md)). Every section runs through the soundings it shows.
@@ -132,7 +134,8 @@ and not a rule switched off and on ([#316](../../backlog/new/316_headland_rule_r
 > bottom keeps going down. Where nothing was sounded, there is no pit. The shore is steep near the land and gentle
 > offshore. A headland drops off; a bay lies flat. The bottom runs along the shore, not across it. A channel keeps its
 > bed. Here is its section, and here is the whole bay: its deep axis, a bank, a pit. Drop the water, and the new
-> shoreline is a contour. So the computed line is a reasoned draft of yours.
+> shoreline is a contour. Every step is published mathematics. There is no AI inside. The same chart always gives the
+> same seabed. So the computed line is a reasoned draft of yours.
 
 **You get.** A draft no-go line, shaped by the rules of the seabed.
 
@@ -155,9 +158,9 @@ each zone flowing into the next. Charted isobaths and soundings stay in gold. Th
 
 **You get.** Every depth marked charted, bounded or assumed.
 
-## 5 · 03:00–03:32 · The tide
+## 5 · 03:00–03:32 · Out of the port with the tide
 
-**Covers.** PB5, C3, SHIP, DATA
+**Covers.** PB5, C3, SHIP, DATA, PORT, GO
 
 **Problem chip.** "The safety contour does not consider the tide." — second officer, car carrier; MAIB/DMAIB ECDIS
 study, 2021.
@@ -179,10 +182,11 @@ the needed 21 ft meet the charted band of 18 ft. A small tide curve shows the ba
 
 ## 6 · 03:32–03:50 · What you get
 
-**Covers.** FINE, SHIP, CRED, DATA
+**Covers.** FINE, SHIP, CRED, DATA, PORT, GO, NOAI
 
-**Picture.** The first frame again, same camera: the charted data in gold, computed contours every 3 ft, red only where it is
-shallower than 21 ft, the track of the same ship. Then the closing card with the sources.
+**Picture.** The first frame again, same camera, in two halves. By the chart: the go area broken at the bend. By the rebuilt
+seabed: the go area whole from the berth to the sea, computed contours in it, the track of the same ship inside it. Then the closing
+card with the sources and the line "Deterministic methods only. No AI inside."
 
 **Voice.**
 

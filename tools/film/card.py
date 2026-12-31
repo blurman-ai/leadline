@@ -41,7 +41,7 @@ def numbers(d,i,p):
     for z,L in lev.items():
         n=0
         for x,y in L[len(L)//5:]+L[:len(L)//5]:
-            if n<2 and free(x,y,110):
+            if n<1 and free(x,y,110):
                 t=f'{z} ft'; w=d.textlength(t,font=f(21)); d.rounded_rectangle((x-w/2-9,y-15,x+w/2+9,y+15),15,fill=C['shade']); d.text((x-w/2,y-13),t,font=f(21),fill=C['charted']); used.append((x,y)); n+=1
     S=sorted(J['soundings'],key=lambda s:s[2]); shown=0
     for x,y,z in S:
