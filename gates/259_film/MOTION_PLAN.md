@@ -40,13 +40,13 @@ single-frame benchmarks. Only the four-point sheet needs new Blender motion in t
 
 | # / still | From → to | Script and data |
 |---|---|---|
-| 01 `f0` | Berth, river and chart go area → two red breaks and their signs in order → ship and the track it leaves through both breaks. | `shot.py` PLAN chart plates; `navigation_takes.py` with departure AIS |
+| 01 `f0` | Berth and chart go area with two muted-red breaks → bright red and signs at the breaks in order → ship and the track it leaves through both breaks. | `shot.py` PLAN chart plates; `navigation_takes.py` with departure AIS |
 | 02 `k1` | Port view → bend on its plan camera → each group of charted lines and soundings → the unmeasured gap. | `shot.py` PLAN with separate chart lines; `navigation_takes.py` |
 | 03 `lead` | Original chart → relief wiped into its right half → computed contours between the charted lines. | `shot.py` PLAN relief; `navigation_takes.py` and `card.py` layers |
 | 04 `f2a` | Chart colours → depth band in red → cruise ship draws its recorded track across the strait. | `shot.py` Favorite Channel and `navigation_takes.py` with AIS |
 | 05 `f2b` | Same chart band and track → charted soundings and values along it → bed wiped along the strait. | Same Favorite Channel camera and `navigation_takes.py` |
 | 06 `el` | Flat joins on both panels → the right-hand vertices ease toward their solved heights; the same chart corners stay pinned. | `elastic.py move`, approved four-point fixture, `navigation_plates.py` |
-| 07 `p1` | Gold depths → shore and shelf to the 60 ft chart crossing → the continuing white bed → unsupported red trough and its fill. | `section.py`, `navigation_sections.py`, same Lituya rule pair |
+| 07 `p1` | Shore and shelf to the 60 ft chart crossing from the first frame → the continuing white bed → unsupported red trough and its fill. | `section.py`, `navigation_sections.py`, same Lituya rule pair |
 | 08 `l6` | Red pit between gold marks → white closes the pit between the same marks. | Same section pipeline and the no-pit pair |
 | 09 `p2` | Straight red joins → steep white bed at the shore → white profile levels offshore. | Same section pipeline and the shore-slope pair |
 | 10 `head` | Relief → headland transect and steep inset curve → bay transect and gentler inset curve. | `shot.py` SHORE and `notes.py`, same measured sections |
@@ -61,7 +61,7 @@ single-frame benchmarks. Only the four-point sheet needs new Blender motion in t
 | 19 `f4` | Bend depth view → support colours → chart marks and confidence scale. | `shot.py` continuous support plate and `card.py` layers |
 | 20 `f5b` | Chart → crosses on the checked shallows in order → each hand-drawn hop between deeper soundings. | `shot.py` BEND, source sounding positions and `port.py` |
 | 21 `f5` | Same two bows at datum → tide and both bows rise → mark the chart-side contact and then the right-hand clearance. | `port.py` true bow scale and measured bed, `navigation_takes.py` |
-| 22 `f6` | Chart breaks above, closed strip below → rebuilt go area connects below → same AIS ship draws the track through both breaks. The common tide sits above both panels. | `shot.py` two PAIR plates and `port.py` AIS |
+| 22 `f6` | Chart breaks above, closed strip below → rebuilt go area connects below → same AIS ship draws the track through both breaks. One mask keeps the side creek muted in both views. The common tide sits above both panels. | `shot.py` three PAIR plates and `port.py` AIS |
 | 23 `open` | NOAA chart alone → open native S-57 cell → switch off → restore after the sentence. The OpenCPN camera and controls hold. | OpenCPN 5.12.4, matching NOAA and master-exported cell captures; `card.py` |
 | 24 `get` | Four identical bare charts → each chart wipes to one layer with its caption as named. | `card.py` same-bend product views and `navigation_takes.py` |
 | 25 `cr` | Hold the source card. | Preserved `card.py` take |

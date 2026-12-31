@@ -1312,3 +1312,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Iterations: half-size revisions, 4 fps strips, native OpenCPN switches, final encode and pixel readback.
 - What was done: tied moving marks to their final layers and added a live chart viewer comparison from the 3 ft export.
 - Main takeaway in plain words: the same mark is revealed in place and held there through the cut.
+
+## 2026-12-31 — #259 final picture review
+
+- Time: about 17 minutes through render and inspection, plus integration.
+- Iterations: half-size comparison, native OpenCPN recapture, full-size checks at the requested times.
+- What was done: corrected the shallow-area colour, shared the creek mask, kept chart annotations through the strait cut, and gave the closing comparisons time to read.
+- Verification: the architecture gate passed on the entire Git index after excluding the local Blender installation by using its existing staged mode.

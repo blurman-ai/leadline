@@ -25,7 +25,7 @@ The completed state holds through the end of its shot.
 |  |  | build the bottom | 50.633 | 50.633 | 52.900 |
 | 06 `el` | 14.267 | flat triangles they fold | 58.243 | 58.233 | 59.300 |
 |  |  | an elastic sheet | 61.633 | 61.633 | 63.767 |
-| 07 `p1` | 10.200 | past the edge | 73.487 | 73.500 | 74.900 |
+| 07 `p1` | 10.200 | Shore and shelf already visible | — | — | — |
 |  |  | keeps going down | 75.973 | 75.767 | 76.600 |
 |  |  | the red line drops | 76.633 | 76.633 | 78.167 |
 | 08 `l6` | 4.967 | pit no sounding | 81.953 | 81.767 | 82.567 |
@@ -65,7 +65,7 @@ The completed state holds through the end of its shot.
 |  |  | cross out the shallows | 174.320 | 174.333 | 175.966 |
 |  |  | hop from one deep | 176.340 | 176.333 | 178.266 |
 | 21 `f5` | 8.733 | same tide twice | 180.400 | 180.400 | 182.400 |
-|  |  | water under the keel | 186.060 | 185.966 | 187.000 |
+|  |  | water under the keel | 186.060 | 185.767 | 186.500 |
 | 22 `f6` | 9.467 | still cut twice | 190.736 | 190.533 | 191.333 |
 |  |  | both cuts are gone | 193.466 | 193.433 | 194.966 |
 |  |  | where the ship went | 195.396 | 195.133 | 196.466 |
@@ -73,8 +73,8 @@ The completed state holds through the end of its shot.
 |  |  | switch it off | 202.797 | 202.800 | 202.800 |
 |  |  | after the sentence | 204.867 | 204.867 | 204.867 |
 | 24 `get` | 12.567 | new layer on the chart | 206.834 | 206.834 | 207.700 |
-|  |  | contours at your depth | 209.834 | 209.834 | 210.700 |
+|  |  | new layer on the chart (first panel) | 206.834 | 206.834 | 207.700 |
 |  |  | seabed and shows how | 211.934 | 211.934 | 212.734 |
 |  |  | how far to trust | 212.934 | 212.934 | 213.734 |
-|  |  | where your ship has water | 216.164 | 216.167 | 217.200 |
+|  |  | where your ship has water | 216.164 | 215.867 | 216.667 |
 | 25 `cr` | 5.200 | Source card hold | — | 218.167 | 223.367 |

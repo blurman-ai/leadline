@@ -147,6 +147,12 @@ was 1.486 s and its true peak was −2.8 dBTP. All 31 navigation requirements pa
 See the [motion cues](MOTION_CUES.md) and [endpoint measurements](MOTION_MATCH.md).
 The film awaits the author's gate 6 review.
 
+The follow-up review keeps the original depth labels through the strait cut, begins
+the profile at the 60 ft shelf, and gives the keel ruler and the final output panel
+1.2 s and 1.5 s of rest. Both OpenCPN states were captured at the same view with
+Show Depth Units turned off. The requested frames were checked at 1920×1080,
+and the narration is packet-identical to `d20297e9`.
+
 ## What exists from before the gates
 
 Renders and scripts in `data/film259_*` and the stills in `gates/259_navigation_cut/` are material. The cut of

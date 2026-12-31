@@ -78,7 +78,8 @@ NOAA US5SC1LO, through update 003, is the chart used in both captures. Run
 SHA-256 is `912717fedfa82400173b8838b82e7b05b3a02d5ee94f75ddcc3e6775a334f0e5`.
 
 OpenCPN 5.12.4 shows both states at 32.972° N, 79.925° W, 0.48 pixels per
-projected metre (1:6,600 in OpenCPN), with quilted ENC and feet enabled.
+projected metre (1:6,600 in OpenCPN), with quilted ENC, depths in feet and
+the canvas’s Show Depth Units setting off.
 Use a 1,920 × 900 display for the full chart window and reserve the upper 180 pixels
 of the film for the editorial title. Use the same ENC category, camera and scale with
 both registered cell sets. The film uses those two [native captures](../../gates/259_film/opencpn/).
@@ -116,3 +117,11 @@ four threads. The edit resumes from complete plates and encoded takes.
 ```sh
 uv run -q --no-project --with numpy --with pillow python tools/film/navigation_audit.py   "$motion/animatic" "$motion" gates/259_film/MOTION_MATCH.md   gates/259_film/storyboard_navigation.jpg
 ```
+
+To reproduce the follow-up review cut, use the film and cue sheet from `d20297e9`
+as `previous.mp4` and `previous-cues.md`. Generate the new timeline using
+`navigation_revision.py "$motion" --review "$motion/previous-cues.md"`.
+Render `port-before port-breaks pair-muted pair-breaks pair-open bend-plain
+strait-chart strait-band strait-open bend-chart` for the revised takes. Pass
+`--copy-audio` to the edit and `--reviewed-video "$motion/previous.mp4"` to the
+endpoint audit. The unchanged takes and narration use the reviewed packets.
