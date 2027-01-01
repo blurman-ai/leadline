@@ -153,6 +153,25 @@ the profile at the 60 ft shelf, and gives the keel ruler and the final output pa
 Show Depth Units turned off. The requested frames were checked at 1920×1080,
 and the narration is packet-identical to `d20297e9`.
 
+## Style revision, 2027-01-01 (reopens gates 2–6)
+
+After watching the Gate 6 cut, the author returned the look of the plan views: the Blender
+sheets and tubes read as raised plastic stickers casting shadows over the land, unlike the
+authentic chart portrayal in OpenCPN at the end of the film. The film concept remains sound.
+
+Three directions for the revised cut:
+
+1. **Gate 2 (new style frame) — Yes, 2027-01-01** ("да, так похоже"): flat S-52 Day
+   cartography sampled directly from `gates/259_film/opencpn/off.png`, stored as `S52` in
+   `tools/film/style.py`. Continuous dark coastline around every bank, creek and island;
+   closed depth-area contours; zero drop shadows on chart layers or lines.
+2. **Linger on the no-go comparison.** Hold longer on the locked Cooper River departure
+   (`By the chart` cut twice vs `By rebuilt seabed` open with a 151 ft lane) so the viewer
+   absorbs that the ship cannot leave by the chart and can by the rebuilt surface.
+3. **Mention S-100 (S-101) and S-57 export** cleanly without rebuilding the whole story
+   around it, citing the verified `#319` (`EncDotNet.S100`) and `#320`/`#322` (`OpenCPN`)
+   outputs.
+
 ## What exists from before the gates
 
 Renders and scripts in `data/film259_*` and the stills in `gates/259_navigation_cut/` are material. The cut of

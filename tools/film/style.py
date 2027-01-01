@@ -44,3 +44,31 @@ PLACE['lituya']['sun_of'] = dict(SHORE=(42, 52), ALONG=(0, 86), STRIKE=(0, 86))
 PLACE['lituya']['cam']['ALONG'] = (2420, 4865, 3.30, 0, 90)
 PLACE['lituya']['cam']['STRIKE'] = (4080, 5435, 2.20, 0, 83)
 PLACE['lituya']['orthographic'] = ('ALONG', 'STRIKE')
+
+# Authentic S-52 Day chart palette sampled from OpenCPN (gates/259_film/opencpn/off.png),
+# approved by the author for Gate 2 revision on 2027-01-01.
+# Flat cartographic rendering: zero drop shadows under chart layers or contours.
+S52 = dict(
+    land='#c9b97a',        # LANDA
+    intertidal='#83b295',  # DEPIT
+    depvs='#73b6ef',       # DEPVS (very shallow)
+    depms='#bad5e1',       # DEPMS (medium shallow)
+    depdw='#d4eaee',       # DEPDW (deep safe water)
+    coast='#282828',       # COALNE (continuous shoreline around all banks, creeks, islands)
+    contour='#525a5c',     # DEPCNT (charted depth-area contours)
+    computed='#4e5d64',    # Leadline computed overlay contours (flat, like OpenCPN)
+    safety='#1c272e',      # Emphasized safety contour
+    sounding='#2b3840',    # Classic sounding numerals
+    ui_bg='#fbfaf4',
+    ui_ink='#172832',
+    ui_soft='#4a585e',
+    ui_border='#7d898c',
+    nogo_fill='#d88f84',
+    nogo_strong='#c94b3b',
+    nogo_edge='#7d2218',
+    open_edge='#1c6e4c',
+    nogo_badge_bg='#fbeeed',
+    open_badge_bg='#eaf6f0',
+    track='#d48c00',
+    track_casing='#ffffff',
+)

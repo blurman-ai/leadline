@@ -44,3 +44,8 @@ Why the port was lost until 2026-12-31: the list was collected from the matrix o
 | FINE | The final isobaths, smooth, on the whole place | yes | yes |
 | LIT | The literature on the frame of each rule it stands behind | yes | yes |
 | CRED | Closing card: charts, tide, tracks, land, literature | yes | yes |
+| REBUILD | Step-by-step seabed reconstruction shown clearly: fixed chart inputs → vertex insertion / elastic solve → geomorphology rules → final smooth bed (author, 2027-01-01) | yes | yes |
+| FIXED | Visual proof that original charted soundings and contours stay exact in their original positions (never moved or smoothed away) (author, 2027-01-01) | yes | yes |
+| NAIVE | Direct visual comparison of naive flat triangulation vs final rebuilt seabed on a locked camera (author, 2027-01-01) | yes | yes |
+| FLY3D | Dynamic 3D flythrough along the channel showing it deepening and smoothing in motion, plus orbiting/rotating 3D seabed views instead of static slides (author, 2027-01-01) | yes | |
+| CHAXIS | Pair of soundings in the channel → how the thalweg / channel axis is found → how the bed deepens along it → confidence inside the channel (author, 2027-01-01) | yes | |
