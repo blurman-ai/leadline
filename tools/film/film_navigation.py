@@ -40,9 +40,9 @@ TITLES = dict(
     river=[
         (0, 3.3, 'What lies between the charted depths?', 'A river channel in Louisiana. A few lines, a few numbers, nothing in between.', US5LMOEE),
         (3.3, 10.2, 'The simplest answer: flat triangles', 'Join every charted number to its neighbours. Gold is the chart. It never moves.', US5LMOEE),
-        (10.2, 14.3, 'The triangles build a shelf across the river', 'They run from bank to bank at 12 ft and cut the channel in two.', US5LMOEE),
+        (10.2, 14.3, 'The triangles build a shelf across the river', 'They run from bank to bank and cut the channel in two.', US5LMOEE),
         (14.3, 17.5, 'But the chart has deep water on both sides', '19 ft here, 17 ft there. Same river.', US5LMOEE),
-        (17.5, 20.9, 'So Leadline looks for the deep axis', 'The line along the middle of the channel, from one charted depth to the other.', US5LMOEE),
+        (17.5, 20.9, 'So Leadline looks for the deep axis', 'Along the middle of the channel, from one charted depth to the other.', US5LMOEE),
         (20.9, 24.9, 'Insert one vertex. Let the sheet settle.', 'The new point sinks, the surface around it follows. The charted points hold it.', US5LMOEE),
         (24.9, 32.8, 'Then the next one, and the next', 'The bed deepens along the axis. White depth contours are cut from it live.', US5LMOEE),
         (32.8, 36, 'The river has its bed back', 'Every charted number and line is exactly where it was.', US5LMOEE),

@@ -1327,3 +1327,11 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: the flat chart and the relief are one mesh, so the chart tilts into the seabed without a cut; charted numbers are followed through a scene and no longer blink.
 - What was unexpected: the camera made a full extra turn because 354 degrees was followed by 2; it was seen only when the whole film was watched. The input folder disappeared with a deleted worktree during the last renders.
 - Main takeaway in plain words: watch the whole film before showing it, and keep the inputs next to the frames.
+
+## 2027-01-02 — #259 navigation film around the question "when can I leave?"
+
+- Time: about two hours from the author's review to the film, most of it rendering.
+- Iterations: stills first; the under-keel clearance was drawn again after the author's remark; then one render and one full check.
+- What was done: added the tide and under-keel clearance scenes, put the ship on the water level, and made the sections stand still while the front part fades.
+- What was unexpected: a cut hull seen close up is not read as a ship. The handbooks show the whole ship from ahead.
+- Main takeaway in plain words: look at how the trade draws a thing before drawing it.

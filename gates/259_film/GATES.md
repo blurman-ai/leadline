@@ -229,6 +229,15 @@ whole ship from ahead. The author, 2027-01-02: "Go on." The film may be rendered
 - River and bay: the sections stand still, a line on the bed first, then the front part fades. The river inputs were made again from the NOAA
   cell with the recorded engine; the deep axis is byte for byte the old one.
 
+## Finished film of the question "when can I leave?", 2027-01-02
+
+`data/film259_world/final/film_navigation_2027-01-02b.mp4`, 5:29, 1920x1080, no sound, fourteen scenes. It awaits the author's review.
+
+- Checked by program over all 9882 frames: no black frame, no single-frame jump; the picture stands still for more than six seconds only on
+  the closing comparison (4:53 to 5:01) and the sources. Watched on a sheet of one frame every two seconds, the changed scenes
+  more densely, and four key frames at full size.
+- Left as it is: in the passage a red patch on the bank has straight edges, because the chart's depth area ends there.
+
 ## What exists from before the gates
 
 Renders and scripts in `data/film259_*` and the stills in `gates/259_navigation_cut/` are material. The cut of
