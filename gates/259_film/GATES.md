@@ -190,6 +190,30 @@ that changed. It awaits the author's review.
 - The inputs in the old `v317/` folder went away with the worktree that held them. Lituya was made again from the chart and the
   recorded engine revision; the surface is byte for byte the copy that survived in another worktree. `lmoee`, `favorite` and the rest have to be made again before those scenes are re-rendered.
 
+## Author's review of the connected film, 2027-01-02
+
+"Quite good, much better." The picture quality and the transitions are accepted: keep them. To change:
+
+| Author's remark | What was found | Proposed change |
+|---|---|---|
+| The ship jumps up and down a couple of times on its way | `scene_ship` lifts the keel onto the bed where the curve between two AIS positions crosses water shallower than needed: 0.84 m and 0.42 m, drawn 11 times taller | The ship stays at the water level of its hour. It never follows the bed |
+| The cut by the front plane looks unnatural, both while the camera moves along the channel and in the method scenes | The plane slides 3.8 km through the ground while the camera turns (river; bay P1, P2, L6), so the ground in front vanishes | The camera stops first. The line of the section is drawn on the bed, then the front part fades. No plane travels with the camera; the bed along the way goes into a separate profile |
+| Show under-keel clearance (UKC) at a telling place, where the depth area forbids the passage: the box under the ship, the flat-triangle bed and the rebuilt bed, in the form mariners know | Point (2449, 5326) m on the ship's track, in the second break of the chart, 20:21 UTC, tide 3.8 ft. Chart area 18 ft, flat triangles 23.8 ft, rebuilt 28.1 ft. Draught 24.9 ft and margin 3 ft need 24.1 ft | Row UKC. Three answers in one section: chart no, flat triangles no by 0.3 ft, rebuilt 7.0 ft under the keel |
+| The passage along the channel does not say what it shows. Show ebb and flood | For the whole way out on 2024-07-16: the chart needs a tide of +10.2 ft, the highest of the day is 4.5 ft, so it never opens. The rebuilt bed needs +2.0 ft | Row TIDE. A clock and the tide curve run with the picture; the lane closes on the ebb and opens on the flood |
+| The mariner's pain got lost; it is unclear what it is all for. Look for a place where the chart reading goes against the mariner and the passage is usually not possible by the chart | The film asks "can it leave" and never shows what the "no" costs. The quotes are captions over a picture that does not act them out | Row PAIN. The officer's decision opens the film and its answer closes it |
+
+Limits of the tide numbers: water is connected at the needed depth, the ship's beam is not taken into account, one level is used for
+the whole river, squat is inside the 3 ft margin. The windows of the rebuilt bed (00:00-01:24, 05:54-12:18, from 18:12 UTC) have
+to be computed again with the beam before they go on screen. The ship left at 19:40. On the best way out flat triangles need no tide at all, so
+the film may not say that they always close the river: on the track they put a false shoal, elsewhere they are deeper than the rebuilt bed.
+
+Second place to check for a large tide: the shoal at the entrance to Knik Arm, Anchorage. A
+[CRREL report](https://coldregionsresearch.tpub.com/TR-01-10/TR-01-100060.htm) gives about 28 ft at low water and says deep ships cross it near high tide. The NOAA cell and AIS are not checked yet.
+
+UKC display that mariners know: the [AMSA](https://www.amsa.gov.au/safety-navigation/navigating-coastal-waters/ukcm-regulatory-framework-and-system-usage-advisory-note)
+system marks red where the required clearance is not met and amber up to 0.2 m above it. S-129 has the same two areas,
+[non-navigable and almost non-navigable](https://iho.int/uploads/user/Services%20and%20Standards/NCWG/NCWG_Letters/2024/NCWG_Letter_03_2024_S129Portrayal.pdf).
+
 ## What exists from before the gates
 
 Renders and scripts in `data/film259_*` and the stills in `gates/259_navigation_cut/` are material. The cut of
