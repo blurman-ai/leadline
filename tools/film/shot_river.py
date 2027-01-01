@@ -88,6 +88,13 @@ CAM = [(0., (3450, 4800, 0, 7.6, 0, 89.99)), (T['drop'] - .5, (3450, 4800, 0, 7.
        (T['conf'] + 1.8, (3300, 4850, -4, 5.0, 16, 50)), (T['fly'] - .6, (3300, 4850, -4, 5.0, 12, 50))]
 
 
+SEC = sA + .30 * (sB - sA), sA + .62 * (sB - sA)     # two places of the river, each with a section that stands still
+MOVE = 48.2, 50.
+# the front part of the ground fades out and comes back: these seconds are mixed by dissolve.py from two passes, CUT=0 and CUT=1
+SHOWN = [(45.7, 46.5, 47.7, 48.5), (50., 50.8, 52., 52.8)]
+CUT = os.environ.get('CUT', '0') == '1'
+
+
 def frame(t):
     wipe = ease(t, T['wipe'] + .2, T['wipe'] + 2.) - ease(t, T['cut'] - 3.2, T['cut'] - 1.4)
     tilt = ease(t, T['drop'], T['shelf'] - .3)
@@ -102,19 +109,14 @@ def frame(t):
         h = ease(t, T['fly'] - .6, T['fly'] + 2.2)
         c0 = np.array(CAM[-1][1], float)
         cam = c0 * (1 - h) + fl * h
-    # the cut travels along the river and the camera with it
-    sc = np.interp(ease(t, T['cut'] + 2.4, T['conf'] - 2.2), [0, 1], [sA + 330, sB - 560])
-    if t < T['cut'] + 2.0:
-        sc = np.interp(ease(t, T['cut'] - .1, T['cut'] + 2.0), [0, 1], [sA - 1500, sA + 330])
-    if t > T['conf'] - 1.:
-        sc = np.interp(ease(t, T['conf'] - 1., T['conf'] + 1.2), [0, 1], [sB - 560, sA - 1700])
+    sc = SEC[0] if t < 49. else SEC[1]
     p = np.array([np.interp(sc, s_of, AX[:, 0]), np.interp(sc, s_of, AX[:, 1])])
     i = int(np.clip(sc / 10, 30, len(AX) - 31))
     n = AX[i + 30] - AX[i - 30]
     n = n / np.hypot(*n)
     h = ease(t, T['cut'], T['cut'] + 2.2) - ease(t, T['conf'] - 1.2, T['conf'] + 1.6)
     if h > 0:
-        sm = np.interp(ease(t, T['cut'] + 2.4, T['conf'] - 2.2), [0, 1], [sA + 330, sB - 560])
+        sm = SEC[0] + (SEC[1] - SEC[0]) * ease(t, *MOVE)       # it stands while a section is shown
         pm = np.array([np.interp(sm, s_of, AX[:, 0]), np.interp(sm, s_of, AX[:, 1])])
         cam = np.array(cam) * (1 - h) + h * np.array([pm[0], pm[1], 0, 2.9, np.interp(sm, [sA, sB], [50, 64]), 21])
     w.look(*cam, lens=50)
@@ -136,7 +138,12 @@ def frame(t):
     far = cam[3] * 1.
     bed.haze(far + 3.2, far + 11) if t < T['fly'] else bed.haze(4.5, 11)
     # the cut
-    cut = t > T['cut'] and t < T['conf'] + 1.6
+    cut = CUT
+    rule = max(ease(t, a_ - .9, a_ - .1) * (t < d_ + .05) for a_, _, _, d_ in SHOWN)
+    if not cut and rule > 0:        # first the line of the section on the whole bed
+        q = p + np.linspace(-4500, 4500, 1501)[:, None] * np.array([n[1], -n[0]])
+        q = q[np.abs(np.linspace(-1, 1, 1501)) <= rule]
+        w.path(w.pos(np.c_[q, heights(q)[0]]), 6, 'iso', min(1, 2 * rule), lift=.005)
     if cut:
         bed.cut(p, -n)
         side = np.array([n[1], -n[0]])
@@ -147,7 +154,7 @@ def frame(t):
         R0 = w.wall(q, zzr)
         P = lambda z: w.pos(np.c_[q, z])
         gap = np.where(np.abs(xs_) < 420, zzn - zzr, 0)
-        al = ease(t, T['cut'] + 2.0, T['cut'] + 3.2) - ease(t, T['conf'] - 1.6, T['conf'] - 1.)
+        al = max(ease(t, b_ - .3, b_ + .3) * (1 - ease(t, c_ + .3, c_ + .7)) for _, b_, c_, _ in SHOWN)
         N0 = P(zzn)
         on = (gap[1:] > .1) & (gap[:-1] > .1)
         w.quads(np.stack([R0[:-1], R0[1:], N0[1:], N0[:-1]], 1)[on], 'naive', .45 * al)

@@ -82,7 +82,7 @@ TITLES.update(
     four=[(0, 99, 'What you get', 'One chart in. Four layers out.', PORT)],
     sources=[(0, 99, 'Leadline: a new layer for your chart', 'Made from public charts and published methods.', None)])
 ORDER = ['open', 'strait', 'hand', 'river', 'sheet', 'bay', 'methods', 'tide', 'ukc', 'ship', 'duo', 'layer', 'four', 'sources']
-DIRS = dict(ship='ship3')
+DIRS = dict(open='open2', river='river3', bay='bay3', ship='ship3')
 JOIN = .8       # one scene runs on into the next for this long, seconds
 CREDITS = [('Charts', 'NOAA ENC US5SC1LO, US5SC1MO, US4AK5RJ, US5LMOEE, US5AK1NB'), ('Tide', 'NOAA CO-OPS predictions, station 8664022'),
            ('Ship tracks', 'AIS, MarineCadastre, NOAA Office for Coastal Management'), ('Land', 'USGS 3D Elevation Program'),

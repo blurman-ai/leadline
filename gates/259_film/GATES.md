@@ -219,11 +219,15 @@ system marks red where the required clearance is not met and amber up to 0.2 m a
 ## Stills for the question "when can I leave?", 2027-01-02
 
 Shown to the author before any motion: the tide over the bend (`tide`), the clearance section (`ukc`), the passage (`ship`), the
-officer's choice (`open`). Made with `shot_port.py`. Awaiting the author's yes.
+officer's choice (`open`). Made with `shot_port.py`.
+
+The author on the clearance section: it looks unnatural, look at the textbooks. It was drawn again after the AMSA fact sheet and PIANC 121, with the
+whole ship from ahead. The author, 2027-01-02: "Go on." The film may be rendered.
 
 - In the clearance section at 20:21 UTC the shallowest point under the hull is 18.5 ft on flat triangles and 24.7 ft on the rebuilt
   bed; draught and margin need 24.1 ft.
-- River and bay lose the sliding cut plane at the render; the inputs of the river have to be made again first.
+- River and bay: the sections stand still, a line on the bed first, then the front part fades. The river inputs were made again from the NOAA
+  cell with the recorded engine; the deep axis is byte for byte the old one.
 
 ## What exists from before the gates
 

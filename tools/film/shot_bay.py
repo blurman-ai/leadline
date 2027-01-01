@@ -70,14 +70,16 @@ AXIS = [wd.resample(np.array(l), 30.) for l in json.load(open('in/v317/lituya.ax
 CUTS = dict(p2=(12.0, 18.6, (4483, 5952), (4437, 5445), 'in/lituyanaive.surface.glb', 'Straight joins'),
             p1=(24.6, 31.0, (2499, 5333), (2744, 5971), 'in/v317/lituya.p1.surface.glb', 'Without the rule'),
             l6=(31.0, 37.6, (7184, 5605), (7230, 6397), 'in/v317/lituya.l6.surface.glb', 'Without the rule'))
-LAG = dict(p1=1.3)       # this plane comes in only when the camera has turned to it
+# the section stands still; the front part of the ground fades out and comes back (dissolve.py mixes two passes, CUT=0 and CUT=1)
+SHOWN = dict(p2=(14.2, 15., 17.5, 18.3), p1=(27., 27.8, 29.7, 30.5), l6=(33.8, 34.6, 36.3, 37.1))
+CUT = os.environ.get('CUT', '0') == '1'
 T = dict(tilt=.8, up=4.4, head=5.2, along=18.6, form=37.6, sea=44.4, end=54.)
 CAM = [(0., (4700, 5400, 0, 9.3, 0, 89.99)), (.8, (4700, 5400, 0, 9.3, 0, 89.99)), (4.4, (4650, 5500, -40, 6.9, 14, 42)),
        (6.4, (4180, 5060, -30, 3.3, 186, 46)), (11.6, (4180, 5060, -30, 3.1, 196, 44)),
        (14.2, (4430, 5350, -25, 3.3, 276, 24)), (18.4, (4430, 5350, -25, 3.2, 284, 25)),
        (20.6, (4060, 5400, -60, 2.2, 354, 58)), (24.4, (4060, 5400, -60, 2.1, 362, 56)),
        (27.0, (2640, 5620, -8, 1.9, 246, 24)), (30.6, (2640, 5620, -8, 1.8, 252, 24)),
-       (33.8, (7200, 6060, -60, 4.1, 278, 24)), (37.2, (7200, 6060, -60, 4.0, 284, 25)),
+       (33.8, (7200, 6060, -60, 3.7, 278, 38)), (37.2, (7200, 6060, -60, 3.6, 284, 38)),
        (40.4, (6250, 5850, -60, 5.0, 306, 45)), (44.2, (6200, 5850, -60, 4.9, 318, 44)),
        (47.0, (5650, 6350, -30, 5.9, 350, 40)), (54., (5500, 6350, -40, 5.5, 334, 36))]
 _c = {}
@@ -145,26 +147,29 @@ def frame(t):
     bed.set(map=mp, lit=1 - mp)
     land.set(lit=1 - mp)
     land.height(LZ, fl)
-    land.o.hide_render = land.o.hide_viewport = up < .02
+    land.o.hide_render = land.o.hide_viewport = bool(up < .02)
     # the cut
     w.clip = None
     al = 0
     for name, (a, b, p, q_, src, word) in CUTS.items():
-        if a + LAG.get(name, 0.) <= t < b + .9:
+        if a <= t < b:
             p, q_ = np.array(p, float), np.array(q_, float)
             d = (q_ - p) / np.hypot(*(q_ - p))
             az = np.radians(next(c[1][4] for c in CAM if c[0] > a + 2))
             n = np.array([d[1], -d[0]])
             n = n if n @ [np.sin(az), np.cos(az)] > 0 else -n       # the camera looks along n
-            lag = LAG.get(name, 0.)
-            slide = -3800 * (1 - ease(t, a + lag, a + 2.2 + lag)) - 3800 * ease(t, b - .7, b + .9)
-            pp = p + n * slide
-            w.clip = (pp, n)
+            i0, i1, o0, o1 = SHOWN[name]
+            pp = p
+            w.clip = (pp, n) if CUT else None
             q = pp + np.linspace(-5200, 5200, 2001)[:, None] * d
             z = np.where(w.wet(q), np.minimum(bedz(q), 0), np.maximum(dem(q), 0))
-            top = w.wall(q, z, base=-4000, bands=16)
-            w.path(top, 5, 'iso')
-            al = ease(t, a + 2.2 + lag, a + 3.1 + lag) - ease(t, b - 1., b - .6)
+            if CUT:
+                w.path(w.wall(q, z, base=-4000, bands=16), 5, 'iso')
+            else:                   # first the line of the section on the whole bed
+                rule = ease(t, i0 - .9, i0 - .1) * (t < o1 + .05)
+                m_ = np.abs(np.linspace(-1, 1, 2001)) <= rule
+                w.path(w.pos(np.c_[q, z])[m_], 5, 'iso', min(1, 2 * rule), lift=.005)
+            al = (ease(t, i1 - .3, i1 + .3) - ease(t, o0 + .3, o0 + .7)) * CUT
             if al > 0:
                 ql, on, off = off_line(name)
                 wet = w.wet(ql)
@@ -191,7 +196,7 @@ def frame(t):
                     w.dots(P[None], 8, 'gold', al, rim='gold_ink')
                     w.label(f'{s_[2] / FT:.0f} ft', P, 'num', al, dy=-28)
     (bed.cut(w.clip[0], -w.clip[1]), land.cut(w.clip[0], -w.clip[1])) if w.clip else (bed.cut(), land.cut())
-    far_o.hide_render = far_o.hide_viewport = w.clip is not None
+    far_o.hide_render = far_o.hide_viewport = bool(w.clip is not None)
     # water
     lvl = 0.
     if t > T['sea'] - .2:

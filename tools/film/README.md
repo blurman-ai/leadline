@@ -10,10 +10,14 @@ of the steps below, and the maps.
    `flat_map.py port/cooperport.chart port_map.png -600 5600 0 11600 6200 7.4824 2571 7721 2282 5345`;
    `flat_map.py in/v317/favorite.chart strait_map.png 0 24000 8300 33300 8000 9.144 9780 25615`.
    The last numbers are the depth needed in metres and points in the depth areas that close the way.
-2. `lmoee.thalwegs`: the program's deep axis of `lmoee.chart`. `methods.py still met.png`: the sheet of methods.
-3. `blender -b -P shot_river.py -- river 0 2220 1`, `shot_bay.py -- bay 0 1620 1`, `shot_strait.py -- strait 0 375 1`,
-   `shot_sheet.py -- sheet 0 390 1`, `shot_port.py -- SCENE DIR 0 9999 1` for `open`, `hand`, `duoA`, `duoB`, `four0` to `four3`, and `ship` into `ship2`.
-   Finished frames are skipped, so a run may be split or resumed. `at 1.5 20` in place of the range gives stills. Two or three processes fill 8 GB.
+2. `lmoee.thalwegs`: the program's deep axis of `lmoee.chart` (`leadline densify` writes it beside its output); `lituya.axis.json`: the lines of
+   `lituya.thalwegs` by rank. `enc_to_chart.py` needs `geopandas` besides `pyogrio`: without it every layer reads as absent. `methods.py still met.png`: the sheet of methods.
+3. `blender -b -P shot_river.py -- river_w 0 2220 1`, `shot_bay.py -- bay_w 0 1620 1`, `shot_strait.py -- strait 0 375 1`,
+   `shot_sheet.py -- sheet 0 390 1`, `shot_port.py -- SCENE DIR 0 9999 1` for `hand`, `tide`, `ukcA`, `ukcB`, `duoA`, `duoB`, `four0` to `four3`,
+   `open` into `open2`, `ship` into `ship3`. `tide_window.py` writes the hours for the panel of `tide`.
+   Sections: the same seconds once more with `CUT=1` into `river_c` and `bay_c`, then `dissolve.py river_w river_c river3 ...` and
+   `dissolve.py bay_w bay_c bay3 ...` with the times of `SHOWN` in the shot script. The plane of a section never moves.
+   Finished frames are skipped, so a run may be split or resumed. `at 1.5 20` in place of the range gives stills. Up to four processes fill 8 GB.
 4. `film_navigation.py clip NAME ...`, then `film_navigation.py film OUT.mp4`. `peek.py` puts chosen frames on one sheet.
 
 The steps below make the program runs and the older cuts.
