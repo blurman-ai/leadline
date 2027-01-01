@@ -83,9 +83,10 @@ give the day: by the chart red from end to end, with Leadline open until 08:06 a
 
 **Covers.** UKC, C3, NAIVE, PB4, SHIP, DATA, STORY
 
-**Picture.** The same bend at 16:21 local time, one true scale. The camera stops, the front part of the ship and of the ground fades.
-Draught, and under it the box of the required clearance. Three beds in the same still frame: the shallow edge of the depth area
-stands inside the ship; flat triangles reach into the hull; the rebuilt bed clears the box. Box red or green accordingly.
+**Picture.** The same bend at 16:21 local time, one true scale. The camera turns from the bow quarter to straight ahead and stops; the
+relief gives way to the drawing of the handbooks: the whole ship from ahead, clear water, water level, chart datum, tide, draught and
+the required clearance under the keel. Then the seabed comes up as each source gives it. By the shallow edge of the depth area it stands
+inside the ship; by flat triangles it reaches into the hull; the rebuilt one leaves the clearance free. Only what stands in the seabed is red.
 
 **Leads to.** The same box along the whole way.
 
@@ -124,6 +125,13 @@ first, then the bend. The longest pause of the film.
 **Covers.** CRED, STORY
 
 **Picture.** Charts, tide, tracks, land and literature.
+
+## The under-keel clearance drawing
+
+After Figure 1 of the [AMSA fact sheet UKCM](https://www.amsa.gov.au/sites/default/files/ukcm_fs2.pdf), the factors of PIANC 121 as given in the
+[International Hydrographic Review, November 2021](https://journals.lib.unb.ca/index.php/ihr/article/download/33118/1882528475/1882535105),
+and the [DUKC views of OMC International](https://clearseas.org/wp-content/uploads/2026.04.21-OMCInternational-ClearSeas_Webinar_Integrated-Maritime-Risk-Management.pdf).
+Drawn anew; none of their pictures is used. Length, beam and draught are those of the recorded ship, her lines are a plain drawing.
 
 ## What is display only
 

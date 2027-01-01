@@ -32,11 +32,11 @@ TITLES = dict(
         (11.4, 18.8, 'The tide comes in', 'The lane joins up again. The chart stays closed all day.', 'NOAA CO-OPS 8664022'),
         (18.8, 99, 'Enough water. She goes.', 'Her recorded passage, 16 July 2024.', 'AIS: MarineCadastre')],
     ukc=[
-        (0, 6.4, 'Is there enough water under the keel?', 'One turn of her way, at the hour she passed.', PORT),
-        (6.4, 9., 'Under-keel clearance', 'The box is the water a ship must keep below her keel.', PORT),
-        (9., 13., 'The chart puts the seabed inside the ship', 'It counts the shallow edge of the whole depth area.', PORT),
-        (13., 17.4, 'Flat triangles still reach into the hull', 'Straight joins between charted depths cut across the channel.', PORT),
-        (17.4, 99, 'The rebuilt seabed clears the box', 'Same charted depths, same tide, same ship.', PORT)],
+        (0, 4.6, 'Is there enough water under the keel?', 'The same bend, at the hour she passed.', PORT),
+        (4.6, 10.8, 'Under-keel clearance', 'Her draught, the tide, and the water she must keep below the keel.', 'AMSA, PIANC 121'),
+        (10.8, 15.4, 'The chart puts the seabed inside the ship', 'It counts the shallow edge of the whole depth area.', PORT),
+        (15.4, 19.8, 'Flat triangles still reach into the hull', 'Straight joins between charted depths cut across the channel.', PORT),
+        (19.8, 99, 'The rebuilt seabed leaves her clear', 'Same charted depths, same tide, same ship.', PORT)],
     river=[
         (0, 3.3, 'What lies between the charted depths?', 'A river channel in Louisiana. A few lines, a few numbers, nothing in between.', US5LMOEE),
         (3.3, 10.2, 'The simplest answer: flat triangles', 'Join every charted number to its neighbours. Gold is the chart. It never moves.', US5LMOEE),
@@ -245,7 +245,7 @@ def main():
 
     def ukc(t):
         """The ship whole, then cut: one still camera, the front part fades."""
-        i, k = min(int(t * FPS), 689), ease(t, 2.9, 4.5)
+        i, k = min(int(t * FPS), 779), ease(t, 1.6, 3.)
         im = compose(f'ukcA/{i:05d}.jpg', t) if k < 1 else None
         if k > 0:
             b = compose(f'ukcB/{i:05d}.jpg', t)
@@ -254,7 +254,7 @@ def main():
         header(im, t, TITLES['ukc'])
         return im.convert('RGB')
 
-    made = dict(tide=(tide, 28.), ukc=(ukc, 23.), duo=(duo, 16.), methods=(methods, 10.), layer=(layer, 12.), four=(four, 9.), sources=(sources, 9.))
+    made = dict(tide=(tide, 28.), ukc=(ukc, 26.), duo=(duo, 16.), methods=(methods, 10.), layer=(layer, 12.), four=(four, 9.), sources=(sources, 9.))
 
     def clip(n):
         os.makedirs('clips', exist_ok=True)

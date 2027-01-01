@@ -286,22 +286,44 @@ def box(x0, x1, y0, y1, z0, z1):
     return v, np.array([[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]])
 
 
+BILGE = 2.1         # radius of the turn of the bilge, metres
+
+
 class Ship:
     def __init__(self):
         L, b = LEN, BEAM / 2
-        u = np.array([-.5, -.47, -.40, -.2, 0, .2, .30, .38, .44, .48, .5]) * L          # from stern to bow
-        self.u = u
-        half = np.array([.72, .86, .97, 1, 1, 1, .95, .78, .5, .2, .02]) * b
-        deep = np.array([.55, .8, 1, 1, 1, 1, 1, 1, 1, 1, .96])
-        rows = lambda z, k: np.stack([u, half * k, np.broadcast_to(z, len(u))], 1)
-        top = 3.2 + 2.2 * ease(u / L, .33, .46)
-        P = [rows(-DRAUGHT * deep, .0), rows(-DRAUGHT * deep, .86), rows(-DRAUGHT * deep + 1.3, 1.), rows(-.5, 1.), rows(.0, 1.), rows(top, 1.02)]
+        u = np.r_[-.5, -.48, -.45, -.41, -.36, -.28, -.1, .1, .18, np.linspace(.22, .5, 22)]        # from stern to bow, in lengths
+        run = lambda x, c, p: np.maximum(1 - np.clip(x, 0, 1) ** p, 0) ** c
+        fore, aft = (u - .2) / .3, (-.3 - u) / .2
+        deck = np.where(u > 0, run(fore * .985, .55, 2.6), 1 - .16 * np.clip(aft, 0, 1) ** 2)
+        line_ = np.where(u > 0, run(fore / .965, .9, 2.0), 1 - .30 * np.clip(aft, 0, 1) ** 2)       # the waterline is finer than the deck
+        foot = np.where(u > 0, run(fore / .93, 1.15, 1.7), 1 - .75 * np.clip(aft, 0, 1) ** 1.6)
+        deep = np.where(u > 0, 1, 1 - .45 * np.clip(aft, 0, 1) ** 2)
+        top = 3.2 + 2.6 * ease(u, .30, .47)
+        x = lambda z: u * L + np.where(u > .2, (z + DRAUGHT) / 14 * 3.4 * fore ** 3, 0) - 3.4 * np.clip(fore, 0, 1) ** 3       # the raked stem
+        def row_(z, h):
+            return np.stack([x(np.broadcast_to(z, len(u))), np.r_[np.maximum(h, .012)[:-1], 0] * b, np.broadcast_to(z, len(u))], 1)
+        R_, D = BILGE, DRAUGHT * deep
+        q_ = np.linspace(0, np.pi / 2, 9)
+        under = [row_(-D, foot * 0), *[row_(-D + R_ * (1 - np.cos(q)), foot * (1 - R_ / b * (1 - np.sin(q)))) for q in q_]]
+        mid = [row_(-D + R_ + (D - R_ - .5) * v, foot + (line_ - foot) * ease(v, 0, 1)) for v in np.linspace(.15, 1, 7)]
+        P = under + mid + [row_(0., line_)] + [row_(top * v, line_ + (deck * 1.02 - line_) * v ** 1.7) for v in np.linspace(.15, 1, 7)]
+        k = len(under) + len(mid)
+        self.u = u * L
         self.parts = []
-        for cols, mat in ((P[:4], 'boot'), (P[3:5], 'house'), (P[4:], 'hull')):
+        for cols, mat in ((P[:k], 'boot'), (P[k - 1:k + 1], 'house'), (P[k:], 'hull')):
             self.skin(cols, mat)
         n = len(u)
-        d = np.concatenate([rows(top - .05, .99), rows(top - .05, .99) * [1, -1, 1]])
+        d = np.concatenate([P[-1] - [0, 0, .05], (P[-1] - [0, 0, .05]) * [1, -1, 1]])
         self.add(d, np.array([[i, i + 1, n + i + 1, n + i] for i in range(n - 1)]), 'deck')
+        # the bulb under the stem and the anchors in the bow
+        th, ph = np.meshgrid(np.linspace(0, np.pi, 15), np.linspace(0, 2 * np.pi, 25))
+        v = np.stack([.455 * L + 7.2 * np.cos(th), 1.75 * np.sin(th) * np.cos(ph), -DRAUGHT + 3.05 + 2.55 * np.sin(th) * np.sin(ph)], -1).reshape(-1, 3)
+        self.add(v, np.array([[i * 15 + j, i * 15 + j + 1, i * 15 + j + 16, i * 15 + j + 15] for i in range(24) for j in range(14)]), 'boot')
+        for s_ in (1, -1):
+            j = int(np.searchsorted(u, .462))
+            c = P[-3][j] * [1, s_, 1]
+            self.add(*box(c[0] - .2, c[0] + .9, c[1] - .45, c[1] + .45, c[2] - .9, c[2] + .7), 'hatch')
         for bx, mat in (((-.44 * L, -.30 * L, -6.4, 6.4, 3, 12.6), 'house'), ((-.34 * L, -.29 * L, -7.6, 7.6, 12.4, 15.4), 'house'),
                         ((-.289 * L, -.2885 * L, -7.2, 7.2, 13.3, 14.7), 'hull'), ((-.42 * L, -.38 * L, -2, 2, 12.6, 18.), 'funnel'),
                         ((-.32 * L, -.315 * L, -.35, .35, 15.4, 21.), 'house'), ((.40 * L, .403 * L, -.3, .3, 5, 14), 'house'),
@@ -322,28 +344,16 @@ class Ship:
     def add(self, v, f, mat):
         if mat not in mats:
             mats[mat] = wd.plate(w, 'ship_' + mat, mat, lit=.6)
-        o = wd.mesh('ship', w.pos(np.c_[v[:, :2] + w.c, v[:, 2]]), f, mats[mat][0])
+        o = wd.mesh('ship', w.pos(np.c_[v[:, :2] + w.c, v[:, 2]]), f, mats[mat][0], smooth=mat in ('boot', 'hull'))
         o.visible_shadow = False
         self.parts.append((o, v))
 
-    def put(self, p, head, water, ex, cut=None):
+    def put(self, p, head, water, ex):
         """p: plan metres; head: degrees from north; water: height of the waterline on screen; ex: vertical scale of the hull itself."""
         a = np.radians(head)
         fx, fy = np.array([np.sin(a), np.cos(a)]), np.array([np.cos(a), -np.sin(a)])
         w.state['ship'] = tuple(p), float(head), float(water)
         for o, v in self.parts:
-            if cut is not None:         # the section: nothing of the ship ahead of it
-                v = v.copy()
-                n = len(self.u)
-                if len(v) % n == 0:     # the skin keeps its full breadth up to the section
-                    c = v.reshape(-1, n, 3)
-                    k = int(np.searchsorted(self.u, cut)) - 1
-                    c[:, k + 1:] = c[:, k:k + 1]
-                    c[:, k + 1:, 0] = cut - .02
-                    v = c.reshape(-1, 3)
-                elif v[:, 0].min() > cut:
-                    v[:] = [cut - 1, 0, -2.]
-                v[:, 0] = np.minimum(v[:, 0], cut - .02)
             q = np.c_[p + v[:, :1] * fx + v[:, 1:2] * fy, np.zeros(len(v))]
             g = w.pos(q)
             g[:, 2] = (water + np.where(v[:, 2] < 0, v[:, 2] * ex, v[:, 2] * min(ex, 1.6))) * wd.U
@@ -569,102 +579,114 @@ def ukc_place():
     return dict(p=p, hd=hd, fx=fx, fy=fy, g=g, under=[z.reshape(g.shape[:2]) for z in beds(g.reshape(-1, 2))], ys=ys, line=line, sec=[np.nan_to_num(z) for z in beds(line)])
 
 
-UKC_CUT = -6.       # the section, metres ahead of the middle of the ship
+UKC_CUT = -6.       # the section of the beds, metres ahead of the middle of the ship
 
 
 def scene_ukc(t, cut):
-    """Hull, box of the required clearance and three beds at one place, one tide, one true scale. ukcA is the whole ship, ukcB the section."""
-    T = dict(near=.8, hold=4.6, box=6.6, chart=9.0, flat=13.0, new=17.4, end=23.)
+    """The drawing of the handbooks (AMSA fact sheet UKCM, PIANC 121): the whole ship from ahead, water, draught, tide, chart datum and the
+    clearance under the keel. The seabed of each source comes up to its level. One true scale, a long lens. ukcA: the relief, ukcB: the drawing."""
+    T = dict(turn=3.6, draught=5.2, tide=6.4, box=7.8, push=9.8, chart=11.2, flat=15.6, new=20., end=26.)
     if not _u:
         _u.update(ukc_place())
         print('ukc', [(round(float(z.max()) / -FT, 1), round(float(z.min()) / -FT, 1)) for z in _u['under']])
     u = _u
     lvl = tide(20 * 60 + 21)
     w.sea = 1.
-    k = ease(t, T['near'], T['hold'])
-    at = u['p'] + u['fx'] * (UKC_CUT + 40 * (1 - k))
-    w.look(at[0], at[1], -2.9 + 1.9 * (1 - k), np.exp(np.log(.30) * (1 - k) + np.log(.062) * k), u['hd'] + 180 + 42 - 24 * k, 12 - 5 * k, lens=50)
-    hz = (.5, 2.6)
+    k, c = ease(t, 0, T['turn']), ease(t, T['push'], T['push'] + 2.2)
+    lens, px = 2000, 13 * (1 - k) + 30 * k + 13 * c       # px: pixels per metre at the ship
+    d_ = lens / 36 * wd.W / px / 1000
+    bow = u['p'] + u['fx'] * (LEN / 2 + 2)
+    w.look(*(u['p'] * (1 - k) + bow * k), 4.4 * k - 7.0 * c, d_, u['hd'] + 180 + 40 * (1 - k), 16 * (1 - k) + .5 * k, lens=lens)
+    hz = (d_ + .5 - .42 * k, d_ + 3.5 - 3.2 * k)       # from ahead the far river goes into the haze: a clean sheet behind the ship
     bed.haze(*hz)
     for z_ in (far, whz, *[m_[1] for m_ in mats.values()]):
         z_.inputs[1].default_value, z_.inputs[2].default_value = hz
+    for m_ in mats.values():
+        m_[1].inputs[1].default_value, m_[1].inputs[2].default_value = d_ + 1, d_ + 9
     bed.height(zr, 1.)
     bed.set(map=0, lit=1, conf=0, need=NEED, red=0, open=999)
-    sea.hide_render = sea.hide_viewport = False
+    sea.hide_render = sea.hide_viewport = bool(cut)
     wd.set_alpha(wm, .13)
     v = sq.copy()
-    if cut:
-        c0 = u['p'] + UKC_CUT * u['fx']
-        v[:, :2] = [c0 + i * u['fy'] * 2500 - j * u['fx'] for i, j in ((-1, 2500), (-1, .05), (1, 2500), (1, .05))]
     v[:, 2] = lvl
     sea.data.vertices.foreach_set('co', w.pos(v).astype('f4').ravel())
     sea.data.update()
     w.state['sea'] = .13, lvl, cut
+    for m_ in mats.values():
+        mx = next(n_ for n_ in m_[0].node_tree.nodes if n_.type == 'MIX_SHADER' and n_.inputs[1].links and n_.inputs[1].links[0].from_node.type == 'EMISSION' and n_.inputs[2].links[0].from_node.type == 'BSDF_DIFFUSE')
+        mx.inputs[0].default_value = .95
+    w.sun.data.energy = 2.7
+    sa, se = np.radians(u['hd'] + 180 - 62), np.radians(38)        # light from the side of the bow, so that her lines are seen
+    w.sun.rotation_euler = wd.Vector((np.sin(sa) * np.cos(se), np.cos(sa) * np.cos(se), -np.sin(se))).to_track_quat('-Z', 'Y').to_euler()
     ship.show(True)
-    ship.put(u['p'], u['hd'], lvl, 1., UKC_CUT if cut else None)
+    ship.put(u['p'], u['hd'], lvl, 1.)
     if not cut:
         return
-    bed.cut(u['line'][0], u['fx'])
-    L, sec = u['line'], u['sec']
-    Pz = lambda zz: w.pos(np.c_[L, zz])
-    def band(lo, hi, col, a, lift):
-        on = (hi - lo)[1:] + (hi - lo)[:-1] > 1e-3
-        a_, b_ = Pz(lo), Pz(np.maximum(hi, lo))
+    ys, B2 = u['ys'], BEAM / 2
+    at = lambda y, z, x=LEN / 2 + 2: w.pos(np.array([*(u['p'] + x * u['fx'] + y * u['fy']), z]))
+    row = lambda z, x=LEN / 2 + 2: w.pos(np.c_[u['p'] + x * u['fx'] + ys[:, None] * u['fy'], np.broadcast_to(z, len(ys))])
+    bed.cut(u['p'] - LEN * u['fx'], u['fx'])
+    def fill(lo, hi, col, a, lift, x=LEN / 2 + 2):
+        lo, hi = np.broadcast_to(lo, len(ys)), np.broadcast_to(hi, len(ys))
+        on = ((hi - lo)[1:] > 1e-3) & ((hi - lo)[:-1] > 1e-3)
+        a_, b_ = row(lo, x), row(hi, x)
         w.quads(np.stack([a_[:-1], a_[1:], b_[1:], b_[:-1]], 1)[on], col, a, lift=lift)
-    full = np.full(len(L), lvl)
-    top, bot = lvl - DRAUGHT, lvl - DRAUGHT - J['margin_m']
-    w.wall(L, sec[2], base=-60, bands=12)
-    hull = np.abs(u['ys']) <= BEAM / 2
-    for side in (u['ys'] < -BEAM / 2, u['ys'] > BEAM / 2):
-        a_, b_ = Pz(np.minimum(sec[2], lvl))[side], Pz(full)[side]
-        if not side.any():
-            continue
-        w.quads(np.stack([a_[:-1], a_[1:], b_[1:], b_[:-1]], 1), 'water', .34, lift=.001)
-        w.path(Pz(full)[side], 4, 'iso', lift=.002)
-    a_, b_ = Pz(sec[2])[hull], Pz(full * 0 + top)[hull]
-    w.quads(np.stack([a_[:-1], a_[1:], b_[1:], b_[:-1]], 1), 'water', .34, lift=.001)
-    w.path(Pz(sec[2]), 7, 'iso', lift=.003)
-    # the hull in section: plating and the cargo space
-    B2, c0 = BEAM / 2, u['p'] + UKC_CUT * u['fx']
-    at = lambda y, z: w.pos(np.array([*(c0 + y * u['fy']), lvl + z]))
-    rim = [(-B2, 3.2), (-B2, -DRAUGHT + 1.3), (-B2 * .86, -DRAUGHT), (B2 * .86, -DRAUGHT), (B2, -DRAUGHT + 1.3), (B2, 3.2)]
-    for i, j in ((0, 5), (1, 4), (2, 3)):
-        if i < 2:
-            q = [rim[i + 1], rim[j - 1], rim[j], rim[i]]
-            w.quads(np.array([at(*x) for x in q])[None], 'hold', 1., lift=.0012)
-    for q_, r_ in zip(rim[:-1], rim[1:]):
-        w.segs(at(*q_)[None], at(*r_)[None], 15, 'hull', 1., lift=.0045)
-    w.segs(at(-B2, -DRAUGHT + 1.6)[None], at(B2, -DRAUGHT + 1.6)[None], 6, 'hull', 1., lift=.0045)
-    g = ease(t, T['hold'] + .6, T['hold'] + 1.2)
-    w.segs(at(0, 0)[None], at(0, -DRAUGHT)[None], 4, 'ink', g, lift=.005)
-    for z_ in (0, -DRAUGHT):
-        w.segs(at(-.9, z_)[None], at(.9, z_)[None], 4, 'ink', g, lift=.005)
-    w.label(f'Draught {DRAUGHT / FT:.0f} ft', at(.5, -DRAUGHT / 2), 'callout', g, dx=14)
-    st = [ease(t, T['chart'], T['chart'] + .9) * (1 - ease(t, T['flat'], T['flat'] + 1.2)), ease(t, T['flat'], T['flat'] + 1.2) * (1 - ease(t, T['new'], T['new'] + 1.2)), ease(t, T['new'], T['new'] + 1.2)]
-    for i in (0, 1):         # the ground that the chart and the flat triangles put here
-        if st[i] > .004:
-            band(sec[2], np.maximum(sec[i], sec[2]), 'blocker', .55 * st[i], .0035)
-            w.path(Pz(np.maximum(sec[i], sec[2])), 6, 'blocker', st[i], lift=.0045)
-    word = lambda y, z, text, style, a, dx=0, dy=0: w.label(text, at(y, z - lvl), style, a, dx, dy)
-    for a, name, style in ((st[0], 'Seabed by the chart', 'pill blocker'), (st[1], 'Seabed by flat triangles', 'pill blocker'), (st[2], 'Seabed rebuilt by Leadline', 'pill open')):
-        word(-16, -6.0 - 2.6 * (style != 'pill blocker'), name, style, a)
-    b = ease(t, T['box'], T['box'] + 1.2)
-    word(-B2 - .6, top - J['margin_m'] / 2, 'Clearance asked: 3 ft', 'right', b * (1 - ease(t, T['chart'] - .5, T['chart'])), dy=0)
-    if b > 0:
-        bot = top - J['margin_m'] * b
-        bad = max(st[0], st[1])
-        c = [L[hull][0], L[hull][-1]]
-        back = [u['g'][0, 0], u['g'][0, -1]]
-        quad = lambda p_, q_, lo, hi: w.pos(np.array([[*p_, lo], [*q_, lo], [*q_, hi], [*p_, hi]]))[None]
-        for col, a in (('open', 1 - bad), ('blocker', bad)):
-            w.quads(quad(c[0], c[1], bot, top), col, .8 * b * a, lift=.005)
-            for i in (0, 1):
-                w.quads(quad(c[i], back[i], bot, top), col, .55 * b * a, lift=.002)
-        for p_, q_, zz in ((c[0], c[1], (top, bot)), (c[0], back[0], (top, bot)), (c[1], back[1], (top, bot))):
-            for z_ in zz:
-                w.segs(w.pos(np.r_[p_, z_])[None], w.pos(np.r_[q_, z_])[None], 4, 'bar', b, lift=.006)
-        for p_ in c:
-            w.segs(w.pos(np.r_[p_, top])[None], w.pos(np.r_[p_, bot])[None], 4, 'bar', b, lift=.006)
+    # the seabed of the source that speaks: it comes from below the picture and goes on to the next one
+    e1, e2, e3 = ease(t, T['chart'], T['chart'] + 1.5), ease(t, T['flat'], T['flat'] + 1.4), ease(t, T['new'], T['new'] + 1.4)
+    chart_, flat_, new_ = u['sec']
+    g = (new_ - 14.) * (1 - e1) + np.maximum(chart_, new_) * e1
+    g = g * (1 - e2) + flat_ * e2
+    g = g * (1 - e3) + new_ * e3
+    # water behind the ship, deeper blue with depth, and a thin veil in front of her
+    zz = np.linspace(-34, lvl, 61)
+    for i in range(60):
+        h = .75 * (1 - (i + .5) / 60)
+        c0, c1 = (np.array([int(wd.WORLD[n][j:j + 2], 16) for j in (1, 3, 5)]) for n in ('depms', 'edge'))
+        fill(zz[i], zz[i + 1], '#%02x%02x%02x' % tuple(np.round(c0 * (1 - h) + c1 * h).astype(int)), 1., 0, x=-LEN / 2 - 3)
+    fill(-34, lvl, 'water', .20, .0005)
+    w.path(row(lvl), 3.5, 'iso', lift=.001)
+    # the clearance under the keel
+    turn = np.clip(np.abs(ys) - (B2 - BILGE), 0, BILGE)
+    keel = lvl - DRAUGHT + BILGE - np.sqrt(BILGE**2 - turn**2)
+    top = lvl - DRAUGHT
+    bot = top - J['margin_m']
+    m_ = np.abs(ys) <= B2 + 1e-6
+    b = ease(t, T['box'], T['box'] + 1.)
+    only = lambda z: np.where(m_, z, -99.)
+    clear = float((g[m_] < bot + .01).all())
+    fill(only(bot), only(top), 'open', .50 * b, .0012)
+    ground = ['#%02x%02x%02x' % tuple(np.round(np.array([205, 191, 149]) * (1 - i / 11) + np.array([154, 138, 100]) * i / 11).astype(int)) for i in range(12)]
+    dz = np.r_[0, np.geomspace(.5, 40, 12)]
+    for i in range(12):
+        fill(g - dz[i + 1], g - dz[i], ground[i], 1., .0015)
+    # what of the clearance and of the ship stands in this seabed
+    fill(only(bot), only(np.clip(g, bot, top)), 'blocker', .60 * b, .002)
+    fill(only(keel), only(np.maximum(g, keel)), 'blocker', .88, .002)
+    w.path(row(g), 5, 'gold_ink', lift=.0022)
+    dash = lambda z, y0, y1, px_, col, a: [w.segs(at(y, z)[None], at(min(y + .55, y1), z)[None], px_, col, a, lift=.003) for y in np.arange(y0, y1, 1.)]
+    dash(bot, -B2 - 2.5, B2 + 2.5, 3, 'ink', b)
+    def arrow(y, z0, z1, col, a):
+        """A dimension line with its two heads."""
+        r = 1 / px
+        w.segs(at(y, z0)[None], at(y, z1)[None], 3, col, a, lift=.004)
+        for z_, s_ in ((z0, 1), (z1, -1)):
+            q = [at(y, z_), at(y - 7 * r, z_ + s_ * 15 * r), at(y + 7 * r, z_ + s_ * 15 * r)]
+            w.quads(np.array([[q[0], q[1], q[2], q[2]]]), col, a, lift=.004)
+    a = ease(t, T['draught'], T['draught'] + .6)
+    arrow(-B2 - 1.8, top, lvl, 'ink', a)
+    w.segs(at(-B2, top)[None], at(-B2 - 2.6, top)[None], 3, 'ink', a, lift=.003)
+    w.label('Draught', at(-B2 - 1.8, lvl - DRAUGHT * .6), 'name', a, dx=82)
+    a = ease(t, T['tide'], T['tide'] + .6) * (1 - ease(t, T['push'], T['push'] + .8))
+    dash(0., -40, 40, 3, 'ink', a)
+    arrow(-B2 - 8, 0., lvl, 'ink', a)
+    w.label('Tide', at(-B2 - 8, lvl / 2), 'name', a, dx=60)
+    w.label('Chart datum', at(-B2 - 14, 0), 'name', a, dy=30)
+    w.label('Water level', at(-B2 - 14, lvl), 'name', a, dy=-28)
+    arrow(B2 + 1.6, bot, top, 'ink', b)
+    w.segs(at(B2, top)[None], at(B2 + 2.4, top)[None], 3, 'ink', b, lift=.003)
+    w.label('Required clearance', at(B2 + 2.2, (bot + top) / 2), 'name', b, dx=-150)
+    for a, name, style in ((e1 * (1 - e2), 'Seabed by the chart', 'pill blocker'), (e2 * (1 - e3), 'Seabed by flat triangles', 'pill blocker'), (e3, 'Seabed rebuilt by Leadline', 'pill open')):
+        w.label(name, at(0, bot - 3.4), style, a)
 
 
 LS = np.array([SL[np.hypot(*(LK - q).T).argmin()] for q in TR])
@@ -704,7 +726,7 @@ def scene_tide(t):
 NEARF = F[np.hypot(*(V[F][..., :2].mean(1) - [2290., 5330.]).T) < 1500] if SC == 'tide' else None
 
 
-SCENES = dict(tide=(scene_tide, 28.), ukcA=(lambda t: scene_ukc(t, 0), 23.), ukcB=(lambda t: scene_ukc(t, 1), 23.), open=(scene_open, 26.1), hand=(scene_hand, 14.2), ship=(scene_ship, 36.), duoA=(lambda t: scene_duo(t, 0), 16.), duoB=(lambda t: scene_duo(t, 1), 16.),
+SCENES = dict(tide=(scene_tide, 28.), ukcA=(lambda t: scene_ukc(t, 0), 26.), ukcB=(lambda t: scene_ukc(t, 1), 26.), open=(scene_open, 26.1), hand=(scene_hand, 14.2), ship=(scene_ship, 36.), duoA=(lambda t: scene_duo(t, 0), 16.), duoB=(lambda t: scene_duo(t, 1), 16.),
               **{f'four{k}': (lambda t, k=k: scene_four(t, k), 7.) for k in range(4)})
 frame, END = SCENES[SC]
 if SC not in RELIEF:
