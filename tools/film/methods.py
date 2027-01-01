@@ -12,8 +12,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from style import C, CONF, DEPTH, FONT, FT, LAND, PLACE, METHODS_CAMERA
+from style import C, CONF, FONT, FT, METHODS, METHODS_CAMERA, PLACE, WORLD
+from style import METHODS_LAND as LAND
+from style import WORLD_DEPTH as DEPTH
 from prof import along, chart, crossings, line, load
+
+C = {**C, "rock": WORLD["land"], **METHODS}
 
 # Each citation is the public basis for the product adaptation named in code.
 # The published Clough–Tocher proceedings are dated 1966, from the 1965 conference.
@@ -724,7 +728,7 @@ def cells():
         card.paste(draw(), (0, 0))
         canvas = ImageDraw.Draw(card)
         for label, y, font, color in (
-            (name, PH + 8, f(33 * Q), C["text"]),
+            (name, PH + 8, f(33 * Q), C["name"]),
             (source, PH + 53, f(25 * Q, "Regular"), C["label"]),
         ):
             if canvas.textlength(label, font=font) >= (CW - 24) * Q:
@@ -760,7 +764,7 @@ def frame(cards, time):
             Image.blend(dim, card, ease((time - i * STEP) / FADE)), position, mask
         )
     ImageDraw.Draw(image).text(
-        (W / 2, 45), SAYS, anchor="mt", font=f(55), fill=C["text"]
+        (W / 2, 45), SAYS, anchor="mt", font=f(55), fill=C["name"]
     )
     return image
 

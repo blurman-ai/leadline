@@ -172,6 +172,14 @@ Three directions for the revised cut:
    around it, citing the verified `#319` (`EncDotNet.S100`) and `#320`/`#322` (`OpenCPN`)
    outputs.
 
+## New scenario, 2027-01-01 (reopens gates 1, 4, 5 and 6)
+
+The author refused the cuts of this day: five places in five styles, slides in place of motion, scenes that do not follow from
+each other. A connected scenario was proposed in chat and accepted with one word, «Делай»: build the whole film and show only
+the finished one. It is written down as the [screenplay](NAVIGATION_SCREENPLAY.md). Kept from the earlier yeses: the flat S-52
+look, the opening in which the red parts open, the long pause on the closing comparison, a short mention of S-57 and S-101,
+no voice for now.
+
 ## What exists from before the gates
 
 Renders and scripts in `data/film259_*` and the stills in `gates/259_navigation_cut/` are material. The cut of
