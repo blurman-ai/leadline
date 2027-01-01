@@ -15,6 +15,7 @@ import bpy
 import numpy as np
 
 import world as wd
+from film_navigation import UTC, clock
 from prof import chart
 from world import FT, ease, track
 
@@ -40,7 +41,8 @@ S, C = chart('port/cooperport.chart')
 inb = lambda p: (p[:, 0] > BOX[0]) & (p[:, 0] < BOX[1]) & (p[:, 1] > BOX[2]) & (p[:, 1] < BOX[3])
 S, C = S[inb(S)], C[inb(C) & (np.hypot(C[:, 2] - C[:, 0], C[:, 3] - C[:, 1]) > .01)]
 SEA = 11.
-w = wd.World((2300, 5300), sea=SEA, sun=(60, 44), haze=(20, 60), samples=int(os.environ.get('SPP', 24 if SC in ('ship', 'four1', 'four2', 'four3') else 8)))
+RELIEF = ('ship', 'ukcA', 'ukcB', 'four1', 'four2', 'four3')
+w = wd.World((2300, 5300), sea=SEA, sun=(60, 44), haze=(20, 60), samples=int(os.environ.get('SPP', 24 if SC in RELIEF else 8)))
 w.dry_from('port_map_dry.npy', BOX)
 zr = w.bank(V[:, :2], V[:, 2], 25.)
 bed = wd.Bed(w, V, F, deep=13.5, tex=os.path.abspath('port_map.png'), tex_box=BOX, conf=SUP, conf_range=(.5, 1))
@@ -183,7 +185,13 @@ def flat(cam, op):
     bed.set(map=1, lit=0, open=op)
 
 
+WAYS = ('Wait, and pay for the hours', 'Load less cargo', 'Cross the red at your own risk')
+
+
 def scene_open(t):
+    for i, text in enumerate(WAYS):         # the decision, over the whole chart; then the scene goes on
+        w.labels.append([text, (330, 850, 1420)[i], 985, 'pill blocker', round(ease(t, 3.2 + 1.1 * i, 3.6 + 1.1 * i) * (1 - ease(t, 8.0, 8.4)), 3)])
+    t = min(t, 2.6) if t < 8.2 else t - 5.6
     T = dict(zoom=3.2, near=6.0, lines=9.6, red=13.4, end=20.5)
     cam = track([(0, WIDE), (T['zoom'], WIDE), (T['near'], NEAR), (T['end'] - 1.6, NEAR), (T['end'], over(BR[0], BR[1], 980))], t)
     k = ease(t, T['red'], T['red'] + 2.4)
@@ -282,6 +290,7 @@ class Ship:
     def __init__(self):
         L, b = LEN, BEAM / 2
         u = np.array([-.5, -.47, -.40, -.2, 0, .2, .30, .38, .44, .48, .5]) * L          # from stern to bow
+        self.u = u
         half = np.array([.72, .86, .97, 1, 1, 1, .95, .78, .5, .2, .02]) * b
         deep = np.array([.55, .8, 1, 1, 1, 1, 1, 1, 1, 1, .96])
         rows = lambda z, k: np.stack([u, half * k, np.broadcast_to(z, len(u))], 1)
@@ -317,15 +326,27 @@ class Ship:
         o.visible_shadow = False
         self.parts.append((o, v))
 
-    def put(self, p, head, water, ex):
+    def put(self, p, head, water, ex, cut=None):
         """p: plan metres; head: degrees from north; water: height of the waterline on screen; ex: vertical scale of the hull itself."""
         a = np.radians(head)
         fx, fy = np.array([np.sin(a), np.cos(a)]), np.array([np.cos(a), -np.sin(a)])
         w.state['ship'] = tuple(p), float(head), float(water)
         for o, v in self.parts:
+            if cut is not None:         # the section: nothing of the ship ahead of it
+                v = v.copy()
+                n = len(self.u)
+                if len(v) % n == 0:     # the skin keeps its full breadth up to the section
+                    c = v.reshape(-1, n, 3)
+                    k = int(np.searchsorted(self.u, cut)) - 1
+                    c[:, k + 1:] = c[:, k:k + 1]
+                    c[:, k + 1:, 0] = cut - .02
+                    v = c.reshape(-1, 3)
+                elif v[:, 0].min() > cut:
+                    v[:] = [cut - 1, 0, -2.]
+                v[:, 0] = np.minimum(v[:, 0], cut - .02)
             q = np.c_[p + v[:, :1] * fx + v[:, 1:2] * fy, np.zeros(len(v))]
             g = w.pos(q)
-            g[:, 2] = (water + v[:, 2] * ex) * wd.U
+            g[:, 2] = (water + np.where(v[:, 2] < 0, v[:, 2] * ex, v[:, 2] * min(ex, 1.6))) * wd.U
             o.data.vertices.foreach_set('co', g.astype('f4').ravel())
             o.data.update()
 
@@ -389,136 +410,76 @@ XS = np.r_[np.arange(-900, -60, 6.), np.arange(-60, 60, .5), np.arange(60, 901, 
 
 
 def scene_ship(t):
-    T = dict(go=1., stop=20.2, cut=20.9, true=24.3, chart=25.1, tide=29.1, bed=32.3, back=37.7, conf=40.5, up=46.3, flat=49.9, end=52.2)
-    go = ease(t, T['go'] - 1.2, T['stop'])
-    go = .55 * np.clip((t - T['go']) / (T['stop'] - T['go']), 0, 1) + .45 * ease(t, T['go'], T['stop'])
-    s = s0 + go * (sK + 62 - s0)
+    """The recorded passage: the ship on the water of its hour, the clearance box under her, the bed below."""
+    T = dict(go=1., stop=21., conf=22.6, up=29., flat=33., end=36.)
+    u = np.clip((t - T['go']) / (T['stop'] - T['go']), 0, 1)
+    s = s0 + (.6 * u + .4 * ease(t, T['go'], T['stop'])) * (UKC_S + 420 - s0)
+    lvl = tide(np.interp(s, LS, _t) / 60)
     p, _ = place(s)
     hd = np.interp(s, np.arange(len(HEAD)) * 20., HEAD)
-    # behind the ship, along the channel; the camera turns less and slower than the ship
     look = np.interp(s + 250, np.arange(len(EASY)) * 20., EASY)
     look = CUTH + .62 * (look - CUTH)
-    q, _ = place(s + 130)
-    start = ease(t, 0, 4.6)
-    cam = np.array([q[0], q[1], -3, 2.3 - 1.15 * start, look + 14 * (1 - start), 40 - 14 * start])
-    # the keel: the vertical scale comes down to true while the camera comes to the cut
-    h = ease(t, T['cut'], T['true']) - ease(t, T['back'], T['back'] + 2.8)
-    if h > 0:
-        back = np.array([KEEL[0], KEEL[1], 1.5, .112, CUTH, 3.2])
-        L_ = lambda a, b: a * (1 - h) + b * h
-        cam = np.array([L_(cam[0], back[0]), L_(cam[1], back[1]), L_(cam[2], back[2]), np.exp(L_(np.log(cam[3]), np.log(back[3]))), L_(cam[4], back[4]), L_(cam[5], back[5])])
-    if t > T['back'] + 1:
-        CF = np.array([2330., 5420., -2, 2.05, CUTH + 20, 38])
-        k = ease(t, T['back'] + 1, T['conf'] + .8)
-        cam = cam * (1 - k) + CF * k
-        k = ease(t, T['up'], T['flat'])
-        wide = np.array(WIDE, float)
-        wide[4] = CF[4] + (wide[4] - CF[4] + 180) % 360 - 180
-        cam = np.r_[cam[:3] * (1 - k) + wide[:3] * k, np.exp(np.log(cam[3]) * (1 - k) + np.log(wide[3]) * k), cam[4:] * (1 - k) + wide[4:] * k]
-    w.sea = SEA ** (1 - h)
+    q, _ = place(s + 90)
+    start = ease(t, 0, 5)
+    cam = np.array([q[0], q[1], -4, 1.7 - .85 * start, look + 24 - 10 * start, 36 - 9 * start])
+    k = ease(t, T['stop'] - 1.5, T['conf'] + 1.6)
+    CF = np.array([2330., 5420., -2, 2.05, CUTH + 20, 38])
+    cam = cam * (1 - k) + CF * k
+    k = ease(t, T['up'], T['flat'])
+    wide = np.array(WIDE, float)
+    wide[4] = CF[4] + (wide[4] - CF[4] + 180) % 360 - 180
+    cam = np.r_[cam[:3] * (1 - k) + wide[:3] * k, np.exp(np.log(cam[3]) * (1 - k) + np.log(wide[3]) * k), cam[4:] * (1 - k) + wide[4:] * k]
+    w.sea = 5.
     w.look(*cam, lens=50)
-    fl = 1 - ease(t, T['up'] + .6, T['flat'] - .3) * (1 - 1e-4)
-    fl = max(fl, 1e-4)
+    fl = max(1 - ease(t, T['up'] + .6, T['flat'] - .3) * (1 - 1e-4), 1e-4)
     hz = (cam[3] + 1.9, cam[3] + 8) if fl == 1 else (cam[3] + 1.9 + 60 * (1 - fl), cam[3] + 8 + 90 * (1 - fl))
-    hz = tuple(v + 2. * h for v in hz)
-    bed.haze(*hz)
     for z_ in (far, whz, *[m_[1] for m_ in mats.values()]):
         z_.inputs[1].default_value, z_.inputs[2].default_value = hz
+    bed.haze(*hz)
     bed.height(zr, fl)
+    need = DRAUGHT + J['margin_m'] - lvl
     mp = ease(t, T['up'] + 1.2, T['flat'] - .6)
     cf = ease(t, T['conf'], T['conf'] + 1.4) - ease(t, T['up'] - .2, T['up'] + 1.2)
-    bed.set(map=mp, lit=1 - mp, conf=cf, need=NEED, red=(1 - cf) * .9, open=NEED)
-    # the cut across the way
-    n = np.array([np.sin(np.radians(CUTH)), np.cos(np.radians(CUTH))])
-    sl = -700 * (1 - ease(t, T['cut'] + .2, T['true'] - .8)) - 700 * ease(t, T['back'] + .2, T['back'] + 2.4)
-    cutting = T['cut'] + .2 < t < T['back'] + 2.4
-    lvl = LEVEL * (1 if t < T['cut'] else 1 - ease(t, T['cut'], T['true']) + ease(t, T['tide'], T['tide'] + 1.8))
-    w.clip = None
-    if cutting:
-        w.clip = (KEEL[:2] + n * sl, n)
-        bed.cut(w.clip[0], -n)
-        xs = XS
-        qx, z = across(xs)
-        if sl < -1:       # on its way the plane shows the bed where it is
-            qq = qx + n * sl
-            z = sampler(qq)
-        # what the chart lets you count on: the shallow edge of its depth area
-        ch = ease(t, T['chart'], T['chart'] + .8) - ease(t, T['bed'], T['bed'] + 1.6)
-        top = w.wall(qx + n * sl, np.minimum(z, 1.2), base=-60, bands=12)
-        wl = (ease(t, T['cut'] + 1.5, T['true']) - ease(t, T['back'], T['back'] + 1.2))
-        Pz = lambda zz: w.pos(np.c_[qx + n * sl, zz])
-        wet = z < lvl
-        a_, b_ = Pz(np.minimum(z, lvl)), Pz(np.full(len(xs), lvl))
-        on = wet[1:] | wet[:-1]
-        w.quads(np.stack([a_[:-1], a_[1:], b_[1:], b_[:-1]], 1)[on], 'water', .42 * wl, lift=.001)
-        w.segs(b_[:-1][on], b_[1:][on], 4, 'iso', wl, lift=.0015)
-        band = -5.4
-        mid = np.abs(xs) < 420
-        deeper = mid & (z < band)
-        if ch > 0:
-            a_, b_ = Pz(np.minimum(z, band)), Pz(np.full(len(xs), band))
-            on = deeper[1:] & deeper[:-1]
-            drop = ease(t, T['bed'], T['bed'] + 1.6) if t > T['bed'] else 0
-            b_ = b_ * (1 - drop) + a_ * drop
-            w.quads(np.stack([a_[:-1], a_[1:], b_[1:], b_[:-1]], 1)[on], 'blocker', .80 * min(1, ch * 1.4), lift=.0018)
-            w.segs(b_[:-1][on], b_[1:][on], 5, 'gold', ch, lift=.002)
-        w.path(top, 5, 'iso')
-        e = ease(t, T['true'] - .4, T['true'] + .3) - ease(t, T['back'] - .5, T['back'])
-        P = w.pos(np.r_[KEEL[:2], -KEEL[2]])
-        w.dots(P[None], 9, 'gold', e, rim='gold_ink', lift=.003)
-        w.label(f'{KEEL[2] / FT:.0f} ft charted', P, 'name', e, dy=48)
-        side = np.array([n[1], -n[0]])
-        if ch > .02 and t < T['bed'] + .4:
-            w.label('The chart counts 18 ft here', w.pos(np.r_[KEEL[:2] + side * 25., band]), 'naive', ch, dy=44)
-        g = ease(t, T['bed'] + 1.4, T['bed'] + 2.2) - ease(t, T['back'] - .5, T['back'])
-        if g > 0:
-            k0, k1 = w.pos(np.r_[KEEL[:2], lvl - DRAUGHT]), P
-            w.segs(k0[None], k1[None], 4, 'ink', g, lift=.004)
-            w.label(f'{(KEEL[2] + lvl - DRAUGHT) / FT:.1f} ft under the keel', (k0 + k1) / 2, 'callout', g, dx=20)
-        g = ease(t, T['tide'] + .2, T['tide'] + 1.) - ease(t, T['back'] - .5, T['back'])
-        if g > 0:
-            c0, c1 = (w.pos(np.r_[KEEL[:2] + side * 24., v]) for v in (0, max(lvl, .01)))
-            z0 = w.pos(np.c_[KEEL[:2] + side * np.linspace(-40, 40, 41)[:, None], np.zeros(41)])
-            w.segs(z0[::2][:-1], z0[1::2], 2.5, 'soft', g, lift=.002)
-            w.label(f'Tide +{lvl / FT:.1f} ft', c1, 'callout', g, dy=-40)
-    else:
-        bed.cut()
-    # water
-    wa = .05 * (1 - ease(t, T['cut'], T['cut'] + 1.6)) * (1 - ease(t, T['conf'] - 1, T['conf'])) if t < T['back'] else 0
-    sea.hide_render = sea.hide_viewport = wa < .005
+    bed.set(map=mp, lit=1 - mp, conf=cf, need=need, red=(1 - cf) * .9, open=need)
+    wa = .07 * (1 - ease(t, T['stop'] - .5, T['conf']))
+    sea.hide_render = sea.hide_viewport = bool(wa < .005)
     wd.set_alpha(wm, wa)
-    w.state['sea'] = float(wa), float(lvl)
+    w.state['sea'] = float(wa), lvl
     v = sq.copy()
     v[:, 2] = lvl
     sea.data.vertices.foreach_set('co', w.pos(v).astype('f4').ravel())
     sea.data.update()
-    # computed contours, white in relief
     lo = .5 * cf
     for ft in (6, 12, 24, 36):
-        isobath(ft, 1.8, 'iso' if mp < .5 else 'contour', (.8 - lo) * (1 - h) * (1 if mp < .5 else .6), fl)
-    isobath(NEED / FT, 4. - 1.5 * mp, 'open' if mp > .5 else 'iso', (1 - h) * (1 - cf), fl)
+        isobath(ft, 1.8, 'iso' if mp < .5 else 'contour', (.8 - lo) * (1 if mp < .5 else .6), fl)
+    isobath(round(need / FT, 2), 4. - 1.5 * mp, 'open' if mp > .5 else 'iso', 1 - cf, fl)
+    _iso.pop(round(need / FT, 2), None)
     near = None
-    if w.clip:
-        near = (S[:, :2] - w.clip[0]) @ n > 3
     if cam[5] < 50 and fl > .9:
         P = w.pos(np.c_[S[:, :2], -S[:, 2]], fl)
         xy, z_ = w.project(P)
-        vis = np.nan_to_num(z_, nan=99) < cam[3] + 2.4
-        vis &= (xy[:, 0] > -20) & (xy[:, 0] < wd.W + 20) & (xy[:, 1] > 60) & (xy[:, 1] < wd.H + 20)
-        near = vis if near is None else near & vis
+        near = np.nan_to_num(z_, nan=99) < cam[3] + 2.4
+        near &= (xy[:, 0] > -20) & (xy[:, 0] < wd.W + 20) & (xy[:, 1] > 60) & (xy[:, 1] < wd.H + 20)
         ix = np.flatnonzero(near)
         sea.hide_viewport = True
         ship.show(False)
         near[ix] = w.seen(P[ix], 30.)
-        sea.hide_viewport = wa < .005
-    chart_over(fl, gold=3., near=near, numbers=1 - h, a=1, gap=40.)
-    route(fl, (1 - h), z=0)
-    on = True
-    ship.show(on)
-    if on:
-        base = np.interp(s, np.arange(len(LZ)) * 10., LZ) * w.sea * fl + DRAUGHT       # the keel at the depth it needs
-        ship.put(p, hd, base * (1 - h) + lvl * h, 1.)
-        ship.cover()
+        sea.hide_viewport = bool(wa < .005)
+    chart_over(fl, gold=3., near=near, gap=40.)
+    on = 1 - ease(t, T['up'], T['up'] + .8)
+    ship.show(bool(fl > .5))
+    ship.put(p, hd, lvl * w.sea, w.sea)
+    # the clearance box, red where the bed comes into it
+    r = np.radians(hd)
+    fx, fy = np.array([np.sin(r), np.cos(r)]), np.array([np.cos(r), -np.sin(r)])
+    c = [p + i * LEN / 2 * fx + j * BEAM / 2 * fy for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    z0, z1 = -need, lvl - DRAUGHT
+    for i in range(4):
+        a_, b_ = c[i], c[(i + 1) % 4]
+        w.quads(w.pos(np.array([[*a_, z0], [*b_, z0], [*b_, z1], [*a_, z1]]))[None], 'open', .75 * on, lift=.0008)
+        for h_ in (z0, z1):
+            w.segs(w.pos(np.r_[a_, h_])[None], w.pos(np.r_[b_, h_])[None], 2.5, 'bar', on, lift=.001)
+    ship.cover()
 
 
 _s = {}
@@ -584,12 +545,171 @@ def scene_four(t, k):
     chart_over(fl, gold=5., coast=3., near=near, gap=110, size='quarter', dot=7.)
 
 
-SCENES = dict(open=(scene_open, 20.5), hand=(scene_hand, 14.2), ship=(scene_ship, 52.2), duoA=(lambda t: scene_duo(t, 0), 16.), duoB=(lambda t: scene_duo(t, 1), 16.),
+# -- the tide of the day and the clearance under the keel
+TIDE = np.array([(sum(int(q) * k for q, k in zip(p['t'][11:].split(':'), (60, 1))), float(p['v'])) for p in json.load(open('src/cooperport_tide.json'))['predictions']], float)
+tide = lambda m_: float(np.interp(m_, *TIDE.T))
+UKC_S = 6818.       # the place on the way, metres from its start; passed at 20:21 UTC
+CHARTED = 18 * FT   # the shallow edge of the depth area here
+_u = {}
+
+
+def ukc_place():
+    """Ship on its recorded way; the section through it; the three beds on the section and under the hull."""
+    p, hd = place(UKC_S)
+    a = np.radians(hd)
+    fx, fy = np.array([np.sin(a), np.cos(a)]), np.array([np.cos(a), -np.sin(a)])
+    Vn, Fn, _ = wd.load_glb('port_naive.surface.glb')
+    Fn = Fn[np.hypot(*(Vn[Fn][..., :2].mean(1) - p).T) < 1500]
+    Fr = F[np.hypot(*(V[F][..., :2].mean(1) - p).T) < 1500]
+    xs = np.linspace(-LEN / 2, UKC_CUT, 120)
+    ys = np.r_[np.arange(-300, -40, 4.), np.arange(-40, 40, .25), np.arange(40, 301, 4.)]
+    g = p + xs[:, None, None] * fx + np.linspace(-BEAM / 2, BEAM / 2, 31)[None, :, None] * fy
+    line = p + UKC_CUT * fx + ys[:, None] * fy
+    beds = lambda q: [np.full(len(q), -CHARTED), np.minimum(wd.interpolate(Vn, Fn, q), 1.), np.minimum(wd.interpolate(np.c_[V[:, :2], zr], Fr, q), 1.)]
+    return dict(p=p, hd=hd, fx=fx, fy=fy, g=g, under=[z.reshape(g.shape[:2]) for z in beds(g.reshape(-1, 2))], ys=ys, line=line, sec=[np.nan_to_num(z) for z in beds(line)])
+
+
+UKC_CUT = -6.       # the section, metres ahead of the middle of the ship
+
+
+def scene_ukc(t, cut):
+    """Hull, box of the required clearance and three beds at one place, one tide, one true scale. ukcA is the whole ship, ukcB the section."""
+    T = dict(near=.8, hold=4.6, box=6.6, chart=9.0, flat=13.0, new=17.4, end=23.)
+    if not _u:
+        _u.update(ukc_place())
+        print('ukc', [(round(float(z.max()) / -FT, 1), round(float(z.min()) / -FT, 1)) for z in _u['under']])
+    u = _u
+    lvl = tide(20 * 60 + 21)
+    w.sea = 1.
+    k = ease(t, T['near'], T['hold'])
+    at = u['p'] + u['fx'] * (UKC_CUT + 40 * (1 - k))
+    w.look(at[0], at[1], -2.9 + 1.9 * (1 - k), np.exp(np.log(.30) * (1 - k) + np.log(.062) * k), u['hd'] + 180 + 42 - 24 * k, 12 - 5 * k, lens=50)
+    hz = (.5, 2.6)
+    bed.haze(*hz)
+    for z_ in (far, whz, *[m_[1] for m_ in mats.values()]):
+        z_.inputs[1].default_value, z_.inputs[2].default_value = hz
+    bed.height(zr, 1.)
+    bed.set(map=0, lit=1, conf=0, need=NEED, red=0, open=999)
+    sea.hide_render = sea.hide_viewport = False
+    wd.set_alpha(wm, .13)
+    v = sq.copy()
+    if cut:
+        c0 = u['p'] + UKC_CUT * u['fx']
+        v[:, :2] = [c0 + i * u['fy'] * 2500 - j * u['fx'] for i, j in ((-1, 2500), (-1, .05), (1, 2500), (1, .05))]
+    v[:, 2] = lvl
+    sea.data.vertices.foreach_set('co', w.pos(v).astype('f4').ravel())
+    sea.data.update()
+    w.state['sea'] = .13, lvl, cut
+    ship.show(True)
+    ship.put(u['p'], u['hd'], lvl, 1., UKC_CUT if cut else None)
+    if not cut:
+        return
+    bed.cut(u['line'][0], u['fx'])
+    L, sec = u['line'], u['sec']
+    Pz = lambda zz: w.pos(np.c_[L, zz])
+    def band(lo, hi, col, a, lift):
+        on = (hi - lo)[1:] + (hi - lo)[:-1] > 1e-3
+        a_, b_ = Pz(lo), Pz(np.maximum(hi, lo))
+        w.quads(np.stack([a_[:-1], a_[1:], b_[1:], b_[:-1]], 1)[on], col, a, lift=lift)
+    full = np.full(len(L), lvl)
+    top, bot = lvl - DRAUGHT, lvl - DRAUGHT - J['margin_m']
+    w.wall(L, sec[2], base=-60, bands=12)
+    hull = np.abs(u['ys']) <= BEAM / 2
+    for side in (u['ys'] < -BEAM / 2, u['ys'] > BEAM / 2):
+        a_, b_ = Pz(np.minimum(sec[2], lvl))[side], Pz(full)[side]
+        if not side.any():
+            continue
+        w.quads(np.stack([a_[:-1], a_[1:], b_[1:], b_[:-1]], 1), 'water', .34, lift=.001)
+        w.path(Pz(full)[side], 4, 'iso', lift=.002)
+    a_, b_ = Pz(sec[2])[hull], Pz(full * 0 + top)[hull]
+    w.quads(np.stack([a_[:-1], a_[1:], b_[1:], b_[:-1]], 1), 'water', .34, lift=.001)
+    w.path(Pz(sec[2]), 7, 'iso', lift=.003)
+    # the hull in section: plating and the cargo space
+    B2, c0 = BEAM / 2, u['p'] + UKC_CUT * u['fx']
+    at = lambda y, z: w.pos(np.array([*(c0 + y * u['fy']), lvl + z]))
+    rim = [(-B2, 3.2), (-B2, -DRAUGHT + 1.3), (-B2 * .86, -DRAUGHT), (B2 * .86, -DRAUGHT), (B2, -DRAUGHT + 1.3), (B2, 3.2)]
+    for i, j in ((0, 5), (1, 4), (2, 3)):
+        if i < 2:
+            q = [rim[i + 1], rim[j - 1], rim[j], rim[i]]
+            w.quads(np.array([at(*x) for x in q])[None], 'hold', 1., lift=.0012)
+    for q_, r_ in zip(rim[:-1], rim[1:]):
+        w.segs(at(*q_)[None], at(*r_)[None], 15, 'hull', 1., lift=.0045)
+    w.segs(at(-B2, -DRAUGHT + 1.6)[None], at(B2, -DRAUGHT + 1.6)[None], 6, 'hull', 1., lift=.0045)
+    g = ease(t, T['hold'] + .6, T['hold'] + 1.2)
+    w.segs(at(0, 0)[None], at(0, -DRAUGHT)[None], 4, 'ink', g, lift=.005)
+    for z_ in (0, -DRAUGHT):
+        w.segs(at(-.9, z_)[None], at(.9, z_)[None], 4, 'ink', g, lift=.005)
+    w.label(f'Draught {DRAUGHT / FT:.0f} ft', at(.5, -DRAUGHT / 2), 'callout', g, dx=14)
+    st = [ease(t, T['chart'], T['chart'] + .9) * (1 - ease(t, T['flat'], T['flat'] + 1.2)), ease(t, T['flat'], T['flat'] + 1.2) * (1 - ease(t, T['new'], T['new'] + 1.2)), ease(t, T['new'], T['new'] + 1.2)]
+    for i in (0, 1):         # the ground that the chart and the flat triangles put here
+        if st[i] > .004:
+            band(sec[2], np.maximum(sec[i], sec[2]), 'blocker', .55 * st[i], .0035)
+            w.path(Pz(np.maximum(sec[i], sec[2])), 6, 'blocker', st[i], lift=.0045)
+    word = lambda y, z, text, style, a, dx=0, dy=0: w.label(text, at(y, z - lvl), style, a, dx, dy)
+    for a, name, style in ((st[0], 'Seabed by the chart', 'pill blocker'), (st[1], 'Seabed by flat triangles', 'pill blocker'), (st[2], 'Seabed rebuilt by Leadline', 'pill open')):
+        word(-16, -6.0 - 2.6 * (style != 'pill blocker'), name, style, a)
+    b = ease(t, T['box'], T['box'] + 1.2)
+    word(-B2 - .6, top - J['margin_m'] / 2, 'Clearance asked: 3 ft', 'right', b * (1 - ease(t, T['chart'] - .5, T['chart'])), dy=0)
+    if b > 0:
+        bot = top - J['margin_m'] * b
+        bad = max(st[0], st[1])
+        c = [L[hull][0], L[hull][-1]]
+        back = [u['g'][0, 0], u['g'][0, -1]]
+        quad = lambda p_, q_, lo, hi: w.pos(np.array([[*p_, lo], [*q_, lo], [*q_, hi], [*p_, hi]]))[None]
+        for col, a in (('open', 1 - bad), ('blocker', bad)):
+            w.quads(quad(c[0], c[1], bot, top), col, .8 * b * a, lift=.005)
+            for i in (0, 1):
+                w.quads(quad(c[i], back[i], bot, top), col, .55 * b * a, lift=.002)
+        for p_, q_, zz in ((c[0], c[1], (top, bot)), (c[0], back[0], (top, bot)), (c[1], back[1], (top, bot))):
+            for z_ in zz:
+                w.segs(w.pos(np.r_[p_, z_])[None], w.pos(np.r_[q_, z_])[None], 4, 'bar', b, lift=.006)
+        for p_ in c:
+            w.segs(w.pos(np.r_[p_, top])[None], w.pos(np.r_[p_, bot])[None], 4, 'bar', b, lift=.006)
+
+
+LS = np.array([SL[np.hypot(*(LK - q).T).argmin()] for q in TR])
+along = lambda m_: float(np.interp((m_ + UTC) * 60, _t, LS))       # metres of the way at a minute of the day
+
+
+def symbol(p, hd, col='ink', a=1.):
+    """Own ship as the chart shows it: her outline to scale."""
+    r = np.radians(hd)
+    fx, fy = np.array([np.sin(r), np.cos(r)]), np.array([np.cos(r), -np.sin(r)])
+    L, b = LEN / 2, BEAM / 2
+    o = np.array([[-L, -b], [L * .72, -b], [L, 0], [L * .72, b], [-L, b], [-L, -b]])
+    q = w.pos(np.c_[p + o[:, :1] * fx + o[:, 1:] * fy, np.zeros(6)], 1e-4)
+    w.quads(np.array([[q[0], q[1], q[3], q[4]], [q[1], q[2], q[2], q[3]]]), 'bar', a, lift=.011)
+    w.path(q, 5, col, a, lift=.012)
+
+
+def scene_tide(t):
+    """One day over the bend: the same rebuilt bed, the water of the hour."""
+    c = rot(np.array([2290., 5330.]) - MID, ANG)
+    flat(over(c[0] + 90, c[1], 640), 999)
+    m_ = clock(t)
+    need = DRAUGHT + J['margin_m'] - tide(m_ + UTC)
+    bed.set(open=need)
+    _iso.pop('now', None)
+    s = wd.slice_level(V, NEARF, zr, -need)
+    s = s[w.wet(s.mean(1))]
+    q = w.pos(np.concatenate([s, np.full(s.shape[:2] + (1,), -need)], -1), 1e-4)
+    w.segs(q[:, 0], q[:, 1], 4.5, 'open', 1., .0045)
+    route(1e-4, 1.)
+    chart_over(1e-4, gold=2.4)
+    p, hd = place(along(m_))
+    symbol(p, hd)
+    w.labels = [l for l in w.labels if np.hypot(*(np.array(l[1:3]) - w.project(w.pos(np.r_[p, 0], 1e-4))[0])) > 110]
+
+
+NEARF = F[np.hypot(*(V[F][..., :2].mean(1) - [2290., 5330.]).T) < 1500] if SC == 'tide' else None
+
+
+SCENES = dict(tide=(scene_tide, 28.), ukcA=(lambda t: scene_ukc(t, 0), 23.), ukcB=(lambda t: scene_ukc(t, 1), 23.), open=(scene_open, 26.1), hand=(scene_hand, 14.2), ship=(scene_ship, 36.), duoA=(lambda t: scene_duo(t, 0), 16.), duoB=(lambda t: scene_duo(t, 1), 16.),
               **{f'four{k}': (lambda t, k=k: scene_four(t, k), 7.) for k in range(4)})
 frame, END = SCENES[SC]
-if SC not in ('ship', 'four1', 'four2', 'four3'):
+if SC not in RELIEF:
     w.plain()
-bed.height(zr, 1. if SC in ('ship', 'four1', 'four2', 'four3') else 1e-4)
+bed.height(zr, 1. if SC in RELIEF else 1e-4)
 if A[2] == 'at':
     for t in map(float, A[3:]):
         frame(t)

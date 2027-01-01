@@ -202,9 +202,11 @@ that changed. It awaits the author's review.
 | The passage along the channel does not say what it shows. Show ebb and flood | For the whole way out on 2024-07-16: the chart needs a tide of +10.2 ft, the highest of the day is 4.5 ft, so it never opens. The rebuilt bed needs +2.0 ft | Row TIDE. A clock and the tide curve run with the picture; the lane closes on the ebb and opens on the flood |
 | The mariner's pain got lost; it is unclear what it is all for. Look for a place where the chart reading goes against the mariner and the passage is usually not possible by the chart | The film asks "can it leave" and never shows what the "no" costs. The quotes are captions over a picture that does not act them out | Row PAIN. The officer's decision opens the film and its answer closes it |
 
-Limits of the tide numbers: water is connected at the needed depth, the ship's beam is not taken into account, one level is used for
-the whole river, squat is inside the 3 ft margin. The windows of the rebuilt bed (00:00-01:24, 05:54-12:18, from 18:12 UTC) have
-to be computed again with the beam before they go on screen. The ship left at 19:40. On the best way out flat triangles need no tide at all, so
+The question "when can I leave?" was proposed as the base of the next film. The author, 2027-01-02: "Let's try." And then: "Exact
+numbers are not required. What matters is that the pictures prove it."
+
+Limits of the tide numbers: a lane one beam wide (15 m), one level for the whole river, squat inside the 3 ft margin. The rebuilt bed
+needs a tide of +2.15 ft: open 00:00-01:06, 06:06-12:06, from 18:24 UTC (`tools/film/tide_window.py`). The ship left at 19:40. On the best way out flat triangles need no tide at all, so
 the film may not say that they always close the river: on the track they put a false shoal, elsewhere they are deeper than the rebuilt bed.
 
 Second place to check for a large tide: the shoal at the entrance to Knik Arm, Anchorage. A
@@ -213,6 +215,15 @@ Second place to check for a large tide: the shoal at the entrance to Knik Arm, A
 UKC display that mariners know: the [AMSA](https://www.amsa.gov.au/safety-navigation/navigating-coastal-waters/ukcm-regulatory-framework-and-system-usage-advisory-note)
 system marks red where the required clearance is not met and amber up to 0.2 m above it. S-129 has the same two areas,
 [non-navigable and almost non-navigable](https://iho.int/uploads/user/Services%20and%20Standards/NCWG/NCWG_Letters/2024/NCWG_Letter_03_2024_S129Portrayal.pdf).
+
+## Stills for the question "when can I leave?", 2027-01-02
+
+Shown to the author before any motion: the tide over the bend (`tide`), the clearance section (`ukc`), the passage (`ship`), the
+officer's choice (`open`). Made with `shot_port.py`. Awaiting the author's yes.
+
+- In the clearance section at 20:21 UTC the shallowest point under the hull is 18.5 ft on flat triangles and 24.7 ft on the rebuilt
+  bed; draught and margin need 24.1 ft.
+- River and bay lose the sliding cut plane at the render; the inputs of the river have to be made again first.
 
 ## What exists from before the gates
 

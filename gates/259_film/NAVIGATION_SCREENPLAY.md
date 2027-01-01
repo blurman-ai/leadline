@@ -1,19 +1,17 @@
 # The Chart Says No — navigation film
 
-English, feet, silent: the author asked for no voice for now. Twelve scenes in one world, one palette and one title bar.
-Scenario accepted by the author on 2027-01-01 ([gate record](GATES.md)); the [premise](PREMISE.md) gives the problems.
+English, feet, silent: the author asked for no voice for now. Fourteen scenes in one world, one palette and one title bar.
+One question holds them together: **when can this ship leave?** The author accepted it on 2027-01-02 ([gate record](GATES.md)); the [premise](PREMISE.md) gives the problems.
 Titles, quotes and the order are in `tools/film/film_navigation.py`. Each heading gives the scene's name there.
 The voiced 25-frame version is in git at `9e8e726e`.
 
-## 1 · open · Can this ship leave port?
+## 1 · open · When can this ship leave?
 
-**Covers.** PB1, SHIP, DATA, G1, PORT, GO, FINE, PRODUCT, STORY
+**Covers.** PAIN, PB1, SHIP, DATA, G1, PORT, GO, FINE, PRODUCT, STORY
 
-**Picture.** Cooper River, South Carolina, flat chart. The depth areas that start at 18 ft are red and cut the recorded way of
-the ship twice. The camera moves straight down to the bend. Contours appear depth by depth, then the red opens from the deepest
-water out to the 24.5 ft the ship needs. The program is named here, in the tenth second.
-
-**Leads to.** The same happens to a whole strait.
+**Picture.** Cooper River, South Carolina, flat chart. The ship is loaded, the depth areas that start at 18 ft are red and cut her
+way twice. Three things are left to her officer: wait and pay for the hours, load less, cross the red at own risk. The camera moves
+straight down to the bend. Contours appear depth by depth, then the red opens from the deepest water outward.
 
 ## 2 · strait · One wide depth area closes a strait
 
@@ -71,38 +69,57 @@ shore (Merwade et al. 2006), no false trough (Fritsch & Carlson 1980), no invent
 
 **Leads to.** With this seabed the ship can go.
 
-## 8 · ship · So the ship goes
+## 8 · tide · The tide goes out, the tide comes in
 
-**Covers.** SHIP, PORT, PB4, PB5, C1, C3, FLY3D, DATA, STORY
+**Covers.** TIDE, PAIN, PB5, SHIP, PORT, GO, DATA, STORY
 
-**Picture.** Cooper River in relief. The ship follows its recorded way out of the port, the red banks on both sides. At the bend the
-vertical scale comes down to true and a plane cuts the river at the charted 30 ft. The chart counts 18 ft there and the keel stands
-in it; the tide adds 3.4 ft; the rebuilt bed passes through the charted depth and leaves 8.3 ft under the keel. Then the
-confidence at the same place, and the camera rises until the relief is the flat chart of the first scene again.
+**Picture.** The bend on the flat chart, the camera still. A clock and the tide curve of 16 July 2024 run. On the ebb the rebuilt lane
+narrows and breaks; on the flood it joins up; then the ship goes through at her recorded time. Two bars under the curve
+give the day: by the chart red from end to end, with Leadline open until 08:06 and from 14:24 local time.
+
+**Leads to.** Is there really enough water under her?
+
+## 9 · ukc · Is there enough water under the keel?
+
+**Covers.** UKC, C3, NAIVE, PB4, SHIP, DATA, STORY
+
+**Picture.** The same bend at 16:21 local time, one true scale. The camera stops, the front part of the ship and of the ground fades.
+Draught, and under it the box of the required clearance. Three beds in the same still frame: the shallow edge of the depth area
+stands inside the ship; flat triangles reach into the hull; the rebuilt bed clears the box. Box red or green accordingly.
+
+**Leads to.** The same box along the whole way.
+
+## 10 · ship · She keeps to the deep water
+
+**Covers.** SHIP, PORT, TIDE, UKC, C1, FLY3D, DATA, STORY
+
+**Picture.** Cooper River in relief. The ship floats on the water of her hour with the clearance box under her and follows her recorded
+way between the red banks. Then the confidence, and the camera rises until the relief is the flat chart again.
 
 **Leads to.** The question of the first scene, with both answers.
 
-## 9 · duo · Same ship. Same tide. Same chart.
+## 11 · duo · So when can she leave?
 
-**Covers.** GO, PORT, FINE, DATA, STORY
+**Covers.** PAIN, GO, PORT, FINE, DATA, STORY
 
-**Picture.** Two strips of one camera: closed above, open below. The whole way first, then the bend. The longest pause of the film.
+**Picture.** Two strips of one camera: closed above, "By the chart: not today"; open below, "With Leadline: from 14:24". The whole way
+first, then the bend. The longest pause of the film.
 
 **Leads to.** Where does this reach the officer?
 
-## 10 · layer · It opens on top of your chart
+## 12 · layer · It opens on top of your chart
 
 **Covers.** LAYER, PRODUCT, DATA, STORY
 
 **Picture.** OpenCPN 5.12.4, NOAA chart US5SC1LO, one fixed view: without the layer, then with it. Export in S-57 and S-101.
 
-## 11 · four · What you get
+## 13 · four · What you get
 
 **Covers.** PRODUCT, FINE, C1, GO, DATA, STORY
 
 **Picture.** One bend, one camera, four results: contours, seabed, confidence, where this ship can go.
 
-## 12 · sources
+## 14 · sources
 
 **Covers.** CRED, STORY
 
@@ -115,8 +132,9 @@ confidence at the same place, and the camera rises until the relief is the flat 
 - Between two recorded positions the ship follows the curve given by its recorded course and speed at both of them. All 27 recorded
   positions between the berth reach and the bend lie in water deeper than the ship needs on the rebuilt bed; about 2 % of the curve
   between them crosses 22 to 24 ft.
-- In relief the ship and its way are drawn at the depth the ship needs, so that they meet the edge of the lane where the chart does.
-  In the section, ship, water and bed stand at one true scale.
+- In relief heights are drawn 5 times taller, and with them the draught and the clearance box; the upper works 1.6 times. In the UKC
+  scene everything stands at one true scale.
+- The hours come from `tools/film/tide_window.py`: a lane one beam wide, one tide level for the whole river, squat inside the 3 ft margin.
 - Under charted land the bed is drawn up to the land within a narrow bank.
 - The comparison with flat triangles is made in Louisiana. At the Cooper River bend flat triangles also leave a lane, a narrower one.
 
@@ -125,8 +143,8 @@ confidence at the same place, and the camera rises until the relief is the flat 
 - Cooper River departure, both port cells US5SC1MO and US5SC1LO, 16 July 2024 at 19:40 UTC.
   `go_area.py` writes `cooperport.go.json` from the AIS draught of 24.9 ft, the chosen 3 ft
   margin and NOAA station 8664022's predicted +3.4 ft tide. That gives 24.5 ft needed below chart
-  datum. The two break lengths are about 125 m and 545 m. The check starts 187 m off the berth and
-  ends before the dredged reach at Range F. That is the extent of the connected area in scene 9.
+  datum at departure. The two break lengths are about 125 m and 545 m. The check starts 187 m off the berth and
+  ends before the dredged reach at Range F. That is the extent of the connected area in scene 11.
   [Film run instructions](../../tools/film/README.md), [editorial gate record](GATES.md).
 - Favorite Channel, US4AK5RJ, 18–300 ft as displayed, July 2019 cruise ship. The source files
   are `v317/ais/favorite_tracks.csv` and `favorite.route`. [Favorite Channel run](../../backlog/new/312_strait_closed_by_a_wide_band.md).
@@ -157,7 +175,7 @@ for the AIS information. The film incorporates derived tracks. [Marine Cadastre]
 [2024 dataset](https://www.fisheries.noaa.gov/inport/item/73064),
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-**Scenes 1 and 8.** Marine Accident Investigation Branch and Danish Maritime Accident
+**Scenes 1, 8 and 10.** Marine Accident Investigation Branch and Danish Maritime Accident
 Investigation Board, *Application and usability of ECDIS* (2021), printed pp. 23–24.
 The three short excerpts are from the LNG tanker second officer, product tanker master and
 cruise ship chief officer, respectively. Contains public sector information licensed under

@@ -77,7 +77,7 @@ S52 = dict(
 WORLD = dict(land='#d8d1b5', coast='#565246', depvs='#7db6e3', depms='#b8d5e5', depdw='#e2eff4', intertidal='#b4c49c', contour='#4b6a7d',
              blocker='#c8372d', track='#e08b00', haze='#f1eee2', earth0='#cdbf95', earth1='#9a8a64', mud='#c3b28a',
              gold='#ffb400', gold_ink='#5a3a00', iso='#ffffff', edge='#16384f', axis='#ff6a1f', vertex='#ffffff', naive='#e5402f', open='#1c6e4c',
-             ink='#172832', soft='#4a585e', bar='#fbfaf4', water='#8fc6e6', hull='#22303b', boot='#8c2f28', house='#f4f3ee', funnel='#d98e2b', deck='#7d5a4a', hatch='#5d7382')
+             ink='#172832', soft='#4a585e', bar='#fbfaf4', water='#8fc6e6', hull='#22303b', boot='#8c2f28', house='#f4f3ee', funnel='#d98e2b', deck='#7d5a4a', hatch='#5d7382', hold='#e6dfcd')
 WORLD_DEPTH = [(0, '#a9d6ea'), (.22, '#8fc8e3'), (.45, '#5ba8d1'), (.68, '#2f7fb4'), (.86, '#1d5688'), (1, '#173a63')]
 
 # The sheet of methods in the same world: white lines on the blue of the relief, paper cards.
