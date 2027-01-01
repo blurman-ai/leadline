@@ -36,7 +36,7 @@ def along(z, q):
 
 
 def frame(t):
-    w.look(500, 500, -22, 2.95, 62 + 50 * t / T['end'], 36, lens=50)
+    w.look(500, 500, -30, 3.3, 62 + 50 * t / T['end'], 36, lens=50)
     k = ease(t, T['bend'], T['done'])
     z = -(FLAT + k * (BEND - FLAT))
     bed.height(z + 1e-9 * t)

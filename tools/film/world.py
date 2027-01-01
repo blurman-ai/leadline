@@ -431,7 +431,7 @@ class World:
         self.ink.hide_viewport = False
         return o
 
-    def render(self, out, i):
+    def render(self, out, i, picture=True):
         me = self.ink.data
         if self.parts:
             v = np.concatenate([p[0] for p in self.parts])
@@ -441,6 +441,10 @@ class World:
             fill(me, np.zeros((4, 3)), np.array([[0, 1, 2, 3]]))
         self.ink.hide_render = not self.parts
         self.s.render.filepath = f'{out}/{i:05d}.jpg'
+        if not picture:        # the numbers alone: the picture on disk stays
+            json.dump(self.labels, open(f'{out}/{i:05d}.json', 'w'))
+            self.parts, self.labels, self.gparts = [], [], []
+            return
         k = hashlib.md5()      # a picture that did not change is copied, not rendered again
         for a in [a for p in self.parts for a in p] + [a for p in self.gparts for a in p] + [self.eye, self.R]:
             k.update(np.ascontiguousarray(a).tobytes())

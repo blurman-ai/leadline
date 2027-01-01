@@ -329,6 +329,16 @@ class Ship:
             o.data.vertices.foreach_set('co', g.astype('f4').ravel())
             o.data.update()
 
+    def cover(self):
+        """No charted number is written over the ship."""
+        for o, v in self.parts:
+            g = np.empty(len(v) * 3, 'f4')
+            o.data.vertices.foreach_get('co', g)
+            xy, _ = w.project(g.reshape(-1, 3))
+            (x0, y0), (x1, y1) = xy.min(0), xy.max(0)
+            if x1 - x0 > 50:
+                w.labels = [l for l in w.labels if l[3] not in ('depth', 'small', 'num') or not (x0 - 14 < l[1] < x1 + 14 and y0 - 12 < l[2] < y1 + 12)]
+
     def show(self, on):
         for o, _ in self.parts:
             o.hide_render = o.hide_viewport = not on
@@ -508,6 +518,7 @@ def scene_ship(t):
     if on:
         base = np.interp(s, np.arange(len(LZ)) * 10., LZ) * w.sea * fl + DRAUGHT       # the keel at the depth it needs
         ship.put(p, hd, base * (1 - h) + lvl * h, 1.)
+        ship.cover()
 
 
 _s = {}
@@ -568,6 +579,7 @@ def scene_four(t, k):
         xy, z_ = w.project(P)
         near = (np.nan_to_num(z_, nan=99) < 4) & (xy[:, 0] > 0) & (xy[:, 0] < wd.W) & (xy[:, 1] > 0) & (xy[:, 1] < wd.H)
         ix = np.flatnonzero(near)
+        sea.hide_viewport = True        # the water sheet must not hide the bed
         near[ix] = w.seen(P[ix], 30.)
     chart_over(fl, gold=5., coast=3., near=near, gap=110, size='quarter', dot=7.)
 
@@ -582,6 +594,10 @@ if A[2] == 'at':
     for t in map(float, A[3:]):
         frame(t)
         w.render(out, int(round(t * 30)))
+elif A[2] == 'labels':      # the numbers alone, over pictures that are already there
+    for i in range(int(A[3]), min(int(A[4]), int(END * 30))):
+        frame(i / 30)
+        w.render(out, i, picture=False)
 else:
     a0, a1, st = int(A[2]), int(A[3]), int(A[4])
     for i in range(a0, min(a1, int(END * 30)), st):

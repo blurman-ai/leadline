@@ -70,11 +70,12 @@ AXIS = [wd.resample(np.array(l), 30.) for l in json.load(open('in/v317/lituya.ax
 CUTS = dict(p2=(12.0, 18.6, (4483, 5952), (4437, 5445), 'in/lituyanaive.surface.glb', 'Straight joins'),
             p1=(24.6, 31.0, (2499, 5333), (2744, 5971), 'in/v317/lituya.p1.surface.glb', 'Without the rule'),
             l6=(31.0, 37.6, (7184, 5605), (7230, 6397), 'in/v317/lituya.l6.surface.glb', 'Without the rule'))
+LAG = dict(p1=1.3)       # this plane comes in only when the camera has turned to it
 T = dict(tilt=.8, up=4.4, head=5.2, along=18.6, form=37.6, sea=44.4, end=54.)
 CAM = [(0., (4700, 5400, 0, 9.3, 0, 89.99)), (.8, (4700, 5400, 0, 9.3, 0, 89.99)), (4.4, (4650, 5500, -40, 6.9, 14, 42)),
        (6.4, (4180, 5060, -30, 3.3, 186, 46)), (11.6, (4180, 5060, -30, 3.1, 196, 44)),
        (14.2, (4430, 5350, -25, 3.3, 276, 24)), (18.4, (4430, 5350, -25, 3.2, 284, 25)),
-       (20.6, (4060, 5400, -60, 2.2, 354, 58)), (24.4, (4060, 5400, -60, 2.1, 2, 56)),
+       (20.6, (4060, 5400, -60, 2.2, 354, 58)), (24.4, (4060, 5400, -60, 2.1, 362, 56)),
        (27.0, (2640, 5620, -8, 1.9, 246, 24)), (30.6, (2640, 5620, -8, 1.8, 252, 24)),
        (33.8, (7200, 6060, -60, 4.1, 278, 24)), (37.2, (7200, 6060, -60, 4.0, 284, 25)),
        (40.4, (6250, 5850, -60, 5.0, 306, 45)), (44.2, (6200, 5850, -60, 4.9, 318, 44)),
@@ -149,20 +150,21 @@ def frame(t):
     w.clip = None
     al = 0
     for name, (a, b, p, q_, src, word) in CUTS.items():
-        if a <= t < b + .9:
+        if a + LAG.get(name, 0.) <= t < b + .9:
             p, q_ = np.array(p, float), np.array(q_, float)
             d = (q_ - p) / np.hypot(*(q_ - p))
             az = np.radians(next(c[1][4] for c in CAM if c[0] > a + 2))
             n = np.array([d[1], -d[0]])
             n = n if n @ [np.sin(az), np.cos(az)] > 0 else -n       # the camera looks along n
-            slide = -3800 * (1 - ease(t, a, a + 2.2)) - 3800 * ease(t, b - .7, b + .9)
+            lag = LAG.get(name, 0.)
+            slide = -3800 * (1 - ease(t, a + lag, a + 2.2 + lag)) - 3800 * ease(t, b - .7, b + .9)
             pp = p + n * slide
             w.clip = (pp, n)
             q = pp + np.linspace(-5200, 5200, 2001)[:, None] * d
             z = np.where(w.wet(q), np.minimum(bedz(q), 0), np.maximum(dem(q), 0))
             top = w.wall(q, z, base=-4000, bands=16)
             w.path(top, 5, 'iso')
-            al = ease(t, a + 2.2, a + 3.1) - ease(t, b - 1., b - .6)
+            al = ease(t, a + 2.2 + lag, a + 3.1 + lag) - ease(t, b - 1., b - .6)
             if al > 0:
                 ql, on, off = off_line(name)
                 wet = w.wet(ql)
@@ -208,7 +210,7 @@ def frame(t):
             bed.isobaths([lvl], 5, 'iso', 1)
         under = 1 - fillw
         g = ease(t, T['sea'] + 6., T['sea'] + 6.6)
-        w.label('The 120 ft contour', w.pos(np.r_[SHORE, -lvl]), 'callout', g, dx=-150, dy=46)
+        w.label('The 120 ft contour', w.pos(np.r_[SHORE, -lvl]), 'callout', g, dx=-340, dy=46)
     else:
         sea.hide_render = sea.hide_viewport = True
         bed.set(mud=0)
@@ -238,9 +240,9 @@ def frame(t):
     wet_ = S[:, 2] > lvl
     a_ = 1. if t < T['sea'] else max(under, .0)
     w.dots(P[near], 4.5, 'gold', rim='gold_ink', alpha=np.where(wet_[near], a_, 1.))
-    if t < T['sea'] + .6:
-        for i in np.flatnonzero(near):
-            w.label(f'{S[i, 2] / FT:.0f}', P[i], 'small', a_, dy=-20)
+    bare = np.clip((lvl - S[:, 2]) / 2.5, 0, 1)      # the water covers the numbers and gives them back where the bed falls dry
+    for i in np.flatnonzero(near):
+        w.label(f'{S[i, 2] / FT:.0f}', P[i], 'small', max(a_, bare[i]), dy=-20)
     # headland and bay: the same distance from the shore
     h3 = ease(t, T['head'] + .9, T['head'] + 1.3) - ease(t, 11.2, 11.9)
     if h3 > 0:
@@ -278,6 +280,10 @@ if A[1] == 'at':
     for t in map(float, A[2:]):
         frame(t)
         w.render(out, int(round(t * 30)))
+elif A[1] == 'labels':      # the numbers alone, over pictures that are already there
+    for i in range(int(A[2]), min(int(A[3]), int(T['end'] * 30))):
+        frame(i / 30)
+        w.render(out, i, picture=False)
 else:
     a0, a1, st = int(A[1]), int(A[2]), int(A[3])
     for i in range(a0, min(a1, int(T['end'] * 30)), st):

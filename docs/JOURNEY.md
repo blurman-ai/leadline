@@ -3313,3 +3313,9 @@ and that flat-bottom pits and pit chains still emit false axes; a NaN strip is c
 Raw-depth profile support along the DRGARE 2281 control centreline is only 0.40 (0.13 in the
 middle y 65.5–69.1 km), measuring an absent trough rather than a method failure. Not promoted;
 v12 and product defaults unchanged. Details: `backlog/glm/236/LEDGER.md`.
+
+## 2027-01-02 — the navigation film told as one story (#259)
+
+The author turned down a series of cuts put together from separately made shots: jumps between styles, holes at the chart edge, numbers that
+came and went. Replacing single shots did not help. What did was a scenario agreed in words first, then one 3D world in which the flat chart and the
+seabed are the same mesh. The film is `data/film259_world/final/film_navigation_2027-01-02.mp4`; it awaits the author's review.

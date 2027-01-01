@@ -1319,3 +1319,11 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Iterations: half-size comparison, native OpenCPN recapture, full-size checks at the requested times.
 - What was done: corrected the shallow-area colour, shared the creek mask, kept chart annotations through the strait cut, and gave the closing comparisons time to read.
 - Verification: the architecture gate passed on the entire Git index after excluding the local Blender installation by using its existing staged mode.
+
+## 2027-01-02 — #259 navigation film made again as one connected story
+
+- Time: about an hour and a half, most of it rendering.
+- Iterations: scenario agreed first, then one 3D world for all places, twelve scenes, two corrected takes after the full viewing.
+- What was done: the flat chart and the relief are one mesh, so the chart tilts into the seabed without a cut; charted numbers are followed through a scene and no longer blink.
+- What was unexpected: the camera made a full extra turn because 354 degrees was followed by 2; it was seen only when the whole film was watched. The input folder disappeared with a deleted worktree during the last renders.
+- Main takeaway in plain words: watch the whole film before showing it, and keep the inputs next to the frames.

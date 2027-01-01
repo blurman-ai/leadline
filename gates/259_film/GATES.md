@@ -180,6 +180,16 @@ the finished one. It is written down as the [screenplay](NAVIGATION_SCREENPLAY.m
 look, the opening in which the red parts open, the long pause on the closing comparison, a short mention of S-57 and S-101,
 no voice for now.
 
+## Finished film of the connected scenario, 2027-01-02
+
+`data/film259_world/final/film_navigation_2027-01-02.mp4`, 4:47, 1920x1080, no sound, twelve scenes. Made with
+[the 3D world](../../tools/film/README.md). Watched from first to last frame on strips of 1.5 to 2 frames a second and at full size in the places
+that changed. It awaits the author's review.
+
+- The scenario said about 4:00. The film is longer because each demonstration is held before the next one.
+- The inputs in the old `v317/` folder went away with the worktree that held them. Lituya was made again from the chart and the
+  recorded engine revision; the surface is byte for byte the copy that survived in another worktree. `lmoee`, `favorite` and the rest have to be made again before those scenes are re-rendered.
+
 ## What exists from before the gates
 
 Renders and scripts in `data/film259_*` and the stills in `gates/259_navigation_cut/` are material. The cut of

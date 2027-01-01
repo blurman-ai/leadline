@@ -147,6 +147,12 @@ def steady(d):
         q = np.arange(tr['k'][0], tr['k'][-1] + 1)
         tr['q'] = q
         tr['px'], tr['py'], tr['pa'] = (np.interp(q, tr['k'], tr[c]) for c in 'xya')
+        if tr['st'] == 'depth':      # thinning by scale leaves no number standing half faded: shown or not, with a short fade between
+            on, v = tr['pa'][0] > .5, np.empty(len(q))
+            for i, a in enumerate(tr['pa']):
+                on = a > .3 if on else a > .7
+                v[i] = on
+            tr['pa'] = np.convolve(np.r_[[v[0]] * 7, v, [v[-1]] * 7], np.hanning(17)[1:-1] / np.hanning(17).sum(), 'valid')
         tr['on'] = np.zeros(len(q), bool)
         tr['w'] = sprite(tr['text'], tr['st']).size[0]
         for k in q:
