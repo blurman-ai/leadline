@@ -4,15 +4,20 @@ Inventory and disposition of every flag the product CLI exposed before #239. Gen
 2026-12-21 against `master` (`278931b`) from `leadline params --json`, the
 `src/cli/densify.cpp` switch parser and `git grep` over `src/ tests/ tools/ scripts/ web/`.
 
-**Changed since (checked 2027-01-02 on `9512f7f6`).** The tables below are the state of 2026-12-21. Defaults now: `--tension-scale` 2, `--tension-max-free` 0,
-`--tension-odt` 0, `--tension-pcg` 5000. New rows: `--tension-channel-beds` (#258), `--tension-limit-extrema`, `--tension-curved` (#288), each with a
-`--tension-no-…` form and on by default. `leadline params --json` is the source of truth.
+**Updated 2027-01-02 (#323, checked against `./build/check/leadline params --json` on `e9b13eba`).**
+The tables below now reflect the current defaults and schema rows: `--tension-scale` `2`,
+`--tension-max-free` `0`, `--tension-odt` `0`, `--tension-pcg` `5000`, and the three rows added
+after #239: `--tension-channel-beds` (#258), `--tension-limit-extrema` (#267), and
+`--tension-curved` (#288), each `default-on` with default `true` and a `--tension-no-…` negation.
+Deleted rows remain in the table for the historical #239 record. `leadline params --json` is the
+source of truth.
 
 ## Result
 
-- Before: **75 flags** = 67 `ParamSpec` rows + 8 ad-hoc `densify` switches.
-- After: **31 flags** = 29 `ParamSpec` rows + `--surface` and `--uniform`.
-- Dispositions: 6 product-parameter, 23 default-on, 46 delete (38 schema rows, 8 ad-hoc).
+- Before #239: **75 flags** = 67 `ParamSpec` rows + 8 ad-hoc `densify` switches.
+- After #239 (2026-12-21): **31 flags** = 29 `ParamSpec` rows + `--surface` and `--uniform`.
+- Now (2027-01-02): **34 flags** = 32 `ParamSpec` rows (6 `product-parameter`, 26 `default-on`) + `--surface` and `--uniform`.
+- Historical #239 dispositions: 6 product-parameter, 23 default-on, 46 delete (38 schema rows, 8 ad-hoc).
 - `uiVisible` is emitted (`"ui"` in `leadline params --json`) only on the six densify product
   parameters: `interval`, `maxDepth`, `denseEdgeM`, `sparseEdgeM`, `maxStride`, `adaptive`.
 
@@ -32,7 +37,7 @@ Callers column: files that read the struct field outside the schema (product / l
 files that spell the CLI flag. Reproduce any cell with, for example,
 `git grep -n '\.localRelaxQp\b' -- src tests tools`.
 
-## Schema rows (67 before, 29 after)
+## Schema rows (67 before #239, 29 after #239, 32 now)
 
 | Flag | Default | Group | Introduced | Callers before change | Disposition | Verdict |
 |---|---|---|---|---|---|---|
@@ -81,16 +86,19 @@ files that spell the CLI flag. Reproduce any cell with, for example,
 | `--tension-contour-kink-ratio` (`contourHingeKinkRatio`) | `0.5` | tension | project:195 | product 1 file(s); lab 0; tests 0; cli 0 | **delete** | only meaningful with `contourKinkHinges` (#195) |
 | `--tension-aniso` (`anisoGain`) | `1` | tension | P8 | product 1 file(s); lab 2; tests 1; cli 0 | **default-on** | promoted default (#170); lab overrides it |
 | `--tension-curv-gain` (`planCurvGain`) | `-0.5` | tension | P3/P9 | product 0 file(s); lab 2; tests 1; cli 0 | **default-on** | promoted default (#170); lab overrides it |
-| `--tension-scale` (`tensionScale`) | `2.5` | tension | smith-wessel-1990 | product 1 file(s); lab 2; tests 2; cli 0 | **default-on** | promoted default (#170); lab overrides it |
+| `--tension-scale` (`tensionScale`) | `2` | tension | smith-wessel-1990 | product 1 file(s); lab 2; tests 2; cli 0 | **default-on** | promoted default (#170, #288); lab overrides it |
 | `--tension-bank` (`bankWeight`) | `0` | tension | P5 | product 0 file(s); lab 2; tests 1; cli 0 | **delete** | opt-in P5, not promoted |
 | `--tension-thalweg` (`thalwegWeight`) | `0` | tension | P6+P7 | product 1 file(s); lab 2; tests 1; cli 0 | **delete** | opt-in #238 guidance; measured negative (#238) |
 | `--tension-density` (`densityFactor`) | `2` | tension | project:158 | product 3 file(s); lab 1; tests 1; cli 0 | **default-on** | promoted default (#170); lab overrides it |
 | `--tension-min-spacing` (`minSpacingM`) | `50` | tension | project:158 | product 3 file(s); lab 1; tests 5; cli 0 | **default-on** | promoted default (#170); lab overrides it |
 | `--tension-max-spacing` (`maxSpacingM`) | `350` | tension | project:158 | product 3 file(s); lab 0; tests 5; cli 0 | **default-on** | promoted default (#170) |
-| `--tension-max-free` (`maxFreeNodes`) | `40000` | tension | project:158 | product 4 file(s); lab 1; tests 6; cli 0 | **default-on** | promoted default (#170); lab overrides it |
-| `--tension-odt` (`odtIters`) | `3` | tension | project:158 | product 3 file(s); lab 1; tests 6; cli 0 | **default-on** | promoted default (#170); lab overrides it |
+| `--tension-max-free` (`maxFreeNodes`) | `0` | tension | project:158 | product 4 file(s); lab 1; tests 6; cli 0 | **default-on** | promoted default (#170, #288); lab overrides it |
+| `--tension-odt` (`odtIters`) | `0` | tension | project:158 | product 3 file(s); lab 1; tests 6; cli 0 | **default-on** | promoted default (#170, #288); lab overrides it |
+| `--tension-channel-beds` (`channelBeds`) | `true` | tension | prasad-1997 | added after #239 (#258) | **default-on** | default-on (#258); `--tension-no-channel-beds` turns it off |
+| `--tension-limit-extrema` (`limitExtrema`) | `true` | tension | jacobson-2012 | added after #239 (#267) | **default-on** | default-on (#267); `--tension-no-limit-extrema` turns it off |
+| `--tension-curved` (`curvedFacets`) | `true` | tension | kosinka-cashman-2015 | added after #239 (#288) | **default-on** | default-on (#288); `--tension-no-curved` turns it off |
 | `--tension-warm` (`harmonicWarmIters`) | `150` | tension | smith-wessel-1990 | product 1 file(s); lab 1; tests 6; cli 0 | **default-on** | promoted default (#170); lab overrides it |
-| `--tension-pcg` (`pcgIters`) | `250` | tension | smith-wessel-1990 | product 1 file(s); lab 1; tests 7; cli 0 | **default-on** | promoted default (#170); lab overrides it |
+| `--tension-pcg` (`pcgIters`) | `5000` | tension | smith-wessel-1990 | product 1 file(s); lab 1; tests 7; cli 0 | **default-on** | promoted default (#170, #288); lab overrides it |
 | `--tension-depare-clamp` (`depareClamp`) | `true` | tension | iho-s57 | product 4 file(s); lab 3; tests 1; cli 0 | **default-on** | promoted default (#170) |
 | `--tension-amle` (`amleIters`) | `0` | tension | oberman-2005 | product 1 file(s); lab 1; tests 1; cli 0 | **delete** | opt-in P12 diagnostic (Oberman 2005), not promoted |
 | `--tension-thalweg-max-width` (`thalwegMaxCorridorM`) | `0` | tension | thibault-gold-2000 | product 0 file(s); lab 2; tests 0; cli 0 | **delete** | companion gate of `thalwegWeight` (#238) |
@@ -119,7 +127,7 @@ tests listed in the table. `C1Params` (`variant`, `exactOppositeCubic`, `microPa
 
 ## Verification
 
-- `leadline params --json`: 29 rows; `ui` present only on the six densify rows.
+- `leadline params --json`: 32 rows; `ui` present only on the six densify rows.
 - Removed flags are rejected: `leadline densify <chart> <out> --tension-thalweg 1` fails with
   `unknown densify flag`; `--naive` / `--strip` / `--c1-*` are gone while
   `--surface naive|canonical|strip|tension` still selects every registered method.
