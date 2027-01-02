@@ -1,7 +1,7 @@
 // #288: corners of the isobaths of a built surface, those near a break of a source isobath counted apart.
 //
-// usage: isobath_corners CHART [--step M] [--max M] [--list] [--limit N] [--dump FILE] [surface flags of `leadline
-// densify`]
+// usage: isobath_corners CHART [--step M] [--max M] [--list] [--limit N] [--dump FILE] [--naive] [surface flags of
+// `leadline densify`]
 //   Levels are the whole multiples of --step (10) down to --max (200). --limit N: exit 1 with more than N corners
 //   without a charted ground. --dump: the mesh and the corners as text for a picture.
 #include "validate/isobath_corners.h"
@@ -226,7 +226,10 @@ int main(int argc, char **argv)
 {
   Args a;
   if (!parse(argc, argv, a))
-    return std::fprintf(stderr, "usage: %s CHART [--step M] [--max M] [--list] [--limit N] [--dump FILE]\n", argv[0]),
+    return std::fprintf(stderr,
+                        "usage: %s CHART [--step M] [--max M] [--list] [--limit N] [--dump FILE] [--naive] [surface "
+                        "flags]\n",
+                        argv[0]),
            2;
   const SparseChart chart = readChart(a.chart);
   const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
