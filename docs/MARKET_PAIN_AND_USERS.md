@@ -1,6 +1,6 @@
 # The pain and who has it
 
-Researched 2026-12-29 from public sources (English and Chinese web). It informs the film (#259) and the tide work
+Researched 2026-12-29 from public sources (English and Chinese web). It informs the film (#259, `../leadline-film`) and the tide work
 (#309). Positioning stays as in [BRIEF §0.5](../BRIEF.md): an advisory layer for appraisal and simulation, never
 navigation depth.
 

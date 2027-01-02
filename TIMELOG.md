@@ -1131,7 +1131,7 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Time: one short session; iterations: CLI replay, contour-distance control, fixed-crop review.
 - The legacy density flag had no effect. The mesh still uses two values of the spacing control in the library.
 - The quay section reproduced the unresolved ramp in #264. #231 is a display experiment using the curve library.
-- Real-chart contour comparisons, crop coordinates and limits are in [the gallery](gates/259_navigation_cut/GALLERY.md).
+- Real-chart contour comparisons, crop coordinates and limits are in [the gallery](https://github.com/blurman-ai/leadline/blob/13589d2a/gates/259_navigation_cut/GALLERY.md).
 
 ## 2026-12-29 — #259: shared elastic-surface shot
 - Time: not measured; several visual iterations over one session.
@@ -1141,9 +1141,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 ## 2026-12-30 — #259: film rules, premise and screenplays
 - Time: not measured; one session.
 - The cut of 2026-12-29 used five places and several palettes; the narration could not join it. Rules of order, story
-  and picture are now in [docs/FILM.md](docs/FILM.md).
+  and picture are now in [docs/FILM.md](https://github.com/blurman-ai/leadline/blob/13589d2a/docs/FILM.md).
 - The terminal and tide scenes are the same bend of the Cooper River; the screenplay no longer calls it a nearby reach.
-- Gates 0 and 1 wait for the author: [gates/259_film/GATES.md](gates/259_film/GATES.md).
+- Gates 0 and 1 wait for the author: [gates/259_film/GATES.md](https://github.com/blurman-ai/leadline/blob/13589d2a/gates/259_film/GATES.md).
 ## 2026-12-29 — #264 vertical quay walls
 - Time: about 50 minutes of implementation and diagnostics, with real-chart and corpus jobs in parallel.
 - Iterations: failing berth section → split wet fans → computed feet through relaxation → GLB,

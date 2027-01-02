@@ -131,6 +131,12 @@ clang-tidy: 190 files, 179 unchanged since their last report
 ALL GATES GREEN
 ```
 
+## Closed 2027-01-02
+
+Merged as `13589d2a`; `tools/film/methods.py` then moved to the film repository with the films. Answers to the questions: 1, the square goes to `findThalwegs` and Favalli & Pareschi 2004, its header names that source, and
+is redrawn with the engineering film. 2, Shewchuk stays as the basis of the exact sign. 3, the conference and the journal paper of Prasad are the same method; the schema is not changed. 5, the restored `sheet.npz` was not the old one (kinks at the
+corners, other contours); the accepted frames are intact and the new film uses them.
+
 ## Questions
 
 1. **Square 12 ("Deep axis", Thibault & Gold 2000).** `emitThalweg` -> `thalwegFromChart` -> `contourSkeleton`/`thalwegOnFlats` is reached by product CLI `leadline viewer-export` (`src/cli/viewer_export.cpp:150`, synthetic seabed scene), not by `leadline densify` / `leadline export`. Those chart runs call `findThalwegs` (`src/densify.cpp:870`, `src/geomorph/expected_thalweg.cpp:492`), which uses `ChannelNet` / `channel_ways.cpp` (Prasad 1997 chordal axis) plus `flatDrains`. Should square 12 stay on the `viewer-export` path or be retargeted to `findThalwegs`?

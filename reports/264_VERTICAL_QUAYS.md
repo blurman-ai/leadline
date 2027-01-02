@@ -110,5 +110,4 @@ Both exports contain the same synthetic chart, with an explicit dry parcel and a
 The old chart dialect encodes its 12 m dredged area as DEPARE 12–12. The new dialect uses DRGARE
 12–12. The camera, vertical scale, profile and confidence scale match.
 
-- [Before](../gates/259_film_handoff/264_quay_before.png)
-- [After](../gates/259_film_handoff/264_quay_after.png)
+The stills `264_quay_before.png` and `264_quay_after.png` were ignored by git; no copy was left on 2027-01-02.

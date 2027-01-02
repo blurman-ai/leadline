@@ -11,8 +11,7 @@ Read [docs/SURFACE_RULES.md](docs/SURFACE_RULES.md) before any change to depths,
 classifier. It is the one list of what the surface must do. Name the rules your ticket touches and show their checks
 before and after. Only the author changes a rule. Never narrow one to what is easy to compute.
 
-Read [docs/FILM.md](docs/FILM.md) before any work on a film, a cut or a clip: screenplay, stills, renders or edit.
-It fixes the order of gates and the rules of story and picture. No shot is rendered ahead of its gate.
+The films are made in a repository of their own, `../leadline-film` (since 2027-01-02). No screenplay, shot script, still or render belongs here.
 
 ## Research ownership
 

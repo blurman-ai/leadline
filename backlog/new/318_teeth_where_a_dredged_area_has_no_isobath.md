@@ -42,4 +42,4 @@ way that does not change from vertex to vertex, but the maintained depth must no
 
 ## Reproduce
 
-`tools/film/README.md`, step 9, up to `leadline export`; for the second column delete the `DRGARE` blocks from `cooperport.chart` and export again.
+`tools/film/README.md` of the film repository, step 9, up to `leadline export`; for the second column delete the `DRGARE` blocks from `cooperport.chart` and export again.

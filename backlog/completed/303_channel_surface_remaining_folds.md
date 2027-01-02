@@ -15,10 +15,10 @@ The author rejected the remaining surface as unsuitable for the film. Repair the
 
 [Evidence bundle](../../gates/303_channel_surface/evidence.zip) includes the author's marked ROI, matched images,
 matched before/after GLBs, parameter provenance, measurements and a candidate-patch snapshot.
-Extract under `data/demo259/`; initial input/chart and film materials also exist in `gates/259_film_handoff/materials.tar.gz`.
+Extract under `data/demo259/`; initial input/chart and film materials also exist in `gates/259_film_handoff/materials.tar.gz` of the film repository.
 Live local evidence: `data/demo259/luna_surface_diagnosis_v1/`.
 The local correction is integrated in master (`90cf6883`); reproduce remaining defects on that baseline.
-The archived candidate patch is historical evidence; do not reapply it. See the [handoff](../../gates/259_film_handoff/INTEGRATION.md).
+The archived candidate patch is historical evidence; do not reapply it. See the [handoff](https://github.com/blurman-ai/leadline/blob/13589d2a/gates/259_film_handoff/INTEGRATION.md).
 
 Chart US5LMOEE; base `4517ace7`; matched CLI interval/max-depth `0.6 / 9`; fixed camera/light/vertical exaggeration 30×.
 Clean baseline GLB reproduced v3 byte-for-byte. Initial reviewed ROI: XY `(5902.499087,5890.032967)`,
