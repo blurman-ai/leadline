@@ -14,12 +14,19 @@ note() { printf '\n=== %s ===\n' "$1"; }
 
 scripts/lint.sh || FAIL=1        # format + cppcheck + lizard over entire tree
 scripts/archcheck_gate.sh || FAIL=1  # physical design: SF.*, Lakos.*, include case (#206)
-scripts/hooks/pre-push || FAIL=1 # build (-O1, asserts) + ctest
+# The hook reads the pushed refs on stdin. Give it the line git would send for a push to master:
+# without it the signature check waits for input forever when stdin stays open.
+ZERO=0000000000000000000000000000000000000000
+printf 'HEAD %s refs/heads/master %s\n' "$(git rev-parse HEAD)" \
+  "$(git rev-parse --verify --quiet origin/master || echo "$ZERO")" \
+  | scripts/hooks/pre-push || FAIL=1 # signatures + build (-O1, asserts) + ctest
 
 note "clang-tidy (warning-only, not a gate)"
 BUILD="$ROOT/build/check"
 if [ -f "$BUILD/compile_commands.json" ]; then
-  clang-tidy -p "$BUILD" $(find src -name '*.cpp') 2>/dev/null \
+  # One file per process, half the cores: one process for the whole tree takes more than ten minutes.
+  find src -name '*.cpp' -print0 \
+    | xargs -0 -n 1 -P "$(( ($(nproc) + 1) / 2 ))" clang-tidy -p "$BUILD" 2>/dev/null \
     | grep -E "warning:|error:" || echo "clang-tidy: clean"
 else
   echo "clang-tidy: skipped (no compile_commands.json)"
