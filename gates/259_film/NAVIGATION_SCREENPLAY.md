@@ -31,7 +31,7 @@ ship's track. Then the computed contours and the open water take their place.
 
 **Leads to.** How does the program know what lies between the numbers?
 
-## 4 · river · How the bed is rebuilt
+## 4 · river · How the Leadline seabed is made
 
 **Covers.** G1, P6, REBUILD, FIXED, NAIVE, FLY3D, CHAXIS, C1, DATA, FINE, LIT, STORY
 
@@ -73,7 +73,7 @@ shore (Merwade et al. 2006), no false trough (Fritsch & Carlson 1980), no invent
 
 **Covers.** TIDE, PAIN, PB5, SHIP, PORT, GO, DATA, STORY
 
-**Picture.** The bend on the flat chart, the camera still. A clock and the tide curve of 16 July 2024 run. On the ebb the rebuilt lane
+**Picture.** The bend on the flat chart, the camera still. A clock and the tide curve of 16 July 2024 run. On the ebb the Leadline lane
 narrows and breaks; on the flood it joins up; then the ship goes through at her recorded time. Two bars under the curve
 give the day: by the chart red from end to end, with Leadline open until 08:06 and from 14:24 local time.
 
@@ -86,7 +86,7 @@ give the day: by the chart red from end to end, with Leadline open until 08:06 a
 **Picture.** The same bend at 16:21 local time, one true scale. The camera turns from the bow quarter to straight ahead and stops; the
 relief gives way to the drawing of the handbooks: the whole ship from ahead, clear water, water level, chart datum, tide, draught and
 the required clearance under the keel. Then the seabed comes up as each source gives it. By the shallow edge of the depth area it stands
-inside the ship; by flat triangles it reaches into the hull; the rebuilt one leaves the clearance free. Only what stands in the seabed is red.
+inside the ship; by flat triangles it reaches into the hull; the Leadline seabed leaves the clearance free. Only what stands in the seabed is red.
 
 **Leads to.** The same box along the whole way.
 

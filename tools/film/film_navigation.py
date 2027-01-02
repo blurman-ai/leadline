@@ -13,7 +13,7 @@ TITLES = dict(
         (0, 2.9, 'When can this ship leave?', 'She is loaded and ready. The chart closes her river in two places.', PORT),
         (2.9, 8.2, 'The chart has one answer: no', 'The choice is left to her officer.', PORT),
         (8.2, 14.9, 'Why does the chart say no?', 'The depth area starts at 18 ft. The next charted line is 30 ft.', PORT),
-        (14.9, 18.8, 'Leadline: a new layer for your chart', 'It rebuilds the seabed between the charted depths, contour by contour.', PORT),
+        (14.9, 18.8, 'Leadline: a new layer for your chart', 'Synthetic bathymetry: the seabed between charted depths, computed from the chart.', PORT),
         (18.8, 99, 'And the red part opens', 'The deep water was there all along. The banks stay closed.', PORT)],
     strait=[
         (0, 4.1, 'One wide depth area closes a strait', 'It runs from 18 to 300 ft. The chart check takes the 18.', 'Favorite Channel, Alaska  •  US4AK5RJ'),
@@ -27,7 +27,7 @@ TITLES = dict(
         (29, 99, 'Back to the chart', 'The same port, with the seabed in it.', PORT)],
     duo=[(0, 99, 'So when can she leave?', 'Same ship. Same tide. Same charted depths.', PORT)],
     tide=[
-        (0, 8.5, 'The tide goes out', 'The rebuilt lane narrows, then breaks. So the ship waits.', 'NOAA CO-OPS 8664022'),
+        (0, 8.5, 'The tide goes out', 'The Leadline lane narrows, then breaks. So the ship waits.', 'NOAA CO-OPS 8664022'),
         (8.5, 11.4, 'Low water: closed', 'At this hour Leadline says no, too.', 'NOAA CO-OPS 8664022'),
         (11.4, 18.8, 'The tide comes in', 'The lane joins up again. The chart stays closed all day.', 'NOAA CO-OPS 8664022'),
         (18.8, 99, 'Enough water. She goes.', 'Her recorded passage, 16 July 2024.', 'AIS: MarineCadastre')],
@@ -36,7 +36,7 @@ TITLES = dict(
         (4.6, 10.8, 'Under-keel clearance', 'Her draught, the tide, and the water she must keep below the keel.', 'AMSA, PIANC 121'),
         (10.8, 15.4, 'The chart puts the seabed inside the ship', 'It counts the shallow edge of the whole depth area.', PORT),
         (15.4, 19.8, 'Flat triangles still reach into the hull', 'Straight joins between charted depths cut across the channel.', PORT),
-        (19.8, 99, 'The rebuilt seabed leaves her clear', 'Same charted depths, same tide, same ship.', PORT)],
+        (19.8, 99, 'The Leadline seabed leaves her clear', 'Same charted depths, same tide, same ship.', PORT)],
     river=[
         (0, 3.3, 'What lies between the charted depths?', 'A river channel in Louisiana. A few lines, a few numbers, nothing in between.', US5LMOEE),
         (3.3, 10.2, 'The simplest answer: flat triangles', 'Join every charted number to its neighbours. Gold is the chart. It never moves.', US5LMOEE),
@@ -49,7 +49,7 @@ TITLES = dict(
         (36, 43.4, 'The same chart, two surfaces', 'Same camera. Only the surface between the charted depths is different.', US5LMOEE),
         (43.4, 53.6, 'Cut it across', 'Red is the depth that flat triangles lose.', US5LMOEE),
         (53.6, 61.4, 'How far can you trust it?', 'Green stands on charted depths. Towards red, Leadline is filling in between them.', US5LMOEE),
-        (61.4, 99, 'Along the rebuilt channel', 'Chart in gold, computed depth contours in white.', US5LMOEE)],
+        (61.4, 99, 'Along the Leadline channel', 'Chart in gold, computed depth contours in white.', US5LMOEE)],
     sheet=[
         (0, 1.5, 'Why does the sheet settle like that?', 'Four charted depths, nothing between them.', 'Smith & Wessel 1990'),
         (1.5, 6.1, 'Flat triangles fold', 'The fold depends on how the triangles happen to lie.', 'Smith & Wessel 1990'),

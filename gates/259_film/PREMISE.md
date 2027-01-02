@@ -34,30 +34,25 @@ on the reach the run covers. Four views of the bend bring the product’s output
 - **Screenplay and required scenes.** [NAVIGATION_SCREENPLAY.md](NAVIGATION_SCREENPLAY.md),
   [MUST_HAVE.md](MUST_HAVE.md).
 
-## Engineering film — "What Moves an Isobath", about 2:45, metres
+## Engineering film — "Why Does This Line Run Here?", about four minutes, metres
 
-**In one sentence.** One computed isobath between two charted ones, and eleven controls switched on one at a time, each
-moving the line: flat triangles, vertex insertion with exact predicates, the elastic solve and its tension, monotone
-slope (P1), shore profile (P2/P10), headland and bay (P3), smoothing along the strike (P8), the channel bed, source
-isobaths as curves (#231), the quay wall (#264), the slicing step.
-
-- **Frame.** One plan frame with a section inset through one marker, held through the film. Which frame:
-  [#310](../../backlog/new/310_frame_where_controls_move_the_isobath.md).
-- **Screenplay.** [ENGINEERING_SCREENPLAY.md](ENGINEERING_SCREENPLAY.md). Chinese subtitles as in the ticket.
+**In one sentence.** One computed depth contour between two charted ones, taken back to straight joins and brought to its final place
+one decision at a time. Rewritten 2027-01-02 on the principles of the finished navigation film; the
+[assignment and screenplay](ENGINEERING_SCREENPLAY.md) waits for the author.
 
 ## Where the six mandatory demos of 2026-12-29 went
 
 | Demo | Now in |
 |---|---|
-| Elastic plate, the four-point shot | Navigation, chapter 3; engineering, scene 2 |
-| Anisotropic field, P8 | Navigation, chapter 3; engineering, scene 3 |
-| Thalwegs and channel beds | Navigation, chapter 3; engineering, scene 4 |
-| Final computed-isobath smoothness | Navigation, close; engineering, scene 8 |
-| Source-isobath corner smoothing, #231 | Engineering, scene 5. Required by the author, 2026-12-30. Display only, experimental; the CLI flag was removed in #239, so the shot goes through the library path |
-| Vertical quay walls, #264 | Engineering, scene 6. #264 is done and on `master`; isobaths at real quays are #311 and are not framed |
+| Elastic plate, the four-point shot | Navigation, chapter 3; engineering, scene 5 |
+| Anisotropic field, P8 | Navigation, chapter 3; engineering, scene 7 |
+| Thalwegs and channel beds | Navigation, chapter 3; engineering, scene 6 |
+| Final computed-isobath smoothness | Navigation, close; engineering, scene 11 |
+| Source-isobath corner smoothing, #231 | Engineering, scene 8. Required by the author, 2026-12-30. Display only, experimental; the CLI flag was removed in #239, so the shot goes through the library path |
+| Vertical quay walls, #264 | Engineering, scene 9. #264 is done and on `master`; isobaths at real quays are #311 and are not framed |
 
 ## For the author to review
 
 - The navigation animatic carries one departure through the three excursions and returns to the
   same question at the Cooper River bend. [Gate 5](GATES.md).
-- The engineering film runs about 2:45 to show the eleven controls. [Engineering screenplay](ENGINEERING_SCREENPLAY.md).
+- The engineering film follows one contour. [Engineering screenplay](ENGINEERING_SCREENPLAY.md).

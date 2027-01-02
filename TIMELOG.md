@@ -1335,3 +1335,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: added the tide and under-keel clearance scenes, put the ship on the water level, and made the sections stand still while the front part fades.
 - What was unexpected: a cut hull seen close up is not read as a ship. The handbooks show the whole ship from ahead.
 - Main takeaway in plain words: look at how the trade draws a thing before drawing it.
+
+## 2027-01-02 — #259 the full check, the name of the seabed, the engineering assignment
+
+- What was done: `scripts/check.sh` takes 40 s after a commit instead of 4 min 38 s and still checks every file; the film says "Leadline seabed"; the engineering film has a new screenplay.
+- What was unexpected: the commit description was passed to every source file, so each commit rebuilt and rechecked the whole project.
+- Main takeaway in plain words: when a small project is slow, look first for work that is repeated without a reason.

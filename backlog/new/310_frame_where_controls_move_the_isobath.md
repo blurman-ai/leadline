@@ -8,7 +8,7 @@
 
 ## Question
 
-The [engineering screenplay](../../gates/259_film/ENGINEERING_SCREENPLAY.md) switches eleven controls one at a time
+The [engineering screenplay](../../gates/259_film/ENGINEERING_SCREENPLAY.md) follows one contour and changes one rule at a time
 and the viewer must see one computed isobath move each time. On which real chart, in which frame, does that happen?
 Without the answer the film has no picture: on an arbitrary frame most controls move the line by less than its width.
 
@@ -17,7 +17,7 @@ A useful answer lets us fix the place and the camera of the engineering film bef
 
 ## What is asked
 
-For each control of the screenplay table, a pair of states, off and on, with everything else at the product default:
+For each control below, a pair of states, off and on, with everything else at the product default:
 
 1. flat triangles (`--surface naive`) against the default surface;
 2. vertex insertion;

@@ -238,6 +238,14 @@ whole ship from ahead. The author, 2027-01-02: "Go on." The film may be rendered
   more densely, and four key frames at full size.
 - Left as it is: in the passage a red patch on the bank has straight edges, because the chart's depth area ends there.
 
+- The author, 2027-01-02: likes everything except the name "rebuilt seabed". Accepted instead: **Leadline seabed** in comparisons. The method is
+  introduced once as synthetic bathymetry. The film with the new labels is `film_navigation_2027-01-02c.mp4`, same length, same pictures.
+
+## Engineering film, 2027-01-02
+
+The author asked for the assignment of the engineering film on the principles of this one. The [screenplay](ENGINEERING_SCREENPLAY.md) is rewritten
+around one question, "why does this line run here?". It waits for the author; the next step is #310.
+
 ## What exists from before the gates
 
 Renders and scripts in `data/film259_*` and the stills in `gates/259_navigation_cut/` are material. The cut of

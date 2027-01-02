@@ -685,7 +685,7 @@ def scene_ukc(t, cut):
     arrow(B2 + 1.6, bot, top, 'ink', b)
     w.segs(at(B2, top)[None], at(B2 + 2.4, top)[None], 3, 'ink', b, lift=.003)
     w.label('Required clearance', at(B2 + 2.2, (bot + top) / 2), 'name', b, dx=-150)
-    for a, name, style in ((e1 * (1 - e2), 'Seabed by the chart', 'pill blocker'), (e2 * (1 - e3), 'Seabed by flat triangles', 'pill blocker'), (e3, 'Seabed rebuilt by Leadline', 'pill open')):
+    for a, name, style in ((e1 * (1 - e2), 'Seabed by the chart', 'pill blocker'), (e2 * (1 - e3), 'Seabed by flat triangles', 'pill blocker'), (e3, 'Leadline seabed', 'pill open')):
         w.label(name, at(0, bot - 3.4), style, a)
 
 

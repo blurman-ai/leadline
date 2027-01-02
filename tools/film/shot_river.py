@@ -228,7 +228,7 @@ def frame(t):
             w.dots(P1[i:i + 1], 7 * pop[i] * (1.5 if i == 0 and t < T['many'] else 1), 'vertex', o, rim='axis', rim_px=3)
     if edge is not None and 0 < edge:
         w.labels.append(['Flat triangles', round(edge - 24, 1), 1000, 'left', round(float(min(1, wipe * 3)), 3)])
-        w.labels.append(['Rebuilt seabed', round(edge + 24, 1), 1000, 'right', round(float(min(1, wipe * 3)), 3)])
+        w.labels.append(['Leadline seabed', round(edge + 24, 1), 1000, 'right', round(float(min(1, wipe * 3)), 3)])
         w.labels.append(['|', round(float(edge), 1), 0, 'bar', 1.])
 
 
