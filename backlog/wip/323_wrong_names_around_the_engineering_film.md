@@ -32,7 +32,7 @@ An engineer who checks the film against the code must find what the film says.
       ticket. The note at the top says what the tables now show.
 - [x] The usage text of `isobath_corners` names `--naive`; the output of a run with it on a fixture chart is in this ticket.
 - [x] `build/release` in the main clone is rebuilt without touching its sources, and prints `--tension-scale` 2.
-- [ ] `scripts/check.sh` is green.
+- [x] `scripts/check.sh` is green.
 
 ## Fifteen-square audit (`master` / `9f81b552`, default `SurfaceMethod::Tension`)
 
@@ -111,6 +111,24 @@ git_describe: 9e8e726e rows: 32
   --tension-channel-beds = True
   --tension-limit-extrema = True
   --tension-curved = True
+```
+
+### 5. `scripts/check.sh`
+
+```text
+format: OK
+cppcheck: OK
+lizard: OK
+stage: OK
+stage control: OK
+surface-rules: OK (19 names verified, worktree)
+surface-rules control: OK
+archcheck: physical-design GREEN (20 violation(s) (FUNC.COGNITIVE_COMPLEXITY: 20); non-gating advisories only)
+build: OK
+100% tests passed, 0 tests failed out of 3 (21.18 sec: leadline_tests, s57_slcons_filter, gallery_profile_parity)
+pre-push: GREEN
+clang-tidy: 190 files, 179 unchanged since their last report
+ALL GATES GREEN
 ```
 
 ## Questions
