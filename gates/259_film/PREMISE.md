@@ -34,17 +34,16 @@ on the reach the run covers. Four views of the bend bring the product’s output
 - **Screenplay and required scenes.** [NAVIGATION_SCREENPLAY.md](NAVIGATION_SCREENPLAY.md),
   [MUST_HAVE.md](MUST_HAVE.md).
 
-## Engineering film — "Why Does This Line Run Here?", about four minutes, metres
+## Engineering film — "Why Does This Line Break?", about four minutes, metres
 
-**In one sentence.** One computed depth contour between two charted ones, taken back to straight joins and brought to its final place
-one decision at a time. Rewritten 2027-01-02 on the principles of the finished navigation film; the
+**In one sentence.** One computed depth contour between two charted ones: why it breaks, whether it is in the right place, and how anyone can know. Rewritten 2027-01-02 on the principles of the finished navigation film; the
 [assignment and screenplay](ENGINEERING_SCREENPLAY.md) has the author's decisions of that day.
 
 ## Where the six mandatory demos of 2026-12-29 went
 
 | Demo | Now in |
 |---|---|
-| Elastic plate, the four-point shot | Navigation, chapter 3; engineering, scene 5 |
+| Elastic plate, the four-point shot | Navigation, chapter 3; engineering, scene 4 |
 | Anisotropic field, P8 | Navigation, chapter 3; engineering, scene 7 |
 | Thalwegs and channel beds | Navigation, chapter 3; engineering, scene 6 |
 | Final computed-isobath smoothness | Navigation, close; engineering, scene 12 |

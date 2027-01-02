@@ -245,7 +245,8 @@ whole ship from ahead. The author, 2027-01-02: "Go on." The film may be rendered
 
 The author asked for the assignment of the engineering film on the principles of this one. The [screenplay](ENGINEERING_SCREENPLAY.md) is rewritten
 around one question, "why does this line run here?". The author, the same day: the longer film, yes; Chinese titles as a second version, yes; the scene that hides a
-sounding, yes. The next step is #310, then stills for the author.
+sounding, yes. Then the author asked to join it with the draft of the ZCode session. The joined film has three questions: why does this line break, is it in
+the right place, how do you know. The next step is #310, then stills for the author.
 
 ## What exists from before the gates
 

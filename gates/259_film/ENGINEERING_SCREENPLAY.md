@@ -1,179 +1,286 @@
-# Why Does This Line Run Here? — engineering film, assignment and screenplay
+# Why Does This Line Break? — engineering film, assignment and screenplay
 
-For whoever makes the film. It replaces the voiced version of 2026-12-30, which is in git at `e507ec25`. The author accepted its open points
-on 2027-01-02 ([gate record](GATES.md)). The order of work and the general rules are in [FILM.md](../../docs/FILM.md).
+For whoever makes the film. Joined on 2027-01-02 from two drafts, as the author asked: "Why does this line run here?" (in git at `d8a7c690`) and the
+draft of the ZCode session. The order of work and the general rules are in [FILM.md](../../docs/FILM.md), the decisions in [GATES.md](GATES.md).
 
-**Viewer.** An engineer who builds geometric kernels or chart software. They distrust a generated contour and ask five things: did you
-touch my data, why this shape and not another, what did you invent, does the topology hold, how do you know.
+**Viewer.** An engineer who builds geometric kernels or chart software. They know a level line that breaks at every triangle edge, and they
+distrust a generated contour: did you touch my data, what did you invent, does the topology hold, how do you know.
 
-**Question.** One computed depth contour lies between two charted ones. **Why does it run here?** The film opens on that line, takes it
-back to straight joins and brings it to its final place one decision at a time. It closes on the same frame.
+**Story.** One computed depth contour between two charted ones, in three parts. Each part answers the question the one before leaves open.
 
-**Form.** English titles, metres, silent, 1920x1080, 30 fps, about four minutes. The pictures have to prove it; a number appears only
-where the picture needs it. Names on screen: **Leadline seabed** in comparisons, **synthetic bathymetry** once, where the method is introduced.
+1. **Why does this line break?** From flat triangles to a line that runs smoothly.
+2. **Smooth, but is it in the right place?** The channel, the shore and the quay move it.
+3. **How do you know?** A depth is hidden and comes back; the run is repeated; the first frame returns.
+
+**Form.** English titles, metres, silent, 1920x1080, 30 fps, about four minutes. The pictures have to prove it. Names on screen: **Leadline seabed**
+in comparisons, **synthetic bathymetry** once, in scene 5.
+
+## What the viewer learns once and sees to the end
+
+- **Gold** is the chart. It never moves. **White** is computed. **Red** is the same place without the step being shown.
+- **The ring.** A white ring closes on the worst corner of the line in scene 1 and marks that place whenever the film is in Louisiana.
+- **The ghost.** The line before the step stays as a thin red trace under the white one, so the distance is on screen.
+- **Gold moved: 0.** One small pill, only while a comparison stands still. The number is counted from the files of both runs.
 
 ## How it is made
 
-These are the rules that worked in the navigation film. Each one removed a fault the author had pointed out.
+These rules worked in the navigation film. Each removed a fault the author had pointed out.
 
-1. **One question from the first frame to the last.** Each scene answers the one before it and raises the next. A scene that only shows a feature is cut.
-2. **One world.** The same renderer, materials, palette and title bar as the navigation film (`tools/film/film_navigation.py` and the `shot_*.py` files).
+1. **One question leads to the next.** A scene that only shows a feature is cut.
+2. **One world.** The same renderer, materials, palette and title bar as the navigation film (`tools/film/film_navigation.py`, `shot_*.py`).
    Flat S-52 look, no plastic, no shadows, a coastline round all land.
-3. **One place, one camera move.** No cut inside a place. Places change by a smooth transition.
-4. **A comparison stands still.** The camera is locked and one rule changes. The line before the change stays as a thin ghost, so the viewer sees how far it moved.
-5. **Gold never moves.** Charted contours and soundings are gold and keep their place in every frame. Computed contours are white. The line the film follows is the one thicker line.
-6. **First the trouble, then the rule, then the line moves.** The fault is seen before its remedy is named.
-7. **A section is taken from a still camera.** The line of the cut is drawn on the bed, then the front part fades. No plane travels through the ground.
-8. **Draw it as the trade draws it.** Look at textbook and paper figures of the subject before the first still.
-9. **Hold.** Every finished state rests long enough to be compared; the closing comparison rests longest.
-10. **Text.** A title and one line. The rule's source stands in the chip at the top right. Parameter names stay out of the titles; where a control is turned, its value stands beside the line.
-11. **The program makes the picture.** Both states of every pair are real runs that differ in one setting. Defaults are read from `leadline params --json`. No value is raised to make an effect show.
-12. **A fault in the picture is a fault in the engine until shown otherwise** ([J3](../../docs/SURFACE_RULES.md)). Find the cause and file it. Do not move the camera away from it.
-13. **Flat triangles are the starting point, not the yardstick** ([J1](../../docs/SURFACE_RULES.md)). The film never says "better than triangles" as proof.
+3. **One place, one camera move.** No cut inside a place. Places change by a smooth transition and carry their name in the chip.
+4. **A comparison stands still.** The camera is locked and one thing changes.
+5. **First the trouble, then the remedy.** The fault is seen before its cure is named.
+6. **A section is taken from a still camera.** The line of the cut is drawn on the bed, then the front part fades.
+7. **Draw it as the trade draws it.** Look at textbook and paper figures of the subject before the first still.
+8. **Hold.** Every finished state rests long enough to be compared; the closing one rests longest.
+9. **Text.** A title and one line. The source stands in the chip. No parameter names in titles. A number only where the picture needs it.
+10. **The program makes the picture.** Both states of a pair are real runs with one difference. No value is raised to make an effect show.
+11. **A fault in the picture is a fault in the engine until shown otherwise** ([J3](../../docs/SURFACE_RULES.md)). Find the cause and file it. Do not move the camera away.
+12. **Flat triangles are the starting point, not the yardstick** ([J1](../../docs/SURFACE_RULES.md)).
 
-## Scenes
+## Part one · Why does this line break?
 
-Places: the channel in Louisiana (US5LMOEE), Lituya Bay in Alaska (US5AK1NB), one quay. No fourth place.
+Louisiana, US5LMOEE. The home place.
 
-### 1 · line · Why does this line run here?
-
-**Covers.** DATA, FIXED
-
-**Picture.** Louisiana, flat chart, gold contours and depths. One white line draws itself between two gold ones. Everything else computed is absent.
-
-**Leads to.** The chart does not hold this line. What is the simplest way to get it?
-
-### 2 · joins · Straight joins break it
+### 1 · break · Why does this line break?
 
 **Covers.** NAIVE, G1, DATA
 
-**Picture.** The chart sinks into relief. Flat triangles join the charted depths; the line turns at every edge and crosses the channel. The gold has not moved.
+**Picture.** Flat chart. Two gold contours and the depths between them. A red line draws itself between the two and turns, and turns again. The camera goes in to
+the worst corner and the ring closes on it. Faint triangles appear: every turn sits on an edge.
 
-**Leads to.** The mesh is too coarse here. It needs more vertices, and each must land on the right side of every edge.
+**Titles.** Why does this line break? / One depth, drawn through the chart's own points. · Every turn sits on a triangle edge / A flat face cannot bend.
 
-### 3 · side · Left or right of the edge?
+**Leads to.** Then the mesh must change. What may not change?
 
-**Covers.** LIT, DATA
+### 2 · gold · Left or right of the edge?
 
-**Picture.** Close on one vertex beside a gold edge. A fine field of neighbouring positions, each coloured by the side it is given: with rounded arithmetic the
-colours mix along the edge, with the exact test one clean border. Then back out to the mesh. The rounded field is ordinary floating point and is labelled so;
-the exact one comes from the program's own predicate.
-Sources: Shewchuk 1997; Kettner, Mehlhorn, Pion, Schirra & Yap 2008 for the form of the figure.
+**Covers.** G1, FIXED, LIT, DATA
 
-**Leads to.** Now a vertex can go in safely. At what depth?
+**Picture.** Close on a gold edge, down to the grid of whole numbers the chart is stored on. A fine field of neighbouring positions, each coloured by the side it is
+given. With rounded arithmetic the colours mix along the edge; with whole numbers there is one clean border. On it stands the thinnest triangle there is: three
+grid points, twice its area exactly 1. Rounded, it is 0 and the side is lost. Back out: gold on its grid, and the pill "Gold moved: 0" for the first time.
 
-### 4 · insert · One vertex, then the next
+The triangle is the fixture of `tests/predicates_test.cpp`, (0, 0), (2²⁷, 2²⁷ − 1), (2²⁷ + 1, 2²⁷); the chip says "test case, not a chart".
+Sources: Shewchuk 1997; Kettner, Mehlhorn, Pion, Schirra & Yap 2008 for the form of the field.
 
-**Covers.** REBUILD, FIXED, DATA
+**Titles.** Left or right of the edge? / Rounded numbers cannot always tell. · The thinnest triangle / Rounded: zero. Whole numbers: one. · So the gold never moves / Every charted
+point keeps its place and depth.
 
-**Picture.** One vertex goes in, only the faces round it change, it settles. Then the next ones, in the order the program chose. The line loses its corners as they arrive.
+**Leads to.** The gold is fixed. Where can the bed bend?
 
-**Leads to.** What does "settles" mean?
+### 3 · mesh · Give the bed room to bend
 
-### 5 · sheet · It settles like an elastic sheet
+**Covers.** REBUILD, FIXED, LIT, DATA
+
+**Picture.** The chart sinks into relief on its flat triangles. One free vertex goes into the triangle under the ring. A thin circle is drawn through the corners of each
+triangle around it; where the vertex lies inside the circle, the triangle gives way, and a fan closes round the vertex. Back out: the whole mesh builds itself in
+one wave, gold and free points together, in the order the program takes them. Gold lines are then made edges. The bed has not moved yet; the red line runs where it ran.
+
+**Titles.** Give the bed room to bend / One free vertex. A circle decides which triangles give way. · Then all of them / Always in the same order. · A charted line is always an edge / Gold
+holds its depth. The free points wait.
+
+**Sources.** Bowyer 1981, Watson 1981; Morton 1966; Anglada 1997; Ruppert 1995.
+
+**Leads to.** At what depth do they belong?
+
+### 4 · sheet · Let it settle
 
 **Covers.** S1, LIT, REBUILD, DATA
 
-**Picture.** The accepted square of four depths: two triangles fold, the sheet bends, the four points stay. Then the channel again: the tension is turned
-from loose to its default, the value stands beside the line, the line swings and comes to rest. Smith & Wessel 1990.
+**Picture.** The accepted square of four depths: two triangles fold, the sheet bends, the four points stay. Then the river again, the camera stopped: all free vertices
+move to their depths at once while the gold holds. The white line leaves its red trace and most of its corners are gone.
 
-**Leads to.** A sheet knows nothing of rivers. Between two deep soundings it leaves a shelf.
+**Titles.** Why a sheet? / Four charted depths. Triangles fold, a sheet bends. · Let it settle / All free points at once. The gold holds.
 
-### 6 · channel · The line turns up the channel
+**Source.** Smith & Wessel 1990.
 
-**Covers.** P6, L1, DATA
+**Leads to.** Most corners are gone. Why not all?
 
-**Picture.** Two deep soundings, the deep axis found between them, the bed carried along it. The line that crossed the river now runs along it.
-One section across the channel from a still camera, both beds in it.
+### 5 · faces · The faces are still flat
 
-**Leads to.** A river has an axis. What shapes an open shore?
+**Covers.** S2, FINE, LIT, DATA
 
-### 7 · shore · Five rules of the seabed
+**Picture.** Close on a few faces under the ring. The corners of the mesh are right, the faces between them flat. A slope appears at each corner, each face becomes a curved
+patch, no vertex moves. A level plane stands in the bed: the line it leaves now crosses the edge without a break. Back out to the reach, the line in white, its red trace
+under it. More levels, more lines.
+
+**Titles.** The faces are still flat / So the line still turns at their edges. · Give every corner a slope / Not one vertex moves. · Synthetic bathymetry / The seabed between charted
+depths, computed from the chart.
+
+**Sources.** Clough & Tocher 1966; Fritsch & Butland 1984; Schumaker & Speleers 2010.
+
+**Limit.** The film does not say that every corner is gone. Measured on US5LMOEE, turns over 30 degrees on 10 m chords, per kilometre of line: flat triangles 3.8, after the
+sheet 1.4, after the patches 0.8 (engine `d8a7c690`). Corners that remain beside a corner of a charted line are the subject of scene 8.
+
+**Leads to.** It runs smoothly. Is it in the right place?
+
+## Part two · Smooth, but is it in the right place?
+
+### 6 · channel · A river has a bed
+
+**Covers.** P6, L1, NAIVE, LIT, DATA
+
+**Picture.** The same reach. Two deep soundings with a shelf between them, and the line crosses the river. The middle of the channel is found between its two gold lines, a
+bed is laid along it, and no edge can join bank to bank. The line lets go and runs along the river. One section across, both beds in it: red is the depth that was missing.
+
+**Titles.** Smooth, but is it in the right place? / A sheet knows nothing of rivers. It leaves a shelf. · Find the middle, lay a bed / No edge joins one bank to the other. · The line turns along the river / Red is
+the depth that was missing.
+
+**Sources.** Prasad 2007; Thibault & Gold 2000.
+
+**Leads to.** A river has a middle. What shapes an open shore?
+
+### 7 · shore · Nobody measured a fold
 
 **Covers.** P1, P2, P3, P8, L6, LIT, DATA
 
-**Picture.** Lituya Bay, one camera move with five stops. At each stop the rule is off, the fault is seen, the rule goes on, the line moves from its ghost:
-steep near the land and gentle offshore (Dean 1991); close off the headland, spread in the bay (Munk & Traylor 1947); smooth along the shore and not across it
-(Merwade et al. 2006); no false trough (Fritsch & Carlson 1980); no pit where nothing was sounded (Jacobson et al. 2012).
-The order follows the camera's way.
+**Picture.** Lituya Bay, one camera move with five stops. At each stop the red state comes first, then the rule, then the white line leaves its trace.
 
-**Leads to.** The rules shape the line we computed. What about the line we were given?
+1. No false trough behind a shelf edge. Fritsch & Carlson 1980.
+2. No pit where nothing was sounded. Jacobson et al. 2012.
+3. Steep near the land, gentle offshore. Dean 1991.
+4. Close off a headland, spread in a bay. Munk & Traylor 1947.
+5. Smooth along the shore, not across it. Merwade et al. 2006.
 
-### 8 · source · The charted line has corners too
+The order on screen follows the camera's way. A rule whose line moves less than about 8 px in every frame #310 tries is named on the sheet of methods and gets no stop;
+the author is told before the stills.
+
+**Titles.** Nobody measured a fold / Behind the shelf edge the sheet dips and climbs back. · No depth on the chart, no pit · Steep near the land, gentle offshore · Close off a headland, spread in a bay ·
+Smooth along the shore, not across it
+
+**Leads to.** The rules shape the line we compute. What about the line we were given?
+
+### 8 · source · A corner the chart drew
 
 **Covers.** SRC, FIXED, DATA
 
-**Picture.** Close on a bend of a gold contour. Its vertices light up. The straight pieces give way to a curve through the same vertices, which do not move.
-Chip: experimental, display only ([#231](../../DECISIONS.md)).
+**Picture.** Louisiana. Close on a bend of a gold contour, the computed line beside it with the same corner. The gold vertices light up. The straight pieces give way to a curve through
+them; they do not move; the corner beside it goes.
 
-**Leads to.** One line must stay sharp.
+**Titles.** A corner the chart drew / The chart stores a line as points and straight steps. · A curve through the same points / Every point stays. Experimental.
+
+**Limit.** Display only, not in the product ([#231](../../DECISIONS.md)); there is no switch, the shot goes through the library.
+
+**Leads to.** One edge must stay sharp.
 
 ### 9 · quay · A quay is a wall
 
 **Covers.** G6, DATA
 
-**Picture.** A section square to a quay. Without the wall rule the bottom ramps up to the berth; with it the wall is vertical and the full depth stands against it.
-Use the matched pair of [#264](../264_VERTICAL_QUAYS_GALLERY.md). A synthetic berth is labelled as one. No isobaths at a real quay until [#311](../../backlog/new/311_isobaths_at_real_quays.md) is done.
+**Picture.** A berth dredged to 12 m, labelled "test berth, not a chart". Section square to the quay. Red: the bed climbs to the quay top, 1.7 m of water two metres from the wall.
+White: the wall stands, twelve metres right against it. The pair and its numbers are in the [#264 report](../../reports/264_VERTICAL_QUAYS.md). No isobaths at a real quay until
+[#311](../../backlog/new/311_isobaths_at_real_quays.md) is done.
 
-**Leads to.** The seabed is ready. Where does the line come from?
+**Titles.** A quay is a wall / Smoothing would leave a ramp: 1.7 m of water out of 12. · The wall stands / Full depth right against it.
 
-### 10 · cut · The line is a cut
+**Leads to.** It all looks right. How do you know?
 
-**Covers.** S2, FINE, DATA
+## Part three · How do you know?
 
-**Picture.** Louisiana again. A level plane comes down to the depth of our line and leaves it on the bed. More levels, more lines.
-
-**Leads to.** It looks right. How do you know?
-
-### 11 · hide · Hide a depth
+### 10 · hide · Hide a depth
 
 **Covers.** HIDE, DATA
 
-**Picture.** One charted sounding fades from the chart. The seabed is computed without it, the line settles, and a section through the place shows the bed.
-Then the sounding comes back at its charted depth beside the bed, and the gap between them is marked with its size. Twice: a typical place, then the worst one.
-Both come from one run over every sounding of the chart that can be hidden; typical is the median gap and worst is the largest, chosen by program and not by eye.
-The comparison is with the charted depth only, not with flat triangles.
+**Picture.** One sounding fades from the chart. The seabed is computed without it, a section through the place shows the bed. The sounding comes back as a gold point, sinks from the surface
+and stops at its charted depth; the gap to the bed is marked with its size. Twice: a typical place, then the worst one. Both come from one run over every sounding of the chart that can be
+hidden; typical is the median gap, worst the largest, chosen by program. The comparison is with the charted depth only.
 
-**Leads to.** Back to the first frame.
+**Titles.** How do you know? / Hide a depth. Compute the seabed without it. · Now bring it back / A typical place. · And the worst one on this chart
 
-### 12 · answer · That is why it runs here
+**Leads to.** And if you run it again?
+
+### 11 · twice · Run it twice
+
+**Covers.** NOAI, METHODS, LIT
+
+**Picture.** The sheet of methods lights up in the order of the film. Then two runs on the home chart, side by side; the fingerprints of the two files are written under them and are the same.
+Checked 2027-01-02 on US5LMOEE, engine `d8a7c690`: three runs, one of them on a single core, give the same SHA-256 for the isobaths and the channel axes.
+
+**Titles.** Published methods only. No AI inside. · Run it twice / The same chart gives the same file, byte for byte.
+
+**Leads to.** Back to the first line.
+
+### 12 · answer · Why did it break?
 
 **Covers.** NAIVE, REBUILD, FIXED, FINE, DATA
 
-**Picture.** The frame of scene 1, locked. The stages pass in order: straight joins, vertices, sheet, channel, final. Every earlier line stays as a ghost.
-Then only gold and the final line, held for at least eight seconds.
+**Picture.** The frame of scene 1, locked, the ring in its place. The states pass in order: flat triangles, sheet, patches, channel. Each leaves its trace. Then only gold, the red line of the
+first frame and the white one, and "Gold moved: 0". Held for at least eight seconds.
 
-### 13 · methods · Deterministic methods only. No AI inside.
+**Titles.** Why did it break? / There was nothing between the gold. · Leadline seabed / Same chart. Every charted point in its place.
 
-**Covers.** METHODS, NOAI, LIT, CRED
+### 13 · sources
 
-**Picture.** The sheet of methods with their sources from the navigation film, then the credits.
+**Covers.** CRED, LIT
+
+**Picture.** Charts and literature, as in the navigation film.
+
+## Read without pictures
+
+The titles alone must tell the story. If they do not, rewrite them.
+
+> Why does this line break? Every turn sits on a triangle edge. Left or right of the edge? Rounded numbers cannot tell, whole numbers can, so the gold never moves. Give the bed room to bend. Let it
+> settle. The faces are still flat; give every corner a slope. Smooth, but is it in the right place? A river has a bed. Nobody measured a fold. A corner the chart drew. A quay is a wall. How do you know?
+> Hide a depth, bring it back. Run it twice. Why did it break? There was nothing between the gold.
+
+## How each pair is run
+
+Defaults are read from `leadline params --json` of the pinned engine. `leadline export` takes no rule switches; `leadline densify` does and writes lines only. A pair that needs the relief is exported by a
+scratch build with [`rule_switch.patch`](../../tools/film/rule_switch.patch), extended by the missing rows.
+
+| Scene | Red state | Switch of `densify` | In the patch |
+|---|---|---|---|
+| 1, 12 | Flat triangles | `--surface naive`, also in `export` | not needed |
+| 5 | Flat faces | `--tension-no-curved` | to add |
+| 6 | No channel bed | `--tension-no-channel-beds` | `bed` |
+| 7.1 | No rule against a false trough | `--tension-fc-normal 0 --no-tension-navier-contours` | `p1` |
+| 7.2 | Invented pits stay | `--tension-no-limit-extrema` | `l6` |
+| 7.3 | No shore profile | `--no-tension-adaptive-power` | `p2` |
+| 7.4 | No headland rule | `--tension-curv-gain 0` | `p3` |
+| 7.5 | No smoothing along the shore | `--tension-aniso 0` | `p8` |
+| 8 | Straight source lines | none, library field `curvedSourceIsobaths` | to add |
+| 9 | Ramp at the quay | none, engine before #264 | not needed |
+
+Shown for the eye only, and said so in the credits of the run: the movement between two exported states; heights in relief drawn taller. The product places all free vertices, builds the mesh and solves once.
+The film never shows the sheet settling after a single vertex ([BRIEF §1.1, known gap](../../BRIEF.md)).
 
 ## Order of work
 
-1. **Find the frames:** [#310](../../backlog/new/310_frame_where_controls_move_the_isobath.md). Start from the pairs already measured in the
-   [navigation gallery](../259_navigation_cut/GALLERY.md#isolated-comparisons-for-visual-review): at the 5 m contour P1 moves the line by 27 m, P2/P10 by 20 m, P8 by 35 m.
-   They were made with engine `3c159c5e`; run them again with the current one. Headland and bay (P3) has no measured pair. Result: which line the film follows.
-   A rule that moves it by less than about 8 px in every frame is reported to the author before its scene is drawn.
-2. **Stills:** one finished frame per scene, scenes 3 and 11 first because nothing like them exists yet. One sheet to the author. Nothing moves before the yes.
+1. **Find the frames:** [#310](../../backlog/new/310_frame_where_controls_move_the_isobath.md): which line, which corner gets the ring, and how far each rule moves the line with the current engine.
+   Earlier pairs in the [navigation gallery](../259_navigation_cut/GALLERY.md#isolated-comparisons-for-visual-review) are the starting point: 27 m for the trough, 20 m for the shore profile, 35 m along the shore.
+   The headland has no measured pair.
+2. **Stills:** one finished frame per scene, scenes 2, 5 and 10 first because nothing like them exists yet. One sheet to the author. Nothing moves before the yes.
 3. **Render** scene by scene. Labels live in the frame files, so a change of wording needs no new render.
 4. **Show only the whole film,** after every check below.
 
-What can be taken from the navigation film: the flat chart, the relief, the insertion and the deep axis (`shot_river.py`), the four-point sheet, the rule pairs in the bay, the sheet of methods.
-New: scenes 1, 3, 8, 9, 10, 11, 12, the ghost line, the headland pair.
+From the navigation film: the flat chart, the relief, the insertion and the channel axis (`shot_river.py`), the four-point sheet, the rule pairs in the bay, the sheet of methods.
+Before the sheet of methods is used again, its square "Edge flips, Lawson 1977" has to be corrected: it names the lab path `LiveCdt`, the product builds its mesh with `delaunayConstrained` (Bowyer 1981, Watson 1981).
 
 ## Done when
 
 - [ ] `python3 tools/film/must_have.py engineering gates/259_film/ENGINEERING_SCREENPLAY.md` passes.
-- [ ] In every pair the charted vertices and depths are compared by program and are identical.
-- [ ] Every pair differs in one setting; the setting and the engine revision are written beside the run.
+- [ ] In every pair the charted vertices and depths are compared by program and are identical; "Gold moved: 0" comes from that count.
+- [ ] Every pair differs in one thing; it and the engine revision are written beside the run.
 - [ ] No black frame and no single-frame jump over the whole file; no unintended stop longer than six seconds.
 - [ ] The whole film was watched on a sheet of one frame every two seconds, each new scene more densely, and each finished state at full size.
-- [ ] Shown without explanation, scene by scene, the titles alone tell why the line runs where it does.
 - [ ] Inputs, runs and frames lie in one folder under `data/`, outside any worktree.
 
 ## Decided by the author, 2027-01-02
 
-1. **Length.** About four minutes, and a short cut of 60 to 90 s from the same frames: scenes 1, 3, 4, 6 and 12.
+1. **Length.** About four minutes, and a short cut of 60 to 90 s from the same frames: scenes 1, 2, 4, 5, 10 and 12. It ends on its first frame, so it can loop.
 2. **Chinese.** A second version with Chinese titles in place of the English ones, made after the English film is accepted.
-3. **The scene "Hide a depth"** is in: scene 11.
+3. **The scene "Hide a depth"** is in: scene 10.
+
+## For the author to decide
+
+**Ride the line.** In scene 1 the camera runs along the red line and jolts at every corner; in scene 12 it runs the same way along the white one and glides. It makes the defect felt and not only seen.
+Proposed: one still from the line's height with the other stills, then decide.
+
+## Looked at and not taken
+
+- A tinted corridor between the gold lines with the claim that no state leaves it: rule [D3](../../docs/SURFACE_RULES.md) is held only partly, 51 vertices lie past a level (#271).
+- The depth of one vertex counted through the whole film: a second running number, and the channel rule changes the mesh, so the vertex is not the same.
+- A night palette and sound: the author accepted the look and asked for a silent film.
