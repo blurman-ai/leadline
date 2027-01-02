@@ -4,6 +4,10 @@ Inventory and disposition of every flag the product CLI exposed before #239. Gen
 2026-12-21 against `master` (`278931b`) from `leadline params --json`, the
 `src/cli/densify.cpp` switch parser and `git grep` over `src/ tests/ tools/ scripts/ web/`.
 
+**Changed since (checked 2027-01-02 on `9512f7f6`).** The tables below are the state of 2026-12-21. Defaults now: `--tension-scale` 2, `--tension-max-free` 0,
+`--tension-odt` 0, `--tension-pcg` 5000. New rows: `--tension-channel-beds` (#258), `--tension-limit-extrema`, `--tension-curved` (#288), each with a
+`--tension-no-…` form and on by default. `leadline params --json` is the source of truth.
+
 ## Result
 
 - Before: **75 flags** = 67 `ParamSpec` rows + 8 ad-hoc `densify` switches.
