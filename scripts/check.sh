@@ -21,13 +21,10 @@ printf 'HEAD %s refs/heads/master %s\n' "$(git rev-parse HEAD)" \
   "$(git rev-parse --verify --quiet origin/master || echo "$ZERO")" \
   | scripts/hooks/pre-push || FAIL=1 # signatures + build (-O1, asserts) + ctest
 
-note "clang-tidy (warning-only, not a gate)"
+note "clang-tidy (warnings do not fail; a file it cannot check does)"
 BUILD="$ROOT/build/check"
 if [ -f "$BUILD/compile_commands.json" ]; then
-  # One file per process, half the cores: one process for the whole tree takes more than ten minutes.
-  find src -name '*.cpp' -print0 \
-    | xargs -0 -n 1 -P "$(( ($(nproc) + 1) / 2 ))" clang-tidy -p "$BUILD" 2>/dev/null \
-    | grep -E "warning:|error:" || echo "clang-tidy: clean"
+  scripts/tidy.sh "$BUILD" || FAIL=1   # every file; an unchanged file reuses its last report
 else
   echo "clang-tidy: skipped (no compile_commands.json)"
 fi

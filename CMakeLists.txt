@@ -29,7 +29,10 @@ execute_process(
 if(NOT LEADLINE_GIT_DESCRIBE)
   set(LEADLINE_GIT_DESCRIBE "unknown")
 endif()
-add_compile_definitions(LEADLINE_GIT_DESCRIBE="${LEADLINE_GIT_DESCRIBE}")
+# Only the files that print it. As a global definition it changed the command line of every file, so each
+# commit rebuilt the whole project.
+set_source_files_properties(src/cli/commands.cpp src/params/param_schema.cpp PROPERTIES
+  COMPILE_DEFINITIONS "LEADLINE_GIT_DESCRIBE=\"${LEADLINE_GIT_DESCRIBE}\"")
 
 # Experimental lab/gate executables are opt-in; the default build contains only the core library,
 # the product CLI, and tests.

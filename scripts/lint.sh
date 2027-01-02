@@ -58,7 +58,7 @@ elif [ "${#SRC_CXX[@]}" -gt 0 ]; then
   # CI runs over src/ directory and infers language itself; here force it explicitly (behavior same — C++ analysis).
   # negativeContainerIndex@thalweg.cpp — false positive in cppcheck 1.86 (Astra repo doesn't have 2.x): `if (t<0)
   # return` guards indexing, on CI cppcheck 2.x it's not triggered. Remove when local cppcheck reaches CI level.
-  if cppcheck --enable=warning,performance,portability --inline-suppr --language=c++ \
+  if cppcheck -j "$(( ($(nproc) + 1) / 2 ))" --enable=warning,performance,portability --inline-suppr --language=c++ \
     --error-exitcode=1 --suppress=missingIncludeSystem \
     --suppress=negativeContainerIndex:src/geomorph/thalweg.cpp --quiet -I src "${SRC_CXX[@]}"; then
     echo "cppcheck: OK"
