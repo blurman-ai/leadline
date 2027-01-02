@@ -20,10 +20,7 @@ in comparisons, **synthetic bathymetry** once, in scene 5.
 - **Gold** is the chart. It never moves. **White** is computed. **Red** is the same place without the step being shown.
 - **The ring.** A white ring closes on the worst corner of the line in scene 1 and marks that place whenever the film is in Louisiana.
 - **The ghost.** The line before the step stays as a thin red trace under the white one, so the distance is on screen.
-- **Gold moved: 0.** One small pill at the foot of the frame from scene 2 to the end of scene 12, the same in every state. It is the one number that never changes.
-  It is counted from the run files of the chart or test case on screen.
-- **The depth of one vertex.** From scene 3 to scene 5 a second number stands beside it: the depth of the vertex the viewer saw go in. It waits in scene 3, changes in scene 4 and
-  stands still in scene 5, where only slopes change. It leaves the frame with scene 5, because the channel rule builds another mesh.
+- **Gold moved: 0.** One small pill, only while a comparison stands still. The number is counted from the files of both runs.
 
 ## How it is made
 
@@ -79,8 +76,8 @@ point keeps its place and depth.
 **Covers.** REBUILD, FIXED, LIT, DATA
 
 **Picture.** The chart sinks into relief on its flat triangles. One free vertex goes into the triangle under the ring. A thin circle is drawn through the corners of each
-triangle around it; where the vertex lies inside the circle, the triangle gives way, and a fan closes round the vertex. The depth of this vertex appears beside the pill. Back out: the
-whole mesh builds itself in one wave shaped like a Z, gold and free points together, in the Morton order of `delaunayConstrained`. Gold lines are then made edges. The bed has not moved yet; the red line runs where it ran.
+triangle around it; where the vertex lies inside the circle, the triangle gives way, and a fan closes round the vertex. Back out: the whole mesh builds itself in
+one wave, gold and free points together, in the order the program takes them. Gold lines are then made edges. The bed has not moved yet; the red line runs where it ran.
 
 **Titles.** Give the bed room to bend / One free vertex. A circle decides which triangles give way. · Then all of them / Always in the same order. · A charted line is always an edge / Gold
 holds its depth. The free points wait.
@@ -94,8 +91,7 @@ holds its depth. The free points wait.
 **Covers.** S1, LIT, REBUILD, DATA
 
 **Picture.** The accepted square of four depths: two triangles fold, the sheet bends, the four points stay. Then the river again, the camera stopped: all free vertices
-move to their depths at once while the gold holds. The white line leaves its red trace. Every
-corner of the line carries a dot, and most of the dots go out.
+move to their depths at once while the gold holds. The white line leaves its red trace and most of its corners are gone.
 
 **Titles.** Why a sheet? / Four charted depths. Triangles fold, a sheet bends. · Let it settle / All free points at once. The gold holds.
 
@@ -109,15 +105,14 @@ corner of the line carries a dot, and most of the dots go out.
 
 **Picture.** Close on a few faces under the ring. The corners of the mesh are right, the faces between them flat. A slope appears at each corner, each face becomes a curved
 patch, no vertex moves. A level plane stands in the bed: the line it leaves now crosses the edge without a break. Back out to the reach, the line in white, its red trace
-under it: more dots go out, the few that stay are left in the frame. More levels, more lines.
+under it. More levels, more lines.
 
 **Titles.** The faces are still flat / So the line still turns at their edges. · Give every corner a slope / Not one vertex moves. · Synthetic bathymetry / The seabed between charted
 depths, computed from the chart.
 
 **Sources.** Clough & Tocher 1966; Fritsch & Butland 1984; Schumaker & Speleers 2010.
 
-**The count.** The dots are the corners found by `tools/isobath_corners.cpp` (`--dump`), one rule for all three states; the tool has to learn `--surface naive` for the first one.
-The film does not say that every corner is gone. Measured on US5LMOEE, turns over 30 degrees on 10 m chords, per kilometre of line: flat triangles 3.8, after the
+**Limit.** The film does not say that every corner is gone. Measured on US5LMOEE, turns over 30 degrees on 10 m chords, per kilometre of line: flat triangles 3.8, after the
 sheet 1.4, after the patches 0.8 (engine `d8a7c690`). Corners that remain beside a corner of a charted line are the subject of scene 8.
 
 **Leads to.** It runs smoothly. Is it in the right place?
@@ -190,7 +185,7 @@ White: the wall stands, twelve metres right against it. The pair and its numbers
 **Covers.** HIDE, DATA
 
 **Picture.** One sounding fades from the chart. The seabed is computed without it, a section through the place shows the bed. The sounding comes back as a gold point, sinks from the surface
-and stops at its charted depth. In the typical place it comes to rest at the bed or close to it; in the worst one it stops away from the bed and the gap carries its size. Both come from one run over every sounding of the chart that can be
+and stops at its charted depth; the gap to the bed is marked with its size. Twice: a typical place, then the worst one. Both come from one run over every sounding of the chart that can be
 hidden; typical is the median gap, worst the largest, chosen by program. The comparison is with the charted depth only.
 
 **Titles.** How do you know? / Hide a depth. Compute the seabed without it. · Now bring it back / A typical place. · And the worst one on this chart
@@ -213,8 +208,7 @@ Checked 2027-01-02 on US5LMOEE, engine `d8a7c690`: three runs, one of them on a 
 **Covers.** NAIVE, REBUILD, FIXED, FINE, DATA
 
 **Picture.** The frame of scene 1, locked, the ring in its place. The states pass in order: flat triangles, sheet, patches, channel. Each leaves its trace. Then only gold, the red line of the
-first frame and the white one, and "Gold moved: 0". Held for at least eight seconds. In the short cut both lines and the pill then fade: what stays is the first frame
-of scene 1, the bare chart on the same camera, so the cut loops without a seam.
+first frame and the white one, and "Gold moved: 0". Held for at least eight seconds.
 
 **Titles.** Why did it break? / There was nothing between the gold. · Leadline seabed / Same chart. Every charted point in its place.
 
@@ -234,7 +228,7 @@ The titles alone must tell the story. If they do not, rewrite them.
 
 ## How each pair is run
 
-Defaults are read from `leadline params --json` of the pinned engine, built for the film; an old `build/release` gives old defaults. `leadline export` takes no rule switches; `leadline densify` does and writes lines only. A pair that needs the relief is exported by a
+Defaults are read from `leadline params --json` of the pinned engine. `leadline export` takes no rule switches; `leadline densify` does and writes lines only. A pair that needs the relief is exported by a
 scratch build with [`rule_switch.patch`](../../tools/film/rule_switch.patch), extended by the missing rows.
 
 | Scene | Red state | Switch of `densify` | In the patch |
@@ -276,19 +270,17 @@ Before the sheet of methods is used again, its square "Edge flips, Lawson 1977" 
 
 ## Decided by the author, 2027-01-02
 
-1. **Length.** About four minutes, and a short cut of 60 to 90 s from the same frames: scenes 1, 2, 4, 5, 10 and 12. Its last frame is its first, so it loops.
+1. **Length.** About four minutes, and a short cut of 60 to 90 s from the same frames: scenes 1, 2, 4, 5, 10 and 12. It ends on its first frame, so it can loop.
 2. **Chinese.** A second version with Chinese titles in place of the English ones, made after the English film is accepted.
 3. **The scene "Hide a depth"** is in: scene 10.
 
 ## For the author to decide
 
-1. **Ride the line.** In scene 1 the camera runs along the red line and jolts at every corner; in scene 12 it runs the same way along the white one and glides. It makes the defect felt and not only seen.
-Proposed: one still from the line's height with the other stills, after #310 gives the place, then decide.
-2. **Sound without voice.** A tick for each vertex that grows into a rattle as the mesh builds, one tone when the whole numbers settle the side. Proposed: after the silent film is accepted,
-   as a second sound version; the pictures must work without it.
-3. **Night palette** of S-52 for the short cut. Proposed: no. Two films in one look read as one product.
+**Ride the line.** In scene 1 the camera runs along the red line and jolts at every corner; in scene 12 it runs the same way along the white one and glides. It makes the defect felt and not only seen.
+Proposed: one still from the line's height with the other stills, then decide.
 
 ## Looked at and not taken
 
 - A tinted corridor between the gold lines with the claim that no state leaves it: rule [D3](../../docs/SURFACE_RULES.md) is held only partly, 51 vertices lie past a level (#271).
-- The depth of one vertex through the whole film: it is the same vertex only in scenes 3 to 5, and there it is shown.
+- The depth of one vertex counted through the whole film: a second running number, and the channel rule changes the mesh, so the vertex is not the same.
+- A night palette and sound: the author accepted the look and asked for a silent film.
