@@ -30,11 +30,11 @@ SHEET = [
         "https://doi.org/10.1016/S0097-8493(96)00085-4",
     ),
     (
-        "Edge flips",
-        "Lawson 1977",
-        "src/cdt.cpp: LiveCdt::insert, legalizeEdge",
-        "Mathematical Software III",
-        "https://doi.org/10.1016/B978-0-12-587260-7.50011-X",
+        "Delaunay insertion",
+        "Bowyer 1981, Watson 1981",
+        "src/cdt.cpp: buildDelaunay",
+        "The Computer Journal 24(2):162–166, 167–172",
+        "https://doi.org/10.1093/comjnl/24.2.162; https://doi.org/10.1093/comjnl/24.2.167",
     ),
     (
         "Exact predicates",
@@ -81,7 +81,7 @@ SHEET = [
     (
         "Headland and bay",
         "Munk & Traylor 1947",
-        "src/interpolate/tension_surface.cpp: computeContourBendToDeep, fcNormalSlope",
+        "src/interpolate/tension_surface.cpp: bendToDeep, fcNormalSlope",
         "Journal of Geology 55(1):1–26 (wave-refraction motivation for P3)",
         "https://doi.org/10.1086/625388",
     ),
@@ -116,7 +116,7 @@ SHEET = [
     (
         "Smooth crossing",
         "Fritsch & Butland 1984",
-        "src/interpolate/level_line_slope.cpp: joinSlopesAcrossLevelLines, monotoneSlope (t/259-kink, 5e038327)",
+        "src/interpolate/level_line_slope.cpp: joinSlopesAcrossLevelLines, monotoneSlope",
         "SIAM Journal on Scientific and Statistical Computing 5(2):300–304",
         "https://doi.org/10.1137/0905021",
     ),
@@ -375,26 +375,166 @@ def diagram():
     return image, ImageDraw.Draw(image)
 
 
-def flips():
+def circumcircle(a, b, c):
+    ax, ay = a
+    bx, by = b
+    cx, cy = c
+    d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    ux = (
+        (ax * ax + ay * ay) * (by - cy)
+        + (bx * bx + by * by) * (cy - ay)
+        + (cx * cx + cy * cy) * (ay - by)
+    ) / d
+    uy = (
+        (ax * ax + ay * ay) * (cx - bx)
+        + (bx * bx + by * by) * (ax - cx)
+        + (cx * cx + cy * cy) * (bx - ax)
+    ) / d
+    return np.array([ux, uy]), float(np.hypot(ax - ux, ay - uy))
+
+
+def insertion():
     image, draw = diagram()
-    # The fourth vertex lies inside ABC's circumcircle and outside ABC.
-    # Flipping AC to BD restores the local Delaunay criterion.
-    quad = np.array([(0, 100), (30, 0), (125, 25), (90, 90)])
-    for offset, (start, finish), color in (
-        (0.07, (0, 2), C["without"]),
-        (0.57, (1, 3), C["iso"]),
-    ):
-        scale = min(w * 0.36 / 125, h * 0.73 / 100)
-        points = quad * scale + [w * offset, (h - 100 * scale) / 2]
-        draw.line([tuple(v) for v in (*points, points[0])], fill=C["curve"], width=5)
-        draw.line([tuple(points[start]), tuple(points[finish])], fill=color, width=10)
-        for x, y in points:
-            dot(draw, x, y)
-    x, y = w * 0.5, h * 0.5
-    draw.line([(x - 21, y), (x + 18, y)], fill=C["iso"], width=5)
+    # Strictly Delaunay 7-vertex patch; the new point lies inside exactly 3 circumcircles
+    # and outside the 2 neighbour circumcircles. Removing those 3 leaves a pentagonal cavity.
+    pts = np.array(
+        [
+            (-0.92, 0.30),
+            (-0.55, -0.82),
+            (0.42, -0.88),
+            (1.05, -0.05),
+            (0.25, 0.96),
+            (-1.68, -0.42),
+            (1.55, 0.80),
+        ],
+        float,
+    )
+    new_pt = np.array([0.04, -0.02], float)
+    tris = [(0, 1, 2), (0, 2, 4), (2, 3, 4), (0, 5, 1), (3, 6, 4)]
+    circles = [circumcircle(pts[a], pts[b], pts[c]) for a, b, c in tris]
+    bad_idx = [
+        i for i, (ctr, r) in enumerate(circles) if np.hypot(*(new_pt - ctr)) < r
+    ]
+    good_idx = [i for i in range(len(tris)) if i not in bad_idx]
+    assert len(bad_idx) == 3 and len(good_idx) == 2
+
+    # Oriented cavity boundary edges (directed edges appearing once among bad triangles).
+    edge_count = {}
+    for i in bad_idx:
+        a, b, c = tris[i]
+        for u, v in ((a, b), (b, c), (c, a)):
+            key = (min(u, v), max(u, v))
+            edge_count[key] = edge_count.get(key, 0) + 1
+    rim = []
+    for i in bad_idx:
+        a, b, c = tris[i]
+        for u, v in ((a, b), (b, c), (c, a)):
+            if edge_count[(min(u, v), max(u, v))] == 1:
+                rim.append((u, v))
+    rim_verts = sorted({v for edge in rim for v in edge})
+
+    scale = min(w * 0.130, h * 0.39)
+    left_origin = np.array([w * 0.255, h * 0.515])
+    right_origin = np.array([w * 0.755, h * 0.515])
+
+    def to_px(xy, origin):
+        return origin + np.array([xy[0], -xy[1]]) * scale
+
+    # Left panel: cavity tint (3 bad triangles), circumcircles computed from drawn points.
+    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    ov = ImageDraw.Draw(overlay)
+    coral = tuple(int(v) for v in hx(C["without"]))
+    for i in bad_idx:
+        poly = [tuple(to_px(pts[v], left_origin)) for v in tris[i]]
+        ov.polygon(poly, fill=(*coral, 82))
+    # Right panel: refilled cavity tint.
+    aqua = tuple(int(v) for v in hx(C["open"]))
+    for u, v in rim:
+        poly = [
+            tuple(to_px(new_pt, right_origin)),
+            tuple(to_px(pts[u], right_origin)),
+            tuple(to_px(pts[v], right_origin)),
+        ]
+        ov.polygon(poly, fill=(*aqua, 120))
+    image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
+    draw = ImageDraw.Draw(image)
+
+    # Circumcircles on left panel (clipped to left half so they never invade the arrow/right panel).
+    circ_layer = image.copy()
+    cd = ImageDraw.Draw(circ_layer)
+    for i in good_idx:
+        ctr, r = circles[i]
+        c_px = to_px(ctr, left_origin)
+        rr = r * scale
+        cd.ellipse((*(c_px - rr), *(c_px + rr)), outline=C["curve"], width=3)
+    for i in bad_idx:
+        ctr, r = circles[i]
+        c_px = to_px(ctr, left_origin)
+        rr = r * scale
+        cd.ellipse((*(c_px - rr), *(c_px + rr)), outline=C["without"], width=4)
+    clip = Image.new("L", image.size, 0)
+    ImageDraw.Draw(clip).rectangle((0, 0, int(w * 0.47), h), fill=255)
+    image.paste(circ_layer, mask=clip)
+    draw = ImageDraw.Draw(image)
+
+    # Left edges: good neighbors, cavity triangles, interior bad diagonals.
+    for i in good_idx:
+        poly = [tuple(to_px(pts[v], left_origin)) for v in tris[i]]
+        draw.line([*poly, poly[0]], fill=C["curve"], width=4)
+    for i in bad_idx:
+        poly = [tuple(to_px(pts[v], left_origin)) for v in tris[i]]
+        draw.line([*poly, poly[0]], fill=C["without"], width=5)
+    for u, v in rim:
+        draw.line(
+            [tuple(to_px(pts[u], left_origin)), tuple(to_px(pts[v], left_origin))],
+            fill=C["curve"],
+            width=5,
+        )
+
+    # Right edges: untouched neighbors, cavity rim, new Bowyer-Watson fan.
+    for i in good_idx:
+        poly = [tuple(to_px(pts[v], right_origin)) for v in tris[i]]
+        draw.line([*poly, poly[0]], fill=C["curve"], width=4)
+    for v in rim_verts:
+        draw.line(
+            [
+                tuple(to_px(new_pt, right_origin)),
+                tuple(to_px(pts[v], right_origin)),
+            ],
+            fill=C["iso"],
+            width=6,
+        )
+    for u, v in rim:
+        draw.line(
+            [tuple(to_px(pts[u], right_origin)), tuple(to_px(pts[v], right_origin))],
+            fill=C["curve"],
+            width=5,
+        )
+
+    # Vertices and new insertion point.
+    for origin in (left_origin, right_origin):
+        for pt in pts:
+            dot(draw, *to_px(pt, origin), 10)
+        nx, ny = to_px(new_pt, origin)
+        draw.ellipse(
+            (nx - 11, ny - 11, nx + 11, ny + 11),
+            fill=C["iso"],
+            outline=C["ink"],
+            width=4,
+        )
+
+    # Arrow between left and right panels.
+    x, y = w * 0.505, h * 0.515
+    draw.line([(x - 20, y), (x + 18, y)], fill=C["iso"], width=5)
     draw.line([(x + 4, y - 12), (x + 18, y), (x + 4, y + 12)], fill=C["iso"], width=5)
-    NOTE["Edge flips"] = (
-        "Exact local Delaunay construction: positive in-circle determinant for the left diagonal."
+
+    NOTE["Delaunay insertion"] = dict(
+        vertices=len(pts),
+        bad_triangles=len(bad_idx),
+        good_triangles=len(good_idx),
+        cavity_edges=len(rim),
+        new_point=new_pt.tolist(),
+        circles_computed_from_points=True,
     )
     return image
 
@@ -624,7 +764,7 @@ def smooth_crossing():
     )
     broken = z0 + (z1 - z0) * t
     NOTE["Smooth crossing"] = (
-        "Exact equal-reach Hermite construction using the harmonic mean of two sector slopes. Product change 5e038327 on t/259-kink."
+        "Exact equal-reach Hermite construction using the harmonic mean of two sector slopes."
     )
     return section(np.c_[x, z], np.c_[x, broken], [(1.0, 2.0)])
 
@@ -698,7 +838,7 @@ def confidence():
 
 DRAW = [
     triangles,
-    flips,
+    insertion,
     predicates,
     finer,
     sheet,
