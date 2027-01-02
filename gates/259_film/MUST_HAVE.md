@@ -52,3 +52,4 @@ Why the port was lost until 2026-12-31: the list was collected from the matrix o
 | PAIN | What the chart's "no" costs the officer: the decision to make before sailing opens the film, and the film ends with the answer to it (author, 2027-01-02) | yes | |
 | UKC | Under-keel clearance at a place the depth area forbids: the box of draught and required clearance, the flat-triangle bed and the rebuilt bed in one section, calculated and drawn the way mariners know it (author, 2027-01-02) | yes | |
 | TIDE | Ebb and flood along the ship's way: when the passage is closed and when it opens, by the chart and by the rebuilt bed (author, 2027-01-02) | yes | |
+| HIDE | A charted sounding is hidden, the seabed is computed without it, the sounding returns beside it: a typical place and the worst one (author, 2027-01-02) | | yes |

@@ -1,10 +1,10 @@
 # Why Does This Line Run Here? — engineering film, assignment and screenplay
 
-For whoever makes the film. It replaces the voiced version of 2026-12-30, which is in git at `e507ec25`. Waits for the author's yes
-([gate record](GATES.md)). The order of work and the general rules are in [FILM.md](../../docs/FILM.md).
+For whoever makes the film. It replaces the voiced version of 2026-12-30, which is in git at `e507ec25`. The author accepted its open points
+on 2027-01-02 ([gate record](GATES.md)). The order of work and the general rules are in [FILM.md](../../docs/FILM.md).
 
-**Viewer.** An engineer who builds geometric kernels or chart software. They distrust a generated contour and ask four things: did you
-touch my data, why this shape and not another, what did you invent, does the topology hold.
+**Viewer.** An engineer who builds geometric kernels or chart software. They distrust a generated contour and ask five things: did you
+touch my data, why this shape and not another, what did you invent, does the topology hold, how do you know.
 
 **Question.** One computed depth contour lies between two charted ones. **Why does it run here?** The film opens on that line, takes it
 back to straight joins and brings it to its final place one decision at a time. It closes on the same frame.
@@ -123,16 +123,27 @@ Use the matched pair of [#264](../264_VERTICAL_QUAYS_GALLERY.md). A synthetic be
 
 **Picture.** Louisiana again. A level plane comes down to the depth of our line and leaves it on the bed. More levels, more lines.
 
+**Leads to.** It looks right. How do you know?
+
+### 11 · hide · Hide a depth
+
+**Covers.** HIDE, DATA
+
+**Picture.** One charted sounding fades from the chart. The seabed is computed without it, the line settles, and a section through the place shows the bed.
+Then the sounding comes back at its charted depth beside the bed, and the gap between them is marked with its size. Twice: a typical place, then the worst one.
+Both come from one run over every sounding of the chart that can be hidden; typical is the median gap and worst is the largest, chosen by program and not by eye.
+The comparison is with the charted depth only, not with flat triangles.
+
 **Leads to.** Back to the first frame.
 
-### 11 · answer · That is why it runs here
+### 12 · answer · That is why it runs here
 
 **Covers.** NAIVE, REBUILD, FIXED, FINE, DATA
 
 **Picture.** The frame of scene 1, locked. The stages pass in order: straight joins, vertices, sheet, channel, final. Every earlier line stays as a ghost.
 Then only gold and the final line, held for at least eight seconds.
 
-### 12 · methods · Deterministic methods only. No AI inside.
+### 13 · methods · Deterministic methods only. No AI inside.
 
 **Covers.** METHODS, NOAI, LIT, CRED
 
@@ -144,12 +155,12 @@ Then only gold and the final line, held for at least eight seconds.
    [navigation gallery](../259_navigation_cut/GALLERY.md#isolated-comparisons-for-visual-review): at the 5 m contour P1 moves the line by 27 m, P2/P10 by 20 m, P8 by 35 m.
    They were made with engine `3c159c5e`; run them again with the current one. Headland and bay (P3) has no measured pair. Result: which line the film follows.
    A rule that moves it by less than about 8 px in every frame is reported to the author before its scene is drawn.
-2. **Stills:** one finished frame per scene, scene 3 first because nothing like it exists yet. One sheet to the author. Nothing moves before the yes.
+2. **Stills:** one finished frame per scene, scenes 3 and 11 first because nothing like them exists yet. One sheet to the author. Nothing moves before the yes.
 3. **Render** scene by scene. Labels live in the frame files, so a change of wording needs no new render.
 4. **Show only the whole film,** after every check below.
 
 What can be taken from the navigation film: the flat chart, the relief, the insertion and the deep axis (`shot_river.py`), the four-point sheet, the rule pairs in the bay, the sheet of methods.
-New: scenes 1, 3, 8, 9, 10, 11, the ghost line, the headland pair.
+New: scenes 1, 3, 8, 9, 10, 11, 12, the ghost line, the headland pair.
 
 ## Done when
 
@@ -161,9 +172,8 @@ New: scenes 1, 3, 8, 9, 10, 11, the ghost line, the headland pair.
 - [ ] Shown without explanation, scene by scene, the titles alone tell why the line runs where it does.
 - [ ] Inputs, runs and frames lie in one folder under `data/`, outside any worktree.
 
-## For the author to decide
+## Decided by the author, 2027-01-02
 
-1. **Length.** The ticket asks for an engine cut of 60 to 90 s. Proposed: this film of about four minutes, and a short cut of scenes 1, 3, 4, 6 and 11 from the same frames.
-2. **Chinese.** Required by the ticket. Proposed: a second version with Chinese titles in place of the English ones, made after the English film is accepted.
-3. **One more scene, "Hide a depth".** A charted sounding is removed, the seabed is computed without it, the sounding comes back. It answers "how do you know?".
-   Proposed: yes, between 10 and 11, with a typical place and the worst one. It is not in the list above until the author agrees.
+1. **Length.** About four minutes, and a short cut of 60 to 90 s from the same frames: scenes 1, 3, 4, 6 and 12.
+2. **Chinese.** A second version with Chinese titles in place of the English ones, made after the English film is accepted.
+3. **The scene "Hide a depth"** is in: scene 11.

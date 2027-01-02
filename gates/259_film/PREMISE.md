@@ -38,7 +38,7 @@ on the reach the run covers. Four views of the bend bring the product’s output
 
 **In one sentence.** One computed depth contour between two charted ones, taken back to straight joins and brought to its final place
 one decision at a time. Rewritten 2027-01-02 on the principles of the finished navigation film; the
-[assignment and screenplay](ENGINEERING_SCREENPLAY.md) waits for the author.
+[assignment and screenplay](ENGINEERING_SCREENPLAY.md) has the author's decisions of that day.
 
 ## Where the six mandatory demos of 2026-12-29 went
 
@@ -47,7 +47,7 @@ one decision at a time. Rewritten 2027-01-02 on the principles of the finished n
 | Elastic plate, the four-point shot | Navigation, chapter 3; engineering, scene 5 |
 | Anisotropic field, P8 | Navigation, chapter 3; engineering, scene 7 |
 | Thalwegs and channel beds | Navigation, chapter 3; engineering, scene 6 |
-| Final computed-isobath smoothness | Navigation, close; engineering, scene 11 |
+| Final computed-isobath smoothness | Navigation, close; engineering, scene 12 |
 | Source-isobath corner smoothing, #231 | Engineering, scene 8. Required by the author, 2026-12-30. Display only, experimental; the CLI flag was removed in #239, so the shot goes through the library path |
 | Vertical quay walls, #264 | Engineering, scene 9. #264 is done and on `master`; isobaths at real quays are #311 and are not framed |
 
